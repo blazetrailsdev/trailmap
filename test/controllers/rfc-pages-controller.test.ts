@@ -13,9 +13,9 @@ import {
 } from "../support/hub-schema.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
-async function show(id: string): Promise<{ status: number; body: string }> {
+async function show(id: string, action = "storyList"): Promise<{ status: number; body: string }> {
   const tc = await controllerTestCase(RfcPagesController);
-  await tc.get("show", { params: { id } });
+  await tc.get(action, { params: { id } });
   return { status: tc.response.status, body: tc.response.body };
 }
 
@@ -127,12 +127,28 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController", () => {
     expect(body).toContain('style="width:25%"');
   });
 
-  it("renders the RFC's markdown from the checkout", async () => {
-    const { body } = await show("0136-trailmap");
+  it("opens on the README tab, first, with its first section and the rest behind Show more", async () => {
+    const { status, body } = await show("0136-trailmap", "show");
 
+    expect(status).toBe(200);
+    expect(body).toMatch(/class="tab active" href="\/rfc\/0136-trailmap" aria-current="page">README<\/a>/);
+    expect(body.indexOf(">README<")).toBeLessThan(body.indexOf(">Stories <"));
     expect(body).toContain('<article class="markdown">');
     expect(body).toContain("<h1>");
     expect(body).not.toContain("Could not read");
+    const more = body.indexOf('<details class="readme-more">');
+    expect(more).toBeGreaterThan(-1);
+    // README.md's first `##` is Status, its second the databases section.
+    expect(body.indexOf(">Status</h2>")).toBeLessThan(more);
+    expect(body.indexOf(">Two databases, two adapters")).toBeGreaterThan(more);
+    expect(body).not.toContain('class="item-row"');
+  });
+
+  it("keeps the document off the Stories tab", async () => {
+    const { body } = await show("0136-trailmap");
+
+    expect(body).not.toContain("readme-more");
+    expect(body).not.toContain("<h1>");
   });
 
   it("renders an RFC with no stories and no document without failing", async () => {
@@ -141,7 +157,7 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController", () => {
     expect(status).toBe(200);
     expect(body).toContain("Nothing here");
     expect(body).toContain("No stories under this RFC yet.");
-    expect(body).toContain("No document.");
+    expect((await show("0002-empty", "show")).body).toContain("No document.");
   });
 
   it("answers 404 for an unknown id, and says which id", async () => {

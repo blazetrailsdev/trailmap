@@ -89,6 +89,14 @@ class RulesTest < ActiveSupport::TestCase
     assert_equal "body", Document.strip_frontmatter("﻿---\na: b\n---\nbody\n")
   end
 
+  test "Document.split_first_section cuts before the second ## heading, outside fences" do
+    assert_equal [ "# T\n\n## Summary\nfirst", "## Motivation\nmore\n## Design" ],
+      Document.split_first_section("# T\n\n## Summary\nfirst\n\n## Motivation\nmore\n## Design")
+    assert_equal [ "## One\n```\n## not\n```\n### sub", "## Two" ],
+      Document.split_first_section("## One\n```\n## not\n```\n### sub\n## Two")
+    assert_equal [ "# T\n## Only\nbody", "" ], Document.split_first_section("# T\n## Only\nbody")
+  end
+
   test "days since a stamp truncates, floors at zero, and reads dates as UTC midnight" do
     now = Time.utc(2026, 9, 10, 12)
     assert_equal 4, Elapsed.days_since("2026-09-06", now: now)

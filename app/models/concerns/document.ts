@@ -71,10 +71,34 @@ export function stripFrontmatter(source: string): string {
 }
 
 /**
+ * Split a document before its second `##` heading, outside code fences: the
+ * lead is the title and the first section (an RFC's Summary), the rest is
+ * everything after. A document with fewer than two `##` headings is all lead.
+ */
+export function splitFirstSection(markdown: string): { lead: string; rest: string } {
+  const lines = markdown.split("\n");
+  let fence: string | null = null;
+  let seen = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const marker = /^\s*(```|~~~)/.exec(lines[i]!)?.[1];
+    if (marker) {
+      if (fence === null) fence = marker;
+      else if (fence === marker) fence = null;
+      continue;
+    }
+    if (fence === null && /^## /.test(lines[i]!) && ++seen === 2) {
+      return { lead: lines.slice(0, i).join("\n").trim(), rest: lines.slice(i).join("\n").trim() };
+    }
+  }
+  return { lead: markdown, rest: "" };
+}
+
+/**
  * `Document`, the constant Zeitwerk requires this file to define (RFC 0213): a Ruby
  * module of `module_function`s, bundling the named exports above.
  */
 export const Document = {
   readDocument,
   stripFrontmatter,
+  splitFirstSection,
 };

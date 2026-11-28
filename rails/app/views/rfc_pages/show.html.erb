@@ -16,7 +16,8 @@
   <% end %>
 
   <% rfc_tabs = [
-    { key: "stories", label: "Stories", href: rfc_path(@rfc.id), count: @counts.total },
+    { key: "readme", label: "README", href: rfc_path(@rfc.id), count: nil },
+    { key: "stories", label: "Stories", href: rfc_stories_path(@rfc.id), count: @counts.total },
     { key: "refinements", label: "Refinements", href: rfc_refinements_path(@rfc.id), count: @refine_count },
   ] %>
   <div class="tabs">
@@ -54,6 +55,15 @@
             </div>
           <% end %>
         <% end %>
+      <% elsif @tab == "readme" %>
+        <% if @error.empty? && @more_body %>
+          <article class="markdown"><%= @body %><details class="readme-more">
+            <summary><span class="more">Read more</span><span class="less">Read less</span></summary>
+            <%= @more_body %>
+          </details></article>
+        <% else %>
+          <%= render "shared/document", body: @body, error: @error %>
+        <% end %>
       <% else %>
       <% if @counts.total.positive? %>
         <div class="progress-line">
@@ -83,9 +93,6 @@
           </div>
         <% end %>
       </div>
-
-      <h2 class="section-title">Document</h2>
-      <%= render "shared/document", body: @body, error: @error %>
       <% end %>
     </div>
 

@@ -5,7 +5,7 @@ import { Rfc } from "../models/rfc.ts";
 import { Story } from "../models/story.ts";
 import { Refinement } from "../models/refinement.ts";
 import { collectRfcMarks, type MarkEvent, type RefineReport } from "../models/concerns/rfc-marks.ts";
-import { readDocument } from "../models/concerns/document.ts";
+import { readDocument, splitFirstSection } from "../models/concerns/document.ts";
 import { rfcReadyDrafts, rfcStatusMoves, rfcStatusSet, type RfcStatusMove } from "../models/rfc-status.ts";
 import { VerbExit } from "../models/verb-exit.ts";
 import {
@@ -62,13 +62,15 @@ export class RfcPagesController extends ApplicationController {
   counts: RfcStoryCounts | null = null;
   // Not `body` or `error`: the first is the response's, here as in Rails.
   html: SafeBuffer | null = null;
+  /** The README past its first section, behind "Show more"; null when it has one section. */
+  moreHtml: SafeBuffer | null = null;
   documentError = "";
   moves: RfcStatusMove[] = [];
   hasDrafts = false;
   canBatch = false;
   canSunset = false;
   refusal: string | null = null;
-  tab: "stories" | "refinements" = "stories";
+  tab: "readme" | "stories" | "refinements" = "readme";
   refineCount: number | null = null;
   refines: { at: string; outcome: string; html: SafeBuffer | null }[] = [];
 
@@ -193,6 +195,13 @@ export class RfcPagesController extends ApplicationController {
     if (this.rfc === null) await this.render({ action: "show", status: 404 });
   }
 
+  /** `/rfc/<id>/stories` — the Stories tab: progress and the story list. */
+  async storyList(): Promise<void> {
+    this.tab = "stories";
+    await this._loadShow(String(this.params.get("id") ?? ""));
+    await this.render({ action: "show", status: this.rfc === null ? 404 : 200 });
+  }
+
   /**
    * `/rfc/<id>/refinements` — ringo's Refinements tab: the newest refine
    * report (when, outcome, the summary rendered), then the earlier ones,
@@ -294,7 +303,9 @@ export class RfcPagesController extends ApplicationController {
     // done/total, and the override only ever moves `ready` to `draft` —
     // neither of which it counts.
     this.counts = rfcStoryCounts(stories.map((story) => story.status));
-    this.html = doc.markdown === "" ? null : renderMarkdown(doc.markdown);
+    const { lead, rest } = splitFirstSection(doc.markdown);
+    this.html = lead === "" ? null : renderMarkdown(lead);
+    this.moreHtml = rest === "" ? null : renderMarkdown(rest);
     this.documentError = doc.error;
     this.moves = rfcStatusMoves(rfc.status);
     this.hasDrafts = own.some((story) => story.status === "draft");
@@ -308,6 +319,6 @@ export class RfcPagesController extends ApplicationController {
     this.canSunset = rfc.status === "active";
     // The tab bar counts the reports on both tabs, as ringo's does; the
     // Refinements tab sets it from the rows it loads.
-    if (this.tab === "stories") this.refineCount = await Refinement.where({ rfc_id: id }).count();
+    if (this.tab !== "refinements") this.refineCount = await Refinement.where({ rfc_id: id }).count();
   }
 }

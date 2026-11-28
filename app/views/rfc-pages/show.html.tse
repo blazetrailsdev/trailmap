@@ -17,7 +17,8 @@
   <% } %>
 
   <% const rfcTabs = [
-    { key: "stories", label: "Stories", href: rfcPath(rfc.id), count: counts.total as number | null },
+    { key: "readme", label: "README", href: rfcPath(rfc.id), count: null as number | null },
+    { key: "stories", label: "Stories", href: rfcStoriesPath(rfc.id), count: counts.total as number | null },
     { key: "refinements", label: "Refinements", href: rfcRefinementsPath(rfc.id), count: this.refineCount },
   ]; %>
   <div class="tabs">
@@ -55,6 +56,15 @@
             </div>
           <% } %>
         <% } %>
+      <% } else if (this.tab === "readme") { %>
+        <% if (this.documentError === "" && this.moreHtml !== null) { %>
+          <article class="markdown"><%= this.html %><details class="readme-more">
+            <summary><span class="more">Read more</span><span class="less">Read less</span></summary>
+            <%= this.moreHtml %>
+          </details></article>
+        <% } else { %>
+          <%= render({ partial: "shared/document", locals: { body: this.html, error: this.documentError } }) %>
+        <% } %>
       <% } else { %>
       <% if (counts.total > 0) { %>
         <div class="progress-line">
@@ -84,9 +94,6 @@
           </div>
         <% } %>
       </div>
-
-      <h2 class="section-title">Document</h2>
-      <%= render({ partial: "shared/document", locals: { body: this.html, error: this.documentError } }) %>
       <% } %>
     </div>
 

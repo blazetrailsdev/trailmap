@@ -50,6 +50,7 @@ Rails.application.routes.draw do
   get "search", to: "searches#show", as: :search
 
   get "rfc/:id", to: "rfc_pages#show", format: false, as: :rfc
+  get "rfc/:id/stories", to: "rfc_pages#story_list", format: false, as: :rfc_stories
   get "rfc/:id/refinements", to: "rfc_pages#refinements", format: false, as: :rfc_refinements
   post "rfc/:id/status", to: "rfc_pages#move", format: false, as: :rfc_status
   post "rfc/:id/priority", to: "rfc_pages#priority", format: false, as: :rfc_priority

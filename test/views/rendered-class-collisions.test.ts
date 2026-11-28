@@ -34,6 +34,7 @@ const PAGES: Page[] = [
   ...(hasHubTestDatabase()
     ? ([
         ["/rfc/0136-trailmap", RfcPagesController, "show", { id: "0136-trailmap" }],
+        ["/rfc/0136-trailmap/stories", RfcPagesController, "storyList", { id: "0136-trailmap" }],
         ["/rfc/0136-trailmap/refinements", RfcPagesController, "refinements", { id: "0136-trailmap" }],
       ] as Page[])
     : []),
