@@ -57,12 +57,13 @@
           <% } %>
         <% } %>
       <% } else if (this.tab === "readme") { %>
-        <%= render({ partial: "shared/document", locals: { body: this.html, error: this.documentError } }) %>
         <% if (this.documentError === "" && this.moreHtml !== null) { %>
-          <details class="readme-more">
-            <summary class="btn btn-sm"><span class="more">Show more</span><span class="less">Show less</span></summary>
-            <article class="markdown"><%= this.moreHtml %></article>
-          </details>
+          <article class="markdown"><%= this.html %><details class="readme-more">
+            <summary><span class="more">Read more</span><span class="less">Read less</span></summary>
+            <%= this.moreHtml %>
+          </details></article>
+        <% } else { %>
+          <%= render({ partial: "shared/document", locals: { body: this.html, error: this.documentError } }) %>
         <% } %>
       <% } else { %>
       <% if (counts.total > 0) { %>
