@@ -38,7 +38,7 @@ BEGIN
                ELSE quote_literal('smoke-' || c.column_name) END, ', ')
         INTO cols, vals
         FROM information_schema.columns c
-        LEFT JOIN (SELECT kcu.column_name, ccu.table_name AS ref, ccu.column_name AS ref_column
+        LEFT JOIN (SELECT DISTINCT ON (kcu.column_name) kcu.column_name, ccu.table_name AS ref, ccu.column_name AS ref_column
                      FROM information_schema.table_constraints tc
                      JOIN information_schema.key_column_usage kcu USING (constraint_name, table_schema)
                      JOIN information_schema.constraint_column_usage ccu USING (constraint_name, table_schema)
