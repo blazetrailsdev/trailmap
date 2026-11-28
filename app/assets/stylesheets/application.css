@@ -1349,6 +1349,12 @@ body.audit-reading { overflow: hidden; }
 .Label.refine-aborted { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
 .refine-latest .box-header { display: flex; gap: 8px; align-items: center; }
 .refine-latest > .markdown { border: 0; border-radius: 0; }
+.readme-more { margin-top: 16px; }
+.readme-more > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.readme-more > summary::-webkit-details-marker { display: none; }
+.readme-more > summary .less, .readme-more[open] > summary .more { display: none; }
+.readme-more[open] > summary .less { display: inline; }
+.readme-more > .markdown { margin-top: 16px; }
 .refine-earlier { width: 100%; }
 .refine-earlier > .markdown { margin-top: 12px; }
 .refine-earlier > summary { display: flex; gap: 8px; align-items: center; cursor: pointer; }

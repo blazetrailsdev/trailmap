@@ -115,6 +115,7 @@ Trails.application!.routes().draw(function () {
   // are distinct from the plural `stories/:id` JSON route below, which is the
   // loopback-only read verb and not a page.
   this.get("rfc/:id", { to: "rfc_pages#show", as: "rfc" });
+  this.get("rfc/:id/stories", { to: "rfc_pages#storyList", as: "rfc_stories" });
   this.get("rfc/:id/refinements", { to: "rfc_pages#refinements", as: "rfc_refinements" });
   // The lifecycle buttons on that page. Page POSTs, not loopback API verbs:
   // the page is their caller, and a refusal renders on it.

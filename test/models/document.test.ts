@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { setX } from "../support/config-x.ts";
 import { Dir, setEnv } from "@blazetrails/ruby-compat";
-import { readDocument, stripFrontmatter } from "../../app/models/concerns/document.ts";
+import { readDocument, splitFirstSection, stripFrontmatter } from "../../app/models/concerns/document.ts";
 import { tasksContentDir } from "../../config/tasks-content.ts";
 
 describe("stripFrontmatter", () => {
@@ -78,5 +78,23 @@ describe("readDocument", () => {
 
   it("has nothing to read for a record with no file", async () => {
     expect(await readDocument(null)).toEqual({ markdown: "", error: "" });
+  });
+});
+
+describe("splitFirstSection", () => {
+  it("cuts before the second ## heading, keeping the title and first section", () => {
+    expect(splitFirstSection("# T\n\n## Summary\nfirst\n\n## Motivation\nmore\n## Design")).toEqual({
+      lead: "# T\n\n## Summary\nfirst",
+      rest: "## Motivation\nmore\n## Design",
+    });
+  });
+
+  it("ignores headings inside code fences and deeper levels", () => {
+    const md = "## One\n```\n## not\n```\n### sub\n## Two";
+    expect(splitFirstSection(md)).toEqual({ lead: "## One\n```\n## not\n```\n### sub", rest: "## Two" });
+  });
+
+  it("leaves a one-section document whole", () => {
+    expect(splitFirstSection("# T\n## Only\nbody")).toEqual({ lead: "# T\n## Only\nbody", rest: "" });
   });
 });

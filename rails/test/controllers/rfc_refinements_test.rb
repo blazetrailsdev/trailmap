@@ -57,10 +57,19 @@ class RfcRefinementsTest < ActionDispatch::IntegrationTest
   test "counts the reports on the Stories tab too" do
     refinement!("s", rfc_id: "0136-trailmap", outcome: "changed")
 
+    get "/rfc/0136-trailmap/stories"
+
+    assert_match %r{class="tab active" href="/rfc/0136-trailmap/stories" aria-current="page">Stories <span class="Counter">0</span>}, response.body
+    assert_includes response.body, '<a class="tab" href="/rfc/0136-trailmap/refinements">Refinements <span class="Counter">1</span></a>'
+  end
+
+  test "opens on the README tab, ahead of Stories" do
     get "/rfc/0136-trailmap"
 
-    assert_match %r{class="tab active" href="/rfc/0136-trailmap" aria-current="page">Stories <span class="Counter">0</span>}, response.body
-    assert_includes response.body, '<a class="tab" href="/rfc/0136-trailmap/refinements">Refinements <span class="Counter">1</span></a>'
+    assert_response :ok
+    assert_match %r{class="tab active" href="/rfc/0136-trailmap" aria-current="page">README</a>}, response.body
+    assert_operator response.body.index(">README<"), :<, response.body.index(">Stories <")
+    assert_not_includes response.body, 'class="item-row"'
   end
 
   test "answers 404 for an unknown id on the Refinements tab" do

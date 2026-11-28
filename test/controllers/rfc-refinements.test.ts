@@ -86,9 +86,9 @@ describe("RfcRefinements", () => {
   it("counts the reports on the Stories tab too", async () => {
     await refinement({ rfc_id: "0136-trailmap", outcome: "changed" }, "s");
 
-    const { body } = await page("show", "0136-trailmap");
+    const { body } = await page("storyList", "0136-trailmap");
 
-    expect(body).toMatch(/class="tab active" href="\/rfc\/0136-trailmap" aria-current="page">Stories <span class="Counter">3<\/span>/);
+    expect(body).toMatch(/class="tab active" href="\/rfc\/0136-trailmap\/stories" aria-current="page">Stories <span class="Counter">3<\/span>/);
     expect(body).toContain('<a class="tab" href="/rfc/0136-trailmap/refinements">Refinements <span class="Counter">1</span></a>');
   });
 

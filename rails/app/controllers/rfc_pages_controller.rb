@@ -75,6 +75,12 @@ class RfcPagesController < ApplicationController
     render_show(params[:id].to_s, nil, :ok)
   end
 
+  # `/rfc/<id>/stories` — the Stories tab: progress and the story list.
+  def story_list
+    @tab = "stories"
+    render_show(params[:id].to_s, nil, :ok)
+  end
+
   # `/rfc/<id>/refinements` — ringo's Refinements tab: the newest refine
   # report, then the earlier ones, newest first. An unknown id is a 404.
   def refinements
@@ -125,7 +131,7 @@ class RfcPagesController < ApplicationController
   end
 
   def render_show(id, refusal, status)
-    @tab ||= "stories"
+    @tab ||= "readme"
     @refines = []
     @refine_count = nil
     @id = id
@@ -136,6 +142,7 @@ class RfcPagesController < ApplicationController
     @can_sunset = false
     @rfc = @id.empty? ? nil : Rfc.find_by(id: @id)
     @body = nil
+    @more_body = nil
     @error = ""
     return render :show, status: :not_found if @rfc.nil?
 
@@ -148,7 +155,9 @@ class RfcPagesController < ApplicationController
     end
     @counts = RfcProgress.story_counts(stories.map(&:status))
     doc = Document.read(@rfc.file_path)
-    @body = doc.markdown.empty? ? nil : helpers.render_markdown(doc.markdown)
+    lead, rest = Document.split_first_section(doc.markdown)
+    @body = lead.empty? ? nil : helpers.render_markdown(lead)
+    @more_body = rest.empty? ? nil : helpers.render_markdown(rest)
     @error = doc.error
     @moves = RfcStatus.moves(@rfc.status)
     @has_drafts = own.any? { |s| s.status == "draft" }

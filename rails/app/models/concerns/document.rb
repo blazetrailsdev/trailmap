@@ -39,6 +39,27 @@ module Document
     nl.nil? ? "" : after[nl..].strip
   end
 
+  # Split before the second `##` heading outside code fences: the title and
+  # first section, then the rest. Fewer than two `##` headings is all lead.
+  def split_first_section(markdown)
+    lines = markdown.split("\n", -1)
+    fence = nil
+    seen = 0
+    lines.each_with_index do |line, i|
+      marker = line[/\A\s*(```|~~~)/, 1]
+      if marker
+        if fence.nil? then fence = marker
+        elsif fence == marker then fence = nil
+        end
+        next
+      end
+      if fence.nil? && line.start_with?("## ") && (seen += 1) == 2
+        return [ lines[0...i].join("\n").strip, lines[i..].join("\n").strip ]
+      end
+    end
+    [ markdown, "" ]
+  end
+
   # The error text Node's fs gives, so the page reads the same on both
   # (`ENOENT: no such file or directory, open '<path>'`).
   def node_style_message(error, path)

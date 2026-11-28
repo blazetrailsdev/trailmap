@@ -86,7 +86,7 @@ afterAll(releaseHubTestDatabase);
 
 describe("one status vocabulary", () => {
   it.skipIf(!hasHubTestDatabase())("shows the RFC page's row as the draft the queue sees", async () => {
-    const body = await get(RfcPagesController, "show", { id: "0900-idea" });
+    const body = await get(RfcPagesController, "storyList", { id: "0900-idea" });
 
     // Two stories, two badges — the RFC's own status is a state pill, not a badge.
     expect(badges(body)).toEqual(["draft", "draft"]);
@@ -117,7 +117,7 @@ describe("one status vocabulary", () => {
 
   it.skipIf(!hasHubTestDatabase())("shows a ready story held on an unfinished dep as blocked, everywhere", async () => {
     expect(pill(await get(StoryPagesController, "show", { id: "held" }))).toBe("blocked");
-    expect(badges(await get(RfcPagesController, "show", { id: "0140-waits" }))).toEqual(["blocked"]);
+    expect(badges(await get(RfcPagesController, "storyList", { id: "0140-waits" }))).toEqual(["blocked"]);
     expect([...bar(await get(RfcPagesController, "index", { status: "active" }), "0140-waits")]).toEqual([
       ["blocked", "100%"],
     ]);
@@ -143,7 +143,7 @@ describe("one status vocabulary", () => {
       ["blocked", "25%"],
     ]);
 
-    const rfc = await get(RfcPagesController, "show", { id: "0136-trailmap" });
+    const rfc = await get(RfcPagesController, "storyList", { id: "0136-trailmap" });
     expect(badges(rfc)).toContain("ready");
   });
 });
