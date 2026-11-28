@@ -39,7 +39,7 @@ README). Two things follow:
 - **Bumping is its own PR.** Change every `@blazetrails/*` version in
   `package.json` to the new alpha, `pnpm install`, and nothing else in the same
   change, so a regression can be reverted without taking application work with
-  it. The `canary` workflow tries each new alpha first.
+  it.
 
 ## Two databases, and which one a model is on
 

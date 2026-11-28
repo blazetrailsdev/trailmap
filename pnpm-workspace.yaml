@@ -3,7 +3,7 @@ allowBuilds:
   esbuild: true
 
 # pnpm 11 defaults minimumReleaseAge on, and trailmap may install a new
-# @blazetrails alpha the day it is published (the canary workflow). Only this
+# @blazetrails alpha the day it is published. Only this
 # scope is exempt.
 minimumReleaseAgeExclude:
   - "@blazetrails/*"
