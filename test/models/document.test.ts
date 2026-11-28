@@ -94,6 +94,20 @@ describe("splitFirstSection", () => {
     expect(splitFirstSection(md)).toEqual({ lead: "## One\n```\n## not\n```\n### sub", rest: "## Two" });
   });
 
+  it("closes a fence only on a run at least as long as its opener", () => {
+    const md = "## One\n````\n```\n## not\n````\n## Two";
+    expect(splitFirstSection(md)).toEqual({ lead: "## One\n````\n```\n## not\n````", rest: "## Two" });
+  });
+
+  it("does not close a ``` fence on ~~~ or on a run with text after it", () => {
+    const md = "## One\n```\n~~~\n``` x\n## not\n```\n## Two";
+    expect(splitFirstSection(md).rest).toBe("## Two");
+  });
+
+  it("keeps the whole document as lead when a fence never closes", () => {
+    expect(splitFirstSection(" ## x\n## One\n```\n## Two\n")).toEqual({ lead: "## x\n## One\n```\n## Two", rest: "" });
+  });
+
   it("leaves a one-section document whole", () => {
     expect(splitFirstSection("# T\n## Only\nbody")).toEqual({ lead: "# T\n## Only\nbody", rest: "" });
   });

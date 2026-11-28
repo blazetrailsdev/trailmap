@@ -97,6 +97,13 @@ class RulesTest < ActiveSupport::TestCase
     assert_equal [ "# T\n## Only\nbody", "" ], Document.split_first_section("# T\n## Only\nbody")
   end
 
+  test "Document.split_first_section closes a fence the CommonMark way" do
+    assert_equal [ "## One\n````\n```\n## not\n````", "## Two" ],
+      Document.split_first_section("## One\n````\n```\n## not\n````\n## Two")
+    assert_equal "## Two", Document.split_first_section("## One\n```\n~~~\n``` x\n## not\n```\n## Two")[1]
+    assert_equal [ "## x\n## One\n```\n## Two", "" ], Document.split_first_section(" ## x\n## One\n```\n## Two\n")
+  end
+
   test "days since a stamp truncates, floors at zero, and reads dates as UTC midnight" do
     now = Time.utc(2026, 9, 10, 12)
     assert_equal 4, Elapsed.days_since("2026-09-06", now: now)

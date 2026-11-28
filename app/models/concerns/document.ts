@@ -74,23 +74,27 @@ export function stripFrontmatter(source: string): string {
  * Split a document before its second `##` heading, outside code fences: the
  * lead is the title and the first section (an RFC's Summary), the rest is
  * everything after. A document with fewer than two `##` headings is all lead.
+ * A fence closes only on a run of its own character at least as long as the
+ * opener with nothing after it, as CommonMark has it; an unclosed fence hides
+ * every heading after it, so the document stays whole.
  */
 export function splitFirstSection(markdown: string): { lead: string; rest: string } {
   const lines = markdown.split("\n");
   let fence: string | null = null;
   let seen = 0;
   for (let i = 0; i < lines.length; i++) {
-    const marker = /^\s*(```|~~~)/.exec(lines[i]!)?.[1];
-    if (marker) {
+    const run = /^\s*(`{3,}|~{3,})(.*)$/.exec(lines[i]!);
+    if (run) {
+      const [, marker, after] = run as unknown as [string, string, string];
       if (fence === null) fence = marker;
-      else if (fence === marker) fence = null;
+      else if (marker[0] === fence[0] && marker.length >= fence.length && after.trim() === "") fence = null;
       continue;
     }
     if (fence === null && /^## /.test(lines[i]!) && ++seen === 2) {
       return { lead: lines.slice(0, i).join("\n").trim(), rest: lines.slice(i).join("\n").trim() };
     }
   }
-  return { lead: markdown, rest: "" };
+  return { lead: markdown.trim(), rest: "" };
 }
 
 /**

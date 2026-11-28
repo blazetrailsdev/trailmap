@@ -127,7 +127,7 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController", () => {
     expect(body).toContain('style="width:25%"');
   });
 
-  it("opens on the README tab, first, with its first section and the rest behind Show more", async () => {
+  it("opens on the README tab, first, with its first section and the rest behind Read more", async () => {
     const { status, body } = await show("0136-trailmap", "show");
 
     expect(status).toBe(200);

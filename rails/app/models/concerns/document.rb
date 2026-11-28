@@ -41,15 +41,17 @@ module Document
 
   # Split before the second `##` heading outside code fences: the title and
   # first section, then the rest. Fewer than two `##` headings is all lead.
+  # A fence closes only on a run of its own character at least as long as the
+  # opener with nothing after it (CommonMark); an unclosed one keeps it whole.
   def split_first_section(markdown)
     lines = markdown.split("\n", -1)
     fence = nil
     seen = 0
     lines.each_with_index do |line, i|
-      marker = line[/\A\s*(```|~~~)/, 1]
-      if marker
+      if (run = line.match(/\A\s*(`{3,}|~{3,})(.*)\z/))
+        marker, after = run.captures
         if fence.nil? then fence = marker
-        elsif fence == marker then fence = nil
+        elsif marker[0] == fence[0] && marker.length >= fence.length && after.strip.empty? then fence = nil
         end
         next
       end
@@ -57,7 +59,7 @@ module Document
         return [ lines[0...i].join("\n").strip, lines[i..].join("\n").strip ]
       end
     end
-    [ markdown, "" ]
+    [ markdown.strip, "" ]
   end
 
   # The error text Node's fs gives, so the page reads the same on both

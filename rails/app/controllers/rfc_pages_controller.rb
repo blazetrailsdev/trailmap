@@ -76,7 +76,7 @@ class RfcPagesController < ApplicationController
   end
 
   # `/rfc/<id>/stories` — the Stories tab: progress and the story list.
-  def story_list
+  def stories
     @tab = "stories"
     render_show(params[:id].to_s, nil, :ok)
   end
@@ -125,13 +125,16 @@ class RfcPagesController < ApplicationController
 
   def mutate(id)
     yield
-    redirect_to rfc_path(id), status: :see_other
+    redirect_to from_stories? ? rfc_stories_path(id) : rfc_path(id), status: :see_other
   rescue VerbExit => e
     render_show(id, e.message, e.code == 1 ? :unprocessable_entity : :conflict)
   end
 
+  # A sidebar form posts the tab it was on, so the answer lands back there.
+  def from_stories? = params[:tab] == "stories"
+
   def render_show(id, refusal, status)
-    @tab ||= "readme"
+    @tab ||= from_stories? ? "stories" : "readme"
     @refines = []
     @refine_count = nil
     @id = id

@@ -101,10 +101,10 @@
         <div class="side-section rfc-actions">
           <div class="side-head">Lifecycle</div>
           <% @moves.each do |move| %>
-            <%= button_to move.label, rfc_status_path(@rfc.id), params: { status: move.to }, form: { "data-confirm": move.confirm }, class: "btn" %>
+            <%= button_to move.label, rfc_status_path(@rfc.id), params: { status: move.to, tab: @tab }, form: { "data-confirm": move.confirm }, class: "btn" %>
           <% end %>
           <% if @has_drafts %>
-            <%= button_to "Mark drafts ready", rfc_ready_drafts_path(@rfc.id), form: { "data-confirm": "Mark every draft story under this RFC ready? All or nothing." }, class: "btn" %>
+            <%= button_to "Mark drafts ready", rfc_ready_drafts_path(@rfc.id), params: { tab: @tab }, form: { "data-confirm": "Mark every draft story under this RFC ready? All or nothing." }, class: "btn" %>
           <% end %>
         </div>
       <% end %>
@@ -125,6 +125,7 @@
         <% priorities = (1..9).to_a %>
         <% priorities.unshift(@rfc.priority) unless @rfc.priority.nil? || priorities.include?(@rfc.priority) %>
         <%= form_with url: rfc_priority_path(@rfc.id), method: :post, class: "rfc-priority-form" do |f| %>
+          <%= hidden_field_tag :tab, @tab, id: nil %>
           <%= f.select :priority, options_for_select([ [ "-", "" ] ] + priorities.map { |n| [ n.to_s, n ] }, @rfc.priority.to_s), {}, class: "ctl", "data-autosubmit": "", "aria-label": "RFC priority (lower = sooner)" %>
           <noscript><button type="submit" class="btn btn-sm">Set</button></noscript>
         <% end %>

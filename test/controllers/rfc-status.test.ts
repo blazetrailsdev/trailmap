@@ -123,6 +123,20 @@ describe("RfcPagesController lifecycle", () => {
     expect(body).toContain("rfc 0006-closed is &quot;closed&quot;; cannot move it to &quot;active&quot;");
   });
 
+  it("lands a sidebar action back on the tab it came from", async () => {
+    const page = await controllerTestCase(RfcPagesController);
+    await page.get("storyList", { params: { id: "0018-direct-drafts" } });
+    expect(page.response.body).toContain('name="tab" value="stories"');
+
+    const ready = await post("readyDrafts", { id: "0018-direct-drafts", tab: "stories" });
+    expect(ready.location).toMatch(/\/rfc\/0018-direct-drafts\/stories$/);
+    const refused = await post("move", { id: "0004-open", status: "closed", tab: "stories" });
+    expect(refused.status).toBe(422);
+    expect(refused.body).toMatch(/class="tab active" href="\/rfc\/0004-open\/stories"/);
+    const fromReadme = await post("move", { id: "0001-draft", status: "active", tab: "readme" });
+    expect(fromReadme.location).toMatch(/\/rfc\/0001-draft$/);
+  });
+
   it("marks every draft story ready, all or nothing", async () => {
     const { status } = await post("readyDrafts", { id: "0007-drafts" });
     expect(status).toBe(303);

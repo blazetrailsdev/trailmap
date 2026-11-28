@@ -104,6 +104,18 @@ class RfcStatusTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "rfc 0006-closed is &quot;closed&quot;; cannot move it to &quot;active&quot;"
   end
 
+  test "lands a sidebar action back on the tab it came from" do
+    get "/rfc/0007-drafts/stories"
+    assert_includes response.body, 'name="tab" value="stories"'
+    post "/rfc/0007-drafts/ready-drafts", params: { tab: "stories" }
+    assert_redirected_to "/rfc/0007-drafts/stories"
+    post "/rfc/0004-open/status", params: { status: "closed", tab: "stories" }
+    assert_response :unprocessable_entity
+    assert_match %r{class="tab active" href="/rfc/0004-open/stories"}, response.body
+    with_env(IDENT) { post "/rfc/0001-draft/status", params: { status: "active", tab: "readme" } }
+    assert_redirected_to "/rfc/0001-draft"
+  end
+
   test "marks every draft story ready, all or nothing" do
     post "/rfc/0007-drafts/ready-drafts"
     assert_response :see_other

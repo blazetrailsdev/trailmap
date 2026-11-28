@@ -157,6 +157,13 @@ app cannot define the trails app's `Refinement` model at the top level. It is
 is the same from both apps; `config/initializers/refinement_record_type.rb`
 resolves that name back to `RfcRefinement` for Active Storage's records.
 
+### language: the RFC Stories tab's action is `storyList` in trails, `stories` in Rails
+
+`/rfc/:id/stories` is `RfcPagesController#stories` in Rails. In trails the
+controller's `stories` property is the row list the view reads, and a method
+of the same name collides with it (TS2300), so the action is `storyList`. The
+route, path helper (`rfc_stories`) and output are the same on both sides.
+
 ## Environment
 
 - **Gem versions** match what trails vendors (`trails/vendor/<gem>/v*`): rails

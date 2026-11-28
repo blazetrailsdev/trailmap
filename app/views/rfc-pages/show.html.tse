@@ -102,10 +102,10 @@
         <div class="side-section rfc-actions">
           <div class="side-head">Lifecycle</div>
           <% for (const move of moves) { %>
-            <%= buttonTo(move.label, rfcStatusPath(rfc.id), { params: { status: move.to }, form: { "data-confirm": move.confirm }, class: "btn" }) %>
+            <%= buttonTo(move.label, rfcStatusPath(rfc.id), { params: { status: move.to, tab: this.tab }, form: { "data-confirm": move.confirm }, class: "btn" }) %>
           <% } %>
           <% if (this.hasDrafts) { %>
-            <%= buttonTo("Mark drafts ready", rfcReadyDraftsPath(rfc.id), { form: { "data-confirm": "Mark every draft story under this RFC ready? All or nothing." }, class: "btn" }) %>
+            <%= buttonTo("Mark drafts ready", rfcReadyDraftsPath(rfc.id), { params: { tab: this.tab }, form: { "data-confirm": "Mark every draft story under this RFC ready? All or nothing." }, class: "btn" }) %>
           <% } %>
         </div>
       <% } %>
@@ -125,6 +125,7 @@
         <div class="side-head">Priority</div>
         <% const priorities = [1, 2, 3, 4, 5, 6, 7, 8, 9]; if (rfc.priority !== null && !priorities.includes(rfc.priority)) priorities.unshift(rfc.priority); %>
         <%= formWith({ url: rfcPriorityPath(rfc.id), method: "post", class: "rfc-priority-form" }, (f) => { %>
+          <%= hiddenFieldTag("tab", this.tab, { id: null }) %>
           <%= f.select("priority", optionsForSelect([["-", ""], ...priorities.map((n) => [String(n), n])], rfc.priority === null ? "" : String(rfc.priority)), {}, { class: "ctl", "data-autosubmit": "", "aria-label": "RFC priority (lower = sooner)" }) %>
           <noscript><button type="submit" class="btn btn-sm">Set</button></noscript>
         <% }) %>

@@ -62,7 +62,7 @@ export class RfcPagesController extends ApplicationController {
   counts: RfcStoryCounts | null = null;
   // Not `body` or `error`: the first is the response's, here as in Rails.
   html: SafeBuffer | null = null;
-  /** The README past its first section, behind "Show more"; null when it has one section. */
+  /** The README past its first section, behind "Read more"; null when it has one section. */
   moreHtml: SafeBuffer | null = null;
   documentError = "";
   moves: RfcStatusMove[] = [];
@@ -196,6 +196,7 @@ export class RfcPagesController extends ApplicationController {
   }
 
   /** `/rfc/<id>/stories` — the Stories tab: progress and the story list. */
+  // Not `stories`: that name is the row list this controller hands the view.
   async storyList(): Promise<void> {
     this.tab = "stories";
     await this._loadShow(String(this.params.get("id") ?? ""));
@@ -278,12 +279,18 @@ export class RfcPagesController extends ApplicationController {
       if (!(error instanceof VerbExit)) throw error;
       return this._renderShow(id, error.message, error.code === 1 ? 422 : 409);
     }
-    await this.redirectTo(this.rfcPath(id), { status: 303 });
+    await this.redirectTo(this._fromStories() ? this.rfcStoriesPath(id) : this.rfcPath(id), { status: 303 });
+  }
+
+  /** A sidebar form posts the tab it was on, so the answer lands back there. */
+  private _fromStories(): boolean {
+    return this.params.get("tab") === "stories";
   }
 
   /** `/rfc/<id>` again, carrying a refusal or a not-found. */
   private async _renderShow(id: string, refusal: string | null, code: number): Promise<void> {
     this.refusal = refusal;
+    if (this._fromStories()) this.tab = "stories";
     await this._loadShow(id);
     await this.render({ action: "show", status: this.rfc === null ? 404 : code });
   }
