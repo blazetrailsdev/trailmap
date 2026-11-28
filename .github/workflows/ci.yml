@@ -133,6 +133,9 @@ jobs:
       # The Rails app's copy (rails/nginx.conf.sigil), which differs only in its
       # loopback port and carries the same two comment hazards.
       - run: SIGIL_PATH=rails/nginx.conf.sigil ./scripts/check-nginx-sigil.sh
+      # bin/release (both Procfiles' release task): its failure mail reaches a
+      # local SMTP sink, its exit status passes through, a pass sends nothing.
+      - run: ./scripts/smoke-release-alert.sh
       # Proves the guard still detects both regressions, rather than passing
       # because it stopped looking.
       - run: ./scripts/check-nginx-sigil.sh --self-test
