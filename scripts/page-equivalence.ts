@@ -213,7 +213,7 @@ async function main(): Promise<number> {
     // URLs are not the same shape and cannot be.
     const [ringo, trailmap] = await Promise.all([
       get(`${ringoBase}/rfc/${encodeURIComponent(id)}/stories`),
-      get(`${trailmapBase}/rfc/${encodeURIComponent(id)}`),
+      get(`${trailmapBase}/rfc/${encodeURIComponent(id)}/stories`),
     ]);
     const differences = compare<RfcPageFacts>(
       ringo,

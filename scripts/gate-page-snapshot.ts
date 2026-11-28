@@ -110,9 +110,10 @@ async function loadRecordedRows(rows: readonly RowRecord[]): Promise<void> {
 async function page(
   controller: typeof ApplicationController,
   id: string,
+  action = "show",
 ): Promise<{ status: number; html: string }> {
   const tc = await controllerTestCase(controller);
-  await tc.get("show", { params: { id } });
+  await tc.get(action, { params: { id } });
   return { status: tc.response.status, html: tc.response.body };
 }
 
@@ -147,9 +148,9 @@ async function main(args: readonly string[]): Promise<number> {
 
   const problems: string[] = [];
   for (const record of perturbed(rfcs, selfTest)) {
-    const rendered = await page(RfcPagesController, record.id);
+    const rendered = await page(RfcPagesController, record.id, "storyList");
     problems.push(
-      ...describe(`/rfc/${record.id}`, rendered.status, () =>
+      ...describe(`/rfc/${record.id}/stories`, rendered.status, () =>
         diffFacts<RfcPageFacts>(factsOf(record), extractTrailmapRfc(rendered.html)),
       ),
     );
