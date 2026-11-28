@@ -79,6 +79,19 @@ if [ "$was" != "$start" ]; then
   echo "smoke-hub-migrate: the hub is at $was, not $start, before the release command" >&2
   exit 1
 fi
+# A hub with rows, as production's has: a migration that moves data then runs
+# its per-row code over something, not over nothing. rfc_refines stays empty,
+# as every real hub's was when 20261119000008 shipped; it refuses to drop rows.
+docker exec -i "$name-pg" psql -q -U postgres -d trailmap_hub -v ON_ERROR_STOP=1 \
+  -c "set smoke.empty = 'rfc_refines'" -f - <scripts/smoke-hub-seed.sql >/dev/null
+rows() {
+  docker exec "$name-pg" psql -U postgres -d trailmap_hub -tAc \
+    "select table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I', table_name), false, true, '')))[1]::text
+       from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'
+        and table_name not in ('schema_migrations', 'ar_internal_metadata') order by 1"
+}
+seeded=$(rows)
+echo "smoke-hub-migrate: seeded $(echo "$seeded" | tr '\n' ' ')"
 echo "smoke-hub-migrate: the release command over that hub"
 "${run[@]}" -e TRAILS_ENV=production "$image" bin/trails db:prepare
 
@@ -88,4 +101,14 @@ if [ "$at" != "$want" ]; then
   echo "smoke-hub-migrate: the hub is at $at after db:prepare, not $want" >&2
   exit 1
 fi
+# A table the migrations kept keeps its rows; one they dropped is gone whole.
+after=$(rows)
+while read -r table count; do
+  [ "$count" -gt 0 ] || continue
+  now=$(echo "$after" | awk -v t="$table" '$1 == t { print $2 }')
+  if [ -n "$now" ] && [ "$now" -lt "$count" ]; then
+    echo "smoke-hub-migrate: $table held $count row(s) before db:prepare, $now after" >&2
+    exit 1
+  fi
+done <<<"$seeded"
 echo "smoke-hub-migrate: ok, $start -> $at"

@@ -67,6 +67,15 @@ fail() {
 # ("Everything up-to-date") and `git:from-image` ("No changes detected"), so the
 # container would never be replaced and the checks below would fail a good
 # deploy. Rebuild instead.
+# Whether the running web container's image is built on <image>: its layers
+# begin with every one of <image>'s.
+runsLayersOf() {
+  local want have
+  want="$(docker image inspect "$1" --format '{{range .RootFS.Layers}}{{.}} {{end}}' 2>/dev/null)" || return 1
+  have="$(docker image inspect "$(runningImage)" --format '{{range .RootFS.Layers}}{{.}} {{end}}' 2>/dev/null)" || return 1
+  [ -n "$want" ] && [ "${have#"$want"}" != "$have" ]
+}
+
 alreadyAt() {
   [ "$(dokku config:get "$1" GIT_REV 2>/dev/null || true)" = "$2" ]
 }
@@ -90,14 +99,14 @@ if [ "$fromImage" = 1 ]; then
   docker pull "$REGISTRY_IMAGE:$sha" ||
     fail "$REGISTRY_IMAGE:$sha is not pullable. CI pushes it only after the
   image job passes on $BRANCH; wait for it, or deploy without --from-image."
-  # The witness here is DEPLOYED_IMAGE, which the script sets only after a
-  # from-image deploy has passed every check below; never GIT_REV, which is
-  # set ahead of the release. Image ids cannot serve: git:from-image builds a
-  # `FROM <image>` wrapper, so the running image is never the pulled one.
-  # GIT_REV must agree too, so a deploy outside this script (a manual push of
-  # another commit) makes the marker stale and the full from-image runs.
-  if [ "$(dokku config:get "$APP" DEPLOYED_IMAGE 2>/dev/null || true)" = "$REGISTRY_IMAGE:$sha" ] &&
-    alreadyAt "$APP" "$sha"; then
+  # The witness is the running container's own layers. git:from-image builds a
+  # `FROM <image>` wrapper, so a release from the CI image carries every layer
+  # of $REGISTRY_IMAGE:$sha as a prefix of its own; a git build of the same
+  # commit (a manual `git push dokku`, a rollback) does not, since its layers
+  # come out of the box's own build. No marker is kept: a deploy outside this
+  # script cannot leave one behind to lie. Image ids cannot serve, because the
+  # wrapper's id is never the pulled image's.
+  if alreadyAt "$APP" "$sha" && runsLayersOf "$REGISTRY_IMAGE:$sha"; then
     echo "==> $APP already runs $REGISTRY_IMAGE:$sha; rebuilding it in place"
     dokku ps:rebuild "$APP" || pushStatus=$?
   else
@@ -187,12 +196,9 @@ echo "$smoke"
 # btwhooks at all). A warning, never a failure: bumping the pin is its own PR.
 (cd "$(dirname "$0")/.." && pnpm ringo:pin) || true
 
-# Recorded only now, after the checks: the next --from-image run trusts it.
-if [ "$fromImage" = 1 ]; then
-  dokku config:set --no-restart "$APP" DEPLOYED_IMAGE="$REGISTRY_IMAGE:$sha"
-else
-  dokku config:unset --no-restart "$APP" DEPLOYED_IMAGE >/dev/null 2>&1 || true
-fi
+# The DEPLOYED_IMAGE marker earlier versions of this script kept is gone;
+# clear any left behind.
+dokku config:unset --no-restart "$APP" DEPLOYED_IMAGE >/dev/null 2>&1 || true
 
 echo "==> deployed: $before -> $after in $(( $(date +%s) - started ))s; smoke tiers 0 and 1 pass."
 
