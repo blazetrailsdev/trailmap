@@ -60,6 +60,8 @@ describe("error-reporting initializer", () => {
         environment: String(Trails.env),
         release: "abc123",
       });
+      // @blazetrails/trailties is an external dependency, so resetModules does not re-instantiate it: the
+      // spy saw the initializer's subscribe, and the report below reaches the subscriber it registered.
       expect(subscribers).toHaveLength(1);
 
       const error = new Error("boom");

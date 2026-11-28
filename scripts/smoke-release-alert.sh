@@ -42,10 +42,13 @@ run sh -c 'for i in $(seq 1 60); do echo line $i; done; echo last words >&2; exi
 for _ in $(seq 1 10); do [ "$(count)" = 1 ] && break; sleep 1; done
 [ "$(count)" = 1 ] || { echo "smoke-release-alert: expected one mail, have $(count)" >&2; exit 1; }
 body="$(curl -fs http://127.0.0.1:$API_PORT/api/v1/message/latest | jq -r '.Subject + "\n" + .Text')"
-for want in "release task failed (exit 7) at smoke123" "last words" "line 60" "line 25"; do
+for want in "release task failed (exit 7) at smoke123" "last words" "line 60"; do
   grep -qF "$want" <<<"$body" || { echo "smoke-release-alert: mail lacks '$want':" >&2; echo "$body" >&2; exit 1; }
 done
-if grep -qx "line 10" <<<"$body"; then
+# bin/release runs the task as `"$@" 2>&1`, one pipe, so a task writing in
+# order arrives in order: 61 lines, and the last 40 start at "line 22".
+grep -qx "line 22" <<<"$body" || { echo "smoke-release-alert: mail lacks line 22" >&2; exit 1; }
+if grep -qx "line 21" <<<"$body"; then
   echo "smoke-release-alert: mail has more than the last 40 lines" >&2; exit 1
 fi
 

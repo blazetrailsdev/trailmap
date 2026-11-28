@@ -63,10 +63,6 @@ fail() {
   exit 1
 }
 
-# A redeploy of the commit already deployed is a no-op for both `git push`
-# ("Everything up-to-date") and `git:from-image` ("No changes detected"), so the
-# container would never be replaced and the checks below would fail a good
-# deploy. Rebuild instead.
 # Whether the running web container's image is built on <image>: its layers
 # begin with every one of <image>'s.
 runsLayersOf() {
@@ -76,6 +72,10 @@ runsLayersOf() {
   [ -n "$want" ] && [ "${have#"$want"}" != "$have" ]
 }
 
+# A redeploy of the commit already deployed is a no-op for both `git push`
+# ("Everything up-to-date") and `git:from-image` ("No changes detected"), so the
+# container would never be replaced and the checks below would fail a good
+# deploy. Rebuild instead.
 alreadyAt() {
   [ "$(dokku config:get "$1" GIT_REV 2>/dev/null || true)" = "$2" ]
 }
