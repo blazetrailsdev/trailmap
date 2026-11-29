@@ -124,8 +124,11 @@ let queue = [];
 
 /*
  * The session list's state beyond the envelope (RFC 0232): what the page has
- * read from trailmap's own data, and what it has recorded since it loaded.
- * All of it is the page's, for the page's life; a reload starts it again.
+ * read from trailmap's own data, and what it has recorded since the document
+ * loaded. It lives in `fleet-memory.js`, so it lasts the document's life, Drive
+ * visits and Back included -- `since` is when the document first showed the
+ * dashboard -- and a reload starts it again. Only the terminal screens are
+ * this run's, and start empty on each visit.
  */
 const ctx = memory.ctx || {
   now: Date.now(),
@@ -477,7 +480,9 @@ let reviewerPoll = memory.reviewerPoll || { reviewers, ok: true };
 
 function reviewersSettled(result) {
   reviewerPoll = memory.reviewerPoll = reviewersPollOutcome(result, reviewerPoll);
-  memory.reviewersAt = Date.now();
+  // Only a poll that worked lets a revisit skip asking: after a failure, the
+  // next visit retries at once.
+  if (reviewerPoll.ok) memory.reviewersAt = Date.now();
   reviewers = reviewerPoll.reviewers;
   if ("warn" in reviewerPoll) console.warn("fleet: the reviewer list is stale --", reviewerPoll.warn);
   // Repaint from the last frame, so the reviewer rows appear on a cold load
@@ -596,7 +601,9 @@ life.listen(document, "visibilitychange", () => {
 });
 
 timedPoll(pollReviewers, REVIEWERS_POLL_MS, memory.reviewersAt);
-timedPoll(pollStories, REVIEWERS_POLL_MS, memory.storiesAt);
+// Cold, there is no frame to name the PRs yet, so the first ask is
+// `firstStories`'s, and the interval counts from now.
+timedPoll(pollStories, REVIEWERS_POLL_MS, memory.storiesAt || Date.now());
 // The first frame names the PRs to ask about; ask as soon as it has.
 if (!memory.storiesAt) {
   const firstStories = life.every(() => {

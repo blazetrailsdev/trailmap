@@ -1,0 +1,147 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { setX } from "../support/config-x.ts";
+import { DashboardController } from "../../app/controllers/dashboard-controller.ts";
+import { controllerTestCase } from "../support/controller-test-case.ts";
+import { endAll } from "../../app/assets/javascripts/page-life.js";
+import { memory } from "../../app/assets/javascripts/fleet-memory.js";
+
+/**
+ * dashboard.js across Turbo Drive visits: what one run paints and asks, and
+ * what the next run, sharing `fleet-memory.js`, does instead.
+ */
+const archive = JSON.parse(readFileSync("test/fixtures/ringo-archive/dashboard.json", "utf8"));
+const envelope = archive.events as { prs: Array<{ title: string }> };
+
+const asked: string[] = [];
+const sockets: Array<{ onmessage: ((event: { data: string }) => void) | null }> = [];
+const frames: Array<() => void> = [];
+let hidden = false;
+let pageHtml = "";
+
+const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
+function answer(url: string): Response {
+  asked.push(url);
+  if (url.startsWith("/fleet/read/usage")) return json({ queue: [] });
+  if (url.startsWith("/fleet/read/asks")) return json({ pending: [] });
+  if (url.startsWith("/fleet/read/broadcast-targets")) return json({ all: 1 });
+  if (url.startsWith("/fleet/reviewers")) return json([]);
+  // Every other poll answers, so each one has an answer a revisit can keep.
+  return json({});
+}
+
+/** The page as the controller renders it, as a fresh body, as Drive swaps one in. */
+function freshBody(): void {
+  const page = new DOMParser().parseFromString(pageHtml, "text/html");
+  for (const script of page.body.querySelectorAll("script[src]")) script.remove();
+  document.body.replaceChildren(...page.body.childNodes);
+}
+
+const readPolls = (): string[] => asked.filter((url) => url.startsWith("/fleet/read/") || url.startsWith("/fleet/reviewers"));
+const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const frame = (data: unknown): void => sockets.at(-1)!.onmessage!({ data: JSON.stringify(data) });
+const repoSections = (): string => document.getElementById("repoSections")!.textContent ?? "";
+
+beforeAll(async () => {
+  setX("fleet", "repoPaths", "blazetrailsdev/trails=/srv/trails");
+  const tc = await controllerTestCase(DashboardController);
+  await tc.get("index");
+  setX("fleet", "repoPaths", undefined);
+  pageHtml = tc.response.body;
+  freshBody();
+
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => answer(String(url))));
+  vi.stubGlobal("requestAnimationFrame", (fn: () => void) => frames.push(fn));
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      onmessage = null;
+      constructor() {
+        sockets.push(this);
+      }
+      close(): void {}
+    },
+  );
+  await import("../../app/assets/javascripts/dashboard.js");
+  await vi.waitFor(() => expect(memory.answers.size).toBe(6));
+  await vi.waitFor(() => expect(memory.reviewersAt).toBeGreaterThan(0));
+  // Turbo's progress bar asked for one when Turbo loaded; only the page's own count.
+  frames.length = 0;
+});
+
+afterAll(() => {
+  endAll();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("painting", () => {
+  it("draws a burst of frames once, from the newest, on the next animation frame", () => {
+    for (let n = 0; n < 5; n++) frame({ ...envelope, n });
+    expect(frames).toHaveLength(1);
+    expect(repoSections()).toBe("");
+
+    frames.shift()!();
+    expect(repoSections()).toContain(envelope.prs[0]!.title);
+  });
+
+  it("does not parse or paint a frame identical to the last", () => {
+    frame({ ...envelope, n: 4 });
+    expect(frames).toHaveLength(0);
+  });
+});
+
+describe("a hidden tab", () => {
+  it("skips its poll ticks, and asks nothing on being hidden", async () => {
+    hidden = true;
+    document.dispatchEvent(new Event("visibilitychange"));
+    asked.length = 0;
+    // `asks` ticks every five seconds.
+    await settle(5500);
+    expect(readPolls()).toEqual([]);
+  }, 10_000);
+
+  it("on being shown, runs only the polls that fell due", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Past `asks`' five seconds since its last run, short of the others' fifteen or more.
+    vi.setSystemTime(Date.now() + 6_000);
+    asked.length = 0;
+    hidden = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(readPolls()).toEqual(["/fleet/read/asks"]);
+    vi.useRealTimers();
+  });
+});
+
+describe("a revisit", () => {
+  it("paints the last frame at once and asks ringo nothing younger than its interval", async () => {
+    endAll();
+    freshBody();
+    asked.length = 0;
+    await import("../../app/assets/javascripts/dashboard.js?turbo=2");
+
+    // Drawn before any frame arrives on the new socket.
+    expect(repoSections()).toContain(envelope.prs[0]!.title);
+    // The usage queue is drawn on the new body from the kept answer.
+    expect(document.getElementById("queueSection")!.dataset.drawn).toBe("1");
+    await settle();
+    expect(readPolls()).toEqual([]);
+  });
+
+  it("asks again once a poll is due", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 61_000);
+    asked.length = 0;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    vi.useRealTimers();
+    for (const poll of ["/fleet/reviewers", "/fleet/read/usage", "/fleet/read/asks", "/fleet/read/broadcast-targets"]) {
+      expect(readPolls().filter((url) => url.startsWith(poll)), poll).toHaveLength(1);
+    }
+  });
+});

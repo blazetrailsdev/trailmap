@@ -121,7 +121,6 @@ describe("the dashboard palette", () => {
     await vi.waitFor(() => expect(searches.at(-1)).toBe("pasted query"), { timeout: 5000 });
     palette().close();
   });
-
 });
 
 describe("the spawn dialog", () => {
@@ -289,11 +288,5 @@ describe("End pane", () => {
 describe("the dashboard under Turbo Drive", () => {
   it("prefetches nothing from the lists it redraws under the pointer", () => {
     for (const id of ["repoSections", "queueSection", "paletteResults"]) expect(byId(id).dataset.turboPrefetch, id).toBe("false");
-  });
-
-  it("keeps what it learned for the next visit, so a revisit does not ask ringo again", async () => {
-    const { memory } = await import("../../app/assets/javascripts/fleet-memory.js");
-    await vi.waitFor(() => expect(memory.answers.get("broadcast-targets")?.body).toEqual({ all: 3, "ci-red": 1 }), { timeout: 5000 });
-    expect(memory.ctx).not.toBeNull();
   });
 });
