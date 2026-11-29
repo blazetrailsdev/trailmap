@@ -111,7 +111,7 @@ server {
   error_page 502 503 504 /upstream-error.html;
   location = /upstream-error.html {
     internal;
-    access_log  {{ $.NGINX_ACCESS_LOG_PATH }};
+    access_log  {{ $.NGINX_ACCESS_LOG_PATH }}{{ if and ($.NGINX_ACCESS_LOG_FORMAT) (ne $.NGINX_ACCESS_LOG_PATH "off") }} {{ $.NGINX_ACCESS_LOG_FORMAT }}{{ end }};
     access_log  /var/log/nginx/{{ $.APP }}-upstream-error.log;
     default_type text/html;
     add_header Cache-Control no-store always;
@@ -174,7 +174,10 @@ upstream {{ $.APP }}-{{ $upstream_port }} {
 #
 # Everything above is dokku's stock template, copied from
 # nginx-vhosts/templates/nginx.conf.sigil so a dokku upgrade can be diffed
-# against it, with ONE change, the same as ../nginx.conf.sigil's: the
+# against it, with TWO changes, the same as ../nginx.conf.sigil's. First, the
+# upstream error page above: 502, 503 and 504 go to /upstream-error.html, so
+# 500-error.html no longer lists them and the SSL-only /502-error.html
+# error_page and location are removed. Second, the
 # http/https server blocks render for listen ports 80 and 443 only, so a
 # default port map (http:8080:8080) can never render a listener that collides
 # with a loopback API block and fails nginx's next reload. This block is the

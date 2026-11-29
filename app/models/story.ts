@@ -70,8 +70,10 @@ export class Story extends ApplicationRecord {
   // files. Story: trails-tsc-resolve-through-source-across-files.
   declare deps: AssociationProxy<Story>;
   declare rfcDeps: AssociationProxy<Rfc>;
-  // NOT NULL, and the enum below admits only these labels.
-  declare status: StoryStatus;
+  // The enum reader answers null for a stored value its mapping lacks, and on
+  // a new record before assignment (Rails' EnumType#deserialize), whatever the
+  // column's NOT NULL says.
+  declare status: StoryStatus | null;
 
   // NOTE: `enum` generates a static `Story.ready()` meaning `status='ready'`.
   // That is NOT the ready queue — see `Story.claimable()` below, which

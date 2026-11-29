@@ -26,7 +26,7 @@
 export interface BacklogStory {
   id: string;
   rfc_id: string;
-  status: string;
+  status: string | null;
 }
 
 /**
@@ -119,7 +119,7 @@ export function orderBacklog<T extends BacklogStory>(
   queuePos: ReadonlyMap<string, number>,
 ): T[] {
   const rank = (story: T) => {
-    const at = BACKLOG_STATUS_ORDER.indexOf(story.status);
+    const at = BACKLOG_STATUS_ORDER.indexOf(story.status ?? "");
     return at < 0 ? 99 : at;
   };
   return [...stories].sort((a, b) => {

@@ -258,7 +258,10 @@ export class StoryPagesController extends ApplicationController {
 
   /** `POST /story/<id>/draft` — `status-set <id> draft`, offered on a ready or blocked story. */
   async backToDraft(): Promise<void> {
-    await this._act("draft", (story) => Story.statusSetAll([story.id], "draft", { from: story.status }));
+    await this._act("draft", (story) => {
+      if (story.status === null) throw new VerbExit(1, `${story.id} has no known status, nothing changed`);
+      return Story.statusSetAll([story.id], "draft", { from: story.status });
+    });
   }
 
   /** `POST /story/<id>/top` — `priority <id> 0`, ringo's `HandleStoryTop`. */

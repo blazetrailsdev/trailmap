@@ -89,7 +89,7 @@ async function effectiveStatuses(stories: Story[]): Promise<Map<string, string>>
   for (const rfc of await Rfc.where({ id: [...new Set(stories.map((s) => s.rfc_id))] }).toArray()) {
     rfcStatus.set(rfc.id, rfc.status);
   }
-  return new Map(stories.map((s) => [s.id, effectiveStoryStatus(rfcStatus.get(s.rfc_id), s.status) ?? s.status]));
+  return new Map(stories.map((s) => [s.id, effectiveStoryStatus(rfcStatus.get(s.rfc_id), s.status) ?? s.status ?? ""]));
 }
 
 /** The Monday (UTC) of `at`'s week, as `YYYY-MM-DD`. */
@@ -376,7 +376,7 @@ export class PackagesController extends ApplicationController {
       .filter((id) => /^\d{4}-/.test(id) && id.slice(5) === bucket);
     const bucketStories = await Story.where({ rfc_id: buckets, status: OPEN_STORY_STATUSES }).order("id").toArray();
     const catchAll = (await Story.touchingPackage(name)).filter(
-      (story) => story.rfc_id === CATCH_ALL_BUCKET && OPEN_STORY_STATUSES.includes(story.status),
+      (story) => story.rfc_id === CATCH_ALL_BUCKET && OPEN_STORY_STATUSES.includes(story.status ?? ""),
     );
 
     await this.render({
