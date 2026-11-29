@@ -9,6 +9,9 @@
  * opaque origin, so unlike ringo this page cannot bind the key inside it —
  * once you click into an html report, the button is the way out.
  */
+import { pageLife } from "./page-life.js";
+
+const life = pageLife();
 const viewer = document.querySelector("[data-audit-viewer]");
 const button = viewer?.querySelector("[data-audit-fullscreen]");
 
@@ -28,7 +31,7 @@ if (viewer && button) {
   paint(false);
   button.hidden = false;
   button.addEventListener("click", toggle);
-  document.addEventListener("keydown", (event) => {
+  life.listen(document, "keydown", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape" && viewer.classList.contains("full")) {
       toggle();

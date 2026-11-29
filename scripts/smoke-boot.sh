@@ -113,7 +113,10 @@ for asset in $assets; do
     echo "smoke-boot: $asset is linked under an undigested name" >&2
     exit 1
   fi
-  if ! curl -fsS -D - -o /dev/null "http://127.0.0.1:$port$asset" | grep -qi '^cache-control: public, max-age=31556952'; then
+  # Headers into a variable first: `grep -q` stops reading at its match, and
+  # curl, still writing, then fails the pipe (curl: (23)) under pipefail.
+  headers="$(curl -fsS -D - -o /dev/null "http://127.0.0.1:$port$asset")"
+  if ! grep -qi '^cache-control: public, max-age=31556952' <<<"$headers"; then
     echo "smoke-boot: $asset is served without the long cache header" >&2
     exit 1
   fi

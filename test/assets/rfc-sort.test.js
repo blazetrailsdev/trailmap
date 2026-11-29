@@ -21,7 +21,14 @@ describe("rfc-sort.js", () => {
     expect(assign).toHaveBeenLastCalledWith("/rfcs?status=draft");
   });
 
-  it("binds the menu a Drive visit renders, through Turbo, once", () => {
+  // application.js gives the module a fresh URL per render; re-importing after
+  // resetModules is that rerun.
+  const rerun = async () => {
+    vi.resetModules();
+    await import("../../app/assets/javascripts/rfc-sort.js");
+  };
+
+  it("binds the menu a Drive visit renders, through Turbo, once", async () => {
     document.body.innerHTML = `
       <select data-sort-menu>
         <option value="priority" data-href="/rfcs" selected>priority</option>
@@ -29,8 +36,7 @@ describe("rfc-sort.js", () => {
       </select>`;
     const visit = vi.fn();
     window.Turbo = { visit };
-    document.dispatchEvent(new Event("turbo:load"));
-    document.dispatchEvent(new Event("turbo:load"));
+    await rerun();
     const select = document.querySelector("select");
     select.value = "open";
     select.dispatchEvent(new Event("change"));
@@ -39,13 +45,12 @@ describe("rfc-sort.js", () => {
     delete window.Turbo;
   });
 
-  it("binds a restored snapshot's clone of the menu", () => {
+  it("binds a restored snapshot's clone of the menu", async () => {
     const visit = vi.fn();
     window.Turbo = { visit };
-    document.dispatchEvent(new Event("turbo:load"));
     // Turbo's snapshot cache: a deep clone of <body>, restored on Back.
     document.body.replaceWith(document.body.cloneNode(true));
-    document.dispatchEvent(new Event("turbo:load"));
+    await rerun();
     const select = document.querySelector("select");
     select.value = "open";
     select.dispatchEvent(new Event("change"));

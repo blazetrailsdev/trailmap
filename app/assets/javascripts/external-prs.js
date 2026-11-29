@@ -10,6 +10,7 @@
  * `external_review.*` event. Present only when `#externalPrs` is.
  */
 import { timeAgo } from "./fleet-format.js";
+import { pageLife } from "./page-life.js";
 
 /**
  * Whether an envelope event is one this repo's inbox redraws on: an
@@ -101,6 +102,7 @@ function el(tag, attrs, ...children) {
 }
 
 function boot(root) {
+  const life = pageLife();
   const { repo, read, control, socket } = root.dataset;
   const list = root.querySelector(".external-list");
   // Per PR number, kept across redraws: when its review was started (server
@@ -114,7 +116,7 @@ function boot(root) {
 
   async function draftOf(pr) {
     try {
-      const response = await fetch(`${read}/external-review?repo=${encodeURIComponent(repo)}&pr=${pr.pr}`, { cache: "no-store" });
+      const response = await life.fetch(`${read}/external-review?repo=${encodeURIComponent(repo)}&pr=${pr.pr}`, { cache: "no-store" });
       return response.ok ? await response.json() : null;
     } catch {
       return null;
@@ -125,7 +127,7 @@ function boot(root) {
     button.disabled = true;
     failed.delete(pr.pr);
     try {
-      const response = await fetch(`${control}/external-review/start`, {
+      const response = await life.fetch(`${control}/external-review/start`, {
         method: "POST",
         headers: { ...csrfHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ repo, pr: pr.pr, focus: (notes.get(pr.pr) ?? "").trim() }),
@@ -142,7 +144,7 @@ function boot(root) {
   }
 
   async function post(path, body) {
-    const response = await fetch(`${control}/${path}`, {
+    const response = await life.fetch(`${control}/${path}`, {
       method: "POST",
       headers: { ...csrfHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -169,7 +171,7 @@ function boot(root) {
 
   async function readList(name) {
     try {
-      const response = await fetch(`${read}/${name}?repo=${encodeURIComponent(repo)}`, { cache: "no-store" });
+      const response = await life.fetch(`${read}/${name}?repo=${encodeURIComponent(repo)}`, { cache: "no-store" });
       return response.ok ? await response.json() : [];
     } catch {
       return [];
@@ -288,7 +290,7 @@ function boot(root) {
   async function draw() {
     const mine = ++generation;
     try {
-      const response = await fetch(`${read}/external-prs`, { cache: "no-store" });
+      const response = await life.fetch(`${read}/external-prs`, { cache: "no-store" });
       if (!response.ok) throw new Error(response.status + " " + (await response.text()).trim());
       const prs = prsOf(await response.json(), repo);
       const [drafts, grants, held] = await Promise.all([Promise.all(prs.map(draftOf)), readList("pr-trust"), readList("external-on-trusted")]);
@@ -325,7 +327,8 @@ function boot(root) {
 
   function connect() {
     const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(scheme + "//" + window.location.host + socket);
+    const ws = life.socket(scheme + "//" + window.location.host + socket);
+    if (!ws) return;
     ws.onmessage = (message) => {
       const data = JSON.parse(message.data);
       const events = (Array.isArray(data) ? [] : data.events || []).filter((event) => isInboxEvent(event, repo));
@@ -345,7 +348,7 @@ function boot(root) {
         draw().catch(() => {});
       }
     };
-    ws.onclose = () => setTimeout(connect, 5000);
+    ws.onclose = () => life.later(connect, 5000);
   }
 
   draw().catch(() => {});

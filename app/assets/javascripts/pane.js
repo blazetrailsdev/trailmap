@@ -16,6 +16,9 @@ import {
   worktreeName,
 } from "./pane-format.js";
 import { createPaneLoop, paintScreen } from "./pane-loop.js";
+import { pageLife } from "./page-life.js";
+
+const life = pageLife();
 
 const byId = (id) => document.getElementById(id);
 const screenPath = byId("paneConfig").dataset.screenPath;
@@ -57,7 +60,7 @@ function paintHeader() {
 async function postToPane(path, body) {
   const meta = document.querySelector('meta[name="csrf-token"]');
   try {
-    const response = await fetch(path, {
+    const response = await life.fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(meta ? { "X-CSRF-Token": meta.content } : {}) },
       body: JSON.stringify(body),
@@ -130,7 +133,7 @@ screen.addEventListener("keydown", (event) => {
 
 async function fetchScreen(hash) {
   try {
-    const response = await fetch(screenUrl(screenPath, hash), {
+    const response = await life.fetch(screenUrl(screenPath, hash), {
       headers: { Accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(POLL_MS * 2),
@@ -160,12 +163,13 @@ pauseButton.addEventListener("click", () => {
 });
 
 // A hidden tab stops asking; coming back asks at once rather than a beat later.
-document.addEventListener("visibilitychange", loop.pollNow);
+life.listen(document, "visibilitychange", loop.pollNow);
 
 // "updated Ns ago" keeps counting between polls, and while they are failing.
-setInterval(() => {
+life.every(() => {
   byId("paneUpdated").textContent = updatedText(loop.state);
 }, 1000);
 
 paintHeader();
 loop.start();
+life.onEnd(loop.stop);
