@@ -17,6 +17,7 @@
 </head>
 <body>
   <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Parity", parityGraphPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()], ["Search", searchPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
+  <% const ringoBacked = new Set(["Audits", "Deploys", "Sessions"]); %>
   <% const navCurrent = navItems.find(([, , mark]) => mark)?.[0] ?? ""; %>
   <% const pr = previewPr(); if (pr !== null) { %>
     <div class="preview-banner" role="status">Preview of <a href="https://github.com/blazetrailsdev/trailmap/pull/<%= pr %>">trailmap#<%= pr %></a>, built from its head. The data is a copy of production; changes made here are not kept.</div>
@@ -28,7 +29,7 @@
     <label for="navToggle" class="nav-burger" aria-label="Menu"><span></span><span></span><span></span></label>
     <nav class="nav-links">
       <% for (const [label, path, mark] of navItems) { %>
-        <a href="<%= path %>"<% if (mark) { %> class="active"<% } %><% if (mark === "page") { %> aria-current="page"<% } %>><%= label %></a>
+        <a href="<%= path %>"<% if (mark) { %> class="active"<% } %><% if (mark === "page") { %> aria-current="page"<% } %><% if (ringoBacked.has(label)) { %> data-turbo-prefetch="false"<% } %>><%= label %></a>
       <% } %>
     </nav>
   </nav>

@@ -20,6 +20,13 @@ class PackagesRequestsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, '<a href="/packages" class="active" aria-current="page">Packages</a>'
   end
 
+  test "opts the nav's ringo-backed links out of Turbo's hover prefetch, and only those" do
+    get "/packages"
+    nav = response.body[%r{<nav class="nav-links">(.*?)</nav>}m, 1]
+    opted_out = nav.scan(%r{<a [^>]*data-turbo-prefetch="false"[^>]*>([^<]+)</a>}).flatten
+    assert_equal %w[Audits Deploys Sessions], opted_out
+  end
+
   test "names the current section beside the brand, for a phone" do
     get "/packages"
     assert_includes response.body, '<span class="nav-current" aria-hidden="true">Packages</span>'
