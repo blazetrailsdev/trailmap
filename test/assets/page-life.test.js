@@ -83,3 +83,15 @@ describe("page-life.js socket and endAll", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("page-life.js socket on a dead life", () => {
+  it("opens no socket once the page has gone", () => {
+    const opened = vi.fn();
+    vi.stubGlobal("WebSocket", opened);
+    const life = pageLife();
+    life.end();
+    expect(life.socket("ws://x/")).toBeUndefined();
+    expect(opened).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});

@@ -43,6 +43,7 @@ export function pageLife() {
       own(() => target.removeEventListener(type, fn, options));
     },
     socket(url) {
+      if (!alive) return undefined;
       const ws = new WebSocket(url);
       own(() => {
         ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;

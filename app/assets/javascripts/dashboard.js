@@ -392,6 +392,7 @@ function setConnected(on) {
 function connect(attempt) {
   const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
   const socket = life.socket(scheme + "//" + window.location.host + socketPath);
+  if (!socket) return;
   // The backoff resets on the first FRAME, not on open: with ringo down,
   // trailmap accepts the socket and closes it at once, and resetting on open
   // would turn that into a reconnect loop with no delay in it.

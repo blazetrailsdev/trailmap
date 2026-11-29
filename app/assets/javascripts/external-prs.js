@@ -328,6 +328,7 @@ function boot(root) {
   function connect() {
     const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     const ws = life.socket(scheme + "//" + window.location.host + socket);
+    if (!ws) return;
     ws.onmessage = (message) => {
       const data = JSON.parse(message.data);
       const events = (Array.isArray(data) ? [] : data.events || []).filter((event) => isInboxEvent(event, repo));
