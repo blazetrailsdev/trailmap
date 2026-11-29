@@ -59,3 +59,24 @@ describe("page-life.js fetch", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("page-life.js socket and endAll", () => {
+  it("closes a page's socket without its onclose, so it cannot reconnect", async () => {
+    const closed = vi.fn();
+    class FakeSocket {
+      onclose = null;
+      close() {
+        closed(this.onclose);
+      }
+    }
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const { pageLife: freshLife, endAll } = await import("../../app/assets/javascripts/page-life.js");
+    const life = freshLife();
+    const ws = life.socket("ws://x/");
+    ws.onclose = () => {};
+    endAll();
+    expect(closed).toHaveBeenCalledWith(null);
+    expect(life.alive).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});
