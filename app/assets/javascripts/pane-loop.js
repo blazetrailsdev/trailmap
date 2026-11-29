@@ -65,11 +65,37 @@ export function createPaneLoop({ fetchScreen, hidden, paint }) {
 
 /**
  * Put a new screen into `screen`. `html` is ringo's own rendering -- escaped
- * text in styled spans -- so it goes in as HTML. A reader at the bottom keeps
- * following the output; one who has scrolled up is left where they are.
+ * text in styled spans, no span crossing a line break -- so it goes in as
+ * HTML, one `<span class="term-line">` per line, newline included, so the text and a
+ * copy of it read exactly as ringo's. A busy pane's screen is hundreds of
+ * lines and thousands of spans, and a poll changes two or three of them:
+ * only those lines are rewritten, so the rest is neither parsed, rebuilt nor
+ * laid out again. A reader at the bottom keeps following the output; one who
+ * has scrolled up is left where they are.
  */
+const drawn = new WeakMap();
+
 export function paintScreen(screen, html, atBottom) {
+  const was = drawn.get(screen);
+  if (was && was.html === html) return;
   const follow = atBottom(screen);
-  screen.innerHTML = html;
+  const lines = html.split("\n");
+  const rows = lines.map((line, i) => (i < lines.length - 1 ? line + "\n" : line));
+  const kept = was && screen.childNodes.length === was.rows.length ? was.rows : null;
+  if (!kept) {
+    screen.innerHTML = rows.map((row) => '<span class="term-line">' + row + "</span>").join("");
+  } else {
+    const children = screen.children;
+    const shared = Math.min(kept.length, rows.length);
+    for (let i = 0; i < shared; i++) if (kept[i] !== rows[i]) children[i].innerHTML = rows[i];
+    while (screen.children.length > rows.length) screen.lastElementChild.remove();
+    if (rows.length > shared) {
+      const doc = screen.ownerDocument;
+      const tail = doc.createElement("div");
+      tail.innerHTML = rows.slice(shared).map((row) => '<span class="term-line">' + row + "</span>").join("");
+      screen.append(...tail.childNodes);
+    }
+  }
+  drawn.set(screen, { html, rows });
   if (follow) screen.scrollTop = screen.scrollHeight;
 }

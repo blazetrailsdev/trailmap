@@ -272,6 +272,19 @@ life.listen(document, "visibilitychange", () => {
   for (const loop of terminals.values()) loop.pollNow();
 });
 
+/*
+ * A terminal already on the page is its loop's (`paintTerminal`), and the
+ * list's morph leaves it alone. Its screen is thousands of spans; walking them
+ * on every repaint of the list, to find the same screen the loop already
+ * drew, was most of what a frame cost while a row was open. A terminal the
+ * morph has not seen before -- a row just opened -- is drawn from the markup.
+ */
+life.listen(document, "turbo:before-morph-element", (event) => {
+  const { currentElement, newElement } = event.detail;
+  if (!(currentElement instanceof Element) || !currentElement.matches("pre[data-terminal]")) return;
+  if (newElement instanceof Element && newElement.dataset.terminal === currentElement.dataset.terminal) event.preventDefault();
+});
+
 function renderSessions(prs, spawns) {
   ctx.now = Date.now();
   const host = byId("repoSections");
