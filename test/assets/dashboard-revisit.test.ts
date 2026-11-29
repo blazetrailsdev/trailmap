@@ -40,7 +40,8 @@ function freshBody(): void {
 }
 
 const readPolls = (): string[] => asked.filter((url) => url.startsWith("/fleet/read/") || url.startsWith("/fleet/reviewers"));
-const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+// The page's timers and clock are fake: a test moves time, and waits for nothing.
+const settle = async (ms = 0): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms));
 const frame = (data: unknown): void => sockets.at(-1)!.onmessage!({ data: JSON.stringify(data) });
 const repoSections = (): string => document.getElementById("repoSections")!.textContent ?? "";
 
@@ -66,6 +67,7 @@ beforeAll(async () => {
       close(): void {}
     },
   );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   await import("../../app/assets/javascripts/dashboard.js");
   await vi.waitFor(() => expect(memory.answers.size).toBe(6));
   await vi.waitFor(() => expect(memory.reviewersAt).toBeGreaterThan(0));
@@ -103,18 +105,15 @@ describe("a hidden tab", () => {
     // `asks` ticks every five seconds.
     await settle(5500);
     expect(readPolls()).toEqual([]);
-  }, 10_000);
+  });
 
   it("on being shown, runs only the polls that fell due", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    // Past `asks`' five seconds since its last run, short of the others' fifteen or more.
-    vi.setSystemTime(Date.now() + 6_000);
+    // Hidden for 5.5 s: past `asks`' five seconds, short of the others' fifteen or more.
     asked.length = 0;
     hidden = false;
     document.dispatchEvent(new Event("visibilitychange"));
     await settle();
     expect(readPolls()).toEqual(["/fleet/read/asks"]);
-    vi.useRealTimers();
   });
 });
 
@@ -133,15 +132,17 @@ describe("a revisit", () => {
     expect(readPolls()).toEqual([]);
   });
 
-  it("asks again once a poll is due", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() + 61_000);
+  it("waits out the rest of a kept answer's interval, then asks on every one after", async () => {
+    const count = (poll: string): number => readPolls().filter((url) => url.startsWith(poll)).length;
     asked.length = 0;
-    document.dispatchEvent(new Event("visibilitychange"));
-    await settle();
-    vi.useRealTimers();
-    for (const poll of ["/fleet/reviewers", "/fleet/read/usage", "/fleet/read/asks", "/fleet/read/broadcast-targets"]) {
-      expect(readPolls().filter((url) => url.startsWith(poll)), poll).toHaveLength(1);
-    }
+    // The reviewer list was kept about 5.5 s ago: due inside 30 s; usage, at 60 s, is not.
+    await settle(30_000);
+    expect(count("/fleet/reviewers")).toBe(1);
+    expect(count("/fleet/read/broadcast-targets")).toBe(1);
+    expect(count("/fleet/read/usage")).toBe(0);
+
+    await settle(30_000);
+    expect(count("/fleet/reviewers")).toBe(2);
+    expect(count("/fleet/read/usage")).toBe(1);
   });
 });
