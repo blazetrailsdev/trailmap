@@ -14,3 +14,8 @@ declare module "*/app/assets/javascripts/application.js" {
 
 // external-prs.js: the DOM test imports it only to boot it.
 declare module "*/app/assets/javascripts/external-prs.js" {}
+
+// fleet-memory.js: what the dashboard keeps across Turbo visits.
+declare module "*/app/assets/javascripts/fleet-memory.js" {
+  export const memory: { answers: Map<string, { body: unknown; started: number; at: number }>; ctx: unknown };
+}

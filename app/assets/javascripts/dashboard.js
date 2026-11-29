@@ -73,6 +73,7 @@ import {
 } from "./fleet-palette.js";
 import { SPAWN_ORDER_KEY, derivedName, modelOptions, moveRepo, orderRepos, repoChips, spawnKey, taskHeight } from "./fleet-spawn.js";
 import { pageLife } from "./page-life.js";
+import { memory } from "./fleet-memory.js";
 
 const life = pageLife();
 
@@ -115,9 +116,9 @@ function setDot(id, on) {
  * `reviewerLine`. An empty MAP is a different statement: ringo answered, and
  * nobody is reviewing anything.
  */
-let reviewers = null;
+let reviewers = memory.reviewerPoll ? memory.reviewerPoll.reviewers : null;
 /** The last envelope, so a reviewer answer can repaint without waiting for a frame. */
-let lastEnvelope = null;
+let lastEnvelope = memory.envelope;
 /** The notifications ringo's usage gate is holding, from the usage poll. */
 let queue = [];
 
@@ -126,7 +127,7 @@ let queue = [];
  * read from trailmap's own data, and what it has recorded since it loaded.
  * All of it is the page's, for the page's life; a reload starts it again.
  */
-const ctx = {
+const ctx = memory.ctx || {
   now: Date.now(),
   fixers: [],
   reviewers: null,
@@ -140,8 +141,11 @@ const ctx = {
   screens: new Map(),
   since: new Date().toISOString(),
 };
+memory.ctx = ctx;
+// A terminal's screen belongs to its loop, and the loops are this run's.
+ctx.screens = new Map();
 /** The last frame's rows by key, so the next frame can say what changed. */
-let lastRows = null;
+let lastRows = memory.lastRows;
 /** The rows the palette searches: the last frame's sessions, and its PRs. */
 let shownRows = [];
 let shownPrs = [];
@@ -152,7 +156,7 @@ function record(rows) {
     if (!ctx.log.has(event.key)) ctx.log.set(event.key, []);
     ctx.log.get(event.key).push(event);
   }
-  lastRows = frameRows(rows, ctx);
+  lastRows = memory.lastRows = frameRows(rows, ctx);
 }
 
 /*
@@ -350,12 +354,46 @@ function updateAgents(agents) {
  * like a dropped socket.
  */
 function onFrame(event) {
+  // ringo sends whole snapshots, many of them the same as the last; one that
+  // is changes nothing on the page, so it is not parsed or painted.
+  if (event.data === memory.raw) return;
+  memory.raw = event.data;
   const data = JSON.parse(event.data);
   // ringo's stream still supports the legacy bare-array frame; so does this.
   const envelope = Array.isArray(data) ? { prs: data } : data;
-  lastEnvelope = envelope;
-  paint(envelope);
+  lastEnvelope = memory.envelope = envelope;
+  requestPaint();
 }
+
+/*
+ * Everything that repaints the list -- a frame, a poll's answer -- asks for a
+ * paint, and at most one runs per animation frame, from the newest state. A
+ * burst of frames and answers is one morph, not one each, and a hidden tab,
+ * which runs no animation frames, paints nothing until it is shown again.
+ * A viewer's own click paints at once (`paintNow`).
+ */
+let paintQueued = null;
+const nextFrame = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+const dropFrame = typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : clearTimeout;
+
+function requestPaint() {
+  if (!lastEnvelope || paintQueued !== null || !life.alive) return;
+  paintQueued = nextFrame(() => {
+    paintQueued = null;
+    if (life.alive && lastEnvelope) paint(lastEnvelope);
+  });
+}
+
+function paintNow() {
+  if (paintQueued !== null) dropFrame(paintQueued);
+  paintQueued = null;
+  if (lastEnvelope) paint(lastEnvelope);
+}
+
+life.onEnd(() => {
+  if (paintQueued !== null) dropFrame(paintQueued);
+  paintQueued = null;
+});
 
 function paint(envelope) {
   const prs = envelope.prs || [];
@@ -435,15 +473,16 @@ const REVIEWERS_POLL_MS = 30_000;
  * or stay quiet -- is `reviewersPollOutcome`'s decision, tested there. What is
  * left here is carrying it out.
  */
-let reviewerPoll = { reviewers, ok: true };
+let reviewerPoll = memory.reviewerPoll || { reviewers, ok: true };
 
 function reviewersSettled(result) {
-  reviewerPoll = reviewersPollOutcome(result, reviewerPoll);
+  reviewerPoll = memory.reviewerPoll = reviewersPollOutcome(result, reviewerPoll);
+  memory.reviewersAt = Date.now();
   reviewers = reviewerPoll.reviewers;
   if ("warn" in reviewerPoll) console.warn("fleet: the reviewer list is stale --", reviewerPoll.warn);
   // Repaint from the last frame, so the reviewer rows appear on a cold load
   // without waiting for the next one (the race ringo's own page notes).
-  if (reviewerPoll.ok && lastEnvelope) paint(lastEnvelope);
+  if (reviewerPoll.ok) requestPaint();
 }
 
 /*
@@ -504,8 +543,14 @@ async function pollStories() {
   try {
     const response = await life.fetch(storiesPath + "?" + query, { credentials: "same-origin", signal: AbortSignal.timeout(REVIEWERS_POLL_MS) });
     if (response.ok) {
-      ctx.stories = await response.json();
-      paint(lastEnvelope);
+      const text = await response.text();
+      memory.storiesAt = Date.now();
+      // An unchanged answer leaves the list as it is.
+      if (text !== memory.storiesRaw) {
+        memory.storiesRaw = text;
+        ctx.stories = JSON.parse(text);
+        requestPaint();
+      }
     }
   } catch {
     // The last answer stands.
@@ -514,17 +559,52 @@ async function pollStories() {
   }
 }
 
-pollReviewers();
-life.every(() => {
-  pollReviewers();
-  pollStories();
-}, REVIEWERS_POLL_MS);
+/*
+ * A hidden tab asks nothing: no one is reading it. Each poll notes when it
+ * last ran, and the tab being shown again runs every one that has fallen
+ * due since, at once, so what comes back into view is current.
+ */
+const timed = [];
+
+function timedPoll(run, everyMs, lastAt = 0) {
+  const entry = { run, everyMs, at: lastAt };
+  timed.push(entry);
+  const tick = () => {
+    if (document.hidden) return;
+    entry.at = Date.now();
+    run();
+  };
+  // An answer from an earlier visit younger than the interval is used as it
+  // stands, and the next ask waits out the rest of the interval.
+  const wait = Math.max(0, everyMs - (Date.now() - lastAt));
+  if (wait === 0) tick();
+  life.later(() => {
+    tick();
+    life.every(tick, everyMs);
+  }, wait || everyMs);
+}
+
+life.listen(document, "visibilitychange", () => {
+  if (document.hidden) return;
+  const now = Date.now();
+  for (const entry of timed) {
+    if (now - entry.at < entry.everyMs) continue;
+    entry.at = now;
+    entry.run();
+  }
+  requestPaint();
+});
+
+timedPoll(pollReviewers, REVIEWERS_POLL_MS, memory.reviewersAt);
+timedPoll(pollStories, REVIEWERS_POLL_MS, memory.storiesAt);
 // The first frame names the PRs to ask about; ask as soon as it has.
-const firstStories = life.every(() => {
-  if (!lastEnvelope) return;
-  clearInterval(firstStories);
-  pollStories();
-}, 250);
+if (!memory.storiesAt) {
+  const firstStories = life.every(() => {
+    if (!lastEnvelope) return;
+    clearInterval(firstStories);
+    pollStories();
+  }, 250);
+}
 
 // ---------------------------------------------------------------------------
 // Usage and relayed questions -- polled, as ringo's own page fetches them.
@@ -542,16 +622,20 @@ function poll(name, everyMs, onAnswer, onFailure = () => {}) {
       const signal = AbortSignal.timeout(everyMs);
       const started = performance.now();
       const response = await life.fetch(readPath + "/" + name, { credentials: "same-origin", signal });
-      if (response.ok) onAnswer(await response.json(), started);
-      else onFailure();
+      if (response.ok) {
+        const body = await response.json();
+        memory.answers.set(name, { body, started, at: Date.now() });
+        onAnswer(body, started);
+      } else onFailure();
     } catch {
       onFailure();
     } finally {
       inFlight = false;
     }
   };
-  polls[name]();
-  life.every(polls[name], everyMs);
+  const kept = memory.answers.get(name);
+  if (kept && Date.now() - kept.at < everyMs) onAnswer(kept.body, kept.started);
+  timedPoll(polls[name], everyMs, kept ? kept.at : 0);
 }
 
 // The reviewer list answers to a control's `refresh` by the same name.
@@ -593,10 +677,13 @@ poll("usage", 60_000, (u) => {
   byId("watchDot").className = "connected " + pill.state;
   byId("watchPill").classList.toggle("ok", pill.state === "on");
   byId("watchPill").title = pill.title;
+  const held = JSON.stringify(u.queue || []);
+  if (held === JSON.stringify(queue) && byId("queueSection").dataset.drawn) return;
   queue = u.queue || [];
+  byId("queueSection").dataset.drawn = "1";
   byId("queueSection").style.display = queue.length ? "" : "none";
   byId("queueSection").innerHTML = queueCard(queue);
-  if (lastEnvelope) paint(lastEnvelope);
+  requestPaint();
 }, usageStale("usageBar"));
 
 poll("codex-usage", 60_000, (u) => showUsage("codexUsageBar", codexUsage(u), !!u.stale), usageStale("codexUsageBar"));
@@ -608,7 +695,7 @@ poll("asks", 5_000, (answer) => {
   if (asksShown === JSON.stringify(pending)) return;
   asksShown = JSON.stringify(pending);
   ctx.asks = pending;
-  if (lastEnvelope) paint(lastEnvelope);
+  requestPaint();
 });
 
 // Enter in a free-text answer is its Send button; ⌘↵ in a message box is its.
@@ -828,7 +915,7 @@ life.listen(document, "click", async (event) => {
     const key = outcome.sent.key || "";
     if (!ctx.log.has(key)) ctx.log.set(key, []);
     ctx.log.get(key).push({ key, at: new Date().toISOString(), kind: "you", text: outcome.sent.text });
-    if (lastEnvelope) paint(lastEnvelope);
+    paintNow();
   }
   if (outcome.resetAfterMs) {
     life.later(() => {
@@ -856,7 +943,7 @@ async function loadSteps(row, before = null) {
   } catch (error) {
     ctx.steps.set(key, { archives: 0, steps: was ? was.steps : [], error: "transcript: " + (error instanceof Error ? error.message : String(error)) });
   }
-  if (lastEnvelope) paint(lastEnvelope);
+  requestPaint();
 }
 
 function toggleSession(key) {
@@ -866,7 +953,7 @@ function toggleSession(key) {
   // (RFC 0232 open question 2), so only a merged one reads its transcript.
   const row = shownRows.find((s) => sessionKey(s) === key);
   if (ctx.open.has(key) && row && row.merged && row.pr != null && !ctx.steps.has(key)) loadSteps(row);
-  if (lastEnvelope) paint(lastEnvelope);
+  paintNow();
 }
 
 life.listen(document, "click", (event) => {
@@ -1375,3 +1462,6 @@ life.listen(document, "click", (event) => {
   event.preventDefault();
   openBroadcast();
 });
+
+// Back on the page: the last frame is drawn now, not when the next arrives.
+if (lastEnvelope) paintNow();

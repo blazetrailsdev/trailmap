@@ -77,7 +77,7 @@
 </details>
 </div>
 
-<div id="queueSection" class="card" style="display:none"></div>
+<div id="queueSection" class="card" style="display:none" data-turbo-prefetch="false"></div>
 
 <!-- The list's toolbar, as GitHub's pull request list has one: the search
      field, then the actions, the primary one last. -->
@@ -89,7 +89,10 @@
   <span class="field-status" id="paletteDone" role="status" aria-live="polite"></span>
 </div>
 
-<div id="repoSections"></div>
+<!-- No Turbo prefetch in the list: it is redrawn under the pointer, so every
+     row the pointer crossed would fetch the page its links name, and a
+     session's page reads its pane log from ringo. -->
+<div id="repoSections" data-turbo-prefetch="false"></div>
 
 <!-- The ⌘K palette: search, and the message action that used to be a
      form on the page. A modal dialog, so focus stays in it. -->
@@ -106,7 +109,7 @@
     <button type="button" class="btn btn-sm" data-ui="palette-back">&larr; Search</button>
   </div>
   <div class="palette-scopes" id="paletteScopes" role="group" aria-label="Scope"></div>
-  <div class="palette-body" id="paletteResults" role="listbox" aria-label="Results"></div>
+  <div class="palette-body" id="paletteResults" data-turbo-prefetch="false" role="listbox" aria-label="Results"></div>
   <div class="palette-pane" data-pane-mode="message" hidden>
     <button class="btn btn-primary" id="messageSend" data-action="pane-send" data-pane="" data-key="" data-source="paletteInput" data-clears="paletteInput" data-says="messageNote">Send</button>
     <span class="field-status" id="messageNote"></span>
