@@ -63,13 +63,12 @@ fail() {
   exit 1
 }
 
-# Whether the running web container's image is built on <image>: its layers
-# begin with every one of <image>'s.
+# shellcheck source=lib/image-layers.sh
+. "$(dirname "$0")/lib/image-layers.sh"
+
+# Whether the running web container's image is built on <image>.
 runsLayersOf() {
-  local want have
-  want="$(docker image inspect "$1" --format '{{range .RootFS.Layers}}{{.}} {{end}}' 2>/dev/null)" || return 1
-  have="$(docker image inspect "$(runningImage)" --format '{{range .RootFS.Layers}}{{.}} {{end}}' 2>/dev/null)" || return 1
-  [ -n "$want" ] && [ "${have#"$want"}" != "$have" ]
+  imageHasLayersOf "$1" "$(runningImage)"
 }
 
 # A redeploy of the commit already deployed is a no-op for both `git push`
