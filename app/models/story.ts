@@ -48,6 +48,10 @@ export const STORY_STATUSES = [
 ] as const;
 export type StoryStatus = (typeof STORY_STATUSES)[number];
 
+export function isStoryStatus(value: string): value is StoryStatus {
+  return (STORY_STATUSES as readonly string[]).includes(value);
+}
+
 /**
  * A dep is satisfied when it is `done` OR `closed`: a closed story will never
  * ship, but it will also never block — treating it as resolved is what keeps a
@@ -66,6 +70,8 @@ export class Story extends ApplicationRecord {
   // files. Story: trails-tsc-resolve-through-source-across-files.
   declare deps: AssociationProxy<Story>;
   declare rfcDeps: AssociationProxy<Rfc>;
+  // NOT NULL, and the enum below admits only these labels.
+  declare status: StoryStatus;
 
   // NOTE: `enum` generates a static `Story.ready()` meaning `status='ready'`.
   // That is NOT the ready queue — see `Story.claimable()` below, which

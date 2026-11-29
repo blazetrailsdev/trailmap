@@ -90,6 +90,16 @@ check() {
     status=1
   fi
 
+  # Rule 5: nginx's own 502/503/504 (the app never answered) get trailmap's
+  # page and a log of their own, not dokku's generic page. Nothing else
+  # records a request that never reached the app.
+  if ! grep -qE '^[[:space:]]*error_page 502 503 504 /upstream-error.html;' "$sigil" ||
+    ! grep -qF 'access_log  /var/log/nginx/{{ $.APP }}-upstream-error.log;' "$sigil"; then
+    echo "error: 502/503/504 are not routed to /upstream-error.html with its own log." >&2
+    echo "       A stalled web process would show nginx's bare page and go unrecorded." >&2
+    status=1
+  fi
+
   return "$status"
 }
 
@@ -131,6 +141,15 @@ if [ "${1:-}" = "--self-test" ]; then
     fail=1
   else
     echo "self-test ok: server blocks for ports other than 80/443 are caught"
+  fi
+
+  cp "$SIGIL" "$tmp/sigil"
+  sed -i 's|error_page 502 503 504 /upstream-error.html;|error_page 502 503 504 /500-error.html;|' "$tmp/sigil"
+  if check "$tmp/sigil" >/dev/null 2>&1; then
+    echo "self-test FAILED: 504 sent to dokku's page was not caught" >&2
+    fail=1
+  else
+    echo "self-test ok: a 504 not routed to the upstream error page is caught"
   fi
 
   if ! check "$SIGIL" >/dev/null 2>&1; then

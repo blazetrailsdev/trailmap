@@ -676,6 +676,17 @@ about 90 seconds, inside the two-minute bound. `/up` reads no row, so the
 monitor measures the listener and the event loop and nothing else; a dead
 database is `/up/ready`'s job.
 
+**Where a 504 shows up.** A stalled web process never reaches the middleware
+stack, so `public/500.html` never renders and nothing reaches Bugsink. nginx
+answers the request itself after `proxy_read_timeout` (60s) with a 502, 503 or
+504, and `nginx.conf.sigil` sends all three to an inline page in
+`public/500.html`'s look (the status code is kept). Each one is also written to
+`/var/log/nginx/<app>-upstream-error.log` on the box, a log that holds nothing
+else, so `tail /var/log/nginx/trailmap-upstream-error.log` lists every request
+the app never answered. The cause is in `/var/log/nginx/trailmap-error.log`
+("upstream timed out"). The Kuma alert above fires for the same stall. They are
+not yet Bugsink events: host nginx cannot reach `bugsink.web`.
+
 **The diagnostic, BEFORE any restart.** The image sets
 `NODE_OPTIONS=--report-on-signal --report-filename=stdout --report-exclude-env`,
 so `SIGUSR2` makes a node process print a report (JavaScript stack, every
