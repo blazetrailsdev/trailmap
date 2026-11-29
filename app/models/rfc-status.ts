@@ -180,7 +180,7 @@ async function moveRfc(dir: string, id: string, to: string, rawReason: string | 
   }
 
   if (target === "closed") {
-    const open = (await Story.where({ rfc_id: id }).toArray()).filter((s) => !TERMINAL_STORY.has(s.status));
+    const open = (await Story.where({ rfc_id: id }).toArray()).filter((s) => !TERMINAL_STORY.has(s.status ?? ""));
     if (open.length > 0) {
       const shown = open.slice(0, 5).map((s) => s.id).join(", ");
       throw new VerbExit(

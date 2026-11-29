@@ -1,6 +1,6 @@
 import { ApplicationRecord } from "../models/application-record.ts";
 import { ApiController } from "./api-controller.ts";
-import { Story, STORY_STATUSES, type StoryStatus } from "../models/story.ts";
+import { Story, isStoryStatus } from "../models/story.ts";
 import { VerbExit } from "../models/verb-exit.ts";
 import { INVALID_PR, PR_REF_USAGE, presentParam, prRefParam } from "./concerns/api-params.ts";
 
@@ -131,10 +131,8 @@ export class MutationsController extends ApiController {
   async statusSet(): Promise<void> {
     const status = presentParam(this.params, "status");
     if (!status) return this._usage("status-set requires a status");
-    if (!(STORY_STATUSES as readonly string[]).includes(status)) {
-      return this._usage(`unknown status "${status}"`);
-    }
-    await this._onOne((story) => story.statusSet(status as StoryStatus));
+    if (!isStoryStatus(status)) return this._usage(`unknown status "${status}"`);
+    await this._onOne((story) => story.statusSet(status));
   }
 
   /**

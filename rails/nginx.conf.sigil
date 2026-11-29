@@ -93,23 +93,30 @@ server {
     internal;
   }
 
-  {{ if $is_ssl }}
-  error_page 500 501 503 504 505 506 507 508 509 510 511 /500-error.html;
-  {{ else }}
-  error_page 500 501 502 503 504 505 506 507 508 509 510 511 /500-error.html;
-  {{ end }}
+  # trailmap's upstream error page: the second change to the stock template.
+  #
+  # A 502, 503 or 504 that nginx itself generates means the app never answered,
+  # so neither ShowExceptions nor the error reporter ran. nginx answers with a
+  # page in public/500.html's look instead of dokku's generic one, and writes
+  # the request to its own log, which docs/deploy.md "Detecting a hang" names.
+  # Without proxy_intercept_errors an error the APP returns passes through
+  # untouched; only nginx's own reach this. The page is inline because host
+  # nginx cannot read files from the container.
+  error_page 500 501 505 506 507 508 509 510 511 /500-error.html;
   location /500-error.html {
     root {{ $.DOKKU_LIB_ROOT }}/data/nginx-vhosts/dokku-errors;
     internal;
   }
 
-  {{ if $is_ssl }}
-  error_page 502 /502-error.html;
-  location /502-error.html {
-    root {{ $.DOKKU_LIB_ROOT }}/data/nginx-vhosts/dokku-errors;
+  error_page 502 503 504 /upstream-error.html;
+  location = /upstream-error.html {
     internal;
+    access_log  {{ $.NGINX_ACCESS_LOG_PATH }}{{ if and ($.NGINX_ACCESS_LOG_FORMAT) (ne $.NGINX_ACCESS_LOG_PATH "off") }} {{ $.NGINX_ACCESS_LOG_FORMAT }}{{ end }};
+    access_log  /var/log/nginx/{{ $.APP }}-upstream-error.log;
+    default_type text/html;
+    add_header Cache-Control no-store always;
+    return 200 "<!DOCTYPE html><html><head><title>trailmap is not answering</title><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><style>body { background-color: #EFEFEF; color: #2E2F30; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 80px 20px; } div.dialog { width: 95%; max-width: 33em; margin: 0 auto; } h1 { font-size: 2em; line-height: 1.25; } p { line-height: 1.5; }</style></head><body><div class='dialog'><h1>We are sorry, but trailmap is not answering.</h1><p>The server did not respond in time. This has been logged; try again in a minute.</p></div></body></html>";
   }
-  {{ end }}
   include {{ $.DOKKU_ROOT }}/{{ $.APP }}/nginx.conf.d/*.conf;
 {{ end }}
 }
@@ -167,7 +174,10 @@ upstream {{ $.APP }}-{{ $upstream_port }} {
 #
 # Everything above is dokku's stock template, copied from
 # nginx-vhosts/templates/nginx.conf.sigil so a dokku upgrade can be diffed
-# against it, with ONE change, the same as ../nginx.conf.sigil's: the
+# against it, with TWO changes, the same as ../nginx.conf.sigil's. First, the
+# upstream error page above: 502, 503 and 504 go to /upstream-error.html, so
+# 500-error.html no longer lists them and the SSL-only /502-error.html
+# error_page and location are removed. Second, the
 # http/https server blocks render for listen ports 80 and 443 only, so a
 # default port map (http:8080:8080) can never render a listener that collides
 # with a loopback API block and fails nginx's next reload. This block is the
