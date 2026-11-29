@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # The RFC page's Refinements tab and the endpoint that stores its reports,
 # ported from ../../test/controllers/rfc-refinements.test.ts. On Base, the

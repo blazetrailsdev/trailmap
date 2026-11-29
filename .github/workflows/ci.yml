@@ -157,6 +157,9 @@ jobs:
       # pr-watchdog.yml runs only on a schedule, from `main`: this is what
       # proves its comment-once-and-fail path before it is needed.
       - run: ./scripts/ci/prs-without-runs.sh --self-test
+      # deploy.sh's layer check: a FROM wrapper passes, a rebuild of the
+      # same Dockerfile does not.
+      - run: ./scripts/check-image-layers.sh
 
   boot:
     runs-on: ubuntu-latest
