@@ -65,6 +65,7 @@ cleanup() {
   done
   for pid in "${pids[@]}"; do kill -KILL -- "-$pid" 2>/dev/null || true; done
   wait 2>/dev/null || true
+  E2E_PARITY=remove pnpm exec tsx scripts/drive-e2e-parity.ts >/dev/null 2>&1 || true
   rm -rf "$work" || true
   [ -z "$hubContainer" ] || docker rm -f "$hubContainer" >/dev/null 2>&1 || true
   [ "$hadAssets" = 1 ] || rm -rf public/vite || true
@@ -81,6 +82,8 @@ sqlite3 "$work/tasks.sqlite3" <<'SQL'
 INSERT INTO rfcs (id, number, slug, title, status, created_at, updated_at) VALUES ('0900-drive', 900, 'drive', 'Drive', 'active', datetime(), datetime());
 INSERT INTO stories (id, rfc_id, title, status, created_at, updated_at) VALUES ('drive-story', '0900-drive', 'A story', 'ready', datetime(), datetime());
 SQL
+
+pnpm exec tsx scripts/drive-e2e-parity.ts
 
 TRAILS_ENV=production NODE_ENV=production SECRET_KEY_BASE=dashboard-e2e-not-a-secret \
   RINGO_BASE="http://127.0.0.1:$ringo" FLEET_REPO_PATHS="o/r=/w/r" TASKS_DATABASE="$work/tasks.sqlite3" \

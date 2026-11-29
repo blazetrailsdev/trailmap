@@ -1,9 +1,8 @@
-<% contentFor("head", tag("meta", { name: "turbo-visit-control", content: "reload" })) %>
 <!-- ringo's chart engine, as files rather than inline: trailmap's pages carry
      no inline JavaScript, and these two are GENERATED from the pinned ringo
      snapshot by scripts/vendor-ringo.sh, linked into app/assets, and built
      by Vite (config/vite.json) under hashed names. A <link> and a
-     deferred <script> in the body are both valid here, and the layout has no
+     module <script> in the body are both valid here, and the layout has no
      per-page head slot. -->
 <%= await viteStylesheetTag("~/stylesheets/parity-page.css") %>
 
@@ -36,5 +35,5 @@
   </div>
 <% } else { %>
   <%= render({ partial: "parity-graphs/cards" }) %>
-  <script src="<%= await viteAssetPath("parity-draw.js") %>" defer></script>
+  <script src="<%= await viteAssetPath("parity-graphs.js") %>" type="module"></script>
 <% } %>
