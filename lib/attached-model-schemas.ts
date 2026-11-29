@@ -1,5 +1,4 @@
-import { Attachment } from "@blazetrails/activestorage/app/models/active-storage/attachment";
-import { Blob } from "@blazetrails/activestorage/app/models/active-storage/blob";
+import { Attachment, Blob } from "@blazetrails/activestorage";
 import { Audit } from "../app/models/audit.ts";
 import { Refinement } from "../app/models/refinement.ts";
 
