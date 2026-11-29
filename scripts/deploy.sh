@@ -63,7 +63,7 @@ fail() {
   exit 1
 }
 
-# shellcheck source=lib/image-layers.sh
+# shellcheck source-path=SCRIPTDIR source=lib/image-layers.sh
 . "$(dirname "$0")/lib/image-layers.sh"
 
 # Whether the running web container's image is built on <image>.
