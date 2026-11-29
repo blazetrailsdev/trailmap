@@ -7,6 +7,9 @@
  * running row stops it. A log
  * row left open stays open, and an open log is re-read with its row.
  */
+import { pageLife } from "./page-life.js";
+
+const life = pageLife();
 const LIST = ".card.deploys";
 
 /**
@@ -18,7 +21,7 @@ async function loadLog(details) {
   if (!pre || pre.dataset.loaded) return;
   pre.dataset.loaded = "1";
   try {
-    const response = await fetch(pre.dataset.src, { cache: "no-store" });
+    const response = await life.fetch(pre.dataset.src, { cache: "no-store" });
     const text = await response.text();
     if (!response.ok) throw new Error(response.status + " " + text.trim());
     // ringo-core's HTML: it escapes the capture and adds only its own spans.
@@ -36,11 +39,11 @@ function wire(root) {
 }
 
 async function refresh(ms) {
-  const again = () => setTimeout(() => refresh(ms), ms);
+  const again = () => life.later(() => refresh(ms), ms);
   const open = new Set([...document.querySelectorAll("details.deploy-log[open]")].map((d) => d.dataset.run));
   let next;
   try {
-    const response = await fetch(location.href, { cache: "no-store" });
+    const response = await life.fetch(location.href, { cache: "no-store" });
     if (!response.ok) return again();
     next = new DOMParser().parseFromString(await response.text(), "text/html");
   } catch {
@@ -61,4 +64,4 @@ async function refresh(ms) {
 
 wire(document);
 const config = document.getElementById("deploysConfig");
-if (config) setTimeout(() => refresh(Number(config.dataset.refreshMs)), Number(config.dataset.refreshMs));
+if (config) life.later(() => refresh(Number(config.dataset.refreshMs)), Number(config.dataset.refreshMs));

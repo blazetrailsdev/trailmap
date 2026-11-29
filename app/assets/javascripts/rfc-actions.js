@@ -1,4 +1,5 @@
 import { relayBody, relayed } from "./rfc-format.js";
+import { pageLife } from "./page-life.js";
 
 /*
  * Turbo Drive swaps <body>, and this module runs once per document, so every
@@ -80,4 +81,6 @@ function bind() {
 }
 
 bind();
-document.addEventListener("turbo:load", bind);
+// Each render runs this module afresh (application.js), so the run before
+// this one stops listening when its page goes.
+pageLife().listen(document, "turbo:load", bind);

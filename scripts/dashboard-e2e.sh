@@ -72,6 +72,16 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
+# The RFC and story the Drive check walks, in a scratch task database. A named
+# TASKS_DATABASE is never migrated (config/database.ts, databaseTasks), so its
+# schema is the test database's, migrated here, copied without its rows.
+TRAILS_ENV=test TASKS_DATABASE= pnpm db:migrate >/dev/null
+sqlite3 storage/test.sqlite3 .schema | grep -v '^CREATE TABLE sqlite_sequence' | sqlite3 "$work/tasks.sqlite3"
+sqlite3 "$work/tasks.sqlite3" <<'SQL'
+INSERT INTO rfcs (id, number, slug, title, status, created_at, updated_at) VALUES ('0900-drive', 900, 'drive', 'Drive', 'active', datetime(), datetime());
+INSERT INTO stories (id, rfc_id, title, status, created_at, updated_at) VALUES ('drive-story', '0900-drive', 'A story', 'ready', datetime(), datetime());
+SQL
+
 TRAILS_ENV=production NODE_ENV=production SECRET_KEY_BASE=dashboard-e2e-not-a-secret \
   RINGO_BASE="http://127.0.0.1:$ringo" FLEET_REPO_PATHS="o/r=/w/r" TASKS_DATABASE="$work/tasks.sqlite3" \
   setsid bin/trails server -b 127.0.0.1 -p "$app" >"$work/server.log" 2>&1 &
@@ -83,3 +93,5 @@ pids+=($!)
 
 E2E_RINGO_PORT="$ringo" E2E_APP="http://127.0.0.1:$app" E2E_CDP="http://127.0.0.1:$cdp" \
   pnpm exec tsx scripts/dashboard-e2e.ts || { tail -n 20 "$work/server.log" "$work/chrome.log" >&2; exit 1; }
+E2E_APP="http://127.0.0.1:$app" E2E_CDP="http://127.0.0.1:$cdp" E2E_RFC=0900-drive E2E_STORY=drive-story \
+  pnpm exec tsx scripts/drive-e2e.ts || { tail -n 20 "$work/server.log" "$work/chrome.log" >&2; exit 1; }

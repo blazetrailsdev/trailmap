@@ -56,3 +56,20 @@ describe("application.js on a Drive page", () => {
     expect(document.body.dataset.turbo).toBeUndefined();
   });
 });
+
+describe("application.js before a render", () => {
+  it("gives the new body's module scripts a fresh URL, so they run again", async () => {
+    vi.resetModules();
+    optOut(false);
+    const { rekeyModuleScripts } = await import("../../app/assets/javascripts/application.js");
+    const body = document.createElement("body");
+    body.innerHTML = '<script type="module" src="/assets/dashboard.js?turbo=4"></script><script src="/assets/parity-draw.js"></script>';
+    rekeyModuleScripts(body, "http://x/");
+    const first = body.querySelector('script[type="module"]')?.getAttribute("src");
+    rekeyModuleScripts(body, "http://x/");
+    const second = body.querySelector('script[type="module"]')?.getAttribute("src");
+    expect(first).toMatch(/^\/assets\/dashboard\.js\?turbo=\d+$/);
+    expect(second).not.toBe(first);
+    expect(body.querySelector("script:not([type])")?.getAttribute("src")).toBe("/assets/parity-draw.js");
+  });
+});

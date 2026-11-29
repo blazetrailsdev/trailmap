@@ -1,3 +1,4 @@
+import { pageLife } from "./page-life.js";
 // The RFC list's sort menu: choosing an option follows its link, so the
 // default sort stays off the URL. Without JavaScript the form's button submits.
 //
@@ -21,4 +22,6 @@ function bind() {
 }
 
 bind();
-document.addEventListener("turbo:load", bind);
+// Each render runs this module afresh (application.js), so the run before
+// this one stops listening when its page goes.
+pageLife().listen(document, "turbo:load", bind);

@@ -72,6 +72,9 @@ import {
   scopeChips,
 } from "./fleet-palette.js";
 import { SPAWN_ORDER_KEY, derivedName, modelOptions, moveRepo, orderRepos, repoChips, spawnKey, taskHeight } from "./fleet-spawn.js";
+import { pageLife } from "./page-life.js";
+
+const life = pageLife();
 
 const config = document.getElementById("fleetConfig");
 const socketPath = (config && config.dataset.socketPath) || "/fleet/socket";
@@ -198,7 +201,7 @@ const terminals = new Map();
 async function fetchScreen(pane, hash) {
   const path = "/fleet/pane/" + encodeURIComponent(pane.slice(1)) + "/screen";
   try {
-    const response = await fetch(screenUrl(path, hash), {
+    const response = await life.fetch(screenUrl(path, hash), {
       headers: { Accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
@@ -253,11 +256,12 @@ function syncTerminals() {
       paint: (html) => paintTerminal(pane, loop, html),
     });
     terminals.set(pane, loop);
+    life.onEnd(loop.stop);
     loop.start();
   }
 }
 
-document.addEventListener("visibilitychange", () => {
+life.listen(document, "visibilitychange", () => {
   for (const loop of terminals.values()) loop.pollNow();
 });
 
@@ -387,7 +391,7 @@ function setConnected(on) {
 
 function connect(attempt) {
   const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(scheme + "//" + window.location.host + socketPath);
+  const socket = life.socket(scheme + "//" + window.location.host + socketPath);
   // The backoff resets on the first FRAME, not on open: with ringo down,
   // trailmap accepts the socket and closes it at once, and resetting on open
   // would turn that into a reconnect loop with no delay in it.
@@ -400,7 +404,7 @@ function connect(attempt) {
   socket.onclose = () => {
     setConnected(false);
     const next = received ? 0 : attempt + 1;
-    setTimeout(() => connect(next), reconnectDelay(next));
+    life.later(() => connect(next), reconnectDelay(next));
   };
 }
 
@@ -454,7 +458,7 @@ async function pollReviewers() {
   if (reviewersInFlight) return;
   reviewersInFlight = true;
   try {
-    const response = await fetch(reviewersPath, {
+    const response = await life.fetch(reviewersPath, {
       credentials: "same-origin",
       // The browser's own deadline, a poll interval wide: the tab gives up
       // before the next tick rather than holding a dead request forever.
@@ -497,7 +501,7 @@ async function pollStories() {
   if (!query) return;
   storiesInFlight = true;
   try {
-    const response = await fetch(storiesPath + "?" + query, { credentials: "same-origin", signal: AbortSignal.timeout(REVIEWERS_POLL_MS) });
+    const response = await life.fetch(storiesPath + "?" + query, { credentials: "same-origin", signal: AbortSignal.timeout(REVIEWERS_POLL_MS) });
     if (response.ok) {
       ctx.stories = await response.json();
       paint(lastEnvelope);
@@ -510,12 +514,12 @@ async function pollStories() {
 }
 
 pollReviewers();
-setInterval(() => {
+life.every(() => {
   pollReviewers();
   pollStories();
 }, REVIEWERS_POLL_MS);
 // The first frame names the PRs to ask about; ask as soon as it has.
-const firstStories = setInterval(() => {
+const firstStories = life.every(() => {
   if (!lastEnvelope) return;
   clearInterval(firstStories);
   pollStories();
@@ -536,7 +540,7 @@ function poll(name, everyMs, onAnswer, onFailure = () => {}) {
     try {
       const signal = AbortSignal.timeout(everyMs);
       const started = performance.now();
-      const response = await fetch(readPath + "/" + name, { credentials: "same-origin", signal });
+      const response = await life.fetch(readPath + "/" + name, { credentials: "same-origin", signal });
       if (response.ok) onAnswer(await response.json(), started);
       else onFailure();
     } catch {
@@ -546,7 +550,7 @@ function poll(name, everyMs, onAnswer, onFailure = () => {}) {
     }
   };
   polls[name]();
-  setInterval(polls[name], everyMs);
+  life.every(polls[name], everyMs);
 }
 
 // The reviewer list answers to a control's `refresh` by the same name.
@@ -607,7 +611,7 @@ poll("asks", 5_000, (answer) => {
 });
 
 // Enter in a free-text answer is its Send button; ⌘↵ in a message box is its.
-document.addEventListener("keydown", (event) => {
+life.listen(document, "keydown", (event) => {
   if (!(event.target instanceof Element) || event.isComposing) return;
   if (event.key === "Enter" && event.target.matches(".ask input[type=text]")) {
     event.preventDefault();
@@ -619,7 +623,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 // Typing an "Other" answer picks it, and any answer clears the "still needs an answer" hint.
-document.addEventListener("input", (event) => {
+life.listen(document, "input", (event) => {
   if (!(event.target instanceof Element) || !event.target.closest(".ask-q")) return;
   const hint = event.target.closest(".ask").querySelector(".ask-hint");
   if (hint) hint.textContent = "";
@@ -666,9 +670,9 @@ async function followDrain(request, result) {
         status.textContent += " (stopped watching)";
         break;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => life.later(resolve, 1000));
       const signal = AbortSignal.timeout(REVIEWERS_POLL_MS);
-      const response = await fetch(readPath + "/" + request.poll, { credentials: "same-origin", signal });
+      const response = await life.fetch(readPath + "/" + request.poll, { credentials: "same-origin", signal });
       if (!response.ok) break;
       d = await response.json();
     }
@@ -688,9 +692,9 @@ async function followDrain(request, result) {
 async function waitForShell({ screen, everyMs, timeoutMs }) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, everyMs));
+    await new Promise((resolve) => life.later(resolve, everyMs));
     try {
-      const response = await fetch(screen, { headers: { Accept: "application/json" }, cache: "no-store" });
+      const response = await life.fetch(screen, { headers: { Accept: "application/json" }, cache: "no-store" });
       if (response.ok && claudeHasExited(await response.json(), screenText)) return true;
     } catch {
       // A missed poll is retried until the deadline.
@@ -707,7 +711,7 @@ function screenText(html) {
 /** POST one control to ringo: `{ ok, text }`, or `{ error }` if nothing answered. */
 async function send(request) {
   try {
-    const response = await fetch(request.url || ringoUrl(request.path), {
+    const response = await life.fetch(request.url || ringoUrl(request.path), {
       method: "POST",
       credentials: "same-origin",
       headers: {
@@ -723,7 +727,7 @@ async function send(request) {
   }
 }
 
-document.addEventListener("click", async (event) => {
+life.listen(document, "click", async (event) => {
   const button = event.target instanceof Element ? event.target.closest("button[data-action]") : null;
   if (!button || button.disabled) return;
   // A question's answers are read off its strip, and a message is whatever
@@ -786,7 +790,7 @@ document.addEventListener("click", async (event) => {
   // is tested; this only applies it.
   const outcome = controlOutcome(request, result, label);
   // A beat first: ringo has answered, but its next status is what is wanted.
-  if (outcome.refresh) setTimeout(polls[outcome.refresh], 1000);
+  if (outcome.refresh) life.later(polls[outcome.refresh], 1000);
   button.disabled = outcome.disabled;
   if (outcome.text !== undefined) button.textContent = outcome.text;
   if (outcome.title !== undefined) button.title = outcome.title;
@@ -826,7 +830,7 @@ document.addEventListener("click", async (event) => {
     if (lastEnvelope) paint(lastEnvelope);
   }
   if (outcome.resetAfterMs) {
-    setTimeout(() => {
+    life.later(() => {
       button.disabled = false;
       button.textContent = label;
     }, outcome.resetAfterMs);
@@ -844,7 +848,7 @@ async function loadSteps(row, before = null) {
   if (before !== null) params.set("before", String(before));
   const was = ctx.steps.get(key);
   try {
-    const response = await fetch(transcriptPath + "?" + params, { credentials: "same-origin", signal: AbortSignal.timeout(REVIEWERS_POLL_MS) });
+    const response = await life.fetch(transcriptPath + "?" + params, { credentials: "same-origin", signal: AbortSignal.timeout(REVIEWERS_POLL_MS) });
     if (!response.ok) throw new Error((await response.text()).trim() || response.statusText);
     const page = await response.json();
     ctx.steps.set(key, { archives: page.archives, steps: [...page.steps, ...(was && before !== null ? was.steps : [])] });
@@ -864,7 +868,7 @@ function toggleSession(key) {
   if (lastEnvelope) paint(lastEnvelope);
 }
 
-document.addEventListener("click", (event) => {
+life.listen(document, "click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
   const ui = target.closest("[data-ui]");
@@ -890,7 +894,7 @@ document.addEventListener("click", (event) => {
 });
 
 // A log scrolled to its top loads the steps before it.
-document.addEventListener(
+life.listen(document, 
   "scroll",
   (event) => {
     const log = event.target instanceof Element && event.target.matches("[data-log]") ? event.target : null;
@@ -1015,9 +1019,9 @@ paletteInput.addEventListener("input", () => {
     paletteStoryHits = [];
     return renderPalette();
   }
-  storySearch = setTimeout(async () => {
+  storySearch = life.later(async () => {
     try {
-      const response = await fetch(storiesPath + "?" + new URLSearchParams({ q: query }), { credentials: "same-origin", signal: AbortSignal.timeout(10_000) });
+      const response = await life.fetch(storiesPath + "?" + new URLSearchParams({ q: query }), { credentials: "same-origin", signal: AbortSignal.timeout(10_000) });
       if (!response.ok || asked !== paletteQuery) return;
       paletteStoryHits = await response.json();
       renderPalette();
@@ -1062,7 +1066,7 @@ palette.addEventListener("click", (event) => {
   }
 });
 
-document.addEventListener("click", (event) => {
+life.listen(document, "click", (event) => {
   const opener = event.target instanceof Element ? event.target.closest('[data-ui="palette-open"]') : null;
   if (!opener) return;
   event.preventDefault();
@@ -1093,7 +1097,7 @@ function carryIntoPalette(text) {
 }
 
 // ⌘K, or Ctrl+K, opens search: the page's only keyboard shortcut.
-document.addEventListener("keydown", (event) => {
+life.listen(document, "keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
     event.preventDefault();
     if (palette.open && paletteMode === "search") closePalette();
@@ -1305,7 +1309,7 @@ spawnDialog.addEventListener("click", (event) => {
   else if (ui.dataset.ui === "spawn-repo") pickRepo(ui.dataset.name);
 });
 
-document.addEventListener("click", (event) => {
+life.listen(document, "click", (event) => {
   const opener = event.target instanceof Element ? event.target.closest('[data-ui="spawn-open"]') : null;
   if (!opener) return;
   event.preventDefault();
@@ -1364,7 +1368,7 @@ broadcastDialog.addEventListener("click", (event) => {
   if (ui) closeBroadcast();
 });
 
-document.addEventListener("click", (event) => {
+life.listen(document, "click", (event) => {
   const opener = event.target instanceof Element ? event.target.closest('[data-ui="broadcast-open"]') : null;
   if (!opener) return;
   event.preventDefault();
