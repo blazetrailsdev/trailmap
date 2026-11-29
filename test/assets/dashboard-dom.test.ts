@@ -285,6 +285,29 @@ describe("End pane", () => {
   });
 });
 
+describe("an open terminal and the list's morph", () => {
+  it("keeps a drawn terminal out of the morph, so its screen is not walked on every repaint", () => {
+    const morphOf = (currentElement: Element, newElement: Element): boolean =>
+      currentElement.dispatchEvent(new CustomEvent("turbo:before-morph-element", { bubbles: true, cancelable: true, detail: { currentElement, newElement } }));
+    const terminal = (pane: string): HTMLElement => {
+      const pre = document.createElement("pre");
+      pre.dataset.terminal = pane;
+      return pre;
+    };
+    const live = terminal("%7");
+    byId("repoSections").append(live);
+    const same = terminal("%7");
+    const other = terminal("%8");
+    expect(morphOf(live, same)).toBe(false);
+    expect(morphOf(live, other)).toBe(true);
+    const row = document.createElement("div");
+    byId("repoSections").append(row);
+    expect(morphOf(row, document.createElement("div"))).toBe(true);
+    live.remove();
+    row.remove();
+  });
+});
+
 describe("the dashboard under Turbo Drive", () => {
   it("prefetches nothing from the lists it redraws under the pointer", () => {
     for (const id of ["repoSections", "queueSection", "paletteResults"]) expect(byId(id).dataset.turboPrefetch, id).toBe("false");

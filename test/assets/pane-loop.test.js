@@ -99,7 +99,7 @@ describe("paintScreen", () => {
   it("follows the output from the bottom", () => {
     const screen = { scrollTop: 800, scrollHeight: 1000, clientHeight: 200, innerHTML: "" };
     paintScreen(screen, "<span>new</span>", atBottom);
-    expect(screen.innerHTML).toBe("<span>new</span>");
+    expect(screen.innerHTML).toBe('<span class="term-line"><span>new</span></span>');
     expect(screen.scrollTop).toBe(1000);
   });
 
