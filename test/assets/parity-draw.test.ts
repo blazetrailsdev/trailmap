@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { getFs } from "@blazetrails/ruby-compat";
-import { drawParity } from "../../vendor/ringo/parity-draw.js";
 
 /**
  * `drawParity(life)`: ringo's vendored chart, as scripts/vendor-ringo.sh emits
@@ -16,6 +15,7 @@ describe("drawParity", () => {
       fetch: vi.fn(() => new Promise(() => {})),
     };
     const addEventListener = vi.spyOn(window, "addEventListener");
+    const { drawParity } = await import("../../vendor/ringo/parity-draw.js");
     drawParity(life);
     expect(life.listen).toHaveBeenCalledWith(window, "resize", expect.any(Function));
     expect(addEventListener).not.toHaveBeenCalledWith("resize", expect.anything());
