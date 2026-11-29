@@ -116,8 +116,16 @@ await step(
 
 // The pages whose scripts own sockets and timers, by the nav's links, and back:
 // each script runs again on arrival and is ended on the way out (page-life.js).
+// Each visit starts its page once: one rekeyed module load, even on the second
+// /dashboard, whose cached preview renders first and is not rekeyed.
+const runs = `performance.getEntriesByType("resource").filter((entry) => entry.name.includes("?turbo=")).length`;
 for (const path of ["/dashboard", "/deploys", "/audits", "/dashboard", "/rfcs"]) {
+  const before = Number(await evaluate(runs));
   await step(`the nav's ${path} is a Drive visit`, `document.querySelector('nav a[href="${path}"], header a[href="${path}"], a[href="${path}"]').click()`, at(path));
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const started = Number(await evaluate(runs)) - before;
+  // /audits carries its script only beside an open report, and this run has none.
+  if (started > 1 || (path === "/dashboard" && started !== 1)) throw new Error(`drive-e2e: ${path} started its page script ${started} times`);
 }
 
 if ((await evaluate("window.driveSession")) !== "one") throw new Error("drive-e2e: a step was a full page load");

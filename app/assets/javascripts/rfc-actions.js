@@ -1,14 +1,9 @@
 import { relayBody, relayed } from "./rfc-format.js";
-import { pageLife } from "./page-life.js";
 
 /*
- * Turbo Drive swaps <body>, and this module runs once per document, so every
- * binding below happens in bind(), on every `turbo:load` as well as now.
- * `bound` keeps an element that both reach from being bound twice. A WeakSet,
- * not an attribute: Turbo's snapshot cache clones <body>, and a clone keeps
- * an attribute but none of the listeners, so a restored page would look bound.
+ * Under Turbo Drive this module runs again on every render, a restored
+ * snapshot included (application.js), so binding once per run binds each body.
  */
-const bound = new WeakSet();
 
 function bind() {
   /*
@@ -16,8 +11,6 @@ function bind() {
    * text ringo's page asked (`rfcStatusMoves`, webhook/rfcs.go:1158).
    */
   for (const form of document.querySelectorAll("form[data-confirm]")) {
-    if (bound.has(form)) continue;
-    bound.add(form);
     form.addEventListener("submit", (event) => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
     });
@@ -41,8 +34,6 @@ function bind() {
   }
 
   for (const button of relayButtons) {
-    if (bound.has(button)) continue;
-    bound.add(button);
     button.addEventListener("click", async () => {
       if (!window.confirm(button.dataset.confirm)) return;
       const meta = document.querySelector('meta[name="csrf-token"]');
@@ -74,13 +65,8 @@ function bind() {
 
   // The priority select submits on change, as ringo's does; <noscript> keeps a Set button.
   for (const select of document.querySelectorAll("select[data-autosubmit]")) {
-    if (bound.has(select)) continue;
-    bound.add(select);
     select.addEventListener("change", () => select.form?.requestSubmit());
   }
 }
 
 bind();
-// Each render runs this module afresh (application.js), so the run before
-// this one stops listening when its page goes.
-pageLife().listen(document, "turbo:load", bind);

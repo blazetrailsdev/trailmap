@@ -27,12 +27,20 @@ document.addEventListener("turbo:visit", (event) => {
 
 let renders = 0;
 
-export function rekeyModuleScripts(body, base = window.location.href) {
+/**
+ * A cache preview is skipped: Turbo marks <html> data-turbo-preview before it
+ * fires turbo:before-render, and the real body follows. Left alone, the
+ * preview's script keeps the URL it last ran under, so it does not run, and
+ * the page starts once, on the real body, not twice.
+ */
+export function rekeyModuleScripts(body, base = window.location.href, preview = document.documentElement.hasAttribute("data-turbo-preview")) {
+  if (preview) return;
   renders += 1;
   for (const script of body.querySelectorAll('script[type="module"][src]')) {
     const url = new URL(script.getAttribute("src"), base);
     url.searchParams.set("turbo", String(renders));
-    script.setAttribute("src", url.pathname + url.search);
+    // Same origin stays relative; a vite dev server's URL keeps its origin.
+    script.setAttribute("src", url.origin === new URL(base).origin ? url.pathname + url.search : url.href);
   }
 }
 

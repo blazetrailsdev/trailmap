@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 /**
  * rfc-actions.js under Turbo Drive: a restored snapshot is a clone of <body>,
- * with every attribute and none of the listeners, so `turbo:load` must bind
- * the clone's confirm forms, relay buttons and autosubmit selects again.
+ * with every attribute and none of the listeners. application.js reruns the
+ * module on that render, and the rerun binds the clone's confirm forms, relay
+ * buttons and autosubmit selects.
  */
 describe("rfc-actions.js on a restored snapshot", () => {
   it("binds the clone's forms, relay buttons and selects", async () => {
@@ -16,7 +17,8 @@ describe("rfc-actions.js on a restored snapshot", () => {
     await import("../../app/assets/javascripts/rfc-actions.js");
 
     document.body.replaceWith(document.body.cloneNode(true));
-    document.dispatchEvent(new Event("turbo:load"));
+    vi.resetModules();
+    await import("../../app/assets/javascripts/rfc-actions.js");
 
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const submit = new Event("submit", { cancelable: true });

@@ -9,7 +9,7 @@ declare module "*/app/assets/javascripts/audits.js" {}
 
 // application.js: the layout's Turbo Drive script, and what it does before a render.
 declare module "*/app/assets/javascripts/application.js" {
-  export function rekeyModuleScripts(body: Element, base?: string): void;
+  export function rekeyModuleScripts(body: Element, base?: string, preview?: boolean): void;
 }
 
 // external-prs.js: the DOM test imports it only to boot it.

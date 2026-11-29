@@ -26,6 +26,7 @@ export function pageLife() {
       return alive;
     },
     every(fn, ms) {
+      if (!alive) return undefined;
       const id = setInterval(fn, ms);
       own(() => clearInterval(id));
       return id;
@@ -44,7 +45,7 @@ export function pageLife() {
     socket(url) {
       const ws = new WebSocket(url);
       own(() => {
-        ws.onclose = null;
+        ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
         ws.close();
       });
       return ws;
@@ -54,7 +55,7 @@ export function pageLife() {
     fetch(...args) {
       return quiet(
         window.fetch(...args).then((response) => {
-          for (const read of ["json", "text"]) {
+          for (const read of ["json", "text", "arrayBuffer", "blob", "formData"]) {
             const original = response[read].bind(response);
             response[read] = () => quiet(original());
           }

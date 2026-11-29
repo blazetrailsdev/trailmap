@@ -28,6 +28,7 @@ describe("page-life.js", () => {
     const life = pageLife();
     life.end();
     const late = vi.fn();
+    expect(life.every(late, 10)).toBeUndefined();
     life.later(late, 10);
     life.listen(document, "click", late);
     vi.advanceTimersByTime(100);
@@ -76,6 +77,8 @@ describe("page-life.js socket and endAll", () => {
     ws.onclose = () => {};
     endAll();
     expect(closed).toHaveBeenCalledWith(null);
+    expect(ws.onmessage).toBeNull();
+    expect(ws.onerror).toBeNull();
     expect(life.alive).toBe(false);
     vi.unstubAllGlobals();
   });
