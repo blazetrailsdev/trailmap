@@ -14,3 +14,16 @@ declare module "*/app/assets/javascripts/application.js" {
 
 // external-prs.js: the DOM test imports it only to boot it.
 declare module "*/app/assets/javascripts/external-prs.js" {}
+
+// fleet-memory.js: what the dashboard keeps across Turbo visits.
+declare module "*/app/assets/javascripts/fleet-memory.js" {
+  export const memory: { answers: Map<string, { body: unknown; started: number; at: number }>; ctx: unknown; reviewersAt: number };
+}
+
+// dashboard.js under a Drive render's fresh query: the same page code, run again.
+declare module "*/app/assets/javascripts/dashboard.js?turbo=2" {}
+
+// page-life.js: the revisit test ends a run as a Drive render does.
+declare module "*/app/assets/javascripts/page-life.js" {
+  export function endAll(): void;
+}

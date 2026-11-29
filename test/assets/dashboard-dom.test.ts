@@ -121,7 +121,6 @@ describe("the dashboard palette", () => {
     await vi.waitFor(() => expect(searches.at(-1)).toBe("pasted query"), { timeout: 5000 });
     palette().close();
   });
-
 });
 
 describe("the spawn dialog", () => {
@@ -283,5 +282,11 @@ describe("End pane", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the dashboard under Turbo Drive", () => {
+  it("prefetches nothing from the lists it redraws under the pointer", () => {
+    for (const id of ["repoSections", "queueSection", "paletteResults"]) expect(byId(id).dataset.turboPrefetch, id).toBe("false");
   });
 });
