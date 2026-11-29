@@ -23,6 +23,14 @@ class PagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the parity page's import map resolves its module and the chart it imports" do
+    get "/graphs/parity"
+    assert_response :success
+    %w[parity-graphs parity-draw page-life].each do |name|
+      assert_match %r{"/assets/#{name}\.js": "/assets/#{name}-[0-9a-f]+\.js"}, response.body
+    end
+  end
+
   test "a missing RFC or story is a 404 page that names the id" do
     get "/rfc/nope"
     assert_response :not_found
