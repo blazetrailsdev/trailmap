@@ -80,5 +80,7 @@ describe("sessionStage", () => {
     expect(sessionStage(pr({ ciStatus: "pending", reviewCycles: 1 }), assigned)).toBe("ci");
     const owed = reviewersByKey([{ owner: "o", repo: "r", pr: 7, review_owed: true }]);
     expect(sessionStage(pr({ ciStatus: "pending", reviewCycles: 1 }), owed)).toBe("ringo");
+    const working = reviewersByKey([{ owner: "o", repo: "r", pr: 7, pane_status: "working" }]);
+    expect(sessionStage(pr({ ciStatus: "pending", reviewCycles: 1 }), working)).toBe("ringo");
   });
 });

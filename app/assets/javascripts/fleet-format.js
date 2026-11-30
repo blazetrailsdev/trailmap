@@ -979,9 +979,11 @@ export function sessionStage(row, reviewers = null, reported = null) {
   const findings = (row.openFindings || 0) > 0;
   if (!row.draft && row.ciStatus === "success" && !findings) return "ready";
   const entry = reviewers ? reviewers[reviewerKey(row.owner, row.repo, row.pr)] : null;
-  // A round that came back with nothing open, and no review owed, is
-  // converged: the session is waiting on CI, not on its reviewer.
-  const converged = (row.reviewCycles || 0) > 0 && !(entry && entry.review_owed);
+  // A round that came back with nothing open, with no review owed and the
+  // reviewer's pane not mid-review, is converged: the session is waiting on
+  // CI, not on its reviewer.
+  const reviewing = !!(entry && (entry.review_owed || entry.pane_status === "working"));
+  const converged = (row.reviewCycles || 0) > 0 && !reviewing;
   if (findings || (entry && !converged)) return "ringo";
   if (row.draft && !(row.reviewCycles > 0)) return "self";
   return "ci";
