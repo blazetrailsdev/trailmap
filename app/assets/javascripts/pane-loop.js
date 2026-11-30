@@ -104,7 +104,7 @@ function balanced(line) {
 
 /** Whether `screen` still holds exactly the line nodes `was` recorded. */
 function intact(screen, was) {
-  const children = screen.childNodes;
+  const children = screen.childNodes ?? [];
   if (children.length !== was.nodes.length) return false;
   for (let i = 0; i < children.length; i++) if (children[i] !== was.nodes[i]) return false;
   return true;
@@ -136,7 +136,7 @@ export function paintScreen(screen, html, atBottom) {
         screen.append(...tail.childNodes);
       }
     }
-    drawn.set(screen, { html, rows, nodes: [...screen.childNodes] });
+    drawn.set(screen, { html, rows, nodes: [...(screen.childNodes ?? [])] });
   }
   if (follow) screen.scrollTop = screen.scrollHeight;
 }
