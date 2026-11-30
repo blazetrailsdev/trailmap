@@ -217,11 +217,6 @@ export function sessionStall(s, ctx) {
   const entry = ctx.reviewers ? ctx.reviewers[reviewerKey(s.owner, s.repo, s.pr)] : null;
   const findings = s.openFindings || 0;
   if (stage === "self" && !entry) return { idle, ok: ["still a draft"], open: ["no reviewer asked"], message: "Request review?" };
-  // Converged means a round has come back with nothing open: a reviewer
-  // assigned and not yet heard from is not a review the agent can move past.
-  if (stage === "ringo" && findings === 0 && (s.reviewCycles || 0) > 0 && !(entry && entry.review_owed)) {
-    return { idle, ok: ["no open findings"], open: [], message: "Move on to CI?" };
-  }
   if (stage === "ci" && s.ciStatus === "failure") return { idle, ok: [], open: ["a check failed"], message: "Fix the failing check?" };
   if (stage === "ci" && s.ciStatus === "success" && findings === 0 && s.draft) {
     return { idle, ok: ["CI green", "no open findings"], open: ["PR still a draft"], message: "Mark it ready?" };

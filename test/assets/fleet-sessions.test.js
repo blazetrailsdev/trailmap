@@ -277,10 +277,10 @@ describe("sessionStall", () => {
     expect(sessionStall(RINGO, { ...idle(RINGO), reviewers: owed })).toBeNull();
   });
 
-  it("moves a converged review on to CI, and not one with findings open", () => {
+  it("does not stall a converged review waiting on CI", () => {
     const ctx = { ...idle(RINGO), reviewers: assigned(RINGO) };
 
-    expect(sessionStall(RINGO, ctx).message).toBe("Move on to CI?");
+    expect(sessionStall(RINGO, ctx)).toBeNull();
     expect(sessionStall({ ...RINGO, openFindings: 2 }, ctx)).toBeNull();
   });
 
