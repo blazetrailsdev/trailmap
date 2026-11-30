@@ -306,6 +306,22 @@ describe("an open terminal and the list's morph", () => {
     live.remove();
     row.remove();
   });
+
+  it("still brings a vetoed terminal's attributes up to date from the markup", () => {
+    const live = document.createElement("pre");
+    live.dataset.terminal = "%7";
+    live.className = "old";
+    live.setAttribute("data-gone", "1");
+    byId("repoSections").append(live);
+    const next = document.createElement("pre");
+    next.dataset.terminal = "%7";
+    next.className = "new";
+    const proceeded = live.dispatchEvent(new CustomEvent("turbo:before-morph-element", { bubbles: true, cancelable: true, detail: { currentElement: live, newElement: next } }));
+    expect(proceeded).toBe(false);
+    expect(live.className).toBe("new");
+    expect(live.hasAttribute("data-gone")).toBe(false);
+    live.remove();
+  });
 });
 
 describe("the dashboard under Turbo Drive", () => {

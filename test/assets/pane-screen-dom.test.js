@@ -54,6 +54,30 @@ describe("paintScreen on a real element", () => {
     paintScreen(pre, screenOf(["a", "c"]), atBottom);
     expect(pre.textContent).toBe("a\nc");
   });
+
+  it("repaints the same screen after something else rewrote the element", () => {
+    const pre = document.createElement("pre");
+    paintScreen(pre, screenOf(["a", "b"]), atBottom);
+    pre.innerHTML = "foreign";
+    paintScreen(pre, screenOf(["a", "b"]), atBottom);
+    expect(pre.textContent).toBe("a\nb");
+  });
+
+  it("repaints whole after a foreign rewrite with the same number of nodes", () => {
+    const pre = document.createElement("pre");
+    paintScreen(pre, screenOf(["a", "b"]), atBottom);
+    pre.innerHTML = "<span>x</span><span>y</span>";
+    paintScreen(pre, screenOf(["a", "c"]), atBottom);
+    expect(pre.textContent).toBe("a\nc");
+    expect([...pre.children].every((el) => el.classList.contains("term-line"))).toBe(true);
+  });
+
+  it("renders a span crossing a line break as one whole screen", () => {
+    const pre = document.createElement("pre");
+    paintScreen(pre, '<span class="x">one\ntwo</span>', atBottom);
+    expect(pre.textContent).toBe("one\ntwo");
+    expect(pre.querySelector("span.x").textContent).toBe("one\ntwo");
+  });
 });
 
 describe("the dashboard's morph and a terminal", () => {

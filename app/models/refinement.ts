@@ -1,6 +1,5 @@
 import { type Extended } from "@blazetrails/activesupport";
-import type { ClassMethods } from "@blazetrails/activestorage/attached/model";
-import type { One } from "@blazetrails/activestorage/attached/one";
+import type { Model, One } from "@blazetrails/activestorage";
 import type { Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
 
@@ -24,7 +23,7 @@ export class Refinement extends ApplicationRecord {
   declare static withAttachedSummary: () => Relation<Refinement>;
 
   static {
-    (this as unknown as Extended<typeof ClassMethods>).hasOneAttached("summary");
+    (this as unknown as Extended<typeof Model.ClassMethods>).hasOneAttached("summary");
     this.validates("rfc_id", { presence: true });
     this.validates("outcome", { inclusion: { in: [...RFC_REFINE_OUTCOMES] } });
   }

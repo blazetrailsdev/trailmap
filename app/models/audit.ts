@@ -1,8 +1,7 @@
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { Range } from "@blazetrails/ruby-compat";
 import { type Extended } from "@blazetrails/activesupport";
-import type { ClassMethods } from "@blazetrails/activestorage/attached/model";
-import type { One } from "@blazetrails/activestorage/attached/one";
+import type { Model, One } from "@blazetrails/activestorage";
 import { AUDIT_FILE_RE, PARAM_RE } from "../../config/audit-files.ts";
 import { ApplicationRecord } from "./application-record.ts";
 
@@ -28,7 +27,7 @@ export class Audit extends ApplicationRecord {
   declare setBody: (attachable: unknown) => Promise<void>;
 
   static {
-    (this as unknown as Extended<typeof ClassMethods>).hasOneAttached("body");
+    (this as unknown as Extended<typeof Model.ClassMethods>).hasOneAttached("body");
     // The slug `audit-report/run.sh` accepts.
     this.validates("slug", { format: { with: /^[a-z0-9][a-z0-9-]*$/, message: "must be kebab-case" } });
     this.validates("format", { inclusion: { in: Object.keys(CONTENT_TYPES) } });
