@@ -4,8 +4,8 @@
  *
  * `TRAILMAP_PREVIEW` holds the PR number. It is read once, into
  * `config.x.preview.pr`, like trailmap's other settings, and this is its only
- * reader. The application uses it for the banner and nothing else: what a
- * preview must not reach is removed from its copies by `scripts/preview.sh`,
+ * reader. The application uses it for the banner and to refuse the fleet
+ * controls (FleetController): what a preview must not reach is removed from its copies by `scripts/preview.sh`,
  * the one place that knows it is building a preview.
  */
 import { Trails } from "@blazetrails/trailties";

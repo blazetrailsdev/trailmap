@@ -11,6 +11,7 @@ import {
   storiesMatching,
 } from "../models/concerns/fleet-stories.ts";
 import { searchPhrase } from "../models/concerns/search.ts";
+import { previewPr } from "../../config/preview.ts";
 
 /** A PR ref as the tasks database writes `stories.pr`: `repo#N`. */
 const PR_REF = /^[A-Za-z0-9_.-]+#[0-9]{1,10}$/;
@@ -105,6 +106,7 @@ export class FleetController extends ApplicationController {
    * POST needs the page's CSRF token and an `Origin` that matches.
    */
   async control(): Promise<void> {
+    if (await this._refusedInPreview()) return;
     const base = await Setting.ringoBase();
     const path = String(this.params.get("path") ?? "");
     if (!FLEET_CONTROLS.includes(path)) {
@@ -147,6 +149,7 @@ export class FleetController extends ApplicationController {
    * (control characters, an exited pane) comes back as ringo's own text.
    */
   async message(): Promise<void> {
+    if (await this._refusedInPreview()) return;
     const id = String(this.params.get("id") ?? "");
     if (!isPaneId(id)) {
       await this.render({ plain: "Not a pane id", status: 400 });
@@ -168,6 +171,7 @@ export class FleetController extends ApplicationController {
    * keys are checked here against ringo's own allowlist.
    */
   async keys(): Promise<void> {
+    if (await this._refusedInPreview()) return;
     const id = String(this.params.get("id") ?? "");
     if (!isPaneId(id)) {
       await this.render({ plain: "Not a pane id", status: 400 });
@@ -180,6 +184,17 @@ export class FleetController extends ApplicationController {
       return;
     }
     await this._relayToPane(id, "keys", { keys });
+  }
+
+  /**
+   * A preview reads ringo through the GET-only `ringo-readonly` proxy
+   * (docs/deploy.md), which refuses these POSTs on its own; this says why
+   * before a request is made of it, rather than relaying nginx's 403.
+   */
+  private async _refusedInPreview(): Promise<boolean> {
+    if (previewPr() === null) return false;
+    await this.render({ plain: "read-only preview: fleet controls are off", status: 403 });
+    return true;
   }
 
   /** POST `body` to ringo's `/pane/<id>/<action>`; 204 stays 204, the rest is ringo's text. */

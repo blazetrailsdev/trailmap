@@ -1371,3 +1371,22 @@ body.audit-reading { overflow: hidden; }
    screenshot of a preview can never be mistaken for production. */
 .preview-banner { padding: 8px 16px; background: var(--st-self); color: var(--on-action); font-weight: 600; font-size: 14px; text-align: center; }
 .preview-banner a { color: inherit; text-decoration: underline; }
+/* A preview reaches ringo only through the GET-only proxy (docs/deploy.md), so
+   the controls that POST to ringo are hidden: the fleet page's `data-action`
+   buttons (every one of them a POST, `refresh-usage` included), the RFC and story pages'
+   `data-relay` buttons (Spawn batch, Refine, Sunset, Spawn worker) and their
+   note and status, the RFC page's whole Dispatch section (`data-ringo-write`), the External inbox's `ringo-write` buttons, and the
+   pane's send box and keys. The loop's settings are shown but inert. The proxy
+   and the controller refuse them regardless. */
+.read-only-preview [data-action],
+.read-only-preview [data-relay],
+.read-only-preview [data-ringo-write],
+.read-only-preview [data-relay-status],
+.read-only-preview [data-relay-note],
+.read-only-preview .ringo-write,
+.read-only-preview #broadcastBtn,
+.read-only-preview #spawnBtn,
+.read-only-preview .loop-controls,
+.read-only-preview .pane-send,
+.read-only-preview .pane-keys { display: none !important; }
+.read-only-preview .loop-row { pointer-events: none; opacity: 0.6; }

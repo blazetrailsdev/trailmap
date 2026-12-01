@@ -18,6 +18,7 @@ import {
   SCREEN_TIMEOUT_MS,
 } from "../../app/controllers/fleet-controller.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
+import { setX } from "../support/config-x.ts";
 
 interface Received {
   url: string | undefined;
@@ -150,6 +151,19 @@ afterEach(() => {
   for (const release of hung.splice(0)) release();
   received = [];
   setEnv("RINGO_BASE", undefined);
+  setX("preview", "pr", undefined);
+});
+
+describe("FleetController in a preview", () => {
+  it("refuses every control, message and key press without calling ringo", async () => {
+    setEnv("RINGO_BASE", ringoBaseUrl);
+    setX("preview", "pr", "160");
+
+    expect(await control("merge-pr", { owner: "o", repo: "r", pr: 7 })).toEqual({ status: 403, body: "read-only preview: fleet controls are off" });
+    expect((await message("42", { text: "yes" })).status).toBe(403);
+    expect((await keys("42", { keys: ["Enter"] })).status).toBe(403);
+    expect(received).toEqual([]);
+  });
 });
 
 async function control(path: string, body?: unknown) {

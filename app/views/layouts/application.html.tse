@@ -20,7 +20,7 @@
   <% const ringoBacked = new Set(["Audits", "Deploys", "Sessions"]); %>
   <% const navCurrent = navItems.find(([, , mark]) => mark)?.[0] ?? ""; %>
   <% const pr = previewPr(); if (pr !== null) { %>
-    <div class="preview-banner" role="status">Preview of <a href="https://github.com/blazetrailsdev/trailmap/pull/<%= pr %>">trailmap#<%= pr %></a>, built from its head. The data is a copy of production; changes made here are not kept.</div>
+    <div class="preview-banner" role="status">Preview of <a href="https://github.com/blazetrailsdev/trailmap/pull/<%= pr %>">trailmap#<%= pr %></a>, built from its head. The data is a copy of production; changes made here are not kept. ringo is read through a GET-only proxy, so the fleet controls are off.</div>
   <% } %>
   <nav class="nav">
     <a class="nav-brand" href="<%= rootPath() %>"><%= imageTag("/mark.svg", { size: 24, alt: "" }) %>trailmap</a>
@@ -34,7 +34,7 @@
     </nav>
   </nav>
 
-  <main class="site-main">
+  <main class="site-main<% if (pr !== null) { %> read-only-preview<% } %>">
     <div class="wrap">
       <%= yield %>
     </div>

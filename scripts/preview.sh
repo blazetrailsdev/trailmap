@@ -18,8 +18,11 @@
 #   - the clone's `settings` table is emptied after import: it is where an
 #     operator points trailmap at something outside itself (today, ringo), and
 #     every outbound call the application makes resolves through it;
-#   - no mail, GitHub token or RINGO_BASE is configured, and the worker, which
-#     alone runs jobs (and so mail), is scaled to 0.
+#   - no mail or GitHub token is configured, and the worker, which alone runs
+#     jobs (and so mail), is scaled to 0;
+#   - ringo is read only through the `ringo-readonly` proxy, which passes an
+#     allowlist of GETs and refuses the rest; the preview joins its `previews`
+#     network, never `fleet`. Without that app there is no RINGO_BASE at all.
 #
 # Runs on the box, as a user who can run dokku, from a checkout of the PR.
 set -euo pipefail
@@ -31,6 +34,9 @@ PROD_APP=trailmap
 PREVIEW_ROOT="${PREVIEW_ROOT:-$HOME/.trailmap-previews}"
 DOKKU_HOST="${DOKKU_HOST:-dokku@localhost}"
 PROD_HUB="${TRAILMAP_HUB:-trailmap-hub}"
+# The GET-only proxy to ringo (config/ringo-readonly/default.conf). Fixed, as
+# PROD_APP is: a preview may reach ringo through this app and nothing else.
+RINGO_READONLY=ringo-readonly
 
 die() { echo "PREVIEW FAILED: $*" >&2; exit 1; }
 
@@ -340,6 +346,12 @@ up() {
     env+=(STATS_SYNC_DB="$data/stats.db")
   fi
   [ -z "$auditsDir" ] || env+=(AUDITS_DIR="$auditsDir")
+  if dokku apps:exists "$RINGO_READONLY" >/dev/null 2>&1; then
+    dokku network:set "$app" attach-post-deploy previews
+    env+=(RINGO_BASE="http://$RINGO_READONLY.web:8080")
+  else
+    dokku config:unset --no-restart "$app" RINGO_BASE >/dev/null 2>&1 || true
+  fi
   dokku config:set --no-restart "$app" "${env[@]}"
 
   # Linked as production's is, under the same alias. `--no-restart`: the push

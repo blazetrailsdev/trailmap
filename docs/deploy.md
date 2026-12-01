@@ -903,6 +903,7 @@ the thing under review:
 | `tasks.db`, `stats.db`, `stats-sync.db` | `sqlite3 .backup` copies, taken when the hub is cloned, into `~/.trailmap-previews/pr-<N>/`                                                                                                                                                                                                                                                                                                                                                                          |
 | Tasks checkout, audits                  | the production paths, mounted `:ro`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `settings`                              | emptied in the clone after import. It is where an operator points trailmap at something outside itself (today `ringo_base`, production's fleet), and every outbound call the application makes resolves through it. It is emptied again after the release task, because a PR's migration may seed a row, and then checked; a preview still holding one is stopped. With no row and no `RINGO_BASE`, the fleet relay, deploys and sessions pages have nothing to call |
+| ringo                                   | `RINGO_BASE=http://ringo-readonly.web:8080`, a GET-only proxy (below); never the `fleet` network |
 | Mail, `GH_TOKEN`                        | not configured                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Migrations are tested, and data is kept otherwise.** Each copy is keyed on
@@ -942,8 +943,14 @@ serves until the new one replaces it.
 btwhooks (`webhook/previews.go`) runs the script for the repos in its
 `PREVIEW_REPOS`. Adding the `preview` label deploys the PR's head; a push to
 a labelled PR redeploys; removing the label or closing the PR runs `down`.
-The script is always read from `origin/main`, never from the PR, because it
-runs on the host with dokku access. Each PR has one slot, and the newest
+The script runs on the host with dokku access, so where it is read from is
+the trust line: a PR whose head branch is in this repository runs
+`scripts/preview.sh` from its own head (up and down), so a change to the
+script is exercised on that PR's preview before it merges. Only someone with
+push access can put a commit there. A PR from a fork, and `sweep`, read it
+from `origin/main`: a fork's author is not trusted with the host, and a push
+to a labelled fork PR would otherwise run their script on the next deploy.
+Each PR has one slot, and the newest
 request wins: a request that arrives while one is running replaces any
 waiting one, and kills the running one if its log has not reached
 `-----> Releasing`. At most two preview builds run at once; teardowns are
@@ -963,7 +970,66 @@ flight. Run it by hand on the box for the same thing at once.
 `worker` is scaled to 0. It is the only process that runs jobs (the web
 process enqueues into its own container-local queue), so no job, and so no
 mail, runs in a preview. `TRAILMAP_PREVIEW=<N>` puts a banner over every page
-naming the PR, in both apps; the application uses it for nothing else.
+naming the PR, in both apps, and turns the fleet controls off (below).
+
+### Previews read ringo through a GET-only proxy
+
+`/deploys`, `/sessions` and the fleet pages need ringo. A preview never joins
+`fleet`, where `btwhooks.web` resolves, so it reads ringo through
+`ringo-readonly`: a stock nginx app on both `fleet` and a `previews` network,
+configured by `config/ringo-readonly/default.conf`.
+
+- **An allowlist, not every GET.** An audit of ringo's routes (btwebooks
+  `main.go` at `76509fd`) found handlers that act on any method, so "refuse
+  non-GET" would not make the proxy read-only. Only the paths trailmap reads
+  pass, and only as GET/HEAD (`limit_except GET`); everything else is a 403.
+  `test/config/ringo-readonly.test.ts` holds the list to `FLEET_READS` and to
+  the relays that ask for the rest. `/events` has a location of its own, the
+  only one with an hour's read timeout and no buffering.
+- **What was audited**, each handler read at btwebooks `76509fd` (and
+  `7c1db20` for the two trust reads, not yet on main):
+
+  | Path | Handler | On GET |
+  | --- | --- | --- |
+  | `/events` | `dashboard.ServeEvents` | stream only |
+  | `/pane/<n>/screen` | `PaneScreens.ServeHTTP` | GET/HEAD only; reads tmux |
+  | `/api/sessions`, `/status`, `/timeline` | `SessionStore.HandleSessions*API` | read the archive index |
+  | `/sessions/file` | `SessionStore.HandleSessionFile` | opens one archive file read-only |
+  | `/api/deploys`, `/deploys/output` | `DeployStore.HandleDeploysAPI`, `HandleDeployLog` | read the run list and a log |
+  | `/reviewer/list` | `Handler.HandleReviewerList` | GET only; reads the store |
+  | `/usage-status`, `/codex-usage-status` | inline in `main.go` | read the gate |
+  | `/ask/list` | `AskRelay.HandleList` | reads pending asks |
+  | `/reviewer/drain-status`, `/broadcast/targets` | `Handler` | read state |
+  | `/spawnloop/config`, `/reviewer/config` | `SpawnLoop.HandleConfig`, `ReviewerStore.HandleReviewerConfig` | GET reads; only POST writes |
+  | `/api/external-prs`, `/api/external-reviews` | `ExternalInbox.HandlePRs`, `ExternalReviews.HandleDrafts` | read the inbox and a draft file |
+  | `/api/pr-trust`, `/api/external-on-trusted` | `PRTrustGrants.HandleGrants`, `Handler.HandleOnTrusted` | GET reads; only POST grants |
+
+  A path added to the list is audited the same way, and the commit named here.
+- **The application says so too.** With `TRAILMAP_PREVIEW` set, both apps
+  answer `fleet#control`, `#message` and `#keys` with 403 before calling
+  ringo, hide those controls, and the banner says the fleet controls are off.
+- `preview.sh` sets `RINGO_BASE` and joins `previews` only when the
+  `ringo-readonly` app exists; otherwise a preview has no ringo, as before.
+  A same-repo PR runs `preview.sh` from its own head, so it gets the proxy
+  as soon as its branch carries this script; a fork PR gets it once this is
+  on `origin/main`. An already-running preview picks it up on its next push. dokku registers
+  `ringo-readonly.web` on each network the app joins, so the name resolves
+  on `previews`, while `btwhooks.web` (on `fleet` only) never does.
+
+One-time setup, on the box:
+
+```sh
+dokku network:create previews
+dokku apps:create ringo-readonly
+dokku domains:disable ringo-readonly            # reached by network alias only
+dokku storage:mount ringo-readonly /home/dokku/ringo-readonly/default.conf:/etc/nginx/conf.d/default.conf:ro
+cp config/ringo-readonly/default.conf /home/dokku/ringo-readonly/default.conf
+dokku network:set ringo-readonly attach-post-deploy fleet previews   # two arguments, not one quoted string
+dokku ps:set ringo-readonly restart-policy unless-stopped
+dokku git:from-image ringo-readonly nginx:1.27-alpine
+```
+
+After changing the conf, copy it again and `dokku ps:restart ringo-readonly`.
 
 ### nginx: a preview must never take production down
 

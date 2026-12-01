@@ -75,6 +75,12 @@ beforeEach(async () => {
 });
 
 describe("the External inbox", () => {
+  it("marks Draft review and Trust this PR as ringo writes, which a preview hides", async () => {
+    const writes = [...list().querySelectorAll(".external-actions .ringo-write")].map((b) => b.textContent);
+    expect(writes).toContain("Draft review");
+    expect(writes.some((t) => t === "Trust this PR" || t === "Trusted")).toBe(true);
+  });
+
   it("renders a failed start's error in its row", async () => {
     startStatus = 409;
     (list().querySelector(".external-actions button") as HTMLButtonElement).click();
