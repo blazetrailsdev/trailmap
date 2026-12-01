@@ -974,12 +974,31 @@ naming the PR, in both apps, and turns the fleet controls off (below).
 configured by `config/ringo-readonly/default.conf`.
 
 - **An allowlist, not every GET.** An audit of ringo's routes (btwebooks
-  `main.go`) found handlers that act on any method, so "refuse non-GET" would
-  not make the proxy read-only. Only the paths trailmap reads pass, and only as
-  GET/HEAD (`limit_except GET`); everything else is a 403.
-  `test/config/ringo-readonly.test.ts` fails when `FLEET_READS` grows a path
-  the proxy does not list. Each listed handler was read and answers a GET
-  without writing (`spawnloop/config` and `reviewer/config` write on POST only).
+  `main.go` at `76509fd`) found handlers that act on any method, so "refuse
+  non-GET" would not make the proxy read-only. Only the paths trailmap reads
+  pass, and only as GET/HEAD (`limit_except GET`); everything else is a 403.
+  `test/config/ringo-readonly.test.ts` holds the list to `FLEET_READS` and to
+  the relays that ask for the rest. `/events` has a location of its own, the
+  only one with an hour's read timeout and no buffering.
+- **What was audited**, each handler read at btwebooks `76509fd` (and
+  `7c1db20` for the two trust reads, not yet on main):
+
+  | Path | Handler | On GET |
+  | --- | --- | --- |
+  | `/events` | `dashboard.ServeEvents` | stream only |
+  | `/pane/<n>/screen` | `PaneScreens.ServeHTTP` | GET/HEAD only; reads tmux |
+  | `/api/sessions`, `/status`, `/timeline` | `SessionStore.HandleSessions*API` | read the archive index |
+  | `/sessions/file` | `SessionStore.HandleSessionFile` | opens one archive file read-only |
+  | `/api/deploys`, `/deploys/output` | `DeployStore.HandleDeploysAPI`, `HandleDeployLog` | read the run list and a log |
+  | `/reviewer/list` | `Handler.HandleReviewerList` | GET only; reads the store |
+  | `/usage-status`, `/codex-usage-status` | inline in `main.go` | read the gate |
+  | `/ask/list` | `AskRelay.HandleList` | reads pending asks |
+  | `/reviewer/drain-status`, `/broadcast/targets` | `Handler` | read state |
+  | `/spawnloop/config`, `/reviewer/config` | `SpawnLoop.HandleConfig`, `ReviewerStore.HandleReviewerConfig` | GET reads; only POST writes |
+  | `/api/external-prs`, `/api/external-reviews` | `ExternalInbox.HandlePRs`, `ExternalReviews.HandleDrafts` | read the inbox and a draft file |
+  | `/api/pr-trust`, `/api/external-on-trusted` | `PRTrustGrants.HandleGrants`, `Handler.HandleOnTrusted` | GET reads; only POST grants |
+
+  A path added to the list is audited the same way, and the commit named here.
 - **The application says so too.** With `TRAILMAP_PREVIEW` set, both apps
   answer `fleet#control`, `#message` and `#keys` with 403 before calling
   ringo, hide those controls, and the banner says the fleet controls are off.

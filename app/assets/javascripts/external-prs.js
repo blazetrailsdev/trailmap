@@ -227,7 +227,7 @@ function boot(root) {
       }
       actions.append(text, send, cancel);
     } else {
-      const open = el("button", { type: "button", className: "btn", textContent: "Forward to agent" });
+      const open = el("button", { type: "button", className: "btn ringo-write", textContent: "Forward to agent" });
       open.addEventListener("click", () => {
         forwarding.set(item.id, suggestedInstruction(item));
         draw().catch(() => {});
@@ -252,10 +252,10 @@ function boot(root) {
     const focus = el("input", { type: "text", placeholder: "Focus (optional)", className: "external-focus", value: notes.get(pr.pr) ?? "" });
     focus.dataset.pr = String(pr.pr);
     focus.addEventListener("input", () => notes.set(pr.pr, focus.value));
-    const button = el("button", { type: "button", className: "btn", textContent: "Draft review" });
+    const button = el("button", { type: "button", className: "btn ringo-write", textContent: "Draft review" });
     button.disabled = state === "drafting";
     button.addEventListener("click", () => start(pr, button));
-    const trustButton = el("button", { type: "button", className: "btn", textContent: grant ? "Trusted" : "Trust this PR" });
+    const trustButton = el("button", { type: "button", className: "btn ringo-write", textContent: grant ? "Trusted" : "Trust this PR" });
     trustButton.disabled = Boolean(grant);
     if (grant) trustButton.title = `granted by ${grant.grantedBy} ${timeAgo(Date.parse(grant.grantedAt))}`;
     trustButton.addEventListener("click", () => trust(pr, trustButton));

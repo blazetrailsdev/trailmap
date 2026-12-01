@@ -1372,9 +1372,14 @@ body.audit-reading { overflow: hidden; }
 .preview-banner { padding: 8px 16px; background: var(--st-self); color: var(--on-action); font-weight: 600; font-size: 14px; text-align: center; }
 .preview-banner a { color: inherit; text-decoration: underline; }
 /* A preview reaches ringo only through the GET-only proxy (docs/deploy.md), so
-   every control that would POST is hidden, and the loop's settings are shown
-   but cannot be changed. The proxy and the controller refuse them regardless. */
+   the controls that POST to ringo are hidden: the fleet page's `data-action`
+   buttons (every one of them a POST, `refresh-usage` included), the RFC page's
+   Dispatch section, the External inbox's `ringo-write` buttons, and the
+   pane's send box and keys. The loop's settings are shown but inert. The proxy
+   and the controller refuse them regardless. */
 .read-only-preview [data-action],
+.read-only-preview .rfc-actions:has([data-relay-note]),
+.read-only-preview .ringo-write,
 .read-only-preview #broadcastBtn,
 .read-only-preview #spawnBtn,
 .read-only-preview .loop-controls,
