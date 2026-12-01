@@ -1375,11 +1375,12 @@ body.audit-reading { overflow: hidden; }
    the controls that POST to ringo are hidden: the fleet page's `data-action`
    buttons (every one of them a POST, `refresh-usage` included), the RFC and story pages'
    `data-relay` buttons (Spawn batch, Refine, Sunset, Spawn worker) and their
-   note and status, the External inbox's `ringo-write` buttons, and the
+   note and status, the RFC page's whole Dispatch section (`data-ringo-write`), the External inbox's `ringo-write` buttons, and the
    pane's send box and keys. The loop's settings are shown but inert. The proxy
    and the controller refuse them regardless. */
 .read-only-preview [data-action],
 .read-only-preview [data-relay],
+.read-only-preview [data-ringo-write],
 .read-only-preview [data-relay-status],
 .read-only-preview [data-relay-note],
 .read-only-preview .ringo-write,

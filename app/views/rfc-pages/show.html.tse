@@ -109,7 +109,7 @@
           <% } %>
         </div>
       <% } %>
-      <div class="side-section rfc-actions">
+      <div class="side-section rfc-actions" data-ringo-write>
         <div class="side-head">Dispatch</div>
         <% if (this.canBatch) { %>
           <button type="button" class="btn btn-primary" data-relay="spawnloop/rfc-batch-spawn" data-payload="<%= JSON.stringify({ slug: rfc.id }) %>" data-confirm="Spawn one worker for the next batch of stories under <%= rfc.id %>?">Spawn batch</button>
