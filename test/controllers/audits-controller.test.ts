@@ -229,6 +229,9 @@ describe("Audit", () => {
     ]);
     const latest = await Audit.find("a-tie-20260902T000000Z.md");
     expect((await latest.passes().toArray()).map((a) => a.toParam())).toEqual(groups[0]!.map((a) => a.toParam()));
+    expect(Audit.byPasses([])).toEqual([]);
+    const once = await Audit.find("newer-audit-20260901T000000Z.md");
+    expect((await once.passes().toArray()).map((a) => a.id)).toEqual([once.id]);
   });
 
   it("finds by the legacy filename, raising RecordNotFound", async () => {
