@@ -684,8 +684,23 @@ answers the request itself after `proxy_read_timeout` (60s) with a 502, 503 or
 `/var/log/nginx/<app>-upstream-error.log` on the box, a log that holds nothing
 else, so `tail /var/log/nginx/trailmap-upstream-error.log` lists every request
 the app never answered. The cause is in `/var/log/nginx/trailmap-error.log`
-("upstream timed out"). The Kuma alert above fires for the same stall. They are
-not yet Bugsink events: host nginx cannot reach `bugsink.web`.
+("upstream timed out"). The Kuma alert above fires for the same stall.
+
+Each line is also a Bugsink event in the `trailmap` project, titled
+`nginx 504 GET /path: upstream did not answer` and tagged `status` and
+`source=upstream-error.log`, all of one status grouped as one issue. Host nginx
+cannot reach `bugsink.web`, so a box cron, `scripts/upstream-error-bugsink.sh
+trailmap`, reads the lines added since its last run (offset in
+`/var/lib/trailmap-upstream-error/`) and posts one Sentry envelope per line from
+a throwaway `curlimages/curl` container on the `fleet` network, to the app's own
+`SENTRY_DSN`. Install it as root, once:
+
+```sh
+./scripts/upstream-error-bugsink.sh --crontab   # the entry; add it with `crontab -e`
+```
+
+A failed post leaves the offset alone, so the next minute sends those lines
+again.
 
 **The diagnostic, BEFORE any restart.** The image sets
 `NODE_OPTIONS=--report-on-signal --report-filename=stdout --report-exclude-env`,
