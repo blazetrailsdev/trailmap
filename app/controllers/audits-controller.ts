@@ -7,7 +7,12 @@ import { stripFrontmatter } from "../models/concerns/document.ts";
 /**
  * `/audits` — the agent-written progress reports, newest first;
  * `/audits/<file>`, the list with one of them open; and
- * `/audits/<file>/raw`, one report on its own. Ported from ringo's
+ * `/audits/<file>/raw`, one report on its own.
+ *
+ * An audit is often several passes, each its own report under the same
+ * `(repo, slug)` (`Audit.byPasses`). The list has one row per audit, which
+ * opens its latest pass; the open audit lists its passes, and an earlier one
+ * keeps its own `/audits/<file>`. Ported from ringo's
  * `webhook/audits.go`; ringo's `/audits/view/<file>` redirects to `raw`.
  *
  * The filename is checked by the route (config/audit-files.ts), so a bad name
@@ -22,16 +27,16 @@ import { stripFrontmatter } from "../models/concerns/document.ts";
  * read `stats.db`, which RFC 0136 leaves Go-owned, so those stay on ringo.
  */
 export class AuditsController extends ApplicationController {
-  /** The list, with the newest audit open. */
+  /** The list, with the newest audit open on its latest pass. */
   async index(): Promise<void> {
-    const audits = await Audit.newestFirst().toArray();
-    await this._renderPage(audits, audits[0] ?? null);
+    const groups = Audit.byPasses(await Audit.newestFirst().toArray());
+    await this._renderPage(groups, groups[0]?.[0] ?? null);
   }
 
-  /** The list, with this audit open. */
+  /** The list, with this pass of its audit open. */
   async show(): Promise<void> {
     const audit = await Audit.find(String(this.params.get("id")));
-    await this._renderPage(await Audit.newestFirst().toArray(), audit, "index");
+    await this._renderPage(Audit.byPasses(await Audit.newestFirst().toArray()), audit, "index");
   }
 
   /**
@@ -69,14 +74,15 @@ export class AuditsController extends ApplicationController {
    * own styles and possibly scripts, so it is never inlined into this origin:
    * it stays in a sandboxed frame on `raw`, and `body` is null.
    */
-  private async _renderPage(audits: Audit[], selected: Audit | null, action?: string): Promise<void> {
+  private async _renderPage(groups: Audit[][], selected: Audit | null, action?: string): Promise<void> {
     const body =
       selected === null || selected.isHtml()
         ? null
         : renderMarkdown(stripFrontmatter(await selected.read()));
     await this.render({
       ...(action ? { action } : {}),
-      locals: { audits, selected, body },
+      // `passes` is the open audit's own group, the very array in `groups`.
+      locals: { groups, selected, passes: groups.find((group) => group.some((a) => a.id === selected?.id)) ?? [], body },
     });
   }
 }

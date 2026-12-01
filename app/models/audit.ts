@@ -39,6 +39,27 @@ export class Audit extends ApplicationRecord {
   }
 
   /**
+   * `audits` gathered into the audits they are passes of. An audit is often
+   * several passes: a report submitted again under the same `(repo, slug)` is
+   * the next pass of that audit, not another audit. Each group keeps the order
+   * it was given in, and the groups the order their first member came in: from
+   * `newestFirst`, each group is newest first and opens on its latest pass.
+   */
+  static byPasses(audits: Audit[]): Audit[][] {
+    const groups = new Map<string, Audit[]>();
+    for (const audit of audits) {
+      const key = JSON.stringify([audit.repo, audit.slug]);
+      groups.set(key, [...(groups.get(key) ?? []), audit]);
+    }
+    return [...groups.values()];
+  }
+
+  /** Every pass of this audit, this one included, newest first. */
+  passes() {
+    return Audit.where({ repo: this.repo, slug: this.slug }).order({ written_at: "desc", id: "desc" });
+  }
+
+  /**
    * The audit `toParam` names, raising `RecordNotFound` (a 404) for a name
    * that does not parse or names no audit. The stamp is whole seconds, so it
    * matches the second it names, whatever precision `written_at` was stored at.

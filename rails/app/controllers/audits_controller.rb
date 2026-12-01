@@ -1,15 +1,19 @@
 # `/audits`, `/audits/<file>` and `/audits/<file>/raw` — the agent-written
 # progress reports, ported from ringo's webhook/audits.go. The route checks
 # the filename; a well-formed one with no audit is RecordNotFound, a 404.
+#
+# An audit is often several passes, each its own report under the same
+# (repo, slug). The list has one row per audit, which opens its latest pass;
+# the open audit lists its passes, and an earlier one keeps its own url.
 class AuditsController < ApplicationController
   def index
-    @audits = Audit.newest_first.to_a
-    load_selected(@audits.first)
+    @groups = Audit.by_passes(Audit.newest_first)
+    load_selected(@groups.first&.first)
   end
 
   def show
     selected = Audit.find(params[:id])
-    @audits = Audit.newest_first.to_a
+    @groups = Audit.by_passes(Audit.newest_first)
     load_selected(selected)
     render :index
   end
@@ -34,6 +38,7 @@ class AuditsController < ApplicationController
   # Markdown renders inline; an `.html` audit only ever in the sandboxed frame.
   def load_selected(selected)
     @selected = selected
+    @passes = @groups.find { |group| group.include?(selected) } || []
     @body = selected.nil? || selected.html? ? nil : helpers.render_markdown(Document.strip_frontmatter(selected.read))
   end
 end

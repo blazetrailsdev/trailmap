@@ -5,7 +5,7 @@
   </div>
 </div>
 
-<% if (audits.length === 0) { %>
+<% if (groups.length === 0) { %>
   <div class="card">
     <div class="card-head"><span class="card-title">No audits yet</span></div>
     <div class="field-note">Agents write audits (markdown or self-contained HTML).</div>
@@ -13,16 +13,32 @@
 <% } else { %>
   <div class="audits-layout">
     <div class="audits-side">
-      <div class="audits-group">Audits <span class="muted"><%= audits.length %></span></div>
-      <% for (const audit of audits) { %>
-        <a class="audit-item<%= audit.id === selected.id ? " active" : "" %>" href="<%= auditPath(audit) %>">
+      <div class="audits-group">Audits <span class="muted"><%= groups.length %></span></div>
+      <% for (const group of groups) { %>
+        <% const audit = group[0]; %>
+        <a class="audit-item<%= group === passes ? " active" : "" %>" href="<%= auditPath(audit) %>">
           <span class="audit-title"><%= audit.title %></span>
           <time class="muted" datetime="<%= audit.when.utc().iso8601(3) %>"><%= audit.when.utc().iso8601().slice(0, 16).replace("T", " ") %></time>
+          <% if (group.length > 1) { %><span class="Counter audit-count" title="Opens the latest of <%= group.length %> passes"><%= group.length %> passes</span><% } %>
         </a>
       <% } %>
     </div>
     <div class="audits-viewer" data-audit-viewer>
       <div class="audits-fs"><button type="button" class="btn btn-sm" data-audit-fullscreen hidden>Fullscreen</button></div>
+      <% if (passes.length > 1) { %>
+        <nav class="audit-passes" aria-label="Passes of this audit">
+          <span class="audit-passes-label">Pass</span>
+          <% for (let n = 1; n <= passes.length; n++) { %>
+            <% const pass = passes[passes.length - n]; %>
+            <a class="audit-pass<%= pass.id === selected.id ? " active" : "" %>" href="<%= auditPath(pass) %>" title="<%= pass.when.utc().iso8601().slice(0, 16).replace("T", " ") %> UTC"<% if (pass.id === selected.id) { %> aria-current="page"<% } %>><%= n %></a>
+          <% } %>
+          <% if (selected.id === passes[0].id) { %>
+            <span class="muted">latest of <%= passes.length %></span>
+          <% } else { %>
+            <span class="audit-superseded">An earlier pass.</span> <a href="<%= auditPath(passes[0]) %>">Open the latest</a>
+          <% } %>
+        </nav>
+      <% } %>
       <% if (body !== null) { %>
         <article class="markdown audits-doc"><%= body %></article>
       <% } else { %>

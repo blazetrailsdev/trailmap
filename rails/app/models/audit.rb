@@ -20,6 +20,14 @@ class Audit < ApplicationRecord
 
   scope :newest_first, -> { order(written_at: :desc, id: :desc) }
 
+  # `audits` gathered into the audits they are passes of: a report submitted
+  # again under the same (repo, slug) is the next pass of that audit, not
+  # another audit. From `newest_first`, each group is newest first.
+  def self.by_passes(audits) = audits.group_by { |audit| [ audit.repo, audit.slug ] }.values
+
+  # Every pass of this audit, this one included, newest first.
+  def passes = Audit.where(repo: repo, slug: slug).newest_first
+
   def self.find(name)
     slug, stamp, format = PARAM_RE.match(name.to_s)&.captures
     second = (Time.strptime(stamp, "%Y%m%dT%H%M%S%Z") rescue nil) if slug
