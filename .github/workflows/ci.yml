@@ -31,6 +31,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec trails-tsc-views build --views app/views
       - run: pnpm build --noEmit
+      - run: pnpm exec trails-tsc-views openapi --check
 
   lint:
     runs-on: ubuntu-latest

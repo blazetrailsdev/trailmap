@@ -11,6 +11,8 @@
 !/log/.gitkeep
 
 /tmp/*
+# The generated OpenAPI document: CI runs trails-tsc-views openapi --check against it.
+!/tmp/openapi.json
 !/tmp/.gitkeep
 !/tmp/pids/
 /tmp/pids/*
