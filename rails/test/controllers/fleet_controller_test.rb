@@ -147,6 +147,26 @@ class FleetControllerTest < ActionDispatch::IntegrationTest
                    [ "/pane/7/send", '{"text":"hi"}', "application/json" ] ], posted
   end
 
+  test "a preview refuses every control, message and key press without calling ringo" do
+    was = Rails.configuration.x.preview.pr
+    Rails.configuration.x.preview.pr = "160"
+    posted = []
+    with_ringo({}) do
+      Fleet::Relay.stub(:post, ->(url, **) { posted << url }) do
+        post "/fleet/control/merge-pr", params: { pr: 7 }, as: :json
+        assert_response :forbidden
+        assert_equal "read-only preview: fleet controls are off", response.body
+        post "/fleet/pane/42/send", params: { text: "yes" }, as: :json
+        assert_response :forbidden
+        post "/fleet/pane/42/keys", params: { keys: [ "Enter" ] }, as: :json
+        assert_response :forbidden
+      end
+    end
+    assert_empty posted
+  ensure
+    Rails.configuration.x.preview.pr = was
+  end
+
   test "message says ringo is not configured" do
     without_ringo { post "/fleet/pane/42/send", params: { text: "hi" }, as: :json }
     assert_response :service_unavailable

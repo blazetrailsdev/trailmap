@@ -7,6 +7,7 @@ class FleetController < ApplicationController
   REVIEWERS_TIMEOUT = 5
   MESSAGE_TIMEOUT = 5
 
+  before_action :refuse_in_preview, only: %i[control message keys]
   before_action :require_ringo, except: %i[control message stories]
 
   # A PR ref as the tasks database writes `stories.pr`: `repo#N`.
@@ -133,6 +134,13 @@ class FleetController < ApplicationController
     render plain: response.body, status: response.code.to_i
   rescue Fleet::Relay::Failure => e
     render plain: e.plain, status: e.status
+  end
+
+  # A preview reads ringo through the GET-only `ringo-readonly` proxy
+  # (docs/deploy.md), which refuses these POSTs on its own; this says why
+  # before a request is made of it, rather than relaying nginx's 403.
+  def refuse_in_preview
+    render plain: "read-only preview: fleet controls are off", status: :forbidden if helpers.preview_pr
   end
 
   def require_ringo

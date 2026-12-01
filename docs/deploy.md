@@ -903,6 +903,7 @@ the thing under review:
 | `tasks.db`, `stats.db`, `stats-sync.db` | `sqlite3 .backup` copies, taken when the hub is cloned, into `~/.trailmap-previews/pr-<N>/`                                                                                                                                                                                                                                                                                                                                                                          |
 | Tasks checkout, audits                  | the production paths, mounted `:ro`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `settings`                              | emptied in the clone after import. It is where an operator points trailmap at something outside itself (today `ringo_base`, production's fleet), and every outbound call the application makes resolves through it. It is emptied again after the release task, because a PR's migration may seed a row, and then checked; a preview still holding one is stopped. With no row and no `RINGO_BASE`, the fleet relay, deploys and sessions pages have nothing to call |
+| ringo                                   | `RINGO_BASE=http://ringo-readonly.web:8080`, a GET-only proxy (below); never the `fleet` network |
 | Mail, `GH_TOKEN`                        | not configured                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Migrations are tested, and data is kept otherwise.** Each copy is keyed on
@@ -963,7 +964,42 @@ flight. Run it by hand on the box for the same thing at once.
 `worker` is scaled to 0. It is the only process that runs jobs (the web
 process enqueues into its own container-local queue), so no job, and so no
 mail, runs in a preview. `TRAILMAP_PREVIEW=<N>` puts a banner over every page
-naming the PR, in both apps; the application uses it for nothing else.
+naming the PR, in both apps, and turns the fleet controls off (below).
+
+### Previews read ringo through a GET-only proxy
+
+`/deploys`, `/sessions` and the fleet pages need ringo. A preview never joins
+`fleet`, where `btwhooks.web` resolves, so it reads ringo through
+`ringo-readonly`: a stock nginx app on both `fleet` and a `previews` network,
+configured by `config/ringo-readonly/default.conf`.
+
+- **An allowlist, not every GET.** An audit of ringo's routes (btwebooks
+  `main.go`) found handlers that act on any method, so "refuse non-GET" would
+  not make the proxy read-only. Only the paths trailmap reads pass, and only as
+  GET/HEAD (`limit_except GET`); everything else is a 403.
+  `test/config/ringo-readonly.test.ts` fails when `FLEET_READS` grows a path
+  the proxy does not list. Each listed handler was read and answers a GET
+  without writing (`spawnloop/config` and `reviewer/config` write on POST only).
+- **The application says so too.** With `TRAILMAP_PREVIEW` set, both apps
+  answer `fleet#control`, `#message` and `#keys` with 403 before calling
+  ringo, hide those controls, and the banner says the fleet controls are off.
+- `preview.sh` sets `RINGO_BASE` and joins `previews` only when the
+  `ringo-readonly` app exists; otherwise a preview has no ringo, as before.
+
+One-time setup, on the box:
+
+```sh
+dokku network:create previews
+dokku apps:create ringo-readonly
+dokku domains:disable ringo-readonly            # reached by network alias only
+dokku storage:mount ringo-readonly /home/dokku/ringo-readonly/default.conf:/etc/nginx/conf.d/default.conf:ro
+cp config/ringo-readonly/default.conf /home/dokku/ringo-readonly/default.conf
+dokku network:set ringo-readonly attach-post-deploy "fleet previews"
+dokku ps:set ringo-readonly restart-policy unless-stopped
+dokku git:from-image ringo-readonly nginx:1.27-alpine
+```
+
+After changing the conf, copy it again and `dokku ps:restart ringo-readonly`.
 
 ### nginx: a preview must never take production down
 
