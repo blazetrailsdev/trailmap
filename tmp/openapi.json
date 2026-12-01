@@ -1,0 +1,3107 @@
+{
+  "components": {
+    "schemas": {
+      "SessionArchiveRow": {
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "closed_at": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "opened_at": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "pane": {
+            "type": "string"
+          },
+          "pane_log": {
+            "type": "string"
+          },
+          "pane_log_bytes": {
+            "type": "number"
+          },
+          "pr": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "transcripts": {
+            "items": {
+              "properties": {
+                "branch": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "number"
+                },
+                "cost": {
+                  "type": "number"
+                },
+                "cwd": {
+                  "type": "string"
+                },
+                "first_at": {
+                  "type": "string"
+                },
+                "last_at": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "session_id": {
+                  "type": "string"
+                },
+                "user_turns": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "session_id",
+                "path",
+                "bytes",
+                "first_at",
+                "last_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "pr",
+          "pane",
+          "opened_at"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "home#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/api/sessions": {
+      "get": {
+        "operationId": "sessions#api",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionArchiveRow"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/audit-reports": {
+      "get": {
+        "operationId": "audit_reports#index",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "format": {},
+                      "name": {
+                        "type": "string"
+                      },
+                      "repo": {},
+                      "slug": {},
+                      "title": {
+                        "type": "string"
+                      },
+                      "when": {}
+                    },
+                    "required": [
+                      "name",
+                      "repo",
+                      "slug",
+                      "title",
+                      "format",
+                      "when"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/audits": {
+      "get": {
+        "operationId": "audits#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      },
+      "post": {
+        "operationId": "audit_reports#create",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "url"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "201"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "422"
+          }
+        }
+      }
+    },
+    "/audits/{id}": {
+      "get": {
+        "operationId": "audits#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/audits/{id}/raw": {
+      "get": {
+        "operationId": "audits#raw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/backlog": {
+      "get": {
+        "operationId": "story_pages#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "operationId": "dashboard#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/deploys": {
+      "get": {
+        "operationId": "deploys#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/deploys/log": {
+      "get": {
+        "operationId": "deploys#log",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/deploys/screen": {
+      "get": {
+        "operationId": "deploys#screen",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "read_models#events",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "events": {
+                      "items": {
+                        "properties": {
+                          "actor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "pr": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rfc": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "story": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "verb": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "verb",
+                          "story",
+                          "rfc",
+                          "pr",
+                          "actor",
+                          "detail"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "events"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/fleet/control/{path}": {
+      "post": {
+        "operationId": "fleet#control",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/fleet/pane/{id}/keys": {
+      "post": {
+        "operationId": "fleet#keys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/fleet/pane/{id}/screen": {
+      "get": {
+        "operationId": "fleet#screen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "properties": {
+                        "exists": {
+                          "const": false,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "exists"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/fleet/pane/{id}/send": {
+      "post": {
+        "operationId": "fleet#message",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/fleet/read/{name}": {
+      "get": {
+        "operationId": "fleet#read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/fleet/reviewers": {
+      "get": {
+        "operationId": "fleet#reviewers",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/fleet/socket": {
+      "get": {
+        "operationId": "fleet#socket",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/fleet/stories": {
+      "get": {
+        "operationId": "fleet#stories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/fleet/transcript": {
+      "get": {
+        "operationId": "sessions#steps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "archives": {
+                          "type": "number"
+                        },
+                        "path": {
+                          "type": "null"
+                        },
+                        "steps": {
+                          "items": {
+                            "not": {}
+                          },
+                          "type": "array"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "archives",
+                        "path",
+                        "steps",
+                        "total"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "archives": {
+                          "type": "number"
+                        },
+                        "path": {
+                          "type": "string"
+                        },
+                        "steps": {
+                          "items": {
+                            "properties": {
+                              "at": {
+                                "type": "string"
+                              },
+                              "error": {
+                                "type": "boolean"
+                              },
+                              "i": {
+                                "type": "number"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "user",
+                                  "text",
+                                  "tool",
+                                  "note"
+                                ],
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "i",
+                              "at",
+                              "kind",
+                              "text"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "total": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "archives",
+                        "path",
+                        "steps",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/graphs/parity": {
+      "get": {
+        "operationId": "parity_graphs#show",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/graphs/parity/data": {
+      "get": {
+        "operationId": "parity_graphs#data",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "gaps_by_metric": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        },
+                        "max_packages": {
+                          "type": "number"
+                        },
+                        "metrics": {
+                          "items": {
+                            "properties": {
+                              "gaps": {
+                                "anyOf": [
+                                  {
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "gaps"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "metrics_selected": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "packages": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "series": {
+                          "items": {
+                            "properties": {
+                              "metric": {
+                                "type": "string"
+                              },
+                              "package": {
+                                "type": "string"
+                              },
+                              "points": {
+                                "items": {
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "gaps": {
+                                      "additionalProperties": {
+                                        "type": "number"
+                                      },
+                                      "type": "object"
+                                    },
+                                    "matched": {
+                                      "type": "number"
+                                    },
+                                    "percent": {
+                                      "type": "number"
+                                    },
+                                    "pr": {
+                                      "type": "number"
+                                    },
+                                    "total": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "pr",
+                                    "percent",
+                                    "matched",
+                                    "total"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "metric",
+                              "package",
+                              "points"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "unknown_packages": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "metrics_selected",
+                        "gaps_by_metric",
+                        "metrics",
+                        "packages",
+                        "unknown_packages",
+                        "max_packages",
+                        "series"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/index": {
+      "get": {
+        "operationId": "read_models#index",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "rfcs": {
+                      "items": {
+                        "properties": {
+                          "clusters": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "created": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "file_path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "owner": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "packages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "priority": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "related_rfcs": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "superseded_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "status",
+                          "priority",
+                          "owner",
+                          "created",
+                          "updated",
+                          "packages",
+                          "clusters",
+                          "superseded_by",
+                          "related_rfcs",
+                          "file_path"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "stories": {
+                      "items": {
+                        "properties": {
+                          "assignee": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "blocked_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "claim": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closed_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cluster": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "deps": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "deps_rfc": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "est_loc": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "file_path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "packages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "pr": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "priority": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "raw_status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rfc": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "story_paths": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "rfc",
+                          "title",
+                          "status",
+                          "raw_status",
+                          "cluster",
+                          "packages",
+                          "priority",
+                          "updated",
+                          "deps",
+                          "deps_rfc",
+                          "est_loc",
+                          "pr",
+                          "claim",
+                          "assignee",
+                          "blocked_by",
+                          "closed_reason",
+                          "story_paths",
+                          "file_path"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "rfcs",
+                    "stories"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/mail-test": {
+      "get": {
+        "operationId": "mail_tests#show",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      },
+      "post": {
+        "operationId": "mail_tests#deliver",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/mail-test/failing-job": {
+      "post": {
+        "operationId": "mail_tests#enqueue",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/packages": {
+      "get": {
+        "operationId": "packages#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/packages/{name}": {
+      "get": {
+        "operationId": "packages#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/packages/{name}/deviations": {
+      "get": {
+        "operationId": "packages#deviations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/packages/{name}/files": {
+      "get": {
+        "operationId": "packages#files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/packages/{name}/work": {
+      "get": {
+        "operationId": "packages#work",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/panes/{id}": {
+      "get": {
+        "operationId": "panes#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfc-refines": {
+      "get": {
+        "operationId": "rfc_refines#index",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "not": {}
+                                }
+                              ]
+                            },
+                            "type": "array"
+                          }
+                        ]
+                      },
+                      "outcome": {},
+                      "rfc": {},
+                      "stories": {},
+                      "when": {}
+                    },
+                    "required": [
+                      "rfc",
+                      "when",
+                      "outcome",
+                      "stories"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      },
+      "post": {
+        "operationId": "rfc_refines#create",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "not": {}
+                                  }
+                                ]
+                              },
+                              "type": "array"
+                            }
+                          ]
+                        },
+                        "outcome": {},
+                        "rfc": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rfc",
+                        "outcome"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "not": {}
+                                  }
+                                ]
+                              },
+                              "type": "array"
+                            }
+                          ]
+                        },
+                        "outcome": {},
+                        "rfc": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rfc",
+                        "outcome"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "not": {}
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        }
+                      ]
+                    },
+                    "outcome": {},
+                    "rfc": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rfc",
+                    "outcome"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "201"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "404"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "422"
+          }
+        }
+      }
+    },
+    "/rfc/{id}": {
+      "get": {
+        "operationId": "rfc_pages#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/priority": {
+      "post": {
+        "operationId": "rfc_pages#priority",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/ready-drafts": {
+      "post": {
+        "operationId": "rfc_pages#readyDrafts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/refinements": {
+      "get": {
+        "operationId": "rfc_pages#refinements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/status": {
+      "post": {
+        "operationId": "rfc_pages#move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/stories": {
+      "get": {
+        "operationId": "rfc_pages#storyList",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfcs": {
+      "get": {
+        "operationId": "rfc_pages#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "searches#show",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/sessions": {
+      "get": {
+        "operationId": "sessions#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/sessions/file": {
+      "get": {
+        "operationId": "sessions#file",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/sessions/pane": {
+      "get": {
+        "operationId": "sessions#pane",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/sessions/transcript": {
+      "get": {
+        "operationId": "sessions#transcript",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/sessions/{owner}/{repo}/{pr}": {
+      "get": {
+        "operationId": "sessions#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pr",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories": {
+      "get": {
+        "operationId": "stories#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/block": {
+      "post": {
+        "operationId": "mutations#block",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/claim": {
+      "post": {
+        "operationId": "mutations#claim",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/close": {
+      "post": {
+        "operationId": "mutations#close",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/done": {
+      "post": {
+        "operationId": "mutations#done",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/in-progress": {
+      "post": {
+        "operationId": "mutations#inProgress",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/next-bundle": {
+      "get": {
+        "operationId": "stories#nextBundle",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bundle_total_loc": {
+                      "type": "number"
+                    },
+                    "empty_reason": {
+                      "enum": [
+                        "no-matching-stories",
+                        "none-within-budget",
+                        null
+                      ],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lead_exceeds_budget": {
+                      "type": "boolean"
+                    },
+                    "max_loc": {
+                      "type": "number"
+                    },
+                    "stories": {
+                      "items": {
+                        "properties": {
+                          "assignee": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "blocked_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "claim": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closed_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cluster": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "deps": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "deps_rfc": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "est_loc": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "file_path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "packages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "pr": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "priority": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "raw_status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rfc": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "story_paths": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "rfc",
+                          "title",
+                          "status",
+                          "raw_status",
+                          "cluster",
+                          "packages",
+                          "priority",
+                          "updated",
+                          "deps",
+                          "deps_rfc",
+                          "est_loc",
+                          "pr",
+                          "claim",
+                          "assignee",
+                          "blocked_by",
+                          "closed_reason",
+                          "story_paths",
+                          "file_path"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "stories",
+                    "bundle_total_loc",
+                    "max_loc",
+                    "lead_exceeds_budget",
+                    "empty_reason"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/stories/priority": {
+      "post": {
+        "operationId": "mutations#priority",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/ready": {
+      "get": {
+        "operationId": "stories#ready",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/record-spawn": {
+      "post": {
+        "operationId": "mutations#recordSpawn",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/release": {
+      "post": {
+        "operationId": "mutations#release",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/status-set": {
+      "post": {
+        "operationId": "mutations#statusSet",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/stories/touching": {
+      "get": {
+        "operationId": "stories#touching",
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
+          }
+        }
+      }
+    },
+    "/stories/{id}": {
+      "get": {
+        "operationId": "stories#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "404"
+          }
+        }
+      }
+    },
+    "/story/{id}": {
+      "get": {
+        "operationId": "story_pages#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/story/{id}/block": {
+      "post": {
+        "operationId": "story_pages#blockStory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/story/{id}/close": {
+      "post": {
+        "operationId": "story_pages#closeStory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/story/{id}/draft": {
+      "post": {
+        "operationId": "story_pages#backToDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/story/{id}/ready": {
+      "post": {
+        "operationId": "story_pages#markReady",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/story/{id}/release": {
+      "post": {
+        "operationId": "story_pages#releaseClaim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/story/{id}/top": {
+      "post": {
+        "operationId": "story_pages#topQueue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/blobs/proxy/{signed_id}/{filename}": {
+      "get": {
+        "operationId": "active_storage/blobs/proxy#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signed_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/blobs/redirect/{signed_id}/{filename}": {
+      "get": {
+        "operationId": "active_storage/blobs/redirect#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signed_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/blobs/{signed_id}/{filename}": {
+      "get": {
+        "operationId": "active_storage/blobs/redirect#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signed_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/direct_uploads": {
+      "post": {
+        "operationId": "active_storage/direct_uploads#create",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/disk/{encoded_key}/{filename}": {
+      "get": {
+        "operationId": "active_storage/disk#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "encoded_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/disk/{encoded_token}": {
+      "put": {
+        "operationId": "active_storage/disk#update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "encoded_token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/representations/proxy/{signed_blob_id}/{variation_key}/{filename}": {
+      "get": {
+        "operationId": "active_storage/representations/proxy#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signed_blob_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variation_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/representations/redirect/{signed_blob_id}/{variation_key}/{filename}": {
+      "get": {
+        "operationId": "active_storage/representations/redirect#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signed_blob_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variation_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/trails/active_storage/representations/{signed_blob_id}/{variation_key}/{filename}": {
+      "get": {
+        "operationId": "active_storage/representations/redirect#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signed_blob_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variation_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/up": {
+      "get": {
+        "operationId": "trails/health#show",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/up/deep": {
+      "get": {
+        "operationId": "probes#deep",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ready": {
+                      "properties": {
+                        "latency_ms": {
+                          "type": "number"
+                        },
+                        "rows": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "latency_ms"
+                      ],
+                      "type": "object"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "ready"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "503"
+          }
+        }
+      }
+    },
+    "/up/ready": {
+      "get": {
+        "operationId": "probes#ready",
+        "responses": {
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "additionalProperties": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "error": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "ok"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "object"
+                    },
+                    "failing": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "failing",
+                    "checks"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}": {
+      "get": {
+        "operationId": "owners#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}": {
+      "get": {
+        "operationId": "repo_code#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/actions": {
+      "get": {
+        "operationId": "repo_actions#index",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/issues": {
+      "get": {
+        "operationId": "repo_issues#index",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/issues/{id}": {
+      "get": {
+        "operationId": "repo_issues#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/projects": {
+      "get": {
+        "operationId": "repo_projects#index",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/projects/{id}": {
+      "get": {
+        "operationId": "repo_projects#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/pulls": {
+      "get": {
+        "operationId": "repo_pulls#index",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/pulls/{id}": {
+      "get": {
+        "operationId": "repo_pulls#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/pulse": {
+      "get": {
+        "operationId": "repo_insights#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/settings": {
+      "get": {
+        "operationId": "repo_settings#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "repo_settings#update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "checkout_path": {}
+                },
+                "required": [
+                  "checkout_path"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/{owner}/{repo}/wiki": {
+      "get": {
+        "operationId": "repo_wiki#index",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    }
+  }
+}

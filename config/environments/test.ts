@@ -30,4 +30,7 @@ Trails.application!.configure(function () {
 
   // Raise error when a before_action's only/except options reference missing actions.
   this.config.actionController.raiseOnMissingCallbackActions = true;
+
+  // Log a JSON response that does not match tmp/openapi.json (trails-tsc-views openapi).
+  this.config.actionController.openapiDriftCheck = true;
 });
