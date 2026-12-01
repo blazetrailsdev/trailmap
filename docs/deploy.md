@@ -943,8 +943,14 @@ serves until the new one replaces it.
 btwhooks (`webhook/previews.go`) runs the script for the repos in its
 `PREVIEW_REPOS`. Adding the `preview` label deploys the PR's head; a push to
 a labelled PR redeploys; removing the label or closing the PR runs `down`.
-The script is always read from `origin/main`, never from the PR, because it
-runs on the host with dokku access. Each PR has one slot, and the newest
+The script runs on the host with dokku access, so where it is read from is
+the trust line: a PR whose head branch is in this repository runs
+`scripts/preview.sh` from its own head (up and down), so a change to the
+script is exercised on that PR's preview before it merges. Only someone with
+push access can put a commit there. A PR from a fork, and `sweep`, read it
+from `origin/main`: a fork's author is not trusted with the host, and a push
+to a labelled fork PR would otherwise run their script on the next deploy.
+Each PR has one slot, and the newest
 request wins: a request that arrives while one is running replaces any
 waiting one, and kills the running one if its log has not reached
 `-----> Releasing`. At most two preview builds run at once; teardowns are
@@ -1004,9 +1010,9 @@ configured by `config/ringo-readonly/default.conf`.
   ringo, hide those controls, and the banner says the fleet controls are off.
 - `preview.sh` sets `RINGO_BASE` and joins `previews` only when the
   `ringo-readonly` app exists; otherwise a preview has no ringo, as before.
-  btwhooks runs the script from `origin/main` on every `preview` label and
-  push, so a labelled PR picks the proxy up on its next deploy after this
-  lands; an already-running preview does on its next push. dokku registers
+  A same-repo PR runs `preview.sh` from its own head, so it gets the proxy
+  as soon as its branch carries this script; a fork PR gets it once this is
+  on `origin/main`. An already-running preview picks it up on its next push. dokku registers
   `ringo-readonly.web` on each network the app joins, so the name resolves
   on `previews`, while `btwhooks.web` (on `fleet` only) never does.
 
