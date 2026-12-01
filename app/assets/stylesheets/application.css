@@ -1382,7 +1382,6 @@ body.audit-reading { overflow: hidden; }
 .read-only-preview [data-relay],
 .read-only-preview [data-relay-status],
 .read-only-preview [data-relay-note],
-.read-only-preview .rfc-actions:has([data-relay-note]),
 .read-only-preview .ringo-write,
 .read-only-preview #broadcastBtn,
 .read-only-preview #spawnBtn,
