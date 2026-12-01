@@ -699,11 +699,15 @@ a throwaway `curlimages/curl` container on the `fleet` network, to the app's own
 ./scripts/upstream-error-bugsink.sh --crontab   # the entry; add it with `crontab -e`
 ```
 
-The offset advances after each line Bugsink accepts, so a failed post resends
-that line alone the next minute. A run holds `flock` on `<app>.lock`, so a 504
-storm that outlasts the minute never posts a line twice, and a rotated log (new
-inode) is read from its start. Query strings are cut from the URL and the line
-before they leave the box.
+The offset advances after each line handled. When Bugsink is unreachable or
+answers 429 or 5xx, the run stops and that line is retried the next minute. Any
+other 4xx is a line Bugsink will never take: it is written to cron's stderr and
+skipped, so it cannot hold back the lines after it. A run holds `flock` on
+`<app>.lock`, so a 504 storm that outlasts the minute never posts a line twice,
+and a rotated log (new inode) is read from its start. Lines nginx wrote between
+the last run and the rotation stay in the rotated file and are never sent: at
+most a minute's worth. Query strings are cut from the URL, the referer and the
+line before they leave the box.
 
 **The diagnostic, BEFORE any restart.** The image sets
 `NODE_OPTIONS=--report-on-signal --report-filename=stdout --report-exclude-env`,
