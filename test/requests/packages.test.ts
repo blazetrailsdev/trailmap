@@ -22,31 +22,19 @@ describe("GET /packages and each package's pages", () => {
   });
 
   it("links the nav to the index, marked as the current page there and as the section on its pages", async () => {
-    expect((await get("/packages")).body).toContain(
-      '<a href="/packages" class="active" aria-current="page">Packages</a>',
-    );
-    expect((await get("/packages/arel")).body).toContain(
-      '<a href="/packages" class="active">Packages</a>',
-    );
+    expect((await get("/packages")).body).toContain('<a href="/packages" class="active" aria-current="page">Packages</a>');
+    expect((await get("/packages/arel")).body).toContain('<a href="/packages" class="active">Packages</a>');
   });
 
   it("opts the nav's ringo-backed links out of Turbo's hover prefetch, and only those", async () => {
-    const nav = (await get("/packages")).body.match(
-      /<nav class="nav-links">([\s\S]*?)<\/nav>/,
-    )![1];
-    const optedOut = [
-      ...nav.matchAll(/<a [^>]*data-turbo-prefetch="false"[^>]*>([^<]+)<\/a>/g),
-    ].map((m) => m[1]);
+    const nav = (await get("/packages")).body.match(/<nav class="nav-links">([\s\S]*?)<\/nav>/)![1];
+    const optedOut = [...nav.matchAll(/<a [^>]*data-turbo-prefetch="false"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
     expect(optedOut).toEqual(["Audits", "Deploys", "Sessions"]);
   });
 
   it("names the current section beside the brand, for a phone", async () => {
-    expect((await get("/packages")).body).toContain(
-      '<span class="nav-current" aria-hidden="true">Packages</span>',
-    );
-    expect((await get("/packages/arel")).body).toContain(
-      '<span class="nav-current" aria-hidden="true">Packages</span>',
-    );
+    expect((await get("/packages")).body).toContain('<span class="nav-current" aria-hidden="true">Packages</span>');
+    expect((await get("/packages/arel")).body).toContain('<span class="nav-current" aria-hidden="true">Packages</span>');
   });
 
   it("answers a package's page with links to its tabs", async () => {
@@ -56,22 +44,13 @@ describe("GET /packages and each package's pages", () => {
     expect(body).toContain('href="/packages/arel/deviations"');
   });
 
-  for (const path of [
-    "/packages/arel/files",
-    "/packages/arel/deviations",
-    "/packages/arel/work",
-  ]) {
+  for (const path of ["/packages/arel/files", "/packages/arel/deviations", "/packages/arel/work"]) {
     it(`answers ${path}`, async () => {
       expect((await get(path)).status).toBe(200);
     });
   }
 
-  for (const path of [
-    "/packages/nope",
-    "/packages/nope/files",
-    "/packages/nope/deviations",
-    "/packages/nope/work",
-  ]) {
+  for (const path of ["/packages/nope", "/packages/nope/files", "/packages/nope/deviations", "/packages/nope/work"]) {
     it(`answers ${path} for an unknown package with a 404`, async () => {
       expect((await get(path)).status).toBe(404);
     });

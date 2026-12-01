@@ -14,13 +14,8 @@ beforeAll(async () => {
   setEnv("STATS_DB", ":memory:");
   const adapter = await Stats.connectionPool().leaseConnection();
   for (const table of [
-    "package_meta",
-    "package_tag_stats",
-    "package_mark_stats",
-    "package_file_stats",
-    "package_tag_sites",
-    "package_skip_tests",
-    "claude_md_sections",
+    "package_meta", "package_tag_stats", "package_mark_stats", "package_file_stats",
+    "package_tag_sites", "package_skip_tests", "claude_md_sections",
   ]) {
     await adapter.execute(`DROP TABLE IF EXISTS ${table}`);
   }
@@ -36,12 +31,7 @@ describe("the packages pages on a STATS_DB without package tables", () => {
     expect(body).toContain("No package data");
   });
 
-  for (const path of [
-    "/packages/arel",
-    "/packages/arel/files",
-    "/packages/arel/deviations",
-    "/packages/arel/work",
-  ]) {
+  for (const path of ["/packages/arel", "/packages/arel/files", "/packages/arel/deviations", "/packages/arel/work"]) {
     it(`answers ${path} with a 404`, async () => {
       expect((await get(path)).status).toBe(404);
     });
