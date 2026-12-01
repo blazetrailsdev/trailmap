@@ -56,7 +56,7 @@ export class Audit extends ApplicationRecord {
 
   /** Every pass of this audit, this one included, newest first. */
   passes() {
-    return Audit.where({ repo: this.repo, slug: this.slug }).order({ written_at: "desc", id: "desc" });
+    return Audit.newestFirst().where({ repo: this.repo, slug: this.slug });
   }
 
   /**
