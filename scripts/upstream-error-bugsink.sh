@@ -15,6 +15,7 @@
 # The byte offset already sent is kept in $STATE_DIR/<app>.offset; a log
 # smaller than that offset was rotated and is read from the start.
 set -euo pipefail
+export LC_ALL=C
 
 CURL_IMAGE="${CURL_IMAGE:-curlimages/curl:8.11.1}"
 STATE_DIR="${STATE_DIR:-/var/lib/trailmap-upstream-error}"
@@ -29,6 +30,8 @@ envelope() {
     ip="${BASH_REMATCH[1]}" when="${BASH_REMATCH[2]}" method="${BASH_REMATCH[3]}"
     path="${BASH_REMATCH[4]}" status="${BASH_REMATCH[5]}" agent="${BASH_REMATCH[6]}"
   fi
+  path="${path%%\?*}"
+  line="$(sed -E 's/(\"[A-Z]+ [^ ?"]*)\?[^ "]*/\1/' <<<"$line")"
   local id
   id="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
   jq -cn --arg dsn "$dsn" --arg id "$id" '{dsn: $dsn, event_id: $id}'
@@ -65,6 +68,10 @@ selfTest() {
   [[ "$(sed -n 3p <<<"$out" | jq -r .request.url)" == /rfcs ]]
   [[ "$(sed -n 3p <<<"$out" | jq -r .event_id | wc -c)" == 33 ]]
   [[ "$(dsnTarget "$dsn")" == "http://bugsink.web:8000/api/4/envelope/ abc123" ]]
+  local q='1.2.3.4 - - [01/Dec/2026:10:00:00 -0500] "GET /a?token=s3cret HTTP/1.1" 504 1 "-" "x"'
+  out="$(envelope "$q" trailmap "$dsn" | sed -n 3p)"
+  [[ "$(jq -r .request.url <<<"$out")" == /a ]]
+  ! grep -q s3cret <<<"$out"
   [[ "$(envelope garbage trailmap "$dsn" | sed -n 3p | jq -r .extra.line)" == garbage ]]
   echo "self-test ok"
 }
@@ -78,11 +85,19 @@ fi
 app="${1:?usage: $0 <app>}"
 log="$LOG_DIR/$app-upstream-error.log"
 [[ -f "$log" ]] || exit 0
+mkdir -p "$STATE_DIR"
+# One run at a time: a 504 storm can outlast the minute, and a second run
+# reading the same offset would post every line twice.
+exec 9>"$STATE_DIR/$app.lock"
+flock -n 9 || exit 0
 dsn="$(dokku config:get "$app" SENTRY_DSN)"
 read -r url key < <(dsnTarget "$dsn")
-mkdir -p "$STATE_DIR"
+# The state is "<inode> <offset>": a new inode is a rotated log, read from 0
+# however large it has already grown.
 state="$STATE_DIR/$app.offset"
-offset="$(cat "$state" 2>/dev/null || echo 0)"
+inode="$(stat -c %i "$log")"
+read -r seenInode offset 2>/dev/null <"$state" || true
+[[ "${seenInode:-}" == "$inode" ]] || offset=0
 size="$(stat -c %s "$log")"
 ((size < offset)) && offset=0
 # Stop after the last newline: a line nginx is still writing waits for the next run.
@@ -90,12 +105,16 @@ size=$((offset + $(tail -c "+$((offset + 1))" "$log" | head -c "$((size - offset
   perl -0777 -ne 'print rindex($_, "\n") + 1')))
 ((size == offset)) && exit 0
 
-tail -c "+$((offset + 1))" "$log" | head -c "$((size - offset))" | while IFS= read -r line; do
-  [[ -n "$line" ]] || continue
-  envelope "$line" "$app" "$dsn" | docker run --rm -i --network fleet "$CURL_IMAGE" \
-    -fsS -o /dev/null -X POST "$url" \
-    -H "Content-Type: application/x-sentry-envelope" \
-    -H "X-Sentry-Auth: Sentry sentry_version=7, sentry_key=$key, sentry_client=trailmap-upstream/1" \
-    --data-binary @-
-done
-echo "$size" >"$state"
+# The offset advances after each line Bugsink accepts, so a failure resends
+# only the line that failed.
+while IFS= read -r line; do
+  if [[ -n "$line" ]]; then
+    envelope "$line" "$app" "$dsn" | docker run --rm -i --network fleet "$CURL_IMAGE" \
+      -fsS -o /dev/null -X POST "$url" \
+      -H "Content-Type: application/x-sentry-envelope" \
+      -H "X-Sentry-Auth: Sentry sentry_version=7, sentry_key=$key, sentry_client=trailmap-upstream/1" \
+      --data-binary @-
+  fi
+  offset=$((offset + ${#line} + 1))
+  echo "$inode $offset" >"$state"
+done < <(LC_ALL=C tail -c "+$((offset + 1))" "$log" | head -c "$((size - offset))")
