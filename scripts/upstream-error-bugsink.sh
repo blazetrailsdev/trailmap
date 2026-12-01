@@ -89,13 +89,16 @@ forward() {
   ((size < offset)) && offset=0
   ((size == offset)) && return 0
   # The offset advances after each line handled; `read` fails on a last line
-  # with no newline, so a line nginx is still writing waits for the next run. Unreachable, 429 or 5xx stops
-  # the run and the line is retried next minute; any other 4xx is a line
-  # Bugsink will never take, logged and skipped so it cannot wedge the rest.
+  # with no newline, so a line nginx is still writing waits for the next run.
+  # Unreachable (curl's 000, or no code at all when docker itself failed), 429
+  # or 5xx stops the run and the line is retried next minute; any other 4xx is
+  # a line Bugsink will never take, logged and skipped so it cannot wedge the
+  # rest.
   local line code
   while IFS= read -r line; do
     if [[ -n "$line" ]]; then
       code="$(envelope "$line" "$app" "$dsn" | url="$url" key="$key" post)"
+      [[ "$code" =~ ^[0-9]{3}$ ]] || code=000
       if [[ "$code" == 000 || "$code" == 429 || "$code" == 5* ]]; then
         echo "bugsink answered ${code}; retrying from offset $offset next run" >&2
         return 1
@@ -140,7 +143,7 @@ selfTest() {
     jq -r '.request.url // empty' >>"$sent"
     local code
     code="$(head -1 "$dir/answers")"; sed -i 1d "$dir/answers"
-    echo "${code:-200}"
+    [[ "$code" == none ]] || echo "${code:-200}"
   }
   entry() { echo "1.1.1.1 - - [01/Dec/2026:10:00:00 -0500] \"GET $1 HTTP/1.1\" 504 1 \"-\" \"a\""; }
   offsetIs() { [[ "$(cut -d' ' -f2 "$STATE_DIR/app.offset")" == "$1" ]]; }
@@ -164,6 +167,16 @@ selfTest() {
   sentAre /retry
   forward app
   sentAre /retry,/after
+
+  entry /docker-down >>"$log"
+  local before
+  before="$(cut -d' ' -f2 "$STATE_DIR/app.offset")"
+  echo none >"$dir/answers"
+  if forward app 2>/dev/null; then echo "no status code must stop the run" >&2; return 1; fi
+  offsetIs "$before"
+  sentAre /docker-down
+  forward app
+  sentAre /docker-down
 
   { entry /poison; entry /next; } >>"$log"
   echo 400 >"$dir/answers"
