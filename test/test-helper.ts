@@ -35,7 +35,8 @@ TestCase.fixtures(":all");
 // The latch below is trailmap's, and temporary: Rails runs `parallelize_setup`
 // once per forked worker, and test-help should do the same for every vitest
 // app. Story: test-databases-once-per-vitest-worker, which deletes it.
-const { TestDatabases } = await import("@blazetrails/activerecord/test-databases");
+const { TestDatabases } =
+  await import("@blazetrails/activerecord/test-databases");
 const worker = Number(env.VITEST_POOL_ID ?? 0);
 const prepared = `TRAILMAP_TEST_DATABASE_${worker}_PREPARED`;
 const truncate = env.SKIP_TEST_DATABASE_TRUNCATE;
@@ -68,7 +69,8 @@ if (hubUrl !== null) {
 // test-help, because that is what loads the schema into this file's database.
 const { loadModelSchemas } = await import("../lib/model-schemas.ts");
 await loadModelSchemas();
-const { loadAttachedModelSchemas } = await import("../lib/attached-model-schemas.ts");
+const { loadAttachedModelSchemas } =
+  await import("../lib/attached-model-schemas.ts");
 await loadAttachedModelSchemas();
 
 // Close this file's connections when it finishes: vitest runs the next file in
@@ -77,4 +79,21 @@ await loadAttachedModelSchemas();
 afterAll(async () => {
   const { Base } = await import("@blazetrails/activerecord");
   await Base.connectionHandler.clearAllConnectionsBang("all");
+});
+
+// config/environments/test.ts turns on the OpenAPI drift check, which only
+// logs. Fail the file instead, so a response that no longer matches
+// tmp/openapi.json cannot pass silently.
+const { TopLevel } = await import("@blazetrails/ruby-compat");
+const logger = TopLevel.Trails!.logger!;
+const warn = logger.warn.bind(logger);
+const drift: string[] = [];
+logger.warn = (...args: Parameters<typeof warn>) => {
+  const [message] = args;
+  if (typeof message === "string" && message.startsWith("OpenAPI drift"))
+    drift.push(message);
+  return warn(...args);
+};
+afterAll(() => {
+  if (drift.length > 0) throw new Error(`OpenAPI drift:\n${drift.join("\n")}`);
 });
