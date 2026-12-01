@@ -85,6 +85,9 @@ state="$STATE_DIR/$app.offset"
 offset="$(cat "$state" 2>/dev/null || echo 0)"
 size="$(stat -c %s "$log")"
 ((size < offset)) && offset=0
+# Stop after the last newline: a line nginx is still writing waits for the next run.
+size=$((offset + $(tail -c "+$((offset + 1))" "$log" | head -c "$((size - offset))" |
+  perl -0777 -ne 'print rindex($_, "\n") + 1')))
 ((size == offset)) && exit 0
 
 tail -c "+$((offset + 1))" "$log" | head -c "$((size - offset))" | while IFS= read -r line; do
