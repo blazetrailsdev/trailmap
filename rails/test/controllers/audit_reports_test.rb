@@ -23,7 +23,7 @@ class AuditReportsTest < ActionDispatch::IntegrationTest
     body = report(REPORT.merge(title: "API audit"))
 
     assert_response :created
-    assert_equal({ "id" => "api-audit-20261119T102030Z.md", "url" => "/audits/api-audit-20261119T102030Z.md" }, body)
+    assert_equal({ "id" => "api-audit-20261119T102030Z.md", "url" => "/audits/api-audit-20261119T102030Z.md", "pass" => 1, "passes" => 1 }, body)
     audit = Audit.find(body["id"])
     assert_equal "API audit", audit.title
     assert_equal "blazetrailsdev/trails", audit.repo
@@ -52,6 +52,32 @@ class AuditReportsTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal first["id"], again["id"]
     assert_equal 1, Audit.count
+  end
+
+  test "stores a slug posted again as the next pass of the same audit" do
+    report(REPORT)
+    second = report(REPORT.merge(body: "# Second pass", writtenAt: "2026-11-19T11:00:00Z"))
+    assert_response :created
+    third = report(REPORT.merge(format: "html", body: "<p>third</p>", writtenAt: "2026-11-19T12:00:00Z"))
+    assert_response :created
+
+    assert_equal({ "id" => "api-audit-20261119T110000Z.md", "url" => "/audits/api-audit-20261119T110000Z.md", "pass" => 2, "passes" => 2 }, second)
+    assert_equal({ "id" => "api-audit-20261119T120000Z.html", "url" => "/audits/api-audit-20261119T120000Z.html", "pass" => 3, "passes" => 3 }, third)
+    # Nothing is replaced: every pass keeps its own body.
+    assert_equal "# Findings", Audit.find("api-audit-20261119T102030Z.md").read
+    assert_equal "# Second pass", Audit.find(second["id"]).read
+  end
+
+  test "places a pass by when it was written, and keeps another repo's slug apart" do
+    report(REPORT)
+    other = report(REPORT.merge(repo: "blazetrailsdev/trailmap"))
+    earlier = report(REPORT.merge(writtenAt: "2026-11-18T00:00:00Z"))
+    again = report(REPORT)
+
+    assert_response :ok
+    assert_equal [ 1, 1 ], other.values_at("pass", "passes")
+    assert_equal [ 1, 2 ], earlier.values_at("pass", "passes")
+    assert_equal [ 2, 2 ], again.values_at("pass", "passes")
   end
 
   test "admits a 300 KB body" do
@@ -91,15 +117,19 @@ class AuditReportsTest < ActionDispatch::IntegrationTest
     assert_equal 0, Audit.count
   end
 
-  test "lists every audit newest first without its body, and needs no token" do
+  test "lists every pass newest first without its body, placed in its audit, and needs no token" do
     report(REPORT)
     report(REPORT.merge(slug: "later-audit", writtenAt: "2026-11-20T00:00:00Z", format: "html", body: "<p>x</p>"))
+    report(REPORT.merge(writtenAt: "2026-11-18T00:00:00Z"))
 
     get "/audit-reports", headers: LOOPBACK
 
     assert_response :ok
-    assert_equal %w[later-audit-20261120T000000Z.html api-audit-20261119T102030Z.md], response.parsed_body.map { |a| a["name"] }
+    assert_equal %w[later-audit-20261120T000000Z.html api-audit-20261119T102030Z.md api-audit-20261118T000000Z.md],
+                 response.parsed_body.map { |a| a["name"] }
+    assert_equal [ [ 1, 1 ], [ 2, 2 ], [ 1, 2 ] ], response.parsed_body.map { |a| a.values_at("pass", "passes") }
     assert_equal({ "name" => "api-audit-20261119T102030Z.md", "repo" => "blazetrailsdev/trails", "slug" => "api-audit",
-                   "title" => "api audit", "format" => "md", "when" => "2026-11-19T10:20:30Z" }, response.parsed_body.last)
+                   "title" => "api audit", "format" => "md", "when" => "2026-11-19T10:20:30Z", "pass" => 2, "passes" => 2 },
+                 response.parsed_body[1])
   end
 end

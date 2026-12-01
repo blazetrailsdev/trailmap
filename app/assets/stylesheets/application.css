@@ -1135,6 +1135,17 @@ kbd {
 .audit-item:hover, .audit-item.active { border-color: var(--accent); }
 .audit-item .audit-title { display: block; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .audit-item time { font-size: 12px; }
+/* An audit submitted more than once is one row, which opens its latest pass. */
+.audit-count { float: right; }
+/* The open audit's passes, oldest first. The right padding clears .audits-fs. */
+.audit-passes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin-bottom: 10px; padding-right: 120px; font-size: 12px; }
+.audits-viewer:has(.audit-passes) .audits-fs { top: 0; right: 0; }
+.audit-passes-label { color: var(--muted); font-weight: 600; }
+.audit-pass { min-width: 24px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; color: inherit; text-align: center; text-decoration: none; }
+.audit-pass:hover, .audit-pass.active { border-color: var(--accent); }
+.audit-pass.active { background: var(--accent); color: var(--on-mark); font-weight: 600; }
+.audit-superseded { color: var(--yellow-ink); font-weight: 600; }
+.audits-viewer.full .audit-passes { display: none; }
 .audits-doc { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .audits-doc pre, .audits-doc table { max-width: 100%; overflow-x: auto; }
 .audits-frame { flex: 1 1 auto; min-width: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }

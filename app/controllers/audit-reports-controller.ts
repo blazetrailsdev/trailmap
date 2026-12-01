@@ -11,8 +11,13 @@ import { Audit, CONTENT_TYPES } from "../models/audit.ts";
  * `.claude/skills/audit-report/run.sh` wrote: `{slug, repo, body}`, with an
  * optional `format` (`md`, the default, or `html`), `title` and `writtenAt`
  * (now, to the second, when absent). The body is attached as
- * `<slug>-<stamp>.<format>`, and the answer is 201 `{id, url}`, `id` the
- * filename `toParam` gives.
+ * `<slug>-<stamp>.<format>`, and the answer is 201 `{id, url, pass, passes}`,
+ * `id` the filename `toParam` gives.
+ *
+ * A slug names an audit, not one report: posting it again for the same repo
+ * adds the next pass of that audit and replaces nothing. `pass` is the stored
+ * report's place among them, counted from 1 at the oldest, and `passes` how
+ * many the audit now has; `/audits` lists the audit once and opens its latest.
  *
  * An audit already stored for the same `(repo, slug, writtenAt)` answers 200
  * with its id, so the import can be run again. A bad slug, an unknown format,
@@ -30,11 +35,16 @@ export class AuditReportsController extends ApiController {
   /**
    * `GET /audit-reports` — every audit, newest first, without its body: the
    * list ringo's Audits page shows beside its report cards. `name` is the
-   * filename `toParam` gives, the id of `/audits/<name>`. A read, so it needs
-   * no ingest token.
+   * filename `toParam` gives, the id of `/audits/<name>`. Every pass is a row:
+   * `pass` of `passes` places it in its audit, and the latest is the one where
+   * the two are equal. A read, so it needs no ingest token.
    */
   async index(): Promise<void> {
     const audits = await Audit.newestFirst().toArray();
+    const place = new Map<unknown, { pass: number; passes: number }>();
+    for (const group of Audit.byPasses(audits)) {
+      group.forEach((a, i) => place.set(a.id, { pass: group.length - i, passes: group.length }));
+    }
     await this.render({
       json: audits.map((a) => ({
         name: a.toParam(),
@@ -43,6 +53,8 @@ export class AuditReportsController extends ApiController {
         title: a.title,
         format: a.format,
         when: a.written_at.utc().iso8601(),
+        pass: place.get(a.id)!.pass,
+        passes: place.get(a.id)!.passes,
       })),
     });
   }
@@ -72,7 +84,7 @@ export class AuditReportsController extends ApiController {
     }
     const existing = await Audit.findBy({ repo, slug, written_at: writtenAt });
     if (existing !== null) {
-      await this.render({ json: { id: existing.toParam(), url: `/audits/${existing.toParam()}` }, status: 200 });
+      await this.render({ json: await this._stored(existing), status: 200 });
       return;
     }
     // The body's, not `params`': the route's `format: "json"` default outranks it there.
@@ -95,9 +107,20 @@ export class AuditReportsController extends ApiController {
       if (!(e instanceof RecordNotUnique)) throw e;
       const winner = await Audit.findBy({ repo, slug, written_at: writtenAt });
       if (winner === null) throw e;
-      await this.render({ json: { id: winner.toParam(), url: `/audits/${winner.toParam()}` }, status: 200 });
+      await this.render({ json: await this._stored(winner), status: 200 });
       return;
     }
-    await this.render({ json: { id: audit.toParam(), url: `/audits/${audit.toParam()}` }, status: 201 });
+    await this.render({ json: await this._stored(audit), status: 201 });
+  }
+
+  /** What `create` answers for a stored report: where it is, and which pass of its audit it is. */
+  private async _stored(audit: Audit): Promise<{ id: string; url: string; pass: number; passes: number }> {
+    const ids = await audit.passes().pluck("id");
+    return {
+      id: audit.toParam(),
+      url: `/audits/${audit.toParam()}`,
+      pass: ids.length - ids.indexOf(audit.id),
+      passes: ids.length,
+    };
   }
 }

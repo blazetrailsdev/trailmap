@@ -118,6 +118,74 @@ describe("AuditsController", () => {
   });
 });
 
+describe("AuditsController, an audit of several passes", () => {
+  // `arel` on production: six reports under one slug, another audit between them.
+  beforeEach(async () => {
+    const passes: [string, "md" | "html", string, string][] = [
+      ["sweep", "md", "# Sweep one", "2026-08-10T00:00:00Z"],
+      ["sweep", "md", "# Sweep two", "2026-08-20T00:00:00Z"],
+      ["sweep", "html", "<!doctype html><p>sweep three</p>", "2026-09-02T00:00:00Z"],
+    ];
+    for (const [slug, format, body, writtenAt] of passes) {
+      const audit = await Audit.create({ slug, format, repo: "blazetrailsdev/trails", written_at: writtenAt });
+      await audit.body.attach({ io: new StringIO(body), filename: `${slug}.${format}`, contentType: "text/plain" });
+    }
+    // The same slug in another repository is another audit.
+    await Audit.create({ slug: "sweep", format: "md", repo: "blazetrailsdev/trailmap", written_at: "2026-07-01T00:00:00Z" });
+  });
+
+  const rows = (body: string) =>
+    [...body.matchAll(/<a class="audit-item( active)?" href="\/audits\/([^"]+)">([\s\S]*?)<\/a>/g)].map((m) => [
+      m[2]!,
+      m[1] !== undefined,
+      /(\d+) passes/.exec(m[3]!)?.[1] ?? null,
+    ]);
+  const passLinks = (body: string) =>
+    [...body.matchAll(/<a class="audit-pass( active)?" href="\/audits\/([^"]+)"[^>]*>(\d+)<\/a>/g)].map((m) => [
+      Number(m[3]),
+      m[2]!,
+      m[1] !== undefined,
+    ]);
+
+  it("lists one row per audit, at its latest pass, and opens that pass", async () => {
+    const body = (await get("index")).body;
+    expect(rows(body)).toEqual([
+      ["sweep-20260902T000000Z.html", true, "3"],
+      ["newer-audit-20260901T000000Z.md", false, null],
+      ["a-tie-20260815T000000Z.md", false, null],
+      ["b-tie-20260815T000000Z.html", false, null],
+      ["older-audit-20260801T000000Z.md", false, null],
+      ["sweep-20260701T000000Z.md", false, null],
+    ]);
+    expect(body).toMatch(/Audits <span class="muted">6<\/span>/);
+    expect(body).toContain('src="/audits/sweep-20260902T000000Z.html/raw"');
+  });
+
+  it("numbers the open audit's passes oldest first and marks the latest", async () => {
+    const body = (await get("index")).body;
+    expect(passLinks(body)).toEqual([
+      [1, "sweep-20260810T000000Z.md", false],
+      [2, "sweep-20260820T000000Z.md", false],
+      [3, "sweep-20260902T000000Z.html", true],
+    ]);
+    expect(body).toContain("latest of 3");
+    expect(body).not.toContain("An earlier pass.");
+  });
+
+  it("opens an earlier pass at its own url, under its audit's row, pointing at the latest", async () => {
+    const body = (await get("show", { id: "sweep-20260820T000000Z.md" })).body;
+    expect(body).toContain("<h1>Sweep two</h1>");
+    expect(rows(body)[0]).toEqual(["sweep-20260902T000000Z.html", true, "3"]);
+    expect(passLinks(body).map(([n, , active]) => [n, active])).toEqual([[1, false], [2, true], [3, false]]);
+    expect(body).toMatch(/An earlier pass\.<\/span>\s*<a href="\/audits\/sweep-20260902T000000Z.html">Open the latest<\/a>/);
+  });
+
+  it("lists no passes for an audit submitted once", async () => {
+    const body = (await get("show", { id: "newer-audit-20260901T000000Z.md" })).body;
+    expect(body).not.toContain('class="audit-passes"');
+  });
+});
+
 describe("auditFileRe", () => {
   it("is ringo's pattern", () => {
     for (const ok of ["a.md", "A-b_c.d.html", "0.md"]) expect(AUDIT_FILE_RE.test(ok), ok).toBe(true);
@@ -145,6 +213,25 @@ describe("Audit", () => {
       "b-tie-20260815T000000Z.html",
       "older-audit-20260801T000000Z.md",
     ]);
+  });
+
+  it("gathers audits into their passes, by repo and slug, in the order given", async () => {
+    for (const [repo, writtenAt] of [["blazetrailsdev/trails", "2026-08-10T00:00:00Z"], ["blazetrailsdev/trails", "2026-09-02T00:00:00Z"], ["blazetrailsdev/trailmap", "2026-08-16T00:00:00Z"]]) {
+      await Audit.create({ slug: "a-tie", format: "md", repo, written_at: writtenAt });
+    }
+    const groups = Audit.byPasses(await Audit.newestFirst().toArray());
+    expect(groups.map((group) => group.map((a) => `${a.repo} ${a.toParam()}`))).toEqual([
+      ["blazetrailsdev/trails a-tie-20260902T000000Z.md", "blazetrailsdev/trails a-tie-20260815T000000Z.md", "blazetrailsdev/trails a-tie-20260810T000000Z.md"],
+      ["blazetrailsdev/trails newer-audit-20260901T000000Z.md"],
+      ["blazetrailsdev/trailmap a-tie-20260816T000000Z.md"],
+      ["blazetrailsdev/trails b-tie-20260815T000000Z.html"],
+      ["blazetrailsdev/trails older-audit-20260801T000000Z.md"],
+    ]);
+    const latest = await Audit.find("a-tie-20260902T000000Z.md");
+    expect((await latest.passes().toArray()).map((a) => a.toParam())).toEqual(groups[0]!.map((a) => a.toParam()));
+    expect(Audit.byPasses([])).toEqual([]);
+    const once = await Audit.find("newer-audit-20260901T000000Z.md");
+    expect((await once.passes().toArray()).map((a) => a.id)).toEqual([once.id]);
   });
 
   it("finds by the legacy filename, raising RecordNotFound", async () => {

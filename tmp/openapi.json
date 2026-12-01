@@ -146,6 +146,12 @@
                       "name": {
                         "type": "string"
                       },
+                      "pass": {
+                        "type": "number"
+                      },
+                      "passes": {
+                        "type": "number"
+                      },
                       "repo": {},
                       "slug": {},
                       "title": {
@@ -159,7 +165,9 @@
                       "slug",
                       "title",
                       "format",
-                      "when"
+                      "when",
+                      "pass",
+                      "passes"
                     ],
                     "type": "object"
                   },
@@ -188,38 +196,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "url"
-                      ],
-                      "type": "object"
+                  "properties": {
+                    "id": {
+                      "type": "string"
                     },
-                    {
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "url"
-                      ],
-                      "type": "object"
+                    "pass": {
+                      "type": "number"
+                    },
+                    "passes": {
+                      "type": "number"
+                    },
+                    "url": {
+                      "type": "string"
                     }
-                  ]
+                  },
+                  "required": [
+                    "id",
+                    "url",
+                    "pass",
+                    "passes"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -233,13 +230,21 @@
                     "id": {
                       "type": "string"
                     },
+                    "pass": {
+                      "type": "number"
+                    },
+                    "passes": {
+                      "type": "number"
+                    },
                     "url": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "id",
-                    "url"
+                    "url",
+                    "pass",
+                    "passes"
                   ],
                   "type": "object"
                 }

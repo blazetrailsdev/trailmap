@@ -24,6 +24,24 @@ class ModelMethodsTest < ActiveSupport::TestCase
     assert_equal "parity-sweep-20261027T101500Z.md", audit.to_param
   end
 
+  test "Audit.by_passes gathers audits by repo and slug, in the order given" do
+    sweep = [ Time.utc(2026, 8, 10), Time.utc(2026, 9, 2) ].map { |at| Audit.create!(slug: "sweep", format: "md", repo: "o/a", written_at: at) }
+    once = Audit.create!(slug: "once", format: "md", repo: "o/a", written_at: Time.utc(2026, 8, 20))
+    other = Audit.create!(slug: "sweep", format: "md", repo: "o/b", written_at: Time.utc(2026, 8, 15))
+
+    assert_equal [ sweep.reverse, [ once ], [ other ] ], Audit.by_passes(Audit.newest_first)
+    assert_equal [], Audit.by_passes([])
+  end
+
+  test "Audit#passes is every report of its repo and slug, itself included, newest first" do
+    first, second = [ Time.utc(2026, 8, 10), Time.utc(2026, 9, 2) ].map { |at| Audit.create!(slug: "sweep", format: "md", repo: "o/a", written_at: at) }
+    Audit.create!(slug: "sweep", format: "md", repo: "o/b", written_at: Time.utc(2026, 8, 15))
+    once = Audit.create!(slug: "once", format: "md", repo: "o/a", written_at: Time.utc(2026, 8, 20))
+
+    assert_equal [ second, first ], first.passes.to_a
+    assert_equal [ once ], once.passes.to_a
+  end
+
   # ── CompareRun ──
 
   test "CompareRun.present_columns keeps only columns the table has" do

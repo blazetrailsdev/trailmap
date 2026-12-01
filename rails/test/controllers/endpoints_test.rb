@@ -39,6 +39,31 @@ class EndpointsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "audits lists an audit of several passes once, opens its latest, and keeps an earlier pass's url" do
+    audit!("sweep", "md", "# Sweep one", Time.utc(2026, 8, 10))
+    audit!("sweep", "md", "# Sweep two", Time.utc(2026, 8, 20))
+    audit!("sweep", "html", "<p>three</p>", Time.utc(2026, 9, 2))
+    audit!("once", "md", "# Once", Time.utc(2026, 8, 15))
+
+    get "/audits"
+    assert_select "a.audit-item", 2
+    assert_select "a.audit-item.active[href='/audits/sweep-20260902T000000Z.html'] .audit-count", "3 passes"
+    assert_select "iframe[src='/audits/sweep-20260902T000000Z.html/raw']"
+    assert_equal %w[/audits/sweep-20260810T000000Z.md /audits/sweep-20260820T000000Z.md /audits/sweep-20260902T000000Z.html],
+                 css_select("a.audit-pass").map { |a| a["href"] }
+    assert_select "a.audit-pass.active[aria-current=page]", "3"
+    assert_select ".audit-passes", /latest of 3/
+
+    get "/audits/sweep-20260820T000000Z.md"
+    assert_includes response.body, "<h1>Sweep two</h1>"
+    assert_select "a.audit-item.active[href='/audits/sweep-20260902T000000Z.html']"
+    assert_select "a.audit-pass.active", "2"
+    assert_select ".audit-passes a[href='/audits/sweep-20260902T000000Z.html']", "Open the latest"
+
+    get "/audits/once-20260815T000000Z.md"
+    assert_select ".audit-passes", 0
+  end
+
   def audit!(slug, format, body, written_at)
     Audit.create!(slug: slug, title: slug, format: format, written_at: written_at).tap do |audit|
       audit.body.attach(io: StringIO.new(body), filename: "#{slug}.#{format}")

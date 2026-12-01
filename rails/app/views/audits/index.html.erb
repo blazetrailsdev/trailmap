@@ -5,7 +5,7 @@
   </div>
 </div>
 
-<% if @audits.empty? %>
+<% if @groups.empty? %>
   <div class="card">
     <div class="card-head"><span class="card-title">No audits yet</span></div>
     <div class="field-note">Agents write audits (markdown or self-contained HTML).</div>
@@ -13,17 +13,32 @@
 <% else %>
   <div class="audits-layout">
     <div class="audits-side">
-      <div class="audits-group">Audits <span class="muted"><%= @audits.size %></span></div>
-      <% @audits.each do |audit| %>
+      <div class="audits-group">Audits <span class="muted"><%= @groups.size %></span></div>
+      <% @groups.each do |group| %>
+        <% audit = group.first %>
         <% stamp = audit.when.utc.iso8601(3) %>
-        <a class="audit-item<%= audit.id == @selected.id ? " active" : "" %>" href="<%= audit_path(audit) %>">
+        <a class="audit-item<%= group.equal?(@passes) ? " active" : "" %>" href="<%= audit_path(audit) %>">
           <span class="audit-title"><%= audit.title %></span>
           <time class="muted" datetime="<%= stamp %>"><%= stamp[0, 16].sub("T", " ") %></time>
+          <% if group.size > 1 %><span class="Counter audit-count" title="Opens the latest of <%= group.size %> passes"><%= group.size %> passes</span><% end %>
         </a>
       <% end %>
     </div>
     <div class="audits-viewer" data-audit-viewer>
       <div class="audits-fs"><button type="button" class="btn btn-sm" data-audit-fullscreen hidden>Fullscreen</button></div>
+      <% if @passes.size > 1 %>
+        <nav class="audit-passes" aria-label="Passes of this audit">
+          <span class="audit-passes-label">Pass</span>
+          <% @passes.reverse.each.with_index(1) do |pass, n| %>
+            <a class="audit-pass<%= pass == @selected ? " active" : "" %>" href="<%= audit_path(pass) %>" title="<%= pass.when.utc.iso8601[0, 16].sub("T", " ") %> UTC"<% if pass == @selected %> aria-current="page"<% end %>><%= n %></a>
+          <% end %>
+          <% if @selected == @passes.first %>
+            <span class="muted">latest of <%= @passes.size %></span>
+          <% else %>
+            <span class="audit-superseded">An earlier pass.</span> <a href="<%= audit_path(@passes.first) %>">Open the latest</a>
+          <% end %>
+        </nav>
+      <% end %>
       <% if @body %>
         <article class="markdown audits-doc"><%= @body %></article>
       <% else %>

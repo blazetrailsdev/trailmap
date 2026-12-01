@@ -38,7 +38,7 @@ describe("AuditReports", () => {
     const { status, body } = await report({ ...REPORT, title: "API audit" });
 
     expect(status).toBe(201);
-    expect(body).toEqual({ id: "api-audit-20261119T102030Z.md", url: "/audits/api-audit-20261119T102030Z.md" });
+    expect(body).toEqual({ id: "api-audit-20261119T102030Z.md", url: "/audits/api-audit-20261119T102030Z.md", pass: 1, passes: 1 });
     const audit = await Audit.find(body.id);
     expect(audit.title).toBe("API audit");
     expect(audit.repo).toBe("blazetrailsdev/trails");
@@ -67,6 +67,29 @@ describe("AuditReports", () => {
     expect(again.status).toBe(200);
     expect(again.body.id).toBe(first.body.id);
     expect(await Audit.count()).toBe(1);
+  });
+
+  it("stores a slug posted again as the next pass of the same audit", async () => {
+    await report(REPORT);
+    const second = await report({ ...REPORT, body: "# Second pass", writtenAt: "2026-11-19T11:00:00Z" });
+    const third = await report({ ...REPORT, format: "html", body: "<p>third</p>", writtenAt: "2026-11-19T12:00:00Z" });
+
+    expect(second).toEqual({ status: 201, body: { id: "api-audit-20261119T110000Z.md", url: "/audits/api-audit-20261119T110000Z.md", pass: 2, passes: 2 } });
+    expect(third).toEqual({ status: 201, body: { id: "api-audit-20261119T120000Z.html", url: "/audits/api-audit-20261119T120000Z.html", pass: 3, passes: 3 } });
+    // Nothing is replaced: every pass keeps its own body.
+    expect(await (await Audit.find("api-audit-20261119T102030Z.md")).read()).toBe("# Findings");
+    expect(await (await Audit.find(second.body.id)).read()).toBe("# Second pass");
+  });
+
+  it("places a pass by when it was written, and keeps another repo's slug apart", async () => {
+    await report(REPORT);
+    const other = await report({ ...REPORT, repo: "blazetrailsdev/trailmap" });
+    const earlier = await report({ ...REPORT, writtenAt: "2026-11-18T00:00:00Z" });
+    const again = await report(REPORT);
+
+    expect(other.body).toMatchObject({ pass: 1, passes: 1 });
+    expect(earlier.body).toMatchObject({ pass: 1, passes: 2 });
+    expect(again).toMatchObject({ status: 200, body: { pass: 2, passes: 2 } });
   });
 
   it("admits a 300 KB body", async () => {
@@ -99,16 +122,18 @@ describe("AuditReports", () => {
     expect(await Audit.count()).toBe(0);
   });
 
-  it("lists every audit newest first without its body, and needs no token", async () => {
+  it("lists every pass newest first without its body, placed in its audit, and needs no token", async () => {
     await report(REPORT);
     await report({ ...REPORT, slug: "later-audit", writtenAt: "2026-11-20T00:00:00Z", format: "html", body: "<p>x</p>" });
+    await report({ ...REPORT, writtenAt: "2026-11-18T00:00:00Z" });
     const tc = await controllerTestCase(AuditReportsController, LOOPBACK);
     await tc.get("index");
 
     expect(tc.response.status).toBe(200);
     expect(JSON.parse(tc.response.body)).toEqual([
-      { name: "later-audit-20261120T000000Z.html", repo: "blazetrailsdev/trails", slug: "later-audit", title: "later audit", format: "html", when: "2026-11-20T00:00:00Z" },
-      { name: "api-audit-20261119T102030Z.md", repo: "blazetrailsdev/trails", slug: "api-audit", title: "api audit", format: "md", when: "2026-11-19T10:20:30Z" },
+      { name: "later-audit-20261120T000000Z.html", repo: "blazetrailsdev/trails", slug: "later-audit", title: "later audit", format: "html", when: "2026-11-20T00:00:00Z", pass: 1, passes: 1 },
+      { name: "api-audit-20261119T102030Z.md", repo: "blazetrailsdev/trails", slug: "api-audit", title: "api audit", format: "md", when: "2026-11-19T10:20:30Z", pass: 2, passes: 2 },
+      { name: "api-audit-20261118T000000Z.md", repo: "blazetrailsdev/trails", slug: "api-audit", title: "api audit", format: "md", when: "2026-11-18T00:00:00Z", pass: 1, passes: 2 },
     ]);
   });
 });
