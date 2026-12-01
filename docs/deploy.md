@@ -1004,6 +1004,11 @@ configured by `config/ringo-readonly/default.conf`.
   ringo, hide those controls, and the banner says the fleet controls are off.
 - `preview.sh` sets `RINGO_BASE` and joins `previews` only when the
   `ringo-readonly` app exists; otherwise a preview has no ringo, as before.
+  btwhooks runs the script from `origin/main` on every `preview` label and
+  push, so a labelled PR picks the proxy up on its next deploy after this
+  lands; an already-running preview does on its next push. dokku registers
+  `ringo-readonly.web` on each network the app joins, so the name resolves
+  on `previews`, while `btwhooks.web` (on `fleet` only) never does.
 
 One-time setup, on the box:
 
@@ -1013,7 +1018,7 @@ dokku apps:create ringo-readonly
 dokku domains:disable ringo-readonly            # reached by network alias only
 dokku storage:mount ringo-readonly /home/dokku/ringo-readonly/default.conf:/etc/nginx/conf.d/default.conf:ro
 cp config/ringo-readonly/default.conf /home/dokku/ringo-readonly/default.conf
-dokku network:set ringo-readonly attach-post-deploy "fleet previews"
+dokku network:set ringo-readonly attach-post-deploy fleet previews   # two arguments, not one quoted string
 dokku ps:set ringo-readonly restart-policy unless-stopped
 dokku git:from-image ringo-readonly nginx:1.27-alpine
 ```
