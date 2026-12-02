@@ -159,6 +159,42 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "starts on a missing or empty text only: blank text is typed in and a non-string is refused" do
+    ringo do
+      say
+      say ""
+      assert_equal "%61", state["pane"]
+      say "   "
+      assert_response :ok
+      assert_equal %w[/rfc-session/start /rfc-session/send], @posts
+      post "/rfc/#{RFC}/session/messages", params: { text: false }.to_json, headers: { "CONTENT_TYPE" => "application/json" }
+      assert_equal [ 400, "message is empty" ], [ response.status, response.body ]
+    end
+  end
+
+  test "refuses a start in a read-only preview" do
+    original = Rails.configuration.x.preview.pr
+    Rails.configuration.x.preview.pr = "160"
+    ringo { say }
+    assert_equal [ 403, "read-only preview: fleet controls are off" ], [ response.status, response.body ]
+    assert_equal 0, RfcSession.count
+  ensure
+    Rails.configuration.x.preview.pr = original
+  end
+
+  test "answers a read that timed out with the time it was given, and a 2xx that is not JSON as a 502" do
+    previous = ENV["RINGO_BASE"]
+    ENV["RINGO_BASE"] = StandInRingo::BASE
+    Setting.forget_resolved
+    Net::HTTP.stub(:start, ->(*, **) { raise Net::ReadTimeout }) { get "/rfc/#{RFC}/spawns" }
+    assert_equal [ 504, "ringo did not answer in 5s" ], [ response.status, response.body ]
+    Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(200, "<html>nginx</html>") }) { get "/rfc/#{RFC}/spawns" }
+    assert_equal [ 502, "ringo's answer is not JSON" ], [ response.status, response.body ]
+  ensure
+    ENV["RINGO_BASE"] = previous
+    Setting.forget_resolved
+  end
+
   test "lists the RFC's refine and sunset runs, a finished one with its report" do
     @spawns = [ { mode: "refine", pane: "%42", state: "running" }, { mode: "sunset", pane: "%40", state: "done" } ]
     ringo { get "/rfc/#{RFC}/spawns" }

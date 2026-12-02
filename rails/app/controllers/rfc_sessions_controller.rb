@@ -11,21 +11,21 @@ class RfcSessionsController < ApplicationController
 
   # `GET /rfc/<id>/session/state` — `none` before a start.
   def show
-    session = RfcSession.find_by(rfc_id: @id)
-    render json: state(session, session ? session.sync : [])
+    rfc_session = RfcSession.find_by(rfc_id: @id)
+    render json: state(rfc_session, rfc_session ? rfc_session.sync : [])
   end
 
   # `POST /rfc/<id>/session/messages` — with no `text`, start the session;
   # with one, type it in, resuming a parked session first.
   def create
     text = params[:text]
-    return render json: state(RfcSession.start(@id), []) if text.blank?
+    return render json: state(RfcSession.start(@id), []) if text.nil? || text == ""
     problem = Fleet.pane_message_problem(text.is_a?(String) ? text : "")
     return render plain: problem, status: :bad_request if problem
-    session = RfcSession.find_by(rfc_id: @id)
-    return render plain: "start the session first", status: :conflict if session.nil?
-    session.say(text)
-    render json: state(session, [])
+    rfc_session = RfcSession.find_by(rfc_id: @id)
+    return render plain: "start the session first", status: :conflict if rfc_session.nil?
+    rfc_session.say(text)
+    render json: state(rfc_session, [])
   end
 
   # `GET /rfc/<id>/spawns` — ringo's `/api/rfc-spawns`. A finished run links
@@ -48,8 +48,8 @@ class RfcSessionsController < ApplicationController
     render plain: "read-only preview: fleet controls are off", status: :forbidden if helpers.preview_pr
   end
 
-  def state(session, turns)
-    return { state: "none", pane: nil, lastDialogAt: nil, turns: turns } if session.nil?
-    { state: session.state, pane: session.pane, lastDialogAt: session.last_dialog_at&.utc&.iso8601, turns: turns }
+  def state(rfc_session, turns)
+    return { state: "none", pane: nil, lastDialogAt: nil, turns: turns } if rfc_session.nil?
+    { state: rfc_session.state, pane: rfc_session.pane, lastDialogAt: rfc_session.last_dialog_at&.utc&.iso8601, turns: turns }
   end
 end

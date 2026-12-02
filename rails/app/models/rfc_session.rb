@@ -34,8 +34,12 @@ class RfcSession < ApplicationRecord
     else
       Fleet::Relay.post("#{base}/#{path}", body: body.to_json, content_type: "application/json", timeout: timeout)
     end
-    return JSON.parse(response.body) if response.is_a?(Net::HTTPSuccess)
-    raise Refusal.new(response.body.to_s.strip.presence || "ringo answered #{response.code}", response.code.to_i)
+    unless response.is_a?(Net::HTTPSuccess)
+      raise Refusal.new(response.body.to_s.strip.presence || "ringo answered #{response.code}", response.code.to_i)
+    end
+    JSON.parse(response.body)
+  rescue JSON::ParserError
+    raise Refusal.new("ringo's answer is not JSON", 502)
   end
 
   # The turns in ringo's transcript: Claude Code's `user` and `assistant`
@@ -45,7 +49,7 @@ class RfcSession < ApplicationRecord
       next unless record.is_a?(Hash) && %w[user assistant].include?(record["type"]) && record["isMeta"] != true
       content = record.dig("message", "content")
       parts = content.is_a?(String) ? [ content ] : []
-      Array(content.is_a?(Array) ? content : nil).each do |block|
+      (content.is_a?(Array) ? content : []).each do |block|
         parts << block["text"] if block.is_a?(Hash) && block["type"] == "text" && block["text"].is_a?(String)
       end
       text = parts.join("\n\n").strip
