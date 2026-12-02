@@ -59,13 +59,13 @@ trap cleanup EXIT
 
 # A preview has no mail settings, by design (docs/deploy.md, "What a preview
 # may touch"). Lent for this run only, and taken back on any exit.
-set=()
+lend=()
 for key in "${MAIL_KEYS[@]}"; do
   value="$(dokku config:get "$PROD_APP" "$key" || true)"
-  [ -z "$value" ] || { set+=("$key=$value"); lent+=("$key"); }
+  [ -z "$value" ] || { lend+=("$key=$value"); lent+=("$key"); }
 done
 printf '%s\n' "${lent[@]}" | grep -qx EMAIL || die "$PROD_APP has no EMAIL; there is nobody to mail"
-dokku config:set --no-restart "$app" "${set[@]}" >/dev/null
+dokku config:set --no-restart "$app" "${lend[@]}" >/dev/null
 
 # And the networks production's RELEASE container is on. That is
 # `attach-post-create` alone: `attach-post-deploy` joins the web and worker

@@ -166,8 +166,8 @@ real release (below), not by reading the script:
   dokku network:set trailmap attach-post-deploy fleet
   ```
 
-  It takes effect at the next deploy. Listed in both properties, the second
-  attach of a container already on the network fails, so move it.
+  It takes effect at the next deploy. A web container deployed that way came
+  up on `bridge` and `dokku.mail.default`, so the mailers keep their route.
 
 - **STARTTLS is required only when credentials are sent.** With
   `SMTP_USER_NAME` set, `bin/release` passes curl `--ssl-reqd` and a relay
