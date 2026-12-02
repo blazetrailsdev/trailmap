@@ -111,6 +111,19 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
 end
 
 class PushConfigTest < ActiveSupport::TestCase
+  test "vapid is nil until both keys are set, then the pair, trimmed, with a blank subject as none" do
+    x = Rails.configuration.x.web_push
+    was = [ x.public_key, x.private_key, x.subject ]
+    x.public_key, x.private_key, x.subject = " PUBLIC\n", "  ", " "
+    assert_nil PushConfig.vapid
+    x.private_key = "PRIVATE"
+    assert_equal({ public_key: "PUBLIC", private_key: "PRIVATE", subject: nil }, PushConfig.vapid)
+    x.subject = "mailto:ops@example.com"
+    assert_equal "mailto:ops@example.com", PushConfig.vapid[:subject]
+  ensure
+    x.public_key, x.private_key, x.subject = was
+  end
+
   test "passes the push services browsers subscribe with" do
     %w[
       https://fcm.googleapis.com/fcm/send/abc:def https://updates.push.services.mozilla.com/wpush/v2/abc
