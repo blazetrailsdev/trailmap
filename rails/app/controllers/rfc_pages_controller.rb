@@ -177,9 +177,13 @@ class RfcPagesController < ApplicationController
     @can_sunset = @rfc.status == "active"
     if @tab == "refinements"
       @refines = RfcRefinement.with_attached_summary.merge(RfcRefinement.for_rfc(@id)).map do |r|
-        summary = r.summary.attached? ? r.summary.download.force_encoding(Encoding::UTF_8) : ""
-        RefineRow.new(at: r.created_at, outcome: r.outcome,
-                      html: summary.empty? ? nil : helpers.render_markdown(summary))
+        html = begin
+          summary = r.summary.attached? ? r.summary.download.force_encoding(Encoding::UTF_8) : ""
+          summary.empty? ? nil : helpers.render_markdown(summary)
+        rescue ActiveStorage::FileNotFoundError
+          helpers.unreadable_report(r.summary.filename.to_s)
+        end
+        RefineRow.new(at: r.created_at, outcome: r.outcome, html: html)
       end
       @refine_count = @refines.size
     else

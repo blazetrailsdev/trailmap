@@ -54,6 +54,21 @@ class AuditReportsTest < ActionDispatch::IntegrationTest
     assert_equal 1, Audit.count
   end
 
+  test "refuses a second pass with no writtenAt in the same second rather than replaying the first" do
+    post = { slug: "api-audit", repo: "blazetrailsdev/trails" }
+    first = report(post.merge(body: "one"))
+    assert_response :created
+    second = report(post.merge(body: "two"))
+
+    if response.status == 201
+      assert_not_equal first["id"], second["id"]
+      assert_equal 2, Audit.count
+    else
+      assert_response :conflict
+      assert_equal 1, Audit.count
+    end
+  end
+
   test "stores a slug posted again as the next pass of the same audit" do
     report(REPORT)
     second = report(REPORT.merge(body: "# Second pass", writtenAt: "2026-11-19T11:00:00Z"))

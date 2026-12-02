@@ -94,7 +94,20 @@ module Fleet
     rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout
       raise Failure.new("ringo did not answer in #{timeout.to_s.sub(/\.0\z/, '')}s", 504)
     rescue SystemCallError, SocketError, IOError, OpenSSL::SSL::SSLError => e
-      raise Failure.new("ringo is unreachable: #{e.message}", 502)
+      raise Failure.new("ringo is unreachable: #{unreachable_reason(e)}", 502)
+    end
+
+    # Worded from the errno, as ../../../lib/ringo-failure.ts words it, so
+    # both apps answer the same body whatever each runtime's message says.
+    def unreachable_reason(error)
+      case error
+      when Errno::ECONNREFUSED then "connection refused"
+      when Errno::ECONNRESET then "connection reset"
+      when SocketError then "host not found"
+      when OpenSSL::SSL::SSLError then "TLS failed"
+      when SystemCallError then error.class.name.split("::").last
+      else error.message
+      end
     end
   end
 end

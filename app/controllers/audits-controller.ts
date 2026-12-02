@@ -1,7 +1,8 @@
 import { htmlSafe } from "@blazetrails/activesupport";
 import { ApplicationController } from "./application-controller.ts";
 import { Audit } from "../models/audit.ts";
-import { renderMarkdown } from "../helpers/markdown-helper.ts";
+import { renderMarkdown, unreadableReport } from "../helpers/markdown-helper.ts";
+import { FileNotFoundError } from "@blazetrails/activestorage";
 import { stripFrontmatter } from "../models/concerns/document.ts";
 
 /**
@@ -75,10 +76,15 @@ export class AuditsController extends ApplicationController {
    * it stays in a sandboxed frame on `raw`, and `body` is null.
    */
   private async _renderPage(groups: Audit[][], selected: Audit | null, action?: string): Promise<void> {
-    const body =
-      selected === null || selected.isHtml()
-        ? null
-        : renderMarkdown(stripFrontmatter(await selected.read()));
+    let body = null;
+    if (selected !== null && !selected.isHtml()) {
+      try {
+        body = renderMarkdown(stripFrontmatter(await selected.read()));
+      } catch (e) {
+        if (!(e instanceof FileNotFoundError)) throw e;
+        body = unreadableReport(selected.toParam());
+      }
+    }
     await this.render({
       ...(action ? { action } : {}),
       // `passes` is the open audit's own group, the very array in `groups`.

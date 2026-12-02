@@ -145,6 +145,30 @@ class EndpointsTest < ActionDispatch::IntegrationTest
     TasksDatabase.identity = nil
   end
 
+  test "stays ready when the database is ahead of the release, and says so" do
+    head = Story.connection_pool.migration_context.migrations.last.version
+    Story.connection.execute("INSERT INTO schema_migrations (version) VALUES ('#{head + 1}')")
+    get "/up/ready", headers: LOOPBACK
+    body = JSON.parse(response.body)
+    assert_not_includes body["failing"], "migrations"
+    assert_equal({ "ok" => true, "expected" => head, "actual" => head + 1,
+                   "warning" => "schema_migrations is at #{head + 1}, and db/migrate expects #{head}: the database is ahead of this release" },
+                 body.dig("checks", "migrations"))
+  ensure
+    Story.connection.execute("DELETE FROM schema_migrations WHERE version = '#{head + 1}'") if head
+  end
+
+  test "ready goes red when the database is behind the release" do
+    head = Story.connection_pool.migration_context.migrations.last.version
+    Story.connection.execute("DELETE FROM schema_migrations WHERE version = '#{head}'")
+    get "/up/ready", headers: LOOPBACK
+    check = JSON.parse(response.body).dig("checks", "migrations")
+    assert_equal false, check["ok"]
+    assert_match(/and db\/migrate expects #{head}: a migration did not run/, check["error"])
+  ensure
+    Story.connection.execute("INSERT OR IGNORE INTO schema_migrations (version) VALUES ('#{head}')") if head
+  end
+
   test "ready goes red on the hub head alone when its last migration did not run" do
     require_hub!
     head = Hub.connection_pool.migration_context.migrations.last.version

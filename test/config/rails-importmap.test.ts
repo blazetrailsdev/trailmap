@@ -12,6 +12,10 @@ describe("the Rails twin's import map", () => {
     const importmap = readFileSync("rails/config/importmap.rb", "utf8");
     const names = importmap.match(/%w\[([^\]]+)\]/)![1]!.trim().split(/\s+/);
     expect(names).toContain("fleet-memory");
-    for (const name of names) expect(existsSync(`rails/app/javascript/${name}.js`), name).toBe(true);
+    // ringo's chart engine is the one module served from rails/vendor/ringo.
+    for (const name of names) {
+      const found = [`rails/app/javascript/${name}.js`, `rails/vendor/ringo/${name}.js`].some((file) => existsSync(file));
+      expect(found, name).toBe(true);
+    }
   });
 });

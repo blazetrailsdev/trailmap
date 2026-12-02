@@ -61,6 +61,13 @@ async function main(): Promise<number> {
     if (await fs.exists(snapshot + suffix)) await fs.unlink!(snapshot + suffix);
   }
   await Base.establishConnection(primaryDatabaseConfig().configurationHash);
+  // A database with no `stories` table (TASKS_DATABASE unset falls back to an
+  // empty storage/development.sqlite3) gives the models no columns, and the
+  // first query would compile to `SELECT FROM "stories"`.
+  if (!(await (await Base.leaseConnection()).tableExists("stories"))) {
+    console.error(`error: ${live} has no stories table — set TASKS_DATABASE to the tasks checkout's tasks.db`);
+    return 1;
+  }
   (await Base.leaseConnection()).execute(`VACUUM INTO '${snapshot.replace(/'/g, "''")}'`);
   (await Base.leaseConnection()).disconnectBang();
   console.log(`snapshot: ${live} -> ${snapshot}`);

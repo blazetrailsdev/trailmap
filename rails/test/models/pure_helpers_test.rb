@@ -18,7 +18,7 @@ class PureHelpersTest < ActiveSupport::TestCase
     assert_nil preview_pr
     Rails.configuration.x.preview.pr = " 160 "
     assert_equal 160, preview_pr
-    ["", "1; rm", "pr-160", "-3", "1.5", "0", "0160", "1e3", "0x10"].each do |bad|
+    [ "", "1; rm", "pr-160", "-3", "1.5", "0", "0160", "1e3", "0x10" ].each do |bad|
       Rails.configuration.x.preview.pr = bad
       assert_nil preview_pr, bad
     end

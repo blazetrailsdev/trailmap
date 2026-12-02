@@ -159,7 +159,7 @@ tier1() {
   if [ "$hasJq" = 0 ]; then
     fail tier1.migration-head "not read: jq is not on PATH"
   elif [ "$(jq -r '.checks.migrations.ok' "$work/body" 2>/dev/null)" = "true" ]; then
-    pass tier1.migration-head "schema_migrations at $(jq -r '.checks.migrations.actual' "$work/body")"
+    pass tier1.migration-head "schema_migrations at $(jq -r '.checks.migrations.actual' "$work/body")$(jq -r '.checks.migrations.warning // empty | " (" + . + ")"' "$work/body")"
   else
     fail tier1.migration-head \
       "$(jq -r '.checks.migrations.error // "/up/ready reported no migrations check"' "$work/body" 2>/dev/null || echo "/up/ready answered no JSON")"

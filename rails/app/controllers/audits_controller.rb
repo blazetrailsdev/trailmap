@@ -40,5 +40,7 @@ class AuditsController < ApplicationController
     @selected = selected
     @passes = @groups.find { |group| group.include?(selected) } || []
     @body = selected.nil? || selected.html? ? nil : helpers.render_markdown(Document.strip_frontmatter(selected.read))
+  rescue ActiveStorage::FileNotFoundError
+    @body = helpers.unreadable_report(selected.to_param)
   end
 end

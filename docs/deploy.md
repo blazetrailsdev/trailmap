@@ -475,6 +475,20 @@ docker inspect dokku/trailmap:latest --format '{{.Id}}'   # must be equal
 That holds on every deploy rather than only across the one transition off the
 PR #1 image, and it is the property that transition was evidence of.
 
+### A task-domain migration: tasks repo first
+
+`tasks.db` is migrated by the tasks CLI, never by a trailmap deploy. A change
+that adds a file under `db/migrate` lands in this order:
+
+1. Merge the same migration in the tasks repo, and run it there (`pnpm tasks`
+   migrates `tasks.db`).
+2. Merge and deploy the trailmap release that reads it.
+
+Between the two, `/up/ready` stays 200: a database AHEAD of the release is
+ready, and the `migrations` check carries a `warning` naming both versions,
+which `scripts/smoke-prod.sh --tier 1` prints. The reverse order is the
+defect: a database BEHIND the release (or with no version) is 503.
+
 ### After every deploy
 
 `scripts/deploy.sh` gates on `scripts/smoke-prod.sh --tier 0 --tier 1` and fails

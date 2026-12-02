@@ -69,6 +69,21 @@ describe("AuditReports", () => {
     expect(await Audit.count()).toBe(1);
   });
 
+  it("refuses a second pass with no writtenAt in the same second rather than replaying the first", async () => {
+    const post = { slug: "api-audit", repo: "blazetrailsdev/trails" };
+    const first = await report({ ...post, body: "one" });
+    const second = await report({ ...post, body: "two" });
+
+    expect(first.status).toBe(201);
+    if (second.status === 201) {
+      expect(second.body.id).not.toBe(first.body.id);
+      expect(await Audit.count()).toBe(2);
+    } else {
+      expect(second.status).toBe(409);
+      expect(await Audit.count()).toBe(1);
+    }
+  });
+
   it("stores a slug posted again as the next pass of the same audit", async () => {
     await report(REPORT);
     const second = await report({ ...REPORT, body: "# Second pass", writtenAt: "2026-11-19T11:00:00Z" });

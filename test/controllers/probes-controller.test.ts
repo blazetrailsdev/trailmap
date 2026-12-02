@@ -204,15 +204,22 @@ describe("GET /up/ready", () => {
     expect((await getJson("ready")).status).toBe(200);
   });
 
-  it("goes red when the database is ahead of the release", async () => {
-    vi.spyOn(MigrationContext.prototype, "currentVersion").mockResolvedValue(HEAD + 1);
+  it("stays ready when the database is ahead of the release, and says so", async () => {
+    const real = MigrationContext.prototype.currentVersion;
+    vi.spyOn(MigrationContext.prototype, "currentVersion").mockImplementation(async function (this: MigrationContext) {
+      const version = await real.call(this);
+      return String(this.migrationsPaths).includes("hub") ? version : HEAD + 1;
+    });
     const { status, body } = await getJson("ready");
 
-    expect(status).toBe(503);
-    expect(body.failing).toEqual(["migrations"]);
-    expect(body.checks.migrations.error).toBe(
-      `schema_migrations is at ${HEAD + 1}, and db/migrate expects ${HEAD}: the database is ahead of this release`,
-    );
+    expect(status).toBe(200);
+    expect(body.failing).toEqual([]);
+    expect(body.checks.migrations).toEqual({
+      ok: true,
+      expected: HEAD,
+      actual: HEAD + 1,
+      warning: `schema_migrations is at ${HEAD + 1}, and db/migrate expects ${HEAD}: the database is ahead of this release`,
+    });
   });
 
   it("goes red on an unwritable checkout alone", async () => {

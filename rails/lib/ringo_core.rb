@@ -21,7 +21,7 @@ module RingoCore
       stdout = +""
       stderr = +""
       wasi = Wasmtime::WasiConfig.new
-        .set_argv(["core", *args])
+        .set_argv([ "core", *args ])
         .set_stdin_string(input.b)
         .set_stdout_buffer(stdout, STDOUT_MAX)
         .set_stderr_buffer(stderr, 1 << 20)
@@ -36,12 +36,12 @@ module RingoCore
 
     # ringo's `core.RenderPaneLog`: { "html" => ..., "lines" => N }.
     def render_pane_log(raw, max_lines = 0)
-      JSON.parse(run(max_lines.positive? ? ["pane", max_lines.to_s] : ["pane"], raw))
+      JSON.parse(run(max_lines.positive? ? [ "pane", max_lines.to_s ] : [ "pane" ], raw))
     end
 
     # ringo's `core.ParseTranscript`, as `core transcript` marshals it.
     def parse_transcript(raw, max_steps = 0)
-      JSON.parse(run(max_steps.positive? ? ["transcript", max_steps.to_s] : ["transcript"], raw))
+      JSON.parse(run(max_steps.positive? ? [ "transcript", max_steps.to_s ] : [ "transcript" ], raw))
     end
 
     private

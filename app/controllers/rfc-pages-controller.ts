@@ -16,7 +16,8 @@ import {
   storyBarScale,
   type RfcStoryCounts,
 } from "../models/concerns/rfc-progress.ts";
-import { renderMarkdown } from "../helpers/markdown-helper.ts";
+import { renderMarkdown, unreadableReport } from "../helpers/markdown-helper.ts";
+import { FileNotFoundError } from "@blazetrails/activestorage";
 import { rfcListRow, rfcStoryRow, type RfcRow, type RfcStoryRow } from "../helpers/rfc-pages-helper.ts";
 
 /**
@@ -220,12 +221,15 @@ export class RfcPagesController extends ApplicationController {
     this.refines = [];
     for (const row of rows) {
       const blob = await (await row.summary.attachment)?.blob;
-      const summary = blob == null ? "" : new TextDecoder().decode(await blob.download());
-      this.refines.push({
-        at: row.created_at.utc().iso8601(3),
-        outcome: row.outcome,
-        html: summary === "" ? null : renderMarkdown(summary),
-      });
+      let html: SafeBuffer | null;
+      try {
+        const summary = blob == null ? "" : new TextDecoder().decode(await blob.download());
+        html = summary === "" ? null : renderMarkdown(summary);
+      } catch (e) {
+        if (!(e instanceof FileNotFoundError)) throw e;
+        html = unreadableReport(blob!.filename.toString());
+      }
+      this.refines.push({ at: row.created_at.utc().iso8601(3), outcome: row.outcome, html });
     }
     this.refineCount = rows.length;
     await this.render({ action: "show" });

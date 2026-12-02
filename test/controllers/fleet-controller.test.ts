@@ -8,7 +8,7 @@
  * real socket in `test/lib/fleet-relay.test.ts`; a controller test case has no
  * connection to hijack.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { clearRingoReadCache } from "../../lib/ringo-read-cache.ts";
 import { getHttpAsync, setEnv, type HttpServer } from "@blazetrails/ruby-compat";
 import {
@@ -147,6 +147,7 @@ afterAll(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   clearRingoReadCache();
   for (const release of hung.splice(0)) release();
   received = [];
@@ -219,11 +220,14 @@ describe("FleetController#control", () => {
 
   it("answers 502 when ringo cannot be reached", async () => {
     setEnv("RINGO_BASE", "http://127.0.0.1:1");
+    // undici's shape for a refused connection; port 1 itself is a fetch "bad port".
+    const refused = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:1"), { code: "ECONNREFUSED" });
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed", { cause: refused }));
 
     const response = await control("merge-pr", {});
 
     expect(response.status).toBe(502);
-    expect(response.body).toContain("ringo is unreachable");
+    expect(response.body).toContain("ringo is unreachable: connection refused");
   });
 });
 

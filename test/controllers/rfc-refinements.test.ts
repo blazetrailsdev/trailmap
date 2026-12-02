@@ -74,6 +74,20 @@ describe("RfcRefinements", () => {
     expect(body).not.toContain("No refine report yet");
   });
 
+  it("names a report whose file is missing and still renders the tab", async () => {
+    await refinement({ rfc_id: "0136-trailmap", outcome: "changed", created_at: new Date("2026-11-03T09:30:00Z") }, "gone");
+    await refinement({ rfc_id: "0136-trailmap", outcome: "no-change", created_at: new Date("2026-11-01T09:00:00Z") }, "kept");
+    const lost = (await Refinement.where({ outcome: "changed" }).first())!;
+    const blob = (await (await lost.summary.attachment)!.blob)!;
+    await blob.service.delete(blob.key);
+
+    const { status, body } = await page("refinements", "0136-trailmap");
+
+    expect(status).toBe(200);
+    expect(body).toContain("The report <code>summary.md</code> could not be read: its file is missing.");
+    expect(body).toContain("kept");
+  });
+
   it("says there is no refine report yet when there is none", async () => {
     const { status, body } = await page("refinements", "0002-quiet");
 

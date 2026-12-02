@@ -25,6 +25,9 @@ class AuditReportsController < ApiController
     }
   end
 
+  # A post with no writtenAt never replays: its second is taken by another pass of the slug.
+  SAME_SECOND = { error: "a pass of this slug was already stored this second; post again, or give writtenAt" }.freeze
+
   def create
     body = params[:body]
     body = "" if body.nil?
@@ -42,7 +45,10 @@ class AuditReportsController < ApiController
     # Required here, not on the model: audits imported before #179 carry none.
     return render json: { error: "repo must be given" }, status: :unprocessable_entity if repo == ""
     existing = Audit.find_by(repo: repo, slug: slug, written_at: written_at)
-    return render json: stored(existing), status: :ok if existing
+    if existing
+      return render json: SAME_SECOND, status: :conflict unless written_at_
+      return render json: stored(existing), status: :ok
+    end
 
     # The body's, not params': the route's format: :json default outranks it there.
     format = request.request_parameters[:format].presence&.to_s || "md"
@@ -54,6 +60,7 @@ class AuditReportsController < ApiController
       audit.save!
     rescue ActiveRecord::RecordNotUnique
       winner = Audit.find_by(repo: repo, slug: slug, written_at: written_at) or raise
+      return render json: SAME_SECOND, status: :conflict unless written_at_
       return render json: stored(winner), status: :ok
     end
     render json: stored(audit), status: :created

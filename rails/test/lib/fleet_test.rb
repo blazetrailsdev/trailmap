@@ -22,7 +22,7 @@ class FleetLibTest < ActiveSupport::TestCase
     server.close
     error = assert_raises(Fleet::Relay::Failure) { Fleet::Relay.get("http://127.0.0.1:#{port}/x", timeout: 5) }
     assert_equal 502, error.status
-    assert_match(/\Aringo is unreachable: /, error.plain)
+    assert_equal "ringo is unreachable: connection refused", error.plain
   end
 
   test "Relay.get_bounded stops reading once the body passes the limit" do

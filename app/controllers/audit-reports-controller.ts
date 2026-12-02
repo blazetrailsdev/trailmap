@@ -26,6 +26,9 @@ import { Audit, CONTENT_TYPES } from "../models/audit.ts";
  * 200 with the winner's id. Loopback only,
  * and it needs the ingest bearer token (IngestToken).
  */
+/** A post with no writtenAt never replays: its second is taken by another pass of the slug. */
+const SAME_SECOND = { error: "a pass of this slug was already stored this second; post again, or give writtenAt" };
+
 export class AuditReportsController extends ApiController {
   static {
     include(this, IngestToken);
@@ -84,6 +87,10 @@ export class AuditReportsController extends ApiController {
     }
     const existing = await Audit.findBy({ repo, slug, written_at: writtenAt });
     if (existing !== null) {
+      if (writtenAtParam === undefined) {
+        await this.render({ json: SAME_SECOND, status: 409 });
+        return;
+      }
       await this.render({ json: await this._stored(existing), status: 200 });
       return;
     }
@@ -107,6 +114,10 @@ export class AuditReportsController extends ApiController {
       if (!(e instanceof RecordNotUnique)) throw e;
       const winner = await Audit.findBy({ repo, slug, written_at: writtenAt });
       if (winner === null) throw e;
+      if (writtenAtParam === undefined) {
+        await this.render({ json: SAME_SECOND, status: 409 });
+        return;
+      }
       await this.render({ json: await this._stored(winner), status: 200 });
       return;
     }
