@@ -1,0 +1,139 @@
+require "test_helper"
+require "support/stand_in_ringo"
+
+# The RFC page's Session tab, ported from
+# ../../test/controllers/rfc-session.test.ts: `RfcSession` and
+# `RfcSessionsController` against a stand-in ringo that serves
+# `/rfc-session/*` and `/api/rfc-spawns` from memory.
+class RfcSessionTest < ActionDispatch::IntegrationTest
+  include StandInRingo
+
+  RFC = "0136-trailmap".freeze
+
+  setup do
+    rfc!(RFC, title: "trailmap")
+    @live = nil
+    @turns = []
+    @posts = []
+    @panes = 60
+    @spawns = []
+  end
+
+  # ringo's answers, from this test's own state. Not `with_ringo`, whose
+  # answers are a fixed map: these change as the session is driven.
+  def ringo(&block)
+    get = lambda do |url, timeout:|
+      code, body = case URI(url).path
+      when "/rfc-session/status" then [ 200, { state: @live ? "live" : (@session ? "parked" : "none"), pane: @live.to_s, sessionId: @session.to_s }.to_json ]
+      when "/rfc-session/transcript" then @turns.empty? ? [ 404, "no transcript for that session\n" ] : [ 200, @turns.to_json ]
+      when "/api/rfc-spawns" then [ 200, @spawns.to_json ]
+      else StandInRingo::PROXY_PAGE
+      end
+      ringo_response(code, body)
+    end
+    post = lambda do |url, body:, content_type:, timeout:|
+      request = JSON.parse(body)
+      @posts << url.delete_prefix(StandInRingo::BASE)
+      @session = request["sessionId"]
+      resumed = @live.nil?
+      @live ||= "%#{@panes += 1}"
+      if url.end_with?("/start")
+        @turns << { type: "assistant", message: { content: [ { type: "text", text: "Read #{RFC}. Ask away." } ] } }
+      else
+        @turns << { type: "user", message: { content: request["text"] } }
+        @turns << { type: "assistant", message: { content: [ { type: "text", text: "You said: #{request["text"]}" }, { type: "tool_use" } ] } }
+      end
+      ringo_response(200, { pane: @live, resumed: resumed }.to_json)
+    end
+    previous = ENV["RINGO_BASE"]
+    ENV["RINGO_BASE"] = StandInRingo::BASE
+    Setting.forget_resolved
+    Fleet::Relay.stub(:get, get) { Fleet::Relay.stub(:post, post, &block) }
+  ensure
+    ENV["RINGO_BASE"] = previous
+    Setting.forget_resolved
+  end
+
+  def state = JSON.parse(response.body)
+
+  def say(text = nil)
+    post "/rfc/#{RFC}/session/messages", params: { text: text }.compact.to_json, headers: { "CONTENT_TYPE" => "application/json" }
+  end
+
+  test "saves the session id before it asks ringo to start" do
+    without_ringo { assert_raises(RfcSession::Refusal) { RfcSession.start(RFC) } }
+    saved = RfcSession.find_by!(rfc_id: RFC)
+    assert_match(/\A[0-9a-f-]{36}\z/, saved.session_id)
+    assert_equal "starting", saved.state
+
+    ringo do
+      started = RfcSession.start(RFC)
+      assert_equal [ saved.session_id, "%61" ], [ started.session_id, started.pane ]
+    end
+    assert_equal 1, RfcSession.count
+  end
+
+  test "reports no session before a start" do
+    ringo { get "/rfc/#{RFC}/session/state" }
+    assert_response :ok
+    assert_equal({ "state" => "none", "pane" => nil, "lastDialogAt" => nil, "turns" => [] }, state)
+  end
+
+  test "starts the session on a post with no text, then sends one with it" do
+    ringo do
+      say
+      assert_equal %w[starting %61], state.values_at("state", "pane")
+      get "/rfc/#{RFC}/session/state"
+      assert_equal "live", state["state"]
+      say "hello"
+      assert_equal %w[live %61], state.values_at("state", "pane")
+      get "/rfc/#{RFC}/session/state"
+      assert_equal({ "role" => "assistant", "text" => "You said: hello" }, state["turns"].last)
+    end
+    assert_equal %w[/rfc-session/start /rfc-session/send], @posts
+  end
+
+  test "shows a parked session as parked, with its transcript, and reopens it on the next message" do
+    ringo do
+      say
+      say "first"
+      @live = nil # ringo's five idle minutes
+      get "/rfc/#{RFC}/session/state"
+      assert_equal [ "parked", nil, 3 ], [ state["state"], state["pane"], state["turns"].size ]
+      say "second"
+      assert_equal %w[live %62], state.values_at("state", "pane")
+      get "/rfc/#{RFC}/session/state"
+      assert_equal 5, state["turns"].size
+    end
+  end
+
+  test "refuses a message before a start, an oversized one, and an unknown RFC" do
+    ringo do
+      say "hello"
+      assert_response :conflict
+      assert_equal "start the session first", response.body
+      say
+      say "x" * 5000
+      assert_response :bad_request
+      get "/rfc/0999-nope/session/state"
+      assert_response :not_found
+    end
+  end
+
+  test "lists the RFC's refine and sunset runs, a finished one with its report" do
+    @spawns = [ { mode: "refine", pane: "%42", state: "running" }, { mode: "sunset", pane: "%40", state: "done" } ]
+    ringo { get "/rfc/#{RFC}/spawns" }
+    assert_equal [ { "mode" => "refine", "pane" => "%42", "state" => "running" },
+                   { "mode" => "sunset", "pane" => "%40", "state" => "done", "report" => "/rfc/#{RFC}/refinements" } ], state
+  end
+
+  test "draws the Session tab's shell, and the runs' mount on the Refinements tab too" do
+    get "/rfc/#{RFC}/session"
+    assert_response :ok
+    assert_includes response.body, %(class="tab active" href="/rfc/#{RFC}/session" aria-current="page">Session</a>)
+    assert_includes response.body, %(data-state-path="/rfc/#{RFC}/session/state" data-messages-path="/rfc/#{RFC}/session/messages")
+    get "/rfc/#{RFC}/refinements"
+    assert_includes response.body, %(data-spawns-path="/rfc/#{RFC}/spawns")
+    assert_not_includes response.body, "data-state-path"
+  end
+end
