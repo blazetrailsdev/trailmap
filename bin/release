@@ -23,14 +23,18 @@ if [ "$status" -ne 0 ] && [ -n "${EMAIL:-}" ] && [ -n "${SMTP_ADDRESS:-}" ]; the
     printf '%s exited %s. dokku kept the previous containers live.\n\nLast lines:\n\n' "$task" "$status"
     tail -n 40 "$log"
   } >"$msg"
-  set --
-  [ -n "${SMTP_USER_NAME:-}" ] && set -- --user "${SMTP_USER_NAME}:${SMTP_PASSWORD:-}"
-  # STARTTLS required, never opportunistic: the credentials must not go in
-  # the clear. Port 465 is implicit TLS.
+  # STARTTLS is REQUIRED whenever credentials are sent, so they never go in the
+  # clear. With none it is used when the relay offers it, which is what the
+  # mailers do (`enableStarttlsAuto`): production's relay is a container on a
+  # private docker network, takes no login and offers no STARTTLS, and a
+  # required one refused every failure mail (curl: (64), found by
+  # scripts/drill-release-alert.sh). Port 465 is implicit TLS.
+  set -- --ssl
+  [ -n "${SMTP_USER_NAME:-}" ] && set -- --ssl-reqd --user "${SMTP_USER_NAME}:${SMTP_PASSWORD:-}"
   port=${SMTP_PORT:-587}
   scheme=smtp
   [ "$port" = 465 ] && scheme=smtps
-  curl -sS --ssl-reqd --max-time 30 --url "$scheme://${SMTP_ADDRESS}:$port" \
+  curl -sS --max-time 30 --url "$scheme://${SMTP_ADDRESS}:$port" \
     --mail-from "$EMAIL" --mail-rcpt "$EMAIL" "$@" -T "$msg" \
     || echo "bin/release: could not mail the failure" >&2
 fi

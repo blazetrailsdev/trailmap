@@ -7,7 +7,8 @@
 #   scripts/preview.sh down <pr>                and away again
 #
 # Pushes <sha> plus one hub migration that throws to trailmap-pr-<pr>, with
-# production's mail settings lent to the preview for the length of the run.
+# production's mail settings, and the networks its release container joins,
+# lent to the preview for the length of the run.
 # Asserted: dokku refuses the deploy because the release task failed on that
 # migration, bin/release did not report a mail it could not send, and the
 # container that was serving before is the one serving after. Whether the mail
@@ -51,6 +52,7 @@ index="$(mktemp -u)"
 lent=()
 cleanup() {
   [ ${#lent[@]} -eq 0 ] || dokku config:unset --no-restart "$app" "${lent[@]}" >/dev/null || true
+  dokku network:set "$app" attach-post-create >/dev/null || true
   rm -f "$log" "$index"
 }
 trap cleanup EXIT
@@ -65,6 +67,20 @@ done
 printf '%s\n' "${lent[@]}" | grep -qx EMAIL || die "$PROD_APP has no EMAIL; there is nobody to mail"
 dokku config:set --no-restart "$app" "${set[@]}" >/dev/null
 
+# And the networks production's RELEASE container is on. That is
+# `attach-post-create` alone: `attach-post-deploy` joins the web and worker
+# containers after a deploy and never the release task's, so a relay that is a
+# docker network alias (dokku.mail.default) resolves from a mailer and not from
+# bin/release unless its network is listed there. DRILL_NETWORKS overrides
+# what production has, to try a setting here before making it there.
+read -r -a networks <<<"${DRILL_NETWORKS-$(dokku network:report "$PROD_APP" --network-attach-post-create | tr ',' ' ')}"
+if [ ${#networks[@]} -eq 0 ]; then
+  echo "==> $PROD_APP attaches its release container to no network (attach-post-create is empty)"
+else
+  echo "==> the release container joins: ${networks[*]}"
+  dokku network:set "$app" attach-post-create "${networks[@]}" >/dev/null
+fi
+
 # <sha> with one more hub migration, as a commit no branch points at.
 blob="$(git hash-object -w --stdin <<TS
 import { Migration } from "@blazetrails/activerecord";
@@ -73,14 +89,13 @@ export class ReleaseAlertDrill extends Migration.get(8) {
   async up() {
     throw new Error("$MARK");
   }
-
-  async down() {}
 }
 TS
 )"
 export GIT_INDEX_FILE="$index"
 git read-tree "$sha"
-git update-index --add --cacheinfo "100644,$blob,db/hub-migrate/20991231000000_release_alert_drill.ts"
+# Stamped now: trails, as Rails does, refuses a migration dated past tomorrow.
+git update-index --add --cacheinfo "100644,$blob,db/hub-migrate/$(date -u +%Y%m%d%H%M%S)_release_alert_drill.ts"
 tree="$(git write-tree)"
 unset GIT_INDEX_FILE
 broken="$(git commit-tree "$tree" -p "$sha" -m "drill: a hub migration that fails on purpose")"
