@@ -20,6 +20,8 @@
 #     every outbound call the application makes resolves through it;
 #   - no mail or GitHub token is configured, and the worker, which alone runs
 #     jobs (and so mail), is scaled to 0;
+#   - web push is signed with a VAPID pair made here for this preview alone,
+#     and the application posts only to the browser push services it lists;
 #   - ringo is read only through the `ringo-readonly` proxy, which passes an
 #     allowlist of GETs and refuses the rest; the preview joins its `previews`
 #     network, never `fleet`. Without that app there is no RINGO_BASE at all.
@@ -308,6 +310,16 @@ up() {
   if [ -z "$(dokku config:get "$app" SECRET_KEY_BASE || true)" ]; then
     dokku config:set --no-restart "$app" SECRET_KEY_BASE="$(openssl rand -hex 64)"
   fi
+  # Web push (/push-test): a VAPID pair of this preview's own, kept once set,
+  # because a browser's subscription is bound to the key it subscribed with.
+  # Never production's pair: a preview signs as itself, so nothing it sends
+  # can reach a browser that subscribed to production.
+  if [ -z "$(dokku config:get "$app" VAPID_PRIVATE_KEY || true)" ]; then
+    local vapid
+    vapid="$("$(dirname "$0")/vapid-keys.sh")" || die "could not make VAPID keys for $app"
+    # shellcheck disable=SC2086 # two KEY=value words, base64url, no spaces
+    dokku config:set --no-restart "$app" $vapid
+  fi
   pinPorts
 
   # Mounts are re-derived from production on EVERY up, so a preview follows a
@@ -338,6 +350,7 @@ up() {
     TASKS_DIR="$tasksDir"
     TASKS_DATABASE="$data/tasks.db"
     AUTHELIA_DOMAIN="$(prodConfig AUTHELIA_DOMAIN || true)"
+    VAPID_SUBJECT="https://$domain"
   )
   [ -z "$statsDb" ] || env+=(STATS_DB="$data/stats.db")
   if [ -f "$data/stats-sync.db" ]; then

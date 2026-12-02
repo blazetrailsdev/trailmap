@@ -20,6 +20,10 @@ Rails.application.routes.draw do
   get "mail-test", to: "mail_tests#show", as: :mail_test
   post "mail-test", to: "mail_tests#deliver"
   post "mail-test/failing-job", to: "mail_tests#enqueue", as: :mail_test_failing_job
+  # Subscribe this browser to web push and send it a notification
+  # (PushTestsController). The page keeps the subscription; the POST carries it.
+  get "push-test", to: "push_tests#show", as: :push_test
+  post "push-test", to: "push_tests#deliver"
   get "fleet/socket", to: "fleet#socket", as: :fleet_socket
   post "fleet/control/*path", to: "fleet#control", format: false
   get "fleet/reviewers", to: "fleet#reviewers", as: :fleet_reviewers

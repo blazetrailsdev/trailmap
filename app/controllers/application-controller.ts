@@ -19,4 +19,5 @@ export class ApplicationController extends ActionController.Base {
   declare repoWikiPath: RouteHelper;
   declare repoPulsePath: RouteHelper;
   declare repoSettingsPath: RouteHelper;
+  declare pushTestPath: RouteHelper;
 }

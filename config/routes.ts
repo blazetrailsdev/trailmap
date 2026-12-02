@@ -57,6 +57,10 @@ Trails.application!.routes().draw(function () {
   this.get("mail-test", { to: "mail_tests#show", as: "mail_test" });
   this.post("mail-test", { to: "mail_tests#deliver" });
   this.post("mail-test/failing-job", { to: "mail_tests#enqueue", as: "mail_test_failing_job" });
+  // Subscribe this browser to web push and send it a notification
+  // (PushTestsController). The page keeps the subscription; the POST carries it.
+  this.get("push-test", { to: "push_tests#show", as: "push_test" });
+  this.post("push-test", { to: "push_tests#deliver" });
   this.get("fleet/socket", { to: "fleet#socket", as: "fleet_socket" });
   this.post("fleet/control/*path", { to: "fleet#control" });
 

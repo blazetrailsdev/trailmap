@@ -1,0 +1,53 @@
+# `/push-test` — prove web push works, from this server to this browser. The
+# page subscribes the browser (push-test.js, public/service-worker.js) and
+# keeps the subscription itself; `POST /push-test` carries it back, and the
+# server encrypts one notification to it and posts that to the browser's push
+# service, synchronously. Nothing is stored. Its door is `/mail-test`'s.
+class PushTestsController < ApplicationController
+  # How long a push service keeps an undelivered test notification, in seconds.
+  TTL = 60
+
+  def show
+    @public_key = PushConfig.vapid&.fetch(:public_key)
+  end
+
+  # `POST /push-test`: push one notification to the subscription in the body. `{ ok, message }`.
+  def deliver
+    keys = PushConfig.vapid
+    if keys.nil?
+      return answer(false, "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not set, so nothing can be pushed.", :service_unavailable)
+    end
+    endpoint, p256dh, auth = %i[endpoint p256dh auth].map { |name| params[name].is_a?(String) ? params[name].strip : "" }
+    if endpoint.empty? || p256dh.empty? || auth.empty?
+      return answer(false, "Give a subscription: endpoint, p256dh and auth.", :unprocessable_entity)
+    end
+    problem = PushConfig.endpoint_problem(endpoint)
+    return answer(false, problem, :unprocessable_entity) if problem
+
+    host = URI.parse(endpoint).host.downcase
+    pr = helpers.preview_pr
+    message = {
+      title: pr ? "trailmap##{pr} preview" : "trailmap",
+      body: "A test notification, sent #{Time.now.utc.strftime("%H:%M:%S")} UTC.",
+      url: push_test_path
+    }.to_json
+    begin
+      WebPush.payload_send(
+        message: message, endpoint: endpoint, p256dh: p256dh, auth: auth,
+        vapid: { subject: keys[:subject] || request.base_url, public_key: keys[:public_key], private_key: keys[:private_key] },
+        ttl: TTL, urgency: "high"
+      )
+    rescue WebPush::ExpiredSubscription, WebPush::InvalidSubscription
+      return answer(false, "#{host} says this subscription is gone. Unsubscribe, then enable notifications again.", :gone)
+    rescue StandardError => e
+      return answer(false, "The push to #{host} failed: #{e.message.lines.first.to_s.chomp}", :bad_gateway)
+    end
+    answer(true, "#{host} accepted the push. The notification should appear within a few seconds.", :ok)
+  end
+
+  private
+    def answer(ok, message, status)
+      response.headers["Cache-Control"] = "no-store"
+      render json: { ok: ok, message: message }, status: status
+    end
+end

@@ -1,0 +1,33 @@
+<h1>Push test</h1>
+<p class="muted">Web push, from this server to this browser: the browser subscribes with its push service, and the
+server encrypts a notification to that subscription and posts it there. Nothing is stored; the subscription stays in
+this browser.</p>
+
+<div class="box" id="pushTest" data-public-key="<%= @public_key %>" data-deliver-path="<%= push_test_path %>">
+  <div class="box-row">Server:
+    <% if @public_key %><span class="badge s-done">ok</span> signing as <code><%= @public_key[0, 12] %>…</code><% else %><span class="badge s-blocked">error</span> <strong><code>VAPID_PUBLIC_KEY</code> and <code>VAPID_PRIVATE_KEY</code> are not set</strong><% end %>
+  </div>
+  <div class="box-row">Browser: <span id="pushTestBrowser">needs JavaScript</span></div>
+  <div class="box-row">Subscription: <span id="pushTestSubscription">none</span></div>
+</div>
+
+<h2>Subscribe</h2>
+<p class="muted">Asks for permission to notify, registers <code>/service-worker.js</code> and subscribes it.</p>
+<p>
+  <button type="button" class="btn btn-green btn-sm" id="pushTestSubscribe" disabled>Enable notifications</button>
+  <button type="button" class="btn btn-sm" id="pushTestUnsubscribe" disabled>Unsubscribe</button>
+</p>
+
+<h2>Send</h2>
+<p class="muted">The first is shown by the service worker alone and never leaves the browser. The other two go
+through the server and the push service; the delayed one leaves time to switch tabs or minimise the window first.</p>
+<p>
+  <button type="button" class="btn btn-sm" id="pushTestLocal" disabled>Show a local notification</button>
+  <button type="button" class="btn btn-green btn-sm" id="pushTestSend" disabled>Send a test push</button>
+  <button type="button" class="btn btn-sm" id="pushTestSendLater" disabled>Send one in 5 seconds</button>
+</p>
+
+<div class="box" id="pushTestOutcome" hidden>
+  <div class="box-row"><span class="badge" id="pushTestOutcomeBadge"></span> <span id="pushTestOutcomeMessage"></span></div>
+</div>
+<script src="<%= javascript_path("push-test") %>" type="module"></script>
