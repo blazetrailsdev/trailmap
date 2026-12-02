@@ -1714,6 +1714,103 @@
         }
       }
     },
+    "/rfc/{id}/session": {
+      "get": {
+        "operationId": "rfc_pages#discussion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/session/messages": {
+      "post": {
+        "operationId": "rfc_sessions#create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/session/state": {
+      "get": {
+        "operationId": "rfc_sessions#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/rfc/{id}/spawns": {
+      "get": {
+        "operationId": "rfc_sessions#spawns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {},
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
     "/rfc/{id}/status": {
       "post": {
         "operationId": "rfc_pages#move",

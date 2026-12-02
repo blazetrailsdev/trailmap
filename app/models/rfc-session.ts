@@ -1,0 +1,134 @@
+import { ApplicationRecord } from "./application-record.ts";
+import { Setting } from "./setting.ts";
+
+export const RFC_SESSION_STATES = ["starting", "live", "parked", "resuming"] as const;
+
+/** ringo waits up to 90s for a resumed session's prompt before it types the text. */
+export const RFC_SESSION_SEND_TIMEOUT_MS = 120_000;
+export const RFC_SESSION_READ_TIMEOUT_MS = 5_000;
+
+/** ringo's own refusal, or trailmap's on its behalf: the text and the status to answer with. */
+export class RingoRefusal extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface SessionTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/** ringo's answer to `path` as JSON; `body` makes it a POST. A non-2xx is a `RingoRefusal`. */
+export async function askRingo(path: string, body?: unknown, timeoutMs = RFC_SESSION_READ_TIMEOUT_MS): Promise<unknown> {
+  const base = await Setting.ringoBase();
+  if (base === null) throw new RingoRefusal("no ringo origin is configured", 503);
+  const response = await fetch(`${base}/${path}`, {
+    signal: AbortSignal.timeout(timeoutMs),
+    ...(body === undefined
+      ? {}
+      : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new RingoRefusal(text.trim() || `ringo answered ${response.status}`, response.status);
+  return JSON.parse(text);
+}
+
+/** What Claude Code records for a slash command (ringo's `/exit` when it parks): bookkeeping, not dialog. */
+const LOCAL_COMMAND = /^<(command-name|command-message|local-command-stdout)>/;
+
+/** The turns in ringo's transcript: its `user` and `assistant` records that carry text and are not `isMeta`. */
+export function sessionTurns(records: unknown): SessionTurn[] {
+  const turns: SessionTurn[] = [];
+  for (const record of Array.isArray(records) ? records : []) {
+    const { type, isMeta, message } = (record ?? {}) as { type?: unknown; isMeta?: unknown; message?: { content?: unknown } };
+    if ((type !== "user" && type !== "assistant") || isMeta === true) continue;
+    const content = message?.content;
+    const parts = typeof content === "string" ? [content] : [];
+    for (const block of Array.isArray(content) ? content : []) {
+      if (block?.type === "text" && typeof block.text === "string") parts.push(block.text);
+    }
+    const text = parts.join("\n\n").trim();
+    if (text !== "" && !LOCAL_COMMAND.test(text)) turns.push({ role: type, text });
+  }
+  return turns;
+}
+
+/**
+ * An RFC's discussion with an agent, one per RFC (the Session tab). trailmap
+ * owns the Claude session id; ringo owns the tmux pane, parks it after five
+ * idle minutes and resumes it with `claude --resume <session_id>` on the next
+ * message. `state` is what the tab shows:
+ *
+ * - `starting`: created, and until Claude has written a transcript;
+ * - `live`: ringo has a pane for it;
+ * - `parked`: ringo closed the pane; the transcript is still readable;
+ * - `resuming`: a message is waiting on ringo to bring the pane back.
+ */
+export class RfcSession extends ApplicationRecord {
+  static {
+    this.validates("rfc_id", { presence: true, uniqueness: true });
+    this.validates("session_id", { presence: true });
+    this.validates("state", { inclusion: { in: [...RFC_SESSION_STATES] } });
+  }
+
+  /**
+   * The RFC's session, started. The row, with its UUID, is saved BEFORE ringo
+   * is asked: a start that fails is retried under the same id.
+   */
+  static async start(rfcId: string): Promise<RfcSession> {
+    const session =
+      (await this.findBy({ rfc_id: rfcId })) ?? (await this.create({ rfc_id: rfcId, session_id: crypto.randomUUID() }));
+    if (session.state === "starting" && session.pane === null) {
+      const started = (await askRingo("rfc-session/start", session.ids())) as { pane: string };
+      await session.update({ pane: started.pane, last_dialog_at: new Date() });
+    }
+    return session;
+  }
+
+  /**
+   * Type `text` into the session. ringo resumes a parked one first and answers
+   * only once its prompt is back, so the row says `resuming` for that long.
+   */
+  async say(text: string): Promise<void> {
+    await this.sync();
+    if (this.state === "starting") throw new RingoRefusal("the session is still starting", 409);
+    if (this.state !== "live") await this.update({ state: "resuming" });
+    try {
+      const sent = (await askRingo("rfc-session/send", { ...this.ids(), text }, RFC_SESSION_SEND_TIMEOUT_MS)) as { pane: string };
+      await this.update({ pane: sent.pane, state: "live", last_dialog_at: new Date() });
+    } catch (error) {
+      if (this.state === "resuming") await this.update({ state: "parked", pane: null });
+      throw error;
+    }
+  }
+
+  /** Bring the row in step with ringo, and answer the transcript's turns. */
+  async sync(): Promise<SessionTurn[]> {
+    const query = `slug=${encodeURIComponent(this.rfc_id)}`;
+    const status = (await askRingo(`rfc-session/status?${query}`)) as { state: string; pane: string; sessionId: string };
+    let turns: SessionTurn[] | null = null;
+    try {
+      turns = sessionTurns(await askRingo(`rfc-session/transcript?${query}&sessionId=${this.session_id}`));
+    } catch (error) {
+      // No transcript yet: Claude has not started writing one.
+      if (!(error instanceof RingoRefusal) || error.status !== 404) throw error;
+    }
+    const live = status.state === "live" && status.sessionId === this.session_id;
+    // A `resuming` that outlived its send is one whose request died.
+    const sending = this.state === "resuming" && Date.now() - this.updated_at.getTime() < RFC_SESSION_SEND_TIMEOUT_MS;
+    let state = this.state;
+    if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
+    else if (!sending && this.state !== "starting") state = "parked";
+    const pane = live ? status.pane : sending ? this.pane : null;
+    if (state !== this.state || pane !== this.pane) await this.update({ state, pane });
+    return turns ?? [];
+  }
+
+  private ids(): { slug: string; sessionId: string } {
+    return { slug: this.rfc_id, sessionId: this.session_id };
+  }
+}

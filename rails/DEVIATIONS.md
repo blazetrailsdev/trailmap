@@ -208,3 +208,12 @@ The Rails test environment builds its stats database from that same schema:
 loader, not a dump, so the test environment sets
 `dump_schema_after_migration = false`. A decision on purpose: the schema has
 one owner, and a column added there reaches both suites with no edit here.
+
+## The RFC page's Session tab is drawn on both sides; its endpoints are trails-only
+
+`/rfc/<id>/session` renders the same shell in both apps, and `rfc_sessions`
+is in both schemas. `RfcSession` and `RfcSessionsController` (the three routes
+`rfc-session.js` reads and posts: `session/state`, `session/messages`,
+`spawns`) exist on the trails side only, so on the Rails side the tab draws
+and its script gets a 404. Not a decision: the port did not fit the PR that
+added the tab. Story `rails-twin-rfc-session-endpoints`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relayBody, relayed } from "../../app/assets/javascripts/rfc-format.js";
+import { relayBody, relayed, rfcEventMark, runText, sessionLabel, sessionTakesText } from "../../app/assets/javascripts/rfc-format.js";
 
 describe("relayed", () => {
   it("names the story and pane of a story spawn", () => {
@@ -41,5 +41,29 @@ describe("relayBody", () => {
 
   it("leaves a payload that takes no note alone", () => {
     expect(relayBody('{"slug":"r"}', "ignored")).toBe('{"slug":"r"}');
+  });
+});
+
+describe("the Session tab", () => {
+  it("names each state, and takes text only for a session that is live or parked", () => {
+    expect(sessionLabel("parked")).toBe("parked — the next message reopens it");
+    expect(sessionLabel("resuming")).toBe("resuming…");
+    expect(["none", "starting", "live", "parked", "resuming"].filter(sessionTakesText)).toEqual(["live", "parked"]);
+  });
+
+  it("marks the newest rfc event about this RFC, and nothing else", () => {
+    const events = [
+      { type: "rfc-spawn-started", at: "2026-12-01T10:00:00Z", fields: { slug: "0136-trailmap" } },
+      { type: "rfc-session-parked", at: "2026-12-01T10:05:00Z", fields: { slug: "0136-trailmap" } },
+      { type: "rfc-spawn-done", at: "2026-12-01T10:09:00Z", fields: { slug: "0002-other" } },
+      { type: "merge", at: "2026-12-01T10:10:00Z", fields: { slug: "0136-trailmap" } },
+    ];
+    expect(rfcEventMark({ events }, "0136-trailmap")).toBe("2026-12-01T10:05:00Z rfc-session-parked");
+    expect(rfcEventMark({ prs: [] }, "0136-trailmap")).toBe("");
+  });
+
+  it("says what a run is doing and where", () => {
+    expect(runText({ mode: "refine", state: "running", pane: "%42" })).toBe("refine running in %42");
+    expect(runText({ mode: "sunset", state: "done", pane: "%40" })).toBe("sunset finished in %40");
   });
 });

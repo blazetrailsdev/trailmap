@@ -88,6 +88,13 @@ class RfcPagesController < ApplicationController
     render_show(params[:id].to_s, nil, :ok)
   end
 
+  # `/rfc/<id>/session` — the Session tab's shell; `rfc-session.js` fills it
+  # from `RfcSessionsController`.
+  def discussion
+    @tab = "session"
+    render_show(params[:id].to_s, nil, :ok)
+  end
+
   # `POST /rfc/<id>/status` — ringo's `HandleRFCStatus`: only a move
   # `RfcStatus.moves` offers, then the CLI's rules (`RfcStatus.set`).
   def move
