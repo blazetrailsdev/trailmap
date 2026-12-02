@@ -1,6 +1,209 @@
 {
   "components": {
     "schemas": {
+      "ArchivedTranscriptRow": {
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "first_at": {
+            "type": "string"
+          },
+          "last_at": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "user_turns": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "session_id",
+          "path",
+          "bytes",
+          "first_at",
+          "last_at"
+        ],
+        "type": "object"
+      },
+      "Check_17c16538": {
+        "additionalProperties": {
+          "additionalProperties": {},
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "type": "object"
+        },
+        "type": "object"
+      },
+      "ParityPoint": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "gaps": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "matched": {
+            "type": "number"
+          },
+          "percent": {
+            "type": "number"
+          },
+          "pr": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "pr",
+          "percent",
+          "matched",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ParitySeries": {
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ParityPoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "metric",
+          "package",
+          "points"
+        ],
+        "type": "object"
+      },
+      "RfcJson": {
+        "properties": {
+          "clusters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "packages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "priority": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "related_rfcs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "priority",
+          "owner",
+          "created",
+          "updated",
+          "packages",
+          "clusters",
+          "superseded_by",
+          "related_rfcs",
+          "file_path"
+        ],
+        "type": "object"
+      },
       "SessionArchiveRow": {
         "properties": {
           "branch": {
@@ -38,46 +241,7 @@
           },
           "transcripts": {
             "items": {
-              "properties": {
-                "branch": {
-                  "type": "string"
-                },
-                "bytes": {
-                  "type": "number"
-                },
-                "cost": {
-                  "type": "number"
-                },
-                "cwd": {
-                  "type": "string"
-                },
-                "first_at": {
-                  "type": "string"
-                },
-                "last_at": {
-                  "type": "string"
-                },
-                "path": {
-                  "type": "string"
-                },
-                "role": {
-                  "type": "string"
-                },
-                "session_id": {
-                  "type": "string"
-                },
-                "user_turns": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "session_id",
-                "path",
-                "bytes",
-                "first_at",
-                "last_at"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/ArchivedTranscriptRow"
             },
             "type": "array"
           },
@@ -91,6 +255,172 @@
           "pr",
           "pane",
           "opened_at"
+        ],
+        "type": "object"
+      },
+      "SessionStep": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "error": {
+            "type": "boolean"
+          },
+          "i": {
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "text",
+              "tool",
+              "note"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "i",
+          "at",
+          "kind",
+          "text"
+        ],
+        "type": "object"
+      },
+      "StoryJson": {
+        "properties": {
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blocked_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "claim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closed_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cluster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "deps_rfc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "est_loc": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "file_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "packages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "raw_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rfc": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "story_paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rfc",
+          "title",
+          "status",
+          "raw_status",
+          "cluster",
+          "packages",
+          "priority",
+          "updated",
+          "deps",
+          "deps_rfc",
+          "est_loc",
+          "pr",
+          "claim",
+          "assignee",
+          "blocked_by",
+          "closed_reason",
+          "story_paths",
+          "file_path"
         ],
         "type": "object"
       }
@@ -142,7 +472,12 @@
                 "schema": {
                   "items": {
                     "properties": {
-                      "format": {},
+                      "format": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "name": {
                         "type": "string"
                       },
@@ -152,12 +487,21 @@
                       "passes": {
                         "type": "number"
                       },
-                      "repo": {},
-                      "slug": {},
+                      "repo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "slug": {
+                        "type": "string"
+                      },
                       "title": {
                         "type": "string"
                       },
-                      "when": {}
+                      "when": {
+                        "type": "string"
+                      }
                     },
                     "required": [
                       "name",
@@ -595,8 +939,15 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "default"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "200"
           }
         }
       }
@@ -605,8 +956,15 @@
       "get": {
         "operationId": "fleet#reviewers",
         "responses": {
-          "default": {
-            "description": "default"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "200"
           }
         }
       }
@@ -679,39 +1037,7 @@
                         },
                         "steps": {
                           "items": {
-                            "properties": {
-                              "at": {
-                                "type": "string"
-                              },
-                              "error": {
-                                "type": "boolean"
-                              },
-                              "i": {
-                                "type": "number"
-                              },
-                              "kind": {
-                                "enum": [
-                                  "user",
-                                  "text",
-                                  "tool",
-                                  "note"
-                                ],
-                                "type": "string"
-                              },
-                              "text": {
-                                "type": "string"
-                              },
-                              "tool": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "i",
-                              "at",
-                              "kind",
-                              "text"
-                            ],
-                            "type": "object"
+                            "$ref": "#/components/schemas/SessionStep"
                           },
                           "type": "array"
                         },
@@ -855,56 +1181,7 @@
                         },
                         "series": {
                           "items": {
-                            "properties": {
-                              "metric": {
-                                "type": "string"
-                              },
-                              "package": {
-                                "type": "string"
-                              },
-                              "points": {
-                                "items": {
-                                  "properties": {
-                                    "date": {
-                                      "type": "string"
-                                    },
-                                    "gaps": {
-                                      "additionalProperties": {
-                                        "type": "number"
-                                      },
-                                      "type": "object"
-                                    },
-                                    "matched": {
-                                      "type": "number"
-                                    },
-                                    "percent": {
-                                      "type": "number"
-                                    },
-                                    "pr": {
-                                      "type": "number"
-                                    },
-                                    "total": {
-                                      "type": "number"
-                                    }
-                                  },
-                                  "required": [
-                                    "date",
-                                    "pr",
-                                    "percent",
-                                    "matched",
-                                    "total"
-                                  ],
-                                  "type": "object"
-                                },
-                                "type": "array"
-                              }
-                            },
-                            "required": [
-                              "metric",
-                              "package",
-                              "points"
-                            ],
-                            "type": "object"
+                            "$ref": "#/components/schemas/ParitySeries"
                           },
                           "type": "array"
                         },
@@ -946,226 +1223,13 @@
                   "properties": {
                     "rfcs": {
                       "items": {
-                        "properties": {
-                          "clusters": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "created": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "file_path": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "owner": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "packages": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "priority": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "related_rfcs": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "status": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "superseded_by": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "title": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "updated": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "title",
-                          "status",
-                          "priority",
-                          "owner",
-                          "created",
-                          "updated",
-                          "packages",
-                          "clusters",
-                          "superseded_by",
-                          "related_rfcs",
-                          "file_path"
-                        ],
-                        "type": "object"
+                        "$ref": "#/components/schemas/RfcJson"
                       },
                       "type": "array"
                     },
                     "stories": {
                       "items": {
-                        "properties": {
-                          "assignee": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "blocked_by": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "claim": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "closed_reason": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "cluster": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "deps": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "deps_rfc": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "est_loc": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "file_path": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "packages": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "pr": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "priority": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "raw_status": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "rfc": {
-                            "type": "string"
-                          },
-                          "status": {
-                            "type": "string"
-                          },
-                          "story_paths": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "title": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "updated": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "rfc",
-                          "title",
-                          "status",
-                          "raw_status",
-                          "cluster",
-                          "packages",
-                          "priority",
-                          "updated",
-                          "deps",
-                          "deps_rfc",
-                          "est_loc",
-                          "pr",
-                          "claim",
-                          "assignee",
-                          "blocked_by",
-                          "closed_reason",
-                          "story_paths",
-                          "file_path"
-                        ],
-                        "type": "object"
+                        "$ref": "#/components/schemas/StoryJson"
                       },
                       "type": "array"
                     }
@@ -1332,43 +1396,26 @@
                   "items": {
                     "properties": {
                       "id": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "items": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "null"
-                                },
-                                {
-                                  "not": {}
-                                }
-                              ]
-                            },
-                            "type": "array"
-                          }
+                        "type": "number"
+                      },
+                      "outcome": {
+                        "type": "string"
+                      },
+                      "rfc": {
+                        "type": "string"
+                      },
+                      "stories": {
+                        "type": [
+                          "number",
+                          "null"
                         ]
                       },
-                      "outcome": {},
-                      "rfc": {},
-                      "stories": {},
-                      "when": {}
+                      "when": {
+                        "type": "string"
+                      }
                     },
                     "required": [
+                      "id",
                       "rfc",
                       "when",
                       "outcome",
@@ -1395,43 +1442,17 @@
                     {
                       "properties": {
                         "id": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "items": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  },
-                                  {
-                                    "not": {}
-                                  }
-                                ]
-                              },
-                              "type": "array"
-                            }
-                          ]
+                          "type": "number"
                         },
-                        "outcome": {},
+                        "outcome": {
+                          "type": "string"
+                        },
                         "rfc": {
                           "type": "string"
                         }
                       },
                       "required": [
+                        "id",
                         "rfc",
                         "outcome"
                       ],
@@ -1440,43 +1461,17 @@
                     {
                       "properties": {
                         "id": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "items": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  },
-                                  {
-                                    "not": {}
-                                  }
-                                ]
-                              },
-                              "type": "array"
-                            }
-                          ]
+                          "type": "number"
                         },
-                        "outcome": {},
+                        "outcome": {
+                          "type": "string"
+                        },
                         "rfc": {
                           "type": "string"
                         }
                       },
                       "required": [
+                        "id",
                         "rfc",
                         "outcome"
                       ],
@@ -1494,43 +1489,17 @@
                 "schema": {
                   "properties": {
                     "id": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        },
-                        {
-                          "items": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              },
-                              {
-                                "not": {}
-                              }
-                            ]
-                          },
-                          "type": "array"
-                        }
-                      ]
+                      "type": "number"
                     },
-                    "outcome": {},
+                    "outcome": {
+                      "type": "string"
+                    },
                     "rfc": {
                       "type": "string"
                     }
                   },
                   "required": [
+                    "id",
                     "rfc",
                     "outcome"
                   ],
@@ -1854,92 +1823,143 @@
       "get": {
         "operationId": "stories#index",
         "responses": {
-          "default": {
-            "description": "default"
-          }
-        }
-      }
-    },
-    "/stories/block": {
-      "post": {
-        "operationId": "mutations#block",
-        "responses": {
-          "default": {
-            "description": "default"
-          }
-        }
-      }
-    },
-    "/stories/claim": {
-      "post": {
-        "operationId": "mutations#claim",
-        "responses": {
-          "default": {
-            "description": "default"
-          }
-        }
-      }
-    },
-    "/stories/close": {
-      "post": {
-        "operationId": "mutations#close",
-        "responses": {
-          "default": {
-            "description": "default"
-          }
-        }
-      }
-    },
-    "/stories/done": {
-      "post": {
-        "operationId": "mutations#done",
-        "responses": {
-          "default": {
-            "description": "default"
-          }
-        }
-      }
-    },
-    "/stories/in-progress": {
-      "post": {
-        "operationId": "mutations#inProgress",
-        "responses": {
-          "default": {
-            "description": "default"
-          }
-        }
-      }
-    },
-    "/stories/next-bundle": {
-      "get": {
-        "operationId": "stories#nextBundle",
-        "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "bundle_total_loc": {
-                      "type": "number"
-                    },
-                    "empty_reason": {
-                      "enum": [
-                        "no-matching-stories",
-                        "none-within-budget",
-                        null
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "assignee": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "blocked_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "claim": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closed_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cluster": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "deps": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "deps_rfc": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "est_loc": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "file_path": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "packages": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "pr": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "priority": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "raw_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rfc": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "story_paths": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "rfc",
+                        "title",
+                        "status",
+                        "raw_status",
+                        "cluster",
+                        "packages",
+                        "priority",
+                        "updated",
+                        "deps",
+                        "deps_rfc",
+                        "est_loc",
+                        "pr",
+                        "claim",
+                        "assignee",
+                        "blocked_by",
+                        "closed_reason",
+                        "story_paths",
+                        "file_path"
                       ],
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "type": "object"
                     },
-                    "lead_exceeds_budget": {
-                      "type": "boolean"
-                    },
-                    "max_loc": {
-                      "type": "number"
-                    },
-                    "stories": {
+                    {
                       "items": {
                         "properties": {
                           "assignee": {
@@ -2073,6 +2093,350 @@
                       },
                       "type": "array"
                     }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          }
+        }
+      }
+    },
+    "/stories/block": {
+      "post": {
+        "operationId": "mutations#block",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
+          }
+        }
+      }
+    },
+    "/stories/claim": {
+      "post": {
+        "operationId": "mutations#claim",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
+          }
+        }
+      }
+    },
+    "/stories/close": {
+      "post": {
+        "operationId": "mutations#close",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
+          }
+        }
+      }
+    },
+    "/stories/done": {
+      "post": {
+        "operationId": "mutations#done",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
+          }
+        }
+      }
+    },
+    "/stories/in-progress": {
+      "post": {
+        "operationId": "mutations#inProgress",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
+          }
+        }
+      }
+    },
+    "/stories/next-bundle": {
+      "get": {
+        "operationId": "stories#nextBundle",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bundle_total_loc": {
+                      "type": "number"
+                    },
+                    "empty_reason": {
+                      "enum": [
+                        "no-matching-stories",
+                        "none-within-budget",
+                        null
+                      ],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lead_exceeds_budget": {
+                      "type": "boolean"
+                    },
+                    "max_loc": {
+                      "type": "number"
+                    },
+                    "stories": {
+                      "items": {
+                        "$ref": "#/components/schemas/StoryJson"
+                      },
+                      "type": "array"
+                    }
                   },
                   "required": [
                     "stories",
@@ -2094,8 +2458,58 @@
       "post": {
         "operationId": "mutations#priority",
         "responses": {
-          "default": {
-            "description": "default"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
           }
         }
       }
@@ -2104,8 +2518,281 @@
       "get": {
         "operationId": "stories#ready",
         "responses": {
-          "default": {
-            "description": "default"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "assignee": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "blocked_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "claim": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closed_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cluster": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "deps": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "deps_rfc": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "est_loc": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "file_path": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "packages": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "pr": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "priority": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "raw_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rfc": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "story_paths": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "rfc",
+                        "title",
+                        "status",
+                        "raw_status",
+                        "cluster",
+                        "packages",
+                        "priority",
+                        "updated",
+                        "deps",
+                        "deps_rfc",
+                        "est_loc",
+                        "pr",
+                        "claim",
+                        "assignee",
+                        "blocked_by",
+                        "closed_reason",
+                        "story_paths",
+                        "file_path"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "items": {
+                        "properties": {
+                          "assignee": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "blocked_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "claim": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closed_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cluster": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "deps": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "deps_rfc": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "est_loc": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "file_path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "packages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "pr": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "priority": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "raw_status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rfc": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "story_paths": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "rfc",
+                          "title",
+                          "status",
+                          "raw_status",
+                          "cluster",
+                          "packages",
+                          "priority",
+                          "updated",
+                          "deps",
+                          "deps_rfc",
+                          "est_loc",
+                          "pr",
+                          "claim",
+                          "assignee",
+                          "blocked_by",
+                          "closed_reason",
+                          "story_paths",
+                          "file_path"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
           }
         }
       }
@@ -2114,8 +2801,58 @@
       "post": {
         "operationId": "mutations#recordSpawn",
         "responses": {
-          "default": {
-            "description": "default"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
           }
         }
       }
@@ -2124,8 +2861,58 @@
       "post": {
         "operationId": "mutations#release",
         "responses": {
-          "default": {
-            "description": "default"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
           }
         }
       }
@@ -2134,8 +2921,58 @@
       "post": {
         "operationId": "mutations#statusSet",
         "responses": {
-          "default": {
-            "description": "default"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "200"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": "number"
+                    },
+                    "ok": {
+                      "const": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "error",
+                    "exit_code"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "400"
           }
         }
       }
@@ -2144,6 +2981,282 @@
       "get": {
         "operationId": "stories#touching",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "assignee": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "blocked_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "claim": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closed_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cluster": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "deps": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "deps_rfc": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "est_loc": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "file_path": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "packages": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "pr": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "priority": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "raw_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rfc": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "story_paths": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "rfc",
+                        "title",
+                        "status",
+                        "raw_status",
+                        "cluster",
+                        "packages",
+                        "priority",
+                        "updated",
+                        "deps",
+                        "deps_rfc",
+                        "est_loc",
+                        "pr",
+                        "claim",
+                        "assignee",
+                        "blocked_by",
+                        "closed_reason",
+                        "story_paths",
+                        "file_path"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "items": {
+                        "properties": {
+                          "assignee": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "blocked_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "claim": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closed_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cluster": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "deps": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "deps_rfc": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "est_loc": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "file_path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "packages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "pr": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "priority": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "raw_status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rfc": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "story_paths": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "rfc",
+                          "title",
+                          "status",
+                          "raw_status",
+                          "cluster",
+                          "packages",
+                          "priority",
+                          "updated",
+                          "deps",
+                          "deps_rfc",
+                          "est_loc",
+                          "pr",
+                          "claim",
+                          "assignee",
+                          "blocked_by",
+                          "closed_reason",
+                          "story_paths",
+                          "file_path"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -2179,6 +3292,282 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "assignee": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "blocked_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "claim": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closed_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cluster": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "deps": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "deps_rfc": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "est_loc": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "file_path": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "packages": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "pr": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "priority": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "raw_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rfc": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "story_paths": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "rfc",
+                        "title",
+                        "status",
+                        "raw_status",
+                        "cluster",
+                        "packages",
+                        "priority",
+                        "updated",
+                        "deps",
+                        "deps_rfc",
+                        "est_loc",
+                        "pr",
+                        "claim",
+                        "assignee",
+                        "blocked_by",
+                        "closed_reason",
+                        "story_paths",
+                        "file_path"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "items": {
+                        "properties": {
+                          "assignee": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "blocked_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "claim": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closed_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cluster": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "deps": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "deps_rfc": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "est_loc": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "file_path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "packages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "pr": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "priority": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "raw_status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rfc": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "story_paths": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "rfc",
+                          "title",
+                          "status",
+                          "raw_status",
+                          "cluster",
+                          "packages",
+                          "priority",
+                          "updated",
+                          "deps",
+                          "deps_rfc",
+                          "est_loc",
+                          "pr",
+                          "claim",
+                          "assignee",
+                          "blocked_by",
+                          "closed_reason",
+                          "story_paths",
+                          "file_path"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "200"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -2667,28 +4056,13 @@
       "get": {
         "operationId": "probes#ready",
         "responses": {
-          "default": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "checks": {
-                      "additionalProperties": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "error": {
-                            "type": "string"
-                          },
-                          "ok": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "ok"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "object"
+                      "$ref": "#/components/schemas/Check_17c16538"
                     },
                     "failing": {
                       "items": {
@@ -2709,7 +4083,36 @@
                 }
               }
             },
-            "description": "default"
+            "description": "200"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "$ref": "#/components/schemas/Check_17c16538"
+                    },
+                    "failing": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "failing",
+                    "checks"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "503"
           }
         }
       }
