@@ -212,6 +212,8 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
         Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(200, body) }) { get "/rfc/#{RFC}/spawns" }
         assert_equal [ 502, "ringo's answer is not JSON" ], [ response.status, response.body ]
       end
+      Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(200, "\uFEFF[]".b) }) { get "/rfc/#{RFC}/spawns" }
+      assert_equal [ 200, "[]" ], [ response.status, response.body ]
     end
   end
 

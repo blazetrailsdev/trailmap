@@ -4,7 +4,8 @@
  */
 export interface StubAnswer {
   status: number;
-  body: string;
+  /** Bytes for an answer that is not well-formed UTF-8 text. */
+  body: string | Uint8Array;
 }
 
 export function rfcSessionStub() {
