@@ -100,7 +100,7 @@ describe("RfcSessionsController", () => {
     expect((await call("show", "get")).json().turns.at(-1)).toEqual({ role: "assistant", text: "You said: hello" });
   });
 
-  it("shows a parked session as parked, with its transcript, and reopens it on the next message", async () => {
+  it("shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it on the next message", async () => {
     await call("create", "post");
     await call("create", "post", { text: "first" });
     ringo.park();
@@ -109,6 +109,11 @@ describe("RfcSessionsController", () => {
     expect(parked).toMatchObject({ state: "parked", pane: null });
     expect(parked.turns).toHaveLength(3);
 
+    const real = ringo.answer.bind(ringo);
+    ringo.answer = (method, url, body) => (url.pathname.endsWith("/send") ? { status: 503, body: "tmux is down" } : real(method, url, body));
+    expect(await call("create", "post", { text: "lost" })).toMatchObject({ status: 503, body: "tmux is down" });
+    expect((await call("show", "get")).json()).toMatchObject({ state: "parked", pane: null });
+    ringo.answer = real;
     expect((await call("create", "post", { text: "second" })).json()).toMatchObject({ state: "live", pane: "%62" });
     expect((await call("show", "get")).json().turns).toHaveLength(5);
   });
