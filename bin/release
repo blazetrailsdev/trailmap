@@ -18,6 +18,10 @@ status=$(cat "$statusFile")
 if [ "$status" -ne 0 ] && [ -n "${EMAIL:-}" ] && [ -n "${SMTP_ADDRESS:-}" ]; then
   msg=$(mktemp)
   {
+    # Date and Message-ID by hand: curl sends the file as it is, and a relay
+    # adds neither to mail it did not originate (postfix logged
+    # `message-id=<>`), which is how a mail ends up in spam.
+    printf 'Date: %s\r\nMessage-ID: <%s.%s@%s>\r\n' "$(date -R)" "$(date +%s)" "$$" "${EMAIL#*@}"
     printf 'From: %s\r\nTo: %s\r\nSubject: [trailmap] release task failed (exit %s) at %s\r\n\r\n' \
       "$EMAIL" "$EMAIL" "$status" "${GIT_REV:-unknown rev}"
     printf '%s exited %s. dokku kept the previous containers live.\n\nLast lines:\n\n' "$task" "$status"

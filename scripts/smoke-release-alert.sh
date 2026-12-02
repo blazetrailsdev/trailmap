@@ -49,6 +49,13 @@ body="$(curl -fs http://127.0.0.1:$API_PORT/api/v1/message/latest | jq -r '.Subj
 for want in "release task failed (exit 7) at smoke123" "last words" "line 60"; do
   grep -qF "$want" <<<"$body" || { echo "smoke-release-alert: mail lacks '$want':" >&2; echo "$body" >&2; exit 1; }
 done
+headers="$(curl -fs http://127.0.0.1:$API_PORT/api/v1/message/latest/headers)"
+for want in Date Message-Id; do
+  jq -e --arg h "$want" 'to_entries | any(.key | ascii_downcase == ($h | ascii_downcase))' <<<"$headers" >/dev/null ||
+    { echo "smoke-release-alert: mail has no $want header" >&2; exit 1; }
+done
+jq -r 'to_entries[] | select(.key | ascii_downcase == "message-id") | .value[]' <<<"$headers" | grep -qE '^<[0-9]+\.[0-9]+@example\.test>$' ||
+  { echo "smoke-release-alert: Message-ID is not bin/release's own: $headers" >&2; exit 1; }
 # bin/release runs the task as `"$@" 2>&1`, one pipe, so a task writing in
 # order arrives in order: 61 lines, and the last 40 start at "line 22".
 grep -qx "line 22" <<<"$body" || { echo "smoke-release-alert: mail lacks line 22" >&2; exit 1; }

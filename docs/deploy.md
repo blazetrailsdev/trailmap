@@ -150,6 +150,58 @@ to `EMAIL` over `SMTP_ADDRESS` with curl (not through the app, whose boot may
 be what failed), then exits with the task's status so dokku still refuses the
 deploy.
 
+Two things about that mail are not obvious, and both were found by failing a
+real release (below), not by reading the script:
+
+- **The release container is on `attach-post-create` networks only.**
+  `attach-post-deploy` joins the web and worker containers after a deploy and
+  never the release task's. When `SMTP_ADDRESS` is a docker network alias, as
+  `dokku.mail.default` is, the mailers resolve it and `bin/release` gets
+  `curl: (6) Could not resolve host`. The relay's network therefore belongs in
+  `attach-post-create`, which every container of the app joins, the release
+  task's included:
+
+  ```sh
+  dokku network:set trailmap attach-post-create dokku.mail.default
+  dokku network:set trailmap attach-post-deploy fleet
+  ```
+
+  It takes effect at the next deploy. Listed in both properties, the second
+  attach of a container already on the network fails, so move it.
+
+- **STARTTLS is required only when credentials are sent.** With
+  `SMTP_USER_NAME` set, `bin/release` passes curl `--ssl-reqd` and a relay
+  without STARTTLS gets no mail and no password. With none it passes `--ssl`,
+  STARTTLS when offered, as the mailers' `enableStarttlsAuto` does:
+  `dokku.mail.default` is a postfix on a private docker network that takes no
+  login and offers no STARTTLS.
+
+### The release-alert drill
+
+`scripts/smoke-release-alert.sh` proves `bin/release` against a local sink in
+CI. `scripts/drill-release-alert.sh` proves the rest on the box: one real
+release, refused by dokku, on a preview app.
+
+```sh
+scripts/preview.sh up <pr> <sha>            # the preview, serving <sha>
+scripts/drill-release-alert.sh <pr> <sha>
+scripts/preview.sh down <pr>
+```
+
+It lends the preview production's `EMAIL` and `SMTP_*` and production's
+`attach-post-create` networks, pushes `<sha>` plus one hub migration that
+throws, and takes all of it back on exit. It passes when dokku refused the
+push because of that migration, `bin/release` reported no mail it could not
+send, and `<app>.web.1` has the container id it had before and still answers
+`/up`. The mail itself is read in `EMAIL`'s inbox, and in the relay's log
+(`docker logs dokku.mail.default`, `status=sent`). `DRILL_NETWORKS=<network>`
+overrides the networks, to try a setting on the preview before making it on
+production.
+
+The push goes straight to dokku. `preview.sh up` with a changed
+`db/hub-migrate` stops the old container and re-copies the hub first, which is
+right for a preview and is not what a production deploy does.
+
 `release` rather than `app.json`'s `scripts.dokku.predeploy`, which also
 works: a predeploy container is COMMITTED back into the built image — that is
 what it is for — and `db:migrate` rewrites `db/schema.ts` and
