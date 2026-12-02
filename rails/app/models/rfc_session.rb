@@ -1,0 +1,125 @@
+# An RFC's discussion with an agent, one per RFC (the Session tab). trailmap
+# owns the Claude session id; ringo owns the tmux pane, parks it after five
+# idle minutes and resumes it with `claude --resume <session_id>` on the next
+# message. `state` is what the tab shows: `starting` until Claude has written
+# a transcript, `live` while ringo has a pane, `parked` once it closed it, and
+# `resuming` while a message waits on ringo to bring the pane back.
+class RfcSession < ApplicationRecord
+  STATES = %w[starting live parked resuming].freeze
+  # ringo waits up to 90s for a resumed session's prompt before it types.
+  SEND_TIMEOUT = 120
+  READ_TIMEOUT = 5
+  # What Claude Code records for a slash command (ringo's `/exit` when it parks).
+  LOCAL_COMMAND = /\A<(command-name|command-message|local-command-stdout)>/
+
+  # ringo's own refusal, or trailmap's on its behalf.
+  class Refusal < StandardError
+    attr_reader :status
+
+    def initialize(message, status)
+      @status = status
+      super(message)
+    end
+  end
+
+  validates :rfc_id, presence: true
+  validates :session_id, presence: true
+  validates :state, inclusion: { in: STATES }
+
+  # ringo's answer to `path` as JSON; `body` makes it a POST.
+  def self.ask_ringo(path, body = nil, timeout: READ_TIMEOUT)
+    base = Setting.ringo_base or raise Refusal.new("no ringo origin is configured", 503)
+    response = if body.nil?
+      Fleet::Relay.get("#{base}/#{path}", timeout: timeout)
+    else
+      Fleet::Relay.post("#{base}/#{path}", body: body.to_json, content_type: "application/json", timeout: timeout)
+    end
+    return JSON.parse(response.body) if response.is_a?(Net::HTTPSuccess)
+    raise Refusal.new(response.body.to_s.strip.presence || "ringo answered #{response.code}", response.code.to_i)
+  end
+
+  # The turns in ringo's transcript: Claude Code's `user` and `assistant`
+  # records that carry text and are not `isMeta`.
+  def self.turns(records)
+    Array(records).filter_map do |record|
+      next unless record.is_a?(Hash) && %w[user assistant].include?(record["type"]) && record["isMeta"] != true
+      content = record.dig("message", "content")
+      parts = content.is_a?(String) ? [ content ] : []
+      Array(content.is_a?(Array) ? content : nil).each do |block|
+        parts << block["text"] if block.is_a?(Hash) && block["type"] == "text" && block["text"].is_a?(String)
+      end
+      text = parts.join("\n\n").strip
+      { role: record["type"], text: text } unless text.empty? || text.match?(LOCAL_COMMAND)
+    end
+  end
+
+  # The pane ringo answered a start or a send with; an answer without one is
+  # ringo's failure, not a pane.
+  def self.pane_in(answer)
+    pane = answer.is_a?(Hash) ? answer["pane"] : nil
+    raise Refusal.new("ringo answered without a pane", 502) unless pane.is_a?(String) && pane.present?
+    pane
+  end
+
+  # The RFC's session, started. The row, with its UUID, is saved BEFORE ringo
+  # is asked: a start that fails is retried under the same id.
+  def self.start(rfc_id)
+    session = find_by(rfc_id: rfc_id) || create_or_find_by!(rfc_id: rfc_id) { |row| row.session_id = SecureRandom.uuid }
+    if session.state == "starting" && session.pane.nil?
+      pane = pane_in(ask_ringo("rfc-session/start", session.ids))
+      session.update!(pane: pane, last_dialog_at: Time.current)
+    end
+    session
+  end
+
+  # Type `text` into the session. ringo resumes a parked one first and answers
+  # only once its prompt is back, so the row says `resuming` for that long.
+  def say(text)
+    sync
+    raise Refusal.new("the session is still starting", 409) if state == "starting"
+    # One send reopens a session: the claim is a single UPDATE, so of two messages at once the second is refused.
+    mine = self.class.where(id: id)
+    reopening = state != "live"
+    claimed = !reopening || mine.where(state: "parked").update_all(state: "resuming", updated_at: Time.current) == 1
+    raise Refusal.new("an earlier message is still reopening the session", 409) unless claimed
+    begin
+      pane = self.class.pane_in(self.class.ask_ringo("rfc-session/send", ids.merge(text: text), timeout: SEND_TIMEOUT))
+      mine.update_all(pane: pane, state: "live", last_dialog_at: Time.current, updated_at: Time.current)
+    rescue StandardError
+      mine.where(state: "resuming").update_all(state: "parked", pane: nil) if reopening
+      raise
+    ensure
+      reload
+    end
+  end
+
+  # Bring the row in step with ringo, and answer the transcript's turns.
+  def sync
+    query = "slug=#{ERB::Util.url_encode(rfc_id)}"
+    status = self.class.ask_ringo("rfc-session/status?#{query}")
+    status = {} unless status.is_a?(Hash)
+    turns = begin
+      self.class.turns(self.class.ask_ringo("rfc-session/transcript?#{query}&sessionId=#{session_id}"))
+    rescue Refusal => e
+      # No transcript yet: Claude has not started writing one.
+      raise unless e.status == 404
+    end
+    live = status["state"] == "live" && status["sessionId"] == session_id && status["pane"].is_a?(String)
+    # A `resuming` that outlived its send is one whose request died.
+    sending = state == "resuming" && Time.current - updated_at < SEND_TIMEOUT
+    to = if sending then "resuming"
+    elsif live then turns.nil? && state == "starting" ? "starting" : "live"
+    elsif state != "starting" then "parked"
+    else state
+    end
+    at = live ? status["pane"] : (sending ? pane : nil)
+    # Written only over the state this was read in: a send that claimed the row meanwhile wins.
+    if to != state || at != pane
+      self.class.where(id: id, state: state).update_all(state: to, pane: at, updated_at: Time.current)
+      reload
+    end
+    turns || []
+  end
+
+  def ids = { slug: rfc_id, sessionId: session_id }
+end

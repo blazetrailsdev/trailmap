@@ -208,13 +208,3 @@ The Rails test environment builds its stats database from that same schema:
 loader, not a dump, so the test environment sets
 `dump_schema_after_migration = false`. A decision on purpose: the schema has
 one owner, and a column added there reaches both suites with no edit here.
-
-## The RFC page's Session tab is a note on the Rails side
-
-`/rfc/<id>/session` exists in both apps and `rfc_sessions` is in both schemas,
-but the Rails page says only that the discussion runs on the trails app: no
-`RfcSession`, no `RfcSessionsController`, no JSON routes, no `rfc-session.js`,
-and no list of runs on the Refinements tab. `script/tandem` drops the mount
-and the script tag (`INTENDED`) and cannot compare the Session tab itself.
-Not a decision: the twin did not fit the PR that added the tab. Story
-`rails-twin-rfc-session-endpoints`.

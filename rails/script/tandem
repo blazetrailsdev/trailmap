@@ -61,9 +61,6 @@ INTENDED = [
   [ %r{/assets/ringo-parity-css-}, "/assets/parity-" ],
   [ %r{/assets/ringo-parity-}, "/assets/parity-draw-" ],
   [ %r{/assets/(?:javascripts/|stylesheets/)?([a-z-]+?)(?:-[A-Za-z0-9_-]{8})?\.(js|css)}, '/assets/\\1.\\2' ],
-  # The live mount and its script are trails-only until the twin lands (DEVIATIONS.md).
-  [ %r{\s*<div id="rfcLive"[^>]*>\s*<div id="rfcSpawns" class="rfc-spawns">\s*</div>\s*</div>}, "" ],
-  [ %r{\s*<script src="/assets/rfc-session\.js" type="module">\s*</script>}, "" ],
   # A form's CSRF token is masked afresh on every request, on both sides.
   [ /name="authenticity_token" value="[^"]*"/, 'name="authenticity_token" value="TOKEN"' ],
   # A pointer to a file that exists only in the TypeScript app.
