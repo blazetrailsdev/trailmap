@@ -31,6 +31,16 @@ class PagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "the RFC page draws the Session tab's shell, and the runs' mount on the Refinements tab too" do
+    get "/rfc/0001-alpha/session"
+    assert_response :ok
+    assert_includes response.body, 'class="tab active" href="/rfc/0001-alpha/session" aria-current="page">Session</a>'
+    assert_includes response.body, 'data-state-path="/rfc/0001-alpha/session/state" data-messages-path="/rfc/0001-alpha/session/messages"'
+    get "/rfc/0001-alpha/refinements"
+    assert_includes response.body, 'data-spawns-path="/rfc/0001-alpha/spawns"'
+    assert_not_includes response.body, "data-state-path"
+  end
+
   test "the story page links its repo#N PR, in the byline and the sidebar" do
     get "/story/a-two"
     assert_response :ok
