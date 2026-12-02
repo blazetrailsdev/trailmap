@@ -29,28 +29,8 @@
 
   <div class="layout">
     <div>
-      <% if %w[refinements session].include?(@tab) %>
-        <div id="rfcLive" data-slug="<%= @rfc.id %>" data-spawns-path="<%= rfc_session_path(@rfc.id).sub(/session\z/, "spawns") %>"<% if @tab == "session" %> data-state-path="<%= rfc_session_path(@rfc.id) %>/state" data-messages-path="<%= rfc_session_path(@rfc.id) %>/messages"<% end %>>
-          <% if @tab == "session" %>
-            <div class="box">
-              <div class="box-header">
-                <span class="Label" id="rfcSessionState">connecting&hellip;</span>
-                <a id="rfcSessionPane" hidden></a>
-                <span id="rfcSessionResult" class="muted" role="status"></span>
-              </div>
-              <div id="rfcSessionTurns" class="session-turns"><div class="empty">No discussion yet. Start one to talk this RFC’s stories and edits over with an agent.</div></div>
-            </div>
-            <pre id="rfcSessionScreen" class="terminal" tabindex="0" aria-label="The session's pane" hidden></pre>
-            <form id="rfcSessionSend" class="pane-send" autocomplete="off" data-ringo-write>
-              <input id="rfcSessionMessage" class="ctl" type="text" placeholder="Ask about this RFC; Enter sends it" aria-label="Message to the session" disabled>
-              <button id="rfcSessionButton" class="btn btn-sm" type="submit">Start discussion</button>
-            </form>
-            <div class="field-note">One agent per RFC. ringo closes its pane after five idle minutes; the next message reopens it with the earlier turns intact.</div>
-          <% end %>
-          <div id="rfcSpawns" class="rfc-spawns"></div>
-        </div>
-      <% end %>
       <% if @tab == "session" %>
+        <div class="box"><div class="empty">The discussion runs on the trails app. The Rails twin lands with the story rails-twin-rfc-session-endpoints.</div></div>
       <% elsif @tab == "refinements" %>
         <% latest, *earlier = @refines %>
         <% if latest.nil? %>

@@ -103,14 +103,19 @@ export class RfcSession extends ApplicationRecord {
   async say(text: string): Promise<void> {
     await this.sync();
     if (this.state === "starting") throw new RingoRefusal("the session is still starting", 409);
-    if (this.state === "resuming") throw new RingoRefusal("an earlier message is still reopening the session", 409);
-    if (this.state !== "live") await this.update({ state: "resuming" });
+    // One send reopens a session: the claim is a single UPDATE, so of two messages at once the second is refused.
+    const mine = RfcSession.where({ id: this.id });
+    const reopening = this.state !== "live";
+    const claimed = !reopening || (await mine.where({ state: "parked" }).updateAll({ state: "resuming", updated_at: new Date() })) === 1;
+    if (!claimed) throw new RingoRefusal("an earlier message is still reopening the session", 409);
     try {
       const pane = paneIn(await askRingo("rfc-session/send", { ...this.ids(), text }, RFC_SESSION_SEND_TIMEOUT_MS));
-      await this.update({ pane, state: "live", last_dialog_at: new Date() });
+      await mine.updateAll({ pane, state: "live", last_dialog_at: new Date(), updated_at: new Date() });
     } catch (error) {
-      if (this.state === "resuming") await this.update({ state: "parked", pane: null });
+      if (reopening) await mine.where({ state: "resuming" }).updateAll({ state: "parked", pane: null });
       throw error;
+    } finally {
+      await this.reload();
     }
   }
 
@@ -133,7 +138,11 @@ export class RfcSession extends ApplicationRecord {
     else if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
     else if (this.state !== "starting") state = "parked";
     const pane = live ? (status.pane as string) : sending ? this.pane : null;
-    if (state !== this.state || pane !== this.pane) await this.update({ state, pane });
+    // Written only over the state this was read in: a send that claimed the row meanwhile wins.
+    if (state !== this.state || pane !== this.pane) {
+      await RfcSession.where({ id: this.id, state: this.state }).updateAll({ state, pane, updated_at: new Date() });
+      await this.reload();
+    }
     return turns ?? [];
   }
 

@@ -99,7 +99,7 @@ describe("RfcSessionsController", () => {
     expect((await call("show", "get")).json().turns.at(-1)).toEqual({ role: "assistant", text: "You said: hello" });
   });
 
-  it("shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it on the next message", async () => {
+  it("shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it for one of two messages at once", async () => {
     await call("create", "post");
     await call("create", "post", { text: "first" });
     ringo.park();
@@ -114,8 +114,16 @@ describe("RfcSessionsController", () => {
       expect((await call("show", "get")).json()).toMatchObject({ state: "parked", pane: null });
     }
     ringo.answer = real;
-    expect((await call("create", "post", { text: "second" })).json()).toMatchObject({ state: "live", pane: "%62" });
+    const both = await Promise.all(["second", "third"].map((text) => call("create", "post", { text })));
+    expect(both.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect((await call("show", "get")).json()).toMatchObject({ state: "live", pane: "%62" });
     expect((await call("show", "get")).json().turns).toHaveLength(5);
+
+    const stale = (await RfcSession.findBy({ rfc_id: RFC }))!;
+    ringo.park();
+    await RfcSession.where({ id: stale.id }).updateAll({ state: "resuming", updated_at: new Date() });
+    await stale.sync();
+    expect((await RfcSession.findBy({ rfc_id: RFC }))!.state).toBe("resuming");
   });
 
   it("refuses a message before a start, an oversized one, an unknown RFC, and one sent while another reopens the session", async () => {
