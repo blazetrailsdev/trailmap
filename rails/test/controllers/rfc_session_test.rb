@@ -77,6 +77,18 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     assert_equal 1, RfcSession.count
   end
 
+  test "keeps the text of a transcript's turns and drops tool calls, meta records and slash commands" do
+    turns = RfcSession.turns([
+      { "type" => "user", "isMeta" => true, "message" => { "content" => "caveat" } },
+      { "type" => "user", "message" => { "content" => [ { "type" => "tool_result", "content" => "ok" } ] } },
+      { "type" => "assistant", "message" => { "content" => [ { "type" => "text", "text" => "a" }, { "type" => "tool_use" }, { "type" => "text", "text" => "b" } ] } },
+      { "type" => "user", "message" => { "content" => "<command-name>/exit</command-name>" } },
+      { "type" => "user", "message" => { "content" => "<local-command-stdout>Catch you later!</local-command-stdout>" } },
+      { "type" => "summary" }
+    ])
+    assert_equal [ { role: "assistant", text: "a\n\nb" } ], turns
+  end
+
   test "reports no session before a start" do
     ringo { get "/rfc/#{RFC}/session/state" }
     assert_response :ok
