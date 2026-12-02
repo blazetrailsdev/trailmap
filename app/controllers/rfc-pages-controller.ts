@@ -70,7 +70,7 @@ export class RfcPagesController extends ApplicationController {
   canBatch = false;
   canSunset = false;
   refusal: string | null = null;
-  tab: "readme" | "stories" | "refinements" = "readme";
+  tab: "readme" | "stories" | "refinements" | "session" = "readme";
   refineCount: number | null = null;
   refines: { at: string; outcome: string; html: SafeBuffer | null }[] = [];
 
@@ -229,6 +229,16 @@ export class RfcPagesController extends ApplicationController {
     }
     this.refineCount = rows.length;
     await this.render({ action: "show" });
+  }
+
+  /**
+   * `/rfc/<id>/session` — the Session tab's shell. `rfc-session.js` fills it
+   * from `RfcSessionsController`: the discussion is ringo's process state.
+   */
+  async discussion(): Promise<void> {
+    this.tab = "session";
+    await this._loadShow(String(this.params.get("id") ?? ""));
+    await this.render({ action: "show", status: this.rfc === null ? 404 : 200 });
   }
 
   /**

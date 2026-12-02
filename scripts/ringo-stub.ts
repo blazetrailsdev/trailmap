@@ -1,11 +1,14 @@
 import { env, getFs, getHttpAsync } from "@blazetrails/ruby-compat";
+import { rfcSessionStub } from "./lib/rfc-session-stub.ts";
 
 /**
  * A stand-in ringo origin for screenshots: it answers the session archive's
  * endpoints from test/fixtures/ringo-archive, so `/sessions`, a PR's timeline
  * and a transcript render on a box with no ringo, and the fleet stream and
  * reads from its dashboard.json, so `/dashboard` draws a row in each of
- * Getting CI green, Reviewer convergence and Ready to merge. Both apps read it:
+ * Getting CI green, Reviewer convergence and Ready to merge, and an RFC
+ * discussion session with one refine running, so `/rfc/<id>/session` draws
+ * (scripts/lib/rfc-session-stub.ts). Both apps read it:
  *
  *   pnpm ringo:stub                       # listens on 127.0.0.1:8399
  *   RINGO_BASE=http://127.0.0.1:8399 bin/trails server
@@ -39,6 +42,12 @@ async function answer(url: URL): Promise<{ status: number; type: string; body: s
   return { status: 404, type: "text/plain", body: "not a stubbed ringo endpoint" };
 }
 
+const rfcSessions = rfcSessionStub();
+rfcSessions.spawns.push(
+  { mode: "refine", pane: "%11", startedAt: "2026-12-01T10:00:00Z", state: "running" },
+  { mode: "sunset", pane: "%9", startedAt: "2026-12-01T09:00:00Z", state: "done" },
+);
+
 const http = await getHttpAsync();
 http
   .createServer(async (req, res) => {
@@ -49,7 +58,15 @@ http
       res.write(`data: ${JSON.stringify(DASHBOARD.events)}\n\n`);
       return;
     }
-    const { status, type, body } = await answer(url);
+    const posted = await new Promise<string>((resolve) => {
+      let text = "";
+      req.on("data", (chunk) => (text += new TextDecoder().decode(chunk)));
+      req.on("end", () => resolve(text));
+    });
+    const session = rfcSessions.answer(req.method ?? "GET", url, posted);
+    // The stub's session panes all show the fixture's one screen.
+    if (/^\/pane\/\d+\/screen$/.test(url.pathname)) url.pathname = "/pane/11/screen";
+    const { status, type, body } = session ? { ...session, type: "application/json" } : await answer(url);
     res.writeHead(status, { "content-type": type });
     res.end(body);
   })

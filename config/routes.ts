@@ -117,6 +117,14 @@ Trails.application!.routes().draw(function () {
   this.get("rfc/:id", { to: "rfc_pages#show", as: "rfc" });
   this.get("rfc/:id/stories", { to: "rfc_pages#storyList", as: "rfc_stories" });
   this.get("rfc/:id/refinements", { to: "rfc_pages#refinements", as: "rfc_refinements" });
+  // The Session tab: a standing discussion with an agent about this RFC. The
+  // page, then what its script reads and posts (RfcSessionsController), and
+  // the refine and sunset runs ringo has in flight for the RFC. The action is
+  // `discussion` because `session` is the controller's own session store.
+  this.get("rfc/:id/session", { to: "rfc_pages#discussion", as: "rfc_session" });
+  this.get("rfc/:id/session/state", { to: "rfc_sessions#show", as: "rfc_session_state" });
+  this.post("rfc/:id/session/messages", { to: "rfc_sessions#create", as: "rfc_session_messages" });
+  this.get("rfc/:id/spawns", { to: "rfc_sessions#spawns", as: "rfc_spawns" });
   // The lifecycle buttons on that page. Page POSTs, not loopback API verbs:
   // the page is their caller, and a refusal renders on it.
   this.post("rfc/:id/status", { to: "rfc_pages#move", as: "rfc_status" });

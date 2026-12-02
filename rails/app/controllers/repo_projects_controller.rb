@@ -12,12 +12,16 @@ class RepoProjectsController < RepoController
   def index
     stories = RepoScope.stories_for(@repo.name)
     rfc_ids = stories.to_set(&:rfc_id)
-    statuses = Story.pluck(:rfc_id, :status).group_by(&:first).transform_values { |v| v.map(&:last) }
+    statuses = Story.pluck(:rfc_id, :status, :id).group_by(&:first)
+    held = Story.dep_held_ids
     mine = stories.map(&:rfc_id).tally
     rows = Rfc.all.select { |r| rfc_ids.include?(r.id) }.map do |rfc|
       own = statuses.fetch(rfc.id, [])
+      own_statuses = own.map { |_, status, _| status }
+      # A ready story held by an unresolved dependency draws as blocked, as on `/rfcs`.
+      bar = RfcProgress.status_counts(own_statuses, rfc.status, own.map { |_, _, id| held.include?(id) })
       Row.new(id: rfc.id, title: rfc.title || rfc.id, status: rfc.status, priority: rfc.priority,
-              counts: RfcProgress.story_counts(own), bar: RfcProgress.status_counts(own, rfc.status), mine: mine.fetch(rfc.id, 0))
+              counts: RfcProgress.story_counts(own_statuses), bar: bar, mine: mine.fetch(rfc.id, 0))
     end
     @rows = by_priority_then_id(rows)
   end
