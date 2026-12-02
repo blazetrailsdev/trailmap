@@ -59,13 +59,17 @@ trap cleanup EXIT
 
 # A preview has no mail settings, by design (docs/deploy.md, "What a preview
 # may touch"). Lent for this run only, and taken back on any exit.
-lend=()
-for key in "${MAIL_KEYS[@]}"; do
-  value="$(dokku config:get "$PROD_APP" "$key" || true)"
-  [ -z "$value" ] || { lend+=("$key=$value"); lent+=("$key"); }
+# Piped, export to import: a value given to `config:set` is an argument, and
+# anyone on the box reads another user's arguments in `ps`.
+keys="$(IFS='|'; echo "${MAIL_KEYS[*]}")"
+mail="$(dokku config:export --format=envfile "$PROD_APP" | grep -E "^($keys)=" || true)"
+# Both, or bin/release mails nobody and says nothing, and every assertion
+# below would still hold.
+for key in EMAIL SMTP_ADDRESS; do
+  grep -q "^$key=\"..*\"\$" <<<"$mail" || die "$PROD_APP has no $key; bin/release would not try to mail"
 done
-printf '%s\n' "${lent[@]}" | grep -qx EMAIL || die "$PROD_APP has no EMAIL; there is nobody to mail"
-dokku config:set --no-restart "$app" "${lend[@]}" >/dev/null
+mapfile -t lent < <(cut -d= -f1 <<<"$mail")
+dokku config:import --no-restart "$app" - <<<"$mail" >/dev/null
 
 # And the networks production's RELEASE container is on. That is
 # `attach-post-create` alone: `attach-post-deploy` joins the web and worker
@@ -115,5 +119,5 @@ serves || die "$app stopped answering /up"
 
 echo "==> $app.web.1 is still ${before%% *}, and /up answers"
 echo "==> dokku refused $broken. Now read the inbox: one mail to $(dokku config:get "$PROD_APP" EMAIL),"
-echo "    '[trailmap] release task failed (exit N) at <rev>', ending in: $MARK"
+echo "    '[trailmap] release task failed (exit N) at <rev>', containing: $MARK"
 echo "==> $app's git ref and GIT_REV now name the refused commit: scripts/preview.sh down $pr (or up $pr $sha)"
