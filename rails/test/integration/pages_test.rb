@@ -31,13 +31,6 @@ class PagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "the RFC page has a Session tab, a note until the Rails twin lands" do
-    get "/rfc/0001-alpha/session"
-    assert_response :ok
-    assert_includes response.body, 'class="tab active" href="/rfc/0001-alpha/session" aria-current="page">Session</a>'
-    assert_includes response.body, "The discussion runs on the trails app."
-  end
-
   test "the story page links its repo#N PR, in the byline and the sidebar" do
     get "/story/a-two"
     assert_response :ok

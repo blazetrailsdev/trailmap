@@ -1,4 +1,5 @@
 import { ApplicationRecord } from "./application-record.ts";
+import { ringoFailure } from "../../lib/ringo-failure.ts";
 import { Setting } from "./setting.ts";
 
 export const RFC_SESSION_STATES = ["starting", "live", "parked", "resuming"] as const;
@@ -26,15 +27,27 @@ export interface SessionTurn {
 export async function askRingo(path: string, body?: unknown, timeoutMs = RFC_SESSION_READ_TIMEOUT_MS): Promise<unknown> {
   const base = await Setting.ringoBase();
   if (base === null) throw new RingoRefusal("no ringo origin is configured", 503);
-  const response = await fetch(`${base}/${path}`, {
-    signal: AbortSignal.timeout(timeoutMs),
-    ...(body === undefined
-      ? {}
-      : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-  });
-  const text = await response.text();
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(`${base}/${path}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      ...(body === undefined
+        ? {}
+        : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    });
+    text = await response.text();
+  } catch (error) {
+    // The timeout this request was given, not the longest one the caller might have used.
+    const failure = ringoFailure(error, timeoutMs);
+    throw new RingoRefusal(failure.plain, failure.status);
+  }
   if (!response.ok) throw new RingoRefusal(text.trim() || `ringo answered ${response.status}`, response.status);
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new RingoRefusal("ringo's answer is not JSON", 502);
+  }
 }
 
 /** The pane ringo answered a start or a send with; an answer without one is ringo's failure, not a pane. */

@@ -5,10 +5,11 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getHttpAsync, setEnv, type HttpServer } from "@blazetrails/ruby-compat";
-import { RfcSession, RingoRefusal, sessionTurns } from "../../app/models/rfc-session.ts";
+import { RfcSession, RingoRefusal, askRingo, sessionTurns } from "../../app/models/rfc-session.ts";
 import { RfcPagesController } from "../../app/controllers/rfc-pages-controller.ts";
 import { RfcSessionsController } from "../../app/controllers/rfc-sessions-controller.ts";
 import { rfcSessionStub } from "../../scripts/lib/rfc-session-stub.ts";
+import { Trails } from "@blazetrails/trailties";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
 const RFC = "0136-trailmap";
@@ -22,6 +23,7 @@ beforeAll(async () => {
     req.on("data", (chunk) => (body += new TextDecoder().decode(chunk)));
     req.on("end", () => {
       const answer = ringo.answer(req.method ?? "GET", new URL(req.url ?? "/", "http://ringo"), body);
+      if (answer?.status === 0) return; // a ringo that never answers
       res.writeHead(answer?.status ?? 404, { "content-type": "application/json" });
       res.end(answer?.body ?? "404 page not found");
     });
@@ -73,6 +75,7 @@ describe("RfcSession", () => {
         { type: "assistant", message: { content: [{ type: "text", text: "a" }, { type: "tool_use" }, { type: "text", text: "b" }] } },
         { type: "user", message: { content: "<command-name>/exit</command-name>" } },
         { type: "user", message: { content: "<local-command-stdout>Catch you later!</local-command-stdout>" } },
+        { type: "user", message: { content: "\u00a0\ufeff" } },
         { type: "summary" },
       ]),
     ).toEqual([{ role: "assistant", text: "a\n\nb" }]);
@@ -133,6 +136,50 @@ describe("RfcSessionsController", () => {
     expect((await call("show", "get", { id: "0999-nope" })).status).toBe(404);
     await (await RfcSession.findBy({ rfc_id: RFC }))!.update({ state: "resuming" });
     expect((await call("create", "post", { text: "again" })).status).toBe(409);
+  });
+
+  it("starts on a missing or empty text only: blank text is typed in and a non-string is refused", async () => {
+    await call("create", "post");
+    expect((await call("create", "post", { text: "" })).json()).toMatchObject({ pane: "%61" });
+    expect((await call("create", "post", { text: "   " })).status).toBe(200);
+    expect(ringo.asked.filter((asked) => asked.startsWith("POST"))).toEqual(["POST /rfc-session/start", "POST /rfc-session/send"]);
+    expect(await call("create", "post", { text: false })).toMatchObject({ status: 400, body: "message is empty" });
+  });
+
+  it("takes any non-empty pane ringo answers with, a blank one included", async () => {
+    ringo.answer = () => ({ status: 200, body: JSON.stringify({ pane: "  " }) });
+    expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "  " });
+  });
+
+  it("relays ringo's refusal in its own words, non-ASCII bytes included", async () => {
+    const bytes = (text: string, ...more: number[]) => new Uint8Array([...new TextEncoder().encode(text), ...more]);
+    for (const [body, said] of [[bytes("refused — busy\n"), "refused — busy"], [bytes("bad ", 0xff, 0x20, 0x62, 0x79, 0x74, 0x65), "bad \ufffd byte"]] as const) {
+      ringo.answer = () => ({ status: 503, body });
+      expect(await call("spawns", "get")).toMatchObject({ status: 503, body: said });
+    }
+  });
+
+  it("refuses a start in a read-only preview", async () => {
+    const x = Trails.application!.config.x.preview as { pr?: string };
+    const original = x.pr;
+    x.pr = "160";
+    try {
+      expect(await call("create", "post")).toMatchObject({ status: 403, body: "read-only preview: fleet controls are off" });
+      expect(await RfcSession.count()).toBe(0);
+    } finally {
+      x.pr = original;
+    }
+  });
+
+  it("answers a read that timed out with the time it was given, and a 2xx that is not JSON as a 502", async () => {
+    ringo.answer = () => ({ status: 0, body: "" });
+    await expect(askRingo("api/rfc-spawns?slug=x", undefined, 50)).rejects.toMatchObject({ message: "ringo did not answer in 0.05s", status: 504 });
+    for (const body of ["<html>nginx</html>", ""]) {
+      ringo.answer = () => ({ status: 200, body });
+      expect(await call("spawns", "get")).toMatchObject({ status: 502, body: "ringo's answer is not JSON" });
+    }
+    ringo.answer = () => ({ status: 200, body: "\ufeff[]" });
+    expect(await call("spawns", "get")).toMatchObject({ status: 200, body: "[]" });
   });
 
   it("lists the RFC's refine and sunset runs, a finished one with its report", async () => {
