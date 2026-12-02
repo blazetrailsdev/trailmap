@@ -596,6 +596,24 @@
             },
             "description": "201"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "409"
+          },
           "422": {
             "content": {
               "application/json": {
