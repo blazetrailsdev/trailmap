@@ -18,6 +18,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     @panes = 60
     @spawns = []
     @send = nil
+    @start = nil
   end
 
   # ringo's answers, from this test's own state. Not `with_ringo`, whose
@@ -36,6 +37,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       request = JSON.parse(body)
       @posts << url.delete_prefix(StandInRingo::BASE)
       next ringo_response(*@send) if @send.is_a?(Array) && url.end_with?("/send")
+      next ringo_response(*@start) if @start && url.end_with?("/start")
       @send&.call
       @session = request["sessionId"]
       resumed = @live.nil?
@@ -84,6 +86,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       { "type" => "assistant", "message" => { "content" => [ { "type" => "text", "text" => "a" }, { "type" => "tool_use" }, { "type" => "text", "text" => "b" } ] } },
       { "type" => "user", "message" => { "content" => "<command-name>/exit</command-name>" } },
       { "type" => "user", "message" => { "content" => "<local-command-stdout>Catch you later!</local-command-stdout>" } },
+      { "type" => "user", "message" => { "content" => "\u00a0\ufeff" } },
       { "type" => "summary" }
     ])
     assert_equal [ { role: "assistant", text: "a\n\nb" } ], turns
@@ -172,6 +175,12 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "takes any non-empty pane ringo answers with, a blank one included" do
+    @start = [ 200, { pane: "  " }.to_json ]
+    ringo { say }
+    assert_equal [ "starting", "  " ], state.values_at("state", "pane")
+  end
+
   test "refuses a start in a read-only preview" do
     original = Rails.configuration.x.preview.pr
     Rails.configuration.x.preview.pr = "160"
@@ -188,8 +197,10 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     Setting.forget_resolved
     Net::HTTP.stub(:start, ->(*, **) { raise Net::ReadTimeout }) { get "/rfc/#{RFC}/spawns" }
     assert_equal [ 504, "ringo did not answer in 5s" ], [ response.status, response.body ]
-    Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(200, "<html>nginx</html>") }) { get "/rfc/#{RFC}/spawns" }
-    assert_equal [ 502, "ringo's answer is not JSON" ], [ response.status, response.body ]
+    [ "<html>nginx</html>", "", nil ].each do |body|
+      Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(200, body) }) { get "/rfc/#{RFC}/spawns" }
+      assert_equal [ 502, "ringo's answer is not JSON" ], [ response.status, response.body ]
+    end
   ensure
     ENV["RINGO_BASE"] = previous
     Setting.forget_resolved

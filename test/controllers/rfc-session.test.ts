@@ -75,6 +75,7 @@ describe("RfcSession", () => {
         { type: "assistant", message: { content: [{ type: "text", text: "a" }, { type: "tool_use" }, { type: "text", text: "b" }] } },
         { type: "user", message: { content: "<command-name>/exit</command-name>" } },
         { type: "user", message: { content: "<local-command-stdout>Catch you later!</local-command-stdout>" } },
+        { type: "user", message: { content: "\u00a0\ufeff" } },
         { type: "summary" },
       ]),
     ).toEqual([{ role: "assistant", text: "a\n\nb" }]);
@@ -145,6 +146,11 @@ describe("RfcSessionsController", () => {
     expect(await call("create", "post", { text: false })).toMatchObject({ status: 400, body: "message is empty" });
   });
 
+  it("takes any non-empty pane ringo answers with, a blank one included", async () => {
+    ringo.answer = () => ({ status: 200, body: JSON.stringify({ pane: "  " }) });
+    expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "  " });
+  });
+
   it("refuses a start in a read-only preview", async () => {
     const x = Trails.application!.config.x.preview as { pr?: string };
     const original = x.pr;
@@ -160,8 +166,10 @@ describe("RfcSessionsController", () => {
   it("answers a read that timed out with the time it was given, and a 2xx that is not JSON as a 502", async () => {
     ringo.answer = () => ({ status: 0, body: "" });
     await expect(askRingo("api/rfc-spawns?slug=x", undefined, 50)).rejects.toMatchObject({ message: "ringo did not answer in 0.05s", status: 504 });
-    ringo.answer = () => ({ status: 200, body: "<html>nginx</html>" });
-    expect(await call("spawns", "get")).toMatchObject({ status: 502, body: "ringo's answer is not JSON" });
+    for (const body of ["<html>nginx</html>", ""]) {
+      ringo.answer = () => ({ status: 200, body });
+      expect(await call("spawns", "get")).toMatchObject({ status: 502, body: "ringo's answer is not JSON" });
+    }
   });
 
   it("lists the RFC's refine and sunset runs, a finished one with its report", async () => {

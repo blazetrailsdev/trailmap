@@ -26,6 +26,13 @@ class RfcSession < ApplicationRecord
   validates :session_id, presence: true
   validates :state, inclusion: { in: STATES }
 
+  # What JavaScript's `String#trim` strips, so both apps keep and drop the same
+  # text: `String#strip` leaves NBSP and U+FEFF and takes NUL.
+  JS_SPACE = "\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF".freeze
+  TRIM = /\A[#{JS_SPACE}]+|[#{JS_SPACE}]+\z/
+
+  def self.trim(text) = text.gsub(TRIM, "")
+
   # ringo's answer to `path` as JSON; `body` makes it a POST.
   def self.ask_ringo(path, body = nil, timeout: READ_TIMEOUT)
     base = Setting.ringo_base or raise Refusal.new("no ringo origin is configured", 503)
@@ -35,9 +42,9 @@ class RfcSession < ApplicationRecord
       Fleet::Relay.post("#{base}/#{path}", body: body.to_json, content_type: "application/json", timeout: timeout)
     end
     unless response.is_a?(Net::HTTPSuccess)
-      raise Refusal.new(response.body.to_s.strip.presence || "ringo answered #{response.code}", response.code.to_i)
+      raise Refusal.new(trim(response.body.to_s).presence || "ringo answered #{response.code}", response.code.to_i)
     end
-    JSON.parse(response.body)
+    JSON.parse(response.body.to_s)
   rescue JSON::ParserError
     raise Refusal.new("ringo's answer is not JSON", 502)
   end
@@ -52,7 +59,7 @@ class RfcSession < ApplicationRecord
       (content.is_a?(Array) ? content : []).each do |block|
         parts << block["text"] if block.is_a?(Hash) && block["type"] == "text" && block["text"].is_a?(String)
       end
-      text = parts.join("\n\n").strip
+      text = trim(parts.join("\n\n"))
       { role: record["type"], text: text } unless text.empty? || text.match?(LOCAL_COMMAND)
     end
   end
@@ -61,7 +68,7 @@ class RfcSession < ApplicationRecord
   # ringo's failure, not a pane.
   def self.pane_in(answer)
     pane = answer.is_a?(Hash) ? answer["pane"] : nil
-    raise Refusal.new("ringo answered without a pane", 502) unless pane.is_a?(String) && pane.present?
+    raise Refusal.new("ringo answered without a pane", 502) unless pane.is_a?(String) && !pane.empty?
     pane
   end
 

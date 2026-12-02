@@ -1,9 +1,8 @@
-import { ringoFailure } from "../../lib/ringo-failure.ts";
 import { paneMessageProblem } from "../../config/fleet.ts";
 import { previewPr } from "../../config/preview.ts";
 import { ApplicationController } from "./application-controller.ts";
 import { Rfc } from "../models/rfc.ts";
-import { RFC_SESSION_SEND_TIMEOUT_MS, RfcSession, RingoRefusal, askRingo } from "../models/rfc-session.ts";
+import { RfcSession, RingoRefusal, askRingo } from "../models/rfc-session.ts";
 
 /**
  * The RFC page's Session tab, behind its script: the discussion's state and
@@ -71,8 +70,9 @@ export class RfcSessionsController extends ApplicationController {
     try {
       await body(id);
     } catch (error) {
-      if (error instanceof RingoRefusal) await this.render({ plain: error.message, status: error.status });
-      else await this.render(ringoFailure(error, RFC_SESSION_SEND_TIMEOUT_MS));
+      // askRingo turns every failure of ringo's into a RingoRefusal; anything else is trailmap's own.
+      if (!(error instanceof RingoRefusal)) throw error;
+      await this.render({ plain: error.message, status: error.status });
     }
   }
 
