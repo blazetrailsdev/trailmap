@@ -19,6 +19,7 @@
     { key: "readme", label: "README", href: rfc_path(@rfc.id), count: nil },
     { key: "stories", label: "Stories", href: rfc_stories_path(@rfc.id), count: @counts.total },
     { key: "refinements", label: "Refinements", href: rfc_refinements_path(@rfc.id), count: @refine_count },
+    { key: "session", label: "Session", href: rfc_session_path(@rfc.id), count: nil },
   ] %>
   <div class="tabs">
     <% rfc_tabs.each do |tab| %>
@@ -28,7 +29,9 @@
 
   <div class="layout">
     <div>
-      <% if @tab == "refinements" %>
+      <% if @tab == "session" %>
+        <div class="box"><div class="empty">The discussion runs on the trails app. The Rails twin lands with the story rails-twin-rfc-session-endpoints.</div></div>
+      <% elsif @tab == "refinements" %>
         <% latest, *earlier = @refines %>
         <% if latest.nil? %>
           <div class="box"><div class="empty">No refine report yet. Run “Refine stories” to have an agent groom this RFC’s stories.</div></div>

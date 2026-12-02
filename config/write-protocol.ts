@@ -49,6 +49,7 @@ export const tableOwners: Record<string, Owner> = {
   // ringo's PR tracker, in place of tracker-state.json. trailmap reads it.
   pr_states: "ringo",
   refinements: "trailmap",
+  rfc_sessions: "trailmap",
   rfcs: "trailmap",
   stories: "trailmap",
   story_deps: "trailmap",

@@ -1,4 +1,5 @@
 import { Rfc } from "../app/models/rfc.ts";
+import { RfcSession } from "../app/models/rfc-session.ts";
 import { Story } from "../app/models/story.ts";
 import { StoryDep } from "../app/models/story-dep.ts";
 import { StoryRfcDep } from "../app/models/story-rfc-dep.ts";
@@ -37,7 +38,7 @@ import { Attachment, Blob, VariantRecord } from "@blazetrails/activestorage";
  */
 // The task domain, on the SQLite tasks database.
 // Active Storage's own models too: it is attached to Base (trailmap#174).
-const MODELS = [Rfc, Story, StoryDep, StoryRfcDep, StoryPath, StoryPackage, Event, Meta, Blob, Attachment, VariantRecord];
+const MODELS = [Rfc, RfcSession, Story, StoryDep, StoryRfcDep, StoryPath, StoryPackage, Event, Meta, Blob, Attachment, VariantRecord];
 
 /**
  * The models on the OTHER connection — the `hub` Postgres database

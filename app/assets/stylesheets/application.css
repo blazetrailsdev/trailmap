@@ -1360,6 +1360,16 @@ body.audit-reading { overflow: hidden; }
 .Label.refine-aborted { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
 .refine-latest .box-header { display: flex; gap: 8px; align-items: center; }
 .refine-latest > .markdown { border: 0; border-radius: 0; }
+/* Its Session tab, and the refine and sunset runs both tabs show in flight. */
+.session-turns { max-height: 50vh; overflow-y: auto; }
+.session-turn { padding: 10px 16px; border-top: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.session-turn:first-child { border-top: 0; }
+.session-turn.session-user { background: var(--surface); font-weight: 500; }
+.Label.session-live { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+#rfcSessionScreen, .rfc-spawn .terminal { height: 320px; min-height: 0; margin: 8px 0; }
+.rfc-spawn { margin-bottom: 12px; }
+.field-note + .rfc-spawns { margin-top: 16px; }
+.rfc-spawn .terminal { margin: 0; border-radius: 0 0 6px 6px; border-width: 1px 0 0; }
 .readme-more { margin-top: 16px; }
 .readme-more > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; color: var(--accent, #0969da); font-weight: 500; }
 .readme-more > summary::-webkit-details-marker { display: none; }

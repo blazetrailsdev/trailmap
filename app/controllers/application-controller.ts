@@ -6,6 +6,7 @@ export class ApplicationController extends ActionController.Base {
   // The route helpers controllers call, installed when config/routes.ts draws.
   declare rfcsPath: RouteHelper;
   declare rfcPath: RouteHelper;
+  declare rfcRefinementsPath: RouteHelper;
   declare storyPath: RouteHelper;
   declare backlogPath: RouteHelper;
   declare searchPath: RouteHelper;

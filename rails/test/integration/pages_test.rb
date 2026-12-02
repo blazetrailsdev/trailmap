@@ -31,6 +31,13 @@ class PagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "the RFC page has a Session tab, a note until the Rails twin lands" do
+    get "/rfc/0001-alpha/session"
+    assert_response :ok
+    assert_includes response.body, 'class="tab active" href="/rfc/0001-alpha/session" aria-current="page">Session</a>'
+    assert_includes response.body, "The discussion runs on the trails app."
+  end
+
   test "the story page links its repo#N PR, in the byline and the sidebar" do
     get "/story/a-two"
     assert_response :ok
@@ -50,6 +57,18 @@ class PagesTest < ActionDispatch::IntegrationTest
       get path
       assert_response :success, "#{path} answered #{response.status}"
     end
+  end
+
+  # Found by `script/tandem` against development servers: the trails page
+  # passed the dep-held ids and this one did not.
+  test "the projects page draws a ready story held by an unresolved dependency as blocked" do
+    require_hub!
+    hub_repo!("trails")
+    get "/blazetrailsdev/trails/projects"
+    before = response.body.scan(/title="\d+ blocked"/).size
+    story!("held-one", rfc_id: "0001-alpha", deps: [ Story.where.not(status: %w[done closed]).pick(:id) ])
+    get "/blazetrailsdev/trails/projects"
+    assert_equal before + 1, response.body.scan(/title="\d+ blocked"/).size
   end
 
   test "the pulls page mounts the External inbox with the fleet paths its script reads" do

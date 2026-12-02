@@ -52,6 +52,8 @@ Rails.application.routes.draw do
   get "rfc/:id", to: "rfc_pages#show", format: false, as: :rfc
   get "rfc/:id/stories", to: "rfc_pages#story_list", format: false, as: :rfc_stories
   get "rfc/:id/refinements", to: "rfc_pages#refinements", format: false, as: :rfc_refinements
+  # The Session tab's page; its JSON routes land with the twin (DEVIATIONS.md).
+  get "rfc/:id/session", to: "rfc_pages#discussion", format: false, as: :rfc_session
   post "rfc/:id/status", to: "rfc_pages#move", format: false, as: :rfc_status
   post "rfc/:id/priority", to: "rfc_pages#priority", format: false, as: :rfc_priority
   post "rfc/:id/ready-drafts", to: "rfc_pages#ready_drafts", format: false, as: :rfc_ready_drafts
