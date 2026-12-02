@@ -41,10 +41,10 @@ class RfcSession < ApplicationRecord
     else
       Fleet::Relay.post("#{base}/#{path}", body: body.to_json, content_type: "application/json", timeout: timeout)
     end
-    unless response.is_a?(Net::HTTPSuccess)
-      raise Refusal.new(trim(response.body.to_s).presence || "ringo answered #{response.code}", response.code.to_i)
-    end
-    JSON.parse(response.body.to_s)
+    # Net::HTTP hands the body back as ASCII-8BIT; read it as `fetch`'s `text()` does.
+    text = response.body.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+    raise Refusal.new(trim(text).presence || "ringo answered #{response.code}", response.code.to_i) unless response.is_a?(Net::HTTPSuccess)
+    JSON.parse(text)
   rescue JSON::ParserError
     raise Refusal.new("ringo's answer is not JSON", 502)
   end

@@ -22,7 +22,7 @@ beforeAll(async () => {
     let body = "";
     req.on("data", (chunk) => (body += new TextDecoder().decode(chunk)));
     req.on("end", () => {
-      const answer = ringo.answer(req.method ?? "GET", new URL(req.url ?? "/", "http://ringo"), body);
+      const answer = ringo.answer(req.method ?? "GET", new URL(req.url ?? "/", "http://ringo"), body) as { status: number; body: string | Uint8Array } | null;
       if (answer?.status === 0) return; // a ringo that never answers
       res.writeHead(answer?.status ?? 404, { "content-type": "application/json" });
       res.end(answer?.body ?? "404 page not found");
@@ -149,6 +149,14 @@ describe("RfcSessionsController", () => {
   it("takes any non-empty pane ringo answers with, a blank one included", async () => {
     ringo.answer = () => ({ status: 200, body: JSON.stringify({ pane: "  " }) });
     expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "  " });
+  });
+
+  it("relays ringo's refusal in its own words, non-ASCII bytes included", async () => {
+    const bytes = (text: string, ...more: number[]) => new Uint8Array([...new TextEncoder().encode(text), ...more]);
+    for (const [body, said] of [[bytes("refused — busy\n"), "refused — busy"], [bytes("bad ", 0xff, 0x20, 0x62, 0x79, 0x74, 0x65), "bad \ufffd byte"]] as const) {
+      ringo.answer = () => ({ status: 503, body: body as never });
+      expect(await call("spawns", "get")).toMatchObject({ status: 503, body: said });
+    }
   });
 
   it("refuses a start in a read-only preview", async () => {

@@ -50,10 +50,15 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       end
       ringo_response(200, { pane: @live, resumed: resumed }.to_json)
     end
+    ringo_base { Fleet::Relay.stub(:get, get) { Fleet::Relay.stub(:post, post, &block) } }
+  end
+
+  # A ringo origin configured, with whatever answers the block stubs in.
+  def ringo_base
     previous = ENV["RINGO_BASE"]
     ENV["RINGO_BASE"] = StandInRingo::BASE
     Setting.forget_resolved
-    Fleet::Relay.stub(:get, get) { Fleet::Relay.stub(:post, post, &block) }
+    yield
   ensure
     ENV["RINGO_BASE"] = previous
     Setting.forget_resolved
@@ -181,6 +186,14 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     assert_equal [ "starting", "  " ], state.values_at("state", "pane")
   end
 
+  test "relays ringo's refusal in its own words, non-ASCII bytes included" do
+    # `.b`: the ASCII-8BIT string Net::HTTP really hands back.
+    [ [ "refused — busy\n".b, "refused — busy" ], [ "bad \xFF byte".b, "bad \uFFFD byte" ] ].each do |body, said|
+      ringo_base { Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(503, body) }) { get "/rfc/#{RFC}/spawns" } }
+      assert_equal [ 503, said ], [ response.status, response.body.dup.force_encoding(Encoding::UTF_8) ]
+    end
+  end
+
   test "refuses a start in a read-only preview" do
     original = Rails.configuration.x.preview.pr
     Rails.configuration.x.preview.pr = "160"
@@ -192,18 +205,14 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
   end
 
   test "answers a read that timed out with the time it was given, and a 2xx that is not JSON as a 502" do
-    previous = ENV["RINGO_BASE"]
-    ENV["RINGO_BASE"] = StandInRingo::BASE
-    Setting.forget_resolved
-    Net::HTTP.stub(:start, ->(*, **) { raise Net::ReadTimeout }) { get "/rfc/#{RFC}/spawns" }
-    assert_equal [ 504, "ringo did not answer in 5s" ], [ response.status, response.body ]
-    [ "<html>nginx</html>", "", nil ].each do |body|
-      Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(200, body) }) { get "/rfc/#{RFC}/spawns" }
-      assert_equal [ 502, "ringo's answer is not JSON" ], [ response.status, response.body ]
+    ringo_base do
+      Net::HTTP.stub(:start, ->(*, **) { raise Net::ReadTimeout }) { get "/rfc/#{RFC}/spawns" }
+      assert_equal [ 504, "ringo did not answer in 5s" ], [ response.status, response.body ]
+      [ "<html>nginx</html>", "", nil ].each do |body|
+        Fleet::Relay.stub(:get, ->(_url, timeout:) { ringo_response(200, body) }) { get "/rfc/#{RFC}/spawns" }
+        assert_equal [ 502, "ringo's answer is not JSON" ], [ response.status, response.body ]
+      end
     end
-  ensure
-    ENV["RINGO_BASE"] = previous
-    Setting.forget_resolved
   end
 
   test "lists the RFC's refine and sunset runs, a finished one with its report" do
