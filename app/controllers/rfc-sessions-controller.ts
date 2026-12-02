@@ -54,8 +54,9 @@ export class RfcSessionsController extends ApplicationController {
   async spawns(): Promise<void> {
     await this._answering(async (id) => {
       const runs = (await askRingo(`api/rfc-spawns?slug=${encodeURIComponent(id)}`)) as Record<string, unknown>[];
+      if (!Array.isArray(runs)) throw new RingoRefusal("ringo's list of runs is not a list", 502);
       const report = this.rfcRefinementsPath(id);
-      await this.render({ json: runs.map((run) => (run.state === "done" ? { ...run, report } : run)) });
+      await this.render({ json: runs.map((run) => (run?.state === "done" ? { ...run, report } : run)) });
     });
   }
 

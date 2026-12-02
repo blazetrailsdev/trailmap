@@ -1,12 +1,8 @@
 /*
- * The RFC page's Session and Refinements tabs, live: the discussion's turns
- * and state, its message box, and the refine and sunset runs ringo has in
- * flight for the RFC, each with its pane's screen.
- *
- * Nothing here polls for state. It is re-read when ringo's stream
- * (`/fleet/socket`) carries a newer `rfc-*` event for this RFC, when the
- * session's own screen changes, and after a send. Only a pane's screen is
- * asked for on a timer, through the pane page's loop and its `have=<hash>`.
+ * The RFC page's Session and Refinements tabs, live: the discussion, its message
+ * box, and ringo's refine and sunset runs for the RFC with their panes' screens.
+ * State is never polled: it is re-read on a newer `rfc-*` event in ringo's
+ * stream, on a change of the session's screen, and after a send.
  */
 import { paneHref, reconnectDelay } from "./fleet-format.js";
 import { POLL_MS, atBottom, screenUrl } from "./pane-format.js";

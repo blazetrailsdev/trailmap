@@ -1,8 +1,6 @@
 /**
- * ringo's RFC discussion sessions and `/api/rfc-spawns`, in memory: what
- * `webhook/rfcsession.go` and `webhook/rfcspawns.go` answer, without tmux.
- * `pnpm ringo:stub` serves it for the Session tab's screenshots, and the
- * model and controller tests drive it. `park()` is ringo's five idle minutes.
+ * ringo's RFC discussion sessions and `/api/rfc-spawns`, in memory and without
+ * tmux, for `pnpm ringo:stub` and the tests. `park()` is ringo's five idle minutes.
  */
 export interface StubAnswer {
   status: number;

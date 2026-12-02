@@ -4,7 +4,7 @@
 # resolves against the importing module's URL — so each is pinned under its
 # undigested `/assets/` path too, and the import map sends that path to the
 # fingerprinted file Propshaft serves.
-%w[audits dashboard deploys external-prs fleet-format fleet-memory fleet-sessions fleet-palette fleet-spawn morph page-life pane-format pane-loop pane rfc-format rfc-actions rfc-session rfc-sort].each do |name|
+%w[audits dashboard deploys external-prs fleet-format fleet-memory fleet-sessions fleet-palette fleet-spawn morph page-life pane-format pane-loop pane rfc-format rfc-actions rfc-sort].each do |name|
   pin name, to: "#{name}.js"
   pin "/assets/#{name}.js", to: "#{name}.js"
 end

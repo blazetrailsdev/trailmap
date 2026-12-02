@@ -1,1 +1,0 @@
-../../../app/assets/javascripts/rfc-session.js

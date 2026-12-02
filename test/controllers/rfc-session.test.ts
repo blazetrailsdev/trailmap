@@ -59,9 +59,8 @@ describe("RfcSession", () => {
     expect(saved!.session_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(saved!.state).toBe("starting");
 
-    const started = await RfcSession.start(RFC);
-
-    expect(started.session_id).toBe(saved!.session_id);
+    const [started, twin] = await Promise.all([RfcSession.start(RFC), RfcSession.start(RFC)]);
+    expect([started.session_id, twin.session_id]).toEqual([saved!.session_id, saved!.session_id]);
     expect(started.pane).toBe("%61");
     expect(await RfcSession.count()).toBe(1);
   });
@@ -108,21 +107,24 @@ describe("RfcSessionsController", () => {
     const parked = (await call("show", "get")).json();
     expect(parked).toMatchObject({ state: "parked", pane: null });
     expect(parked.turns).toHaveLength(3);
-
     const real = ringo.answer.bind(ringo);
-    ringo.answer = (method, url, body) => (url.pathname.endsWith("/send") ? { status: 503, body: "tmux is down" } : real(method, url, body));
-    expect(await call("create", "post", { text: "lost" })).toMatchObject({ status: 503, body: "tmux is down" });
-    expect((await call("show", "get")).json()).toMatchObject({ state: "parked", pane: null });
+    for (const [status, body, said] of [[503, "tmux is down", "tmux is down"], [200, "{}", "ringo answered without a pane"]] as const) {
+      ringo.answer = (method, url, sent) => (url.pathname.endsWith("/send") ? { status, body } : real(method, url, sent));
+      expect(await call("create", "post", { text: "lost" })).toMatchObject({ status: status === 200 ? 502 : status, body: said });
+      expect((await call("show", "get")).json()).toMatchObject({ state: "parked", pane: null });
+    }
     ringo.answer = real;
     expect((await call("create", "post", { text: "second" })).json()).toMatchObject({ state: "live", pane: "%62" });
     expect((await call("show", "get")).json().turns).toHaveLength(5);
   });
 
-  it("refuses a message before a start, an oversized one, and an unknown RFC", async () => {
+  it("refuses a message before a start, an oversized one, an unknown RFC, and one sent while another reopens the session", async () => {
     expect(await call("create", "post", { text: "hello" })).toMatchObject({ status: 409, body: "start the session first" });
     await call("create", "post");
     expect((await call("create", "post", { text: "x".repeat(5000) })).status).toBe(400);
     expect((await call("show", "get", { id: "0999-nope" })).status).toBe(404);
+    await (await RfcSession.findBy({ rfc_id: RFC }))!.update({ state: "resuming" });
+    expect((await call("create", "post", { text: "again" })).status).toBe(409);
   });
 
   it("lists the RFC's refine and sunset runs, a finished one with its report", async () => {
@@ -132,6 +134,8 @@ describe("RfcSessionsController", () => {
       { mode: "refine", pane: "%42", state: "running" },
       { mode: "sunset", pane: "%40", state: "done", report: `/rfc/${RFC}/refinements` },
     ]);
+    ringo.spawns = { error: "not a list" } as never;
+    expect(await call("spawns", "get")).toMatchObject({ status: 502, body: "ringo's list of runs is not a list" });
   });
 
   it("draws the Session tab's shell, and the runs' mount on the Refinements tab too", async () => {

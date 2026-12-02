@@ -37,6 +37,13 @@ export async function askRingo(path: string, body?: unknown, timeoutMs = RFC_SES
   return JSON.parse(text);
 }
 
+/** The pane ringo answered a start or a send with; an answer without one is ringo's failure, not a pane. */
+function paneIn(answer: unknown): string {
+  const pane = (answer as { pane?: unknown } | null)?.pane;
+  if (typeof pane !== "string" || pane === "") throw new RingoRefusal("ringo answered without a pane", 502);
+  return pane;
+}
+
 /** What Claude Code records for a slash command (ringo's `/exit` when it parks): bookkeeping, not dialog. */
 const LOCAL_COMMAND = /^<(command-name|command-message|local-command-stdout)>/;
 
@@ -70,7 +77,7 @@ export function sessionTurns(records: unknown): SessionTurn[] {
  */
 export class RfcSession extends ApplicationRecord {
   static {
-    this.validates("rfc_id", { presence: true, uniqueness: true });
+    this.validates("rfc_id", { presence: true });
     this.validates("session_id", { presence: true });
     this.validates("state", { inclusion: { in: [...RFC_SESSION_STATES] } });
   }
@@ -80,11 +87,11 @@ export class RfcSession extends ApplicationRecord {
    * is asked: a start that fails is retried under the same id.
    */
   static async start(rfcId: string): Promise<RfcSession> {
-    const session =
-      (await this.findBy({ rfc_id: rfcId })) ?? (await this.create({ rfc_id: rfcId, session_id: crypto.randomUUID() }));
+    const mint = (row: RfcSession) => void (row.session_id = crypto.randomUUID());
+    const session = ((await this.findBy({ rfc_id: rfcId })) ?? (await this.createOrFindByBang({ rfc_id: rfcId }, mint)))!;
     if (session.state === "starting" && session.pane === null) {
-      const started = (await askRingo("rfc-session/start", session.ids())) as { pane: string };
-      await session.update({ pane: started.pane, last_dialog_at: new Date() });
+      const pane = paneIn(await askRingo("rfc-session/start", session.ids()));
+      await session.update({ pane, last_dialog_at: new Date() });
     }
     return session;
   }
@@ -96,10 +103,11 @@ export class RfcSession extends ApplicationRecord {
   async say(text: string): Promise<void> {
     await this.sync();
     if (this.state === "starting") throw new RingoRefusal("the session is still starting", 409);
+    if (this.state === "resuming") throw new RingoRefusal("an earlier message is still reopening the session", 409);
     if (this.state !== "live") await this.update({ state: "resuming" });
     try {
-      const sent = (await askRingo("rfc-session/send", { ...this.ids(), text }, RFC_SESSION_SEND_TIMEOUT_MS)) as { pane: string };
-      await this.update({ pane: sent.pane, state: "live", last_dialog_at: new Date() });
+      const pane = paneIn(await askRingo("rfc-session/send", { ...this.ids(), text }, RFC_SESSION_SEND_TIMEOUT_MS));
+      await this.update({ pane, state: "live", last_dialog_at: new Date() });
     } catch (error) {
       if (this.state === "resuming") await this.update({ state: "parked", pane: null });
       throw error;
@@ -109,7 +117,7 @@ export class RfcSession extends ApplicationRecord {
   /** Bring the row in step with ringo, and answer the transcript's turns. */
   async sync(): Promise<SessionTurn[]> {
     const query = `slug=${encodeURIComponent(this.rfc_id)}`;
-    const status = (await askRingo(`rfc-session/status?${query}`)) as { state: string; pane: string; sessionId: string };
+    const status = ((await askRingo(`rfc-session/status?${query}`)) ?? {}) as { state?: unknown; pane?: unknown; sessionId?: unknown };
     let turns: SessionTurn[] | null = null;
     try {
       turns = sessionTurns(await askRingo(`rfc-session/transcript?${query}&sessionId=${this.session_id}`));
@@ -117,13 +125,14 @@ export class RfcSession extends ApplicationRecord {
       // No transcript yet: Claude has not started writing one.
       if (!(error instanceof RingoRefusal) || error.status !== 404) throw error;
     }
-    const live = status.state === "live" && status.sessionId === this.session_id;
+    const live = status.state === "live" && status.sessionId === this.session_id && typeof status.pane === "string";
     // A `resuming` that outlived its send is one whose request died.
     const sending = this.state === "resuming" && Date.now() - this.updated_at.getTime() < RFC_SESSION_SEND_TIMEOUT_MS;
     let state = this.state;
-    if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
-    else if (!sending && this.state !== "starting") state = "parked";
-    const pane = live ? status.pane : sending ? this.pane : null;
+    if (sending) state = "resuming";
+    else if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
+    else if (this.state !== "starting") state = "parked";
+    const pane = live ? (status.pane as string) : sending ? this.pane : null;
     if (state !== this.state || pane !== this.pane) await this.update({ state, pane });
     return turns ?? [];
   }

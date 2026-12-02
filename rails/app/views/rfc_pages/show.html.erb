@@ -30,7 +30,7 @@
   <div class="layout">
     <div>
       <% if %w[refinements session].include?(@tab) %>
-        <div id="rfcLive" data-slug="<%= @rfc.id %>" data-spawns-path="<%= rfc_spawns_path(@rfc.id) %>"<% if @tab == "session" %> data-state-path="<%= rfc_session_state_path(@rfc.id) %>" data-messages-path="<%= rfc_session_messages_path(@rfc.id) %>"<% end %>>
+        <div id="rfcLive" data-slug="<%= @rfc.id %>" data-spawns-path="<%= rfc_session_path(@rfc.id).sub(/session\z/, "spawns") %>"<% if @tab == "session" %> data-state-path="<%= rfc_session_path(@rfc.id) %>/state" data-messages-path="<%= rfc_session_path(@rfc.id) %>/messages"<% end %>>
           <% if @tab == "session" %>
             <div class="box">
               <div class="box-header">
@@ -171,6 +171,3 @@
   </div>
 <% end %>
 <script src="<%= javascript_path("rfc-actions") %>" type="module"></script>
-<% if %w[refinements session].include?(@tab) %>
-  <script src="<%= javascript_path("rfc-session") %>" type="module"></script>
-<% end %>
