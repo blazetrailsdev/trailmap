@@ -66,7 +66,8 @@ mail="$(dokku config:export --format=envfile "$PROD_APP" | grep -E "^($keys)=" |
 # Both, or bin/release mails nobody and says nothing, and every assertion
 # below would still hold.
 for key in EMAIL SMTP_ADDRESS; do
-  grep -q "^$key=\"..*\"\$" <<<"$mail" || die "$PROD_APP has no $key; bin/release would not try to mail"
+  # Non-empty, quoted or bare: dokku quotes only the values that need it.
+  grep -qE "^$key=(\"[^\"]|[^\"])" <<<"$mail" || die "$PROD_APP has no $key; bin/release would not try to mail"
 done
 mapfile -t lent < <(cut -d= -f1 <<<"$mail")
 dokku config:import --no-restart "$app" - <<<"$mail" >/dev/null
