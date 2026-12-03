@@ -941,6 +941,8 @@ describe("a pane message", () => {
     expect(suggestedMessage("out\n<span style=\"color:#5c6370;\">────</span>\n&gt;&nbsp;" + dim("run the tests") + "\n  ? for shortcuts")).toBe("run the tests");
     expect(suggestedMessage("│ ❯ " + dim("commit &amp; push") + "   │")).toBe("commit & push");
     expect(suggestedMessage("&gt; " + dim('Try "how does x work?"'))).toBeNull();
+    expect(suggestedMessage("❯&nbsp;" + ["Press", "up", "to", "edit", "queued", "messages"].map(dim).join(" "))).toBeNull();
+    expect(suggestedMessage("❯ " + dim("Press up to edit queued messages, Enter to send them now:"))).toBeNull();
     expect(suggestedMessage("&gt; typed by me")).toBeNull();
     expect(suggestedMessage("&gt; " + dim("half") + " typed")).toBeNull();
     expect(suggestedMessage("&gt; ")).toBeNull();

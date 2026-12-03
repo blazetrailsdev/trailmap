@@ -578,11 +578,15 @@ const decodeEntities = (text) => text.replace(/&(amp|lt|gt|quot|nbsp|#39|#34);/g
 // with a style attribute, or bare escaped text. Dim is exactly `opacity:.65;`.
 const SCREEN_RUN = /<span style="([^"<>]*)">([^<]*)<\/span>|([^<]+)/g;
 const DIM = /(?:^|;)opacity:\.65;/;
+// Claude Code's own dim placeholders in the input box: an empty box's
+// `Try "…"`, and `Press up to edit queued messages…` while messages wait.
+const PLACEHOLDER = /^(?:Try "|Press up to edit queued messages)/;
 
 /**
  * The message Claude Code suggests in its input box: dim text straight after
  * the `>` (or `❯`) of the prompt line near the bottom of the screen, as ringo
- * renders it. An empty box's own placeholder, `Try "…"`, is not a suggestion.
+ * renders it. Claude Code's own placeholders (`Try "…"`, and `Press up to edit
+ * queued messages` while messages are queued) are not suggestions.
  * Null when there is none, when anything the operator typed (undimmed) sits in
  * the box, or when the line holds markup ringo does not write: it fails closed.
  */
@@ -614,7 +618,7 @@ export function suggestedMessage(html) {
       dim += rest;
     }
     const text = dim.replace(/\u00a0/g, " ").trim();
-    return text && !/^Try "/.test(text) ? text : null;
+    return text && !PLACEHOLDER.test(text) ? text : null;
   }
   return null;
 }
