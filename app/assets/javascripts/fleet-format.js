@@ -606,7 +606,10 @@ export function suggestedMessage(html) {
       const start = Math.max(prompt[0].length - at, 0);
       const rest = part.text.slice(start).replace(/[\s\u00a0]*│[\s\u00a0]*$/, "");
       at += part.text.length;
-      if (!rest.trim()) continue;
+      if (!rest.trim()) {
+        if (dim) dim += rest;
+        continue;
+      }
       if (!part.dim) return null;
       dim += rest;
     }

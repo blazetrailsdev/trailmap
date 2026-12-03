@@ -65,7 +65,8 @@ const READS: Record<string, () => unknown> = {
 const posts: Array<[string, unknown]> = [];
 const PANE_SCREEN = { exists: true, html: "<span>$ </span>", hash: "h1", cwd: "/w/r", lines: 1, status: "idle" };
 const PANE_GONE = "pane %5 has exited";
-// Pane %11's screen as ringo renders a suggestion: dim text after the prompt.
+// Pane %11's screen as ringo renders a suggestion: dim text after the prompt,
+// each word its own dim run with the spaces between them left undimmed.
 const SUGGESTION = "check the CI run and fix what failed";
 const suggesting = (text: string | null, hash: string) => ({
   exists: true,
@@ -73,7 +74,7 @@ const suggesting = (text: string | null, hash: string) => ({
   cwd: "/w/r",
   lines: 2,
   status: "idle",
-  html: "● CI is running.\n&gt;&nbsp;" + (text ? `<span style="opacity:.65;">${text}</span>` : ""),
+  html: "● CI is running.\n&gt;&nbsp;" + (text ? text.split(" ").map((word) => `<span style="opacity:.65;">${word}</span>`).join(" ") : ""),
 });
 let screen11 = suggesting(SUGGESTION, "s1");
 let screen11Reads = 0;

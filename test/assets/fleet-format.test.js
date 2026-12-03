@@ -944,6 +944,7 @@ describe("a pane message", () => {
     expect(suggestedMessage("&gt; typed by me")).toBeNull();
     expect(suggestedMessage("&gt; " + dim("half") + " typed")).toBeNull();
     expect(suggestedMessage("&gt; ")).toBeNull();
+    expect(suggestedMessage("&gt; " + dim("run") + " " + dim("the") + "&nbsp;" + dim("tests") + "  ")).toBe("run the tests");
     expect(suggestedMessage(null)).toBeNull();
   });
 
