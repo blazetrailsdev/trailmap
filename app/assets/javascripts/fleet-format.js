@@ -580,7 +580,7 @@ const SCREEN_RUN = /<span style="([^"<>]*)">([^<]*)<\/span>|([^<]+)/g;
 const DIM = /(?:^|;)opacity:\.65;/;
 // Claude Code's own dim placeholders in the input box: an empty box's
 // `Try "…"`, and `Press up to edit queued messages…` while messages wait.
-const PLACEHOLDER = /^(?:Try "|Press up to edit queued messages)/;
+const PLACEHOLDERS = ['Try "', "Press up to edit queued messages"];
 
 /**
  * The message Claude Code suggests in its input box: dim text straight after
@@ -618,7 +618,7 @@ export function suggestedMessage(html) {
       dim += rest;
     }
     const text = dim.replace(/\u00a0/g, " ").trim();
-    return text && !PLACEHOLDER.test(text) ? text : null;
+    return text && !PLACEHOLDERS.some((p) => text.startsWith(p)) ? text : null;
   }
   return null;
 }
