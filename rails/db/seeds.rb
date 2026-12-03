@@ -51,4 +51,3 @@ if Rails.env.development? && ParityDay.none?
   ParityDay.insert_all(rows)
   puts "seeded #{rows.size} parity_days rows"
 end
-

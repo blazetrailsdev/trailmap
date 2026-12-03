@@ -218,12 +218,17 @@ describe("FleetController#control", () => {
   });
 
   it("answers 502 when ringo cannot be reached", async () => {
-    setEnv("RINGO_BASE", "http://127.0.0.1:1");
+    // A real closed port: port 1 is a fetch "bad port", refused before any connect.
+    const closing = (await getHttpAsync()).createServer((_req, res) => res.end());
+    await new Promise<void>((resolve) => closing.listen(0, "127.0.0.1", () => resolve()));
+    const address = closing.address();
+    await new Promise<void>((resolve) => closing.close(() => resolve()));
+    setEnv("RINGO_BASE", `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}`);
 
     const response = await control("merge-pr", {});
 
     expect(response.status).toBe(502);
-    expect(response.body).toContain("ringo is unreachable");
+    expect(response.body).toContain("ringo is unreachable: connection refused");
   });
 });
 

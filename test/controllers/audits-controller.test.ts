@@ -50,6 +50,17 @@ describe("AuditsController", () => {
     expect(body).not.toContain("<iframe");
   });
 
+  it("names an audit whose file is missing and still renders the page", async () => {
+    const audit = (await Audit.findBy({ slug: "older-audit" }))!;
+    const blob = (await (await audit.body.attachment)!.blob)!;
+    await blob.service.delete(blob.key);
+
+    const response = await get("show", { id: "older-audit-20260801T000000Z.md" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toContain("The report <code>older-audit-20260801T000000Z.md</code> could not be read: its file is missing.");
+  });
+
   it("renders a markdown audit inline, escaped", async () => {
     const body = (await get("show", { id: "newer-audit-20260901T000000Z.md" })).body;
     expect(body).toContain("<h1>Newer</h1>");

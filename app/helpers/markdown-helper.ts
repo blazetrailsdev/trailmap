@@ -304,3 +304,8 @@ function mdSafeUrl(u: string): boolean {
 export const MarkdownHelper = {
   renderMarkdown,
 };
+
+/** What a page shows in place of a stored report whose file is missing. */
+export function unreadableReport(name: string): SafeBuffer {
+  return renderMarkdown(`The report \`${name}\` could not be read: its file is missing.`);
+}

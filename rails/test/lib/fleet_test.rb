@@ -22,7 +22,22 @@ class FleetLibTest < ActiveSupport::TestCase
     server.close
     error = assert_raises(Fleet::Relay::Failure) { Fleet::Relay.get("http://127.0.0.1:#{port}/x", timeout: 5) }
     assert_equal 502, error.status
-    assert_match(/\Aringo is unreachable: /, error.plain)
+    assert_equal "ringo is unreachable: connection refused", error.plain
+  end
+
+  test "words each cause the same as the trails app" do
+    cases = {
+      Errno::ECONNREFUSED.new => "connection refused",
+      SocketError.new("getaddrinfo: Name or service not known") => "host not found",
+      Errno::ECONNRESET.new => "connection reset",
+      Errno::EPIPE.new => "connection reset",
+      EOFError.new("end of file reached") => "connection reset",
+      IOError.new("closed stream") => "connection reset",
+      Errno::EPROTO.new => "TLS failed",
+      OpenSSL::SSL::SSLError.new("certificate verify failed") => "TLS failed",
+      Errno::EHOSTUNREACH.new => "EHOSTUNREACH"
+    }
+    cases.each { |error, reason| assert_equal reason, Fleet::Relay.unreachable_reason(error), error.class.name }
   end
 
   test "Relay.get_bounded stops reading once the body passes the limit" do

@@ -92,10 +92,11 @@ class ProbesController < ApiController
     count.positive? ? { ok: true, count: count } : { ok: false, count: count, error: "the stories table is empty" }
   end
 
-  # The head db/migrate expects against schema_migrations, for EQUALITY: the
-  # tasks CLI migrates this file too, so it can be ahead.
+  # The head db/migrate expects against schema_migrations. The tasks CLI
+  # migrates this file first (docs/deploy.md's merge order), so a database
+  # AHEAD of the release is ready, with a warning; behind is red.
   def check_migrations
-    head_check(Story.connection_pool.migration_context, "db/migrate")
+    head_check(Story.connection_pool.migration_context, "db/migrate", ahead_is_ready: true)
   end
 
   # The hub's head against db/hub_migrate. Skipped, green, when no hub URL is
@@ -107,12 +108,15 @@ class ProbesController < ApiController
 
   # `dir` is the trails spelling, db/hub-migrate, so both apps answer the same
   # body; DEVIATIONS.md has the directory names.
-  def head_check(context, dir)
+  def head_check(context, dir, ahead_is_ready: false)
     expected = context.migrations.last&.version
     actual = context.current_version.nonzero?
     versions = { expected: expected, actual: actual }
     return { ok: false, **versions, error: "no migrations found under #{context.migrations_paths.join(', ')}" } if expected.nil?
     return { ok: true, **versions } if actual == expected
+    if ahead_is_ready && actual && actual > expected
+      return { ok: true, **versions, warning: "schema_migrations is at #{actual}, and #{dir} expects #{expected}: the database is ahead of this release" }
+    end
     why = actual && actual > expected ? "the database is ahead of this release" : "a migration did not run"
     { ok: false, **versions, error: "schema_migrations is at #{actual || 'no version'}, and #{dir} expects #{expected}: #{why}" }
   end

@@ -228,14 +228,15 @@ export class ProbesController extends ApiController {
    * and that is `migrations.collect(&:version) - get_all_versions`
    * (migration.rb:1295-1301): files with no row, so a database that is ahead
    * passes it. This database is also migrated by the tasks CLI
-   * (config/database.ts), so it can be AHEAD of a trailmap that has not been
-   * redeployed, and that is the same wrong-columns failure from the other side.
+   * (config/database.ts), and it is migrated FIRST (docs/deploy.md's merge
+   * order), so a database AHEAD of the release is the safe half of a rollout:
+   * ready, with a `warning`. Behind, or no version, is red.
    *
    * It asks `Story`'s pool, so it is the database the queue is read from. The
    * hub has its own history (`db/hub-migrate`), and `hub_migrations` below.
    */
   private async _checkMigrations(): Promise<Check> {
-    return headCheck(Story.connectionPool().migrationContext, "db/migrate");
+    return headCheck(Story.connectionPool().migrationContext, "db/migrate", true);
   }
 
   /**
@@ -352,7 +353,7 @@ export class ProbesController extends ApiController {
  * compared for EQUALITY (see `_checkMigrations`). `dir` names the directory in
  * the error, so a red check says which of the two histories is out of step.
  */
-async function headCheck(context: MigrationContext, dir: string): Promise<Check> {
+async function headCheck(context: MigrationContext, dir: string, aheadIsReady = false): Promise<Check> {
   const expected = context.migrations.at(-1)?.version ?? null;
   const actual = (await context.currentVersion()) || null;
   const versions = { expected, actual };
@@ -360,6 +361,9 @@ async function headCheck(context: MigrationContext, dir: string): Promise<Check>
     return { ok: false, ...versions, error: `no migrations found under ${context.migrationsPaths}` };
   }
   if (actual === expected) return { ok: true, ...versions };
+  if (aheadIsReady && actual !== null && actual > expected) {
+    return { ok: true, ...versions, warning: `schema_migrations is at ${actual}, and ${dir} expects ${expected}: the database is ahead of this release` };
+  }
   return {
     ok: false,
     ...versions,

@@ -64,6 +64,16 @@ class EndpointsTest < ActionDispatch::IntegrationTest
     assert_select ".audit-passes", 0
   end
 
+  test "audits names an audit whose file is missing and still renders the page" do
+    lost = audit!("lost", "md", "# Lost", Time.utc(2026, 8, 10))
+    lost.body.blob.service.delete(lost.body.key)
+
+    get "/audits/lost-20260810T000000Z.md"
+
+    assert_response :success
+    assert_includes response.body, "The report <code>lost-20260810T000000Z.md</code> could not be read: its file is missing."
+  end
+
   def audit!(slug, format, body, written_at)
     Audit.create!(slug: slug, title: slug, format: format, written_at: written_at).tap do |audit|
       audit.body.attach(io: StringIO.new(body), filename: "#{slug}.#{format}")
@@ -143,6 +153,43 @@ class EndpointsTest < ActionDispatch::IntegrationTest
   ensure
     ENV.delete("TASKS_DATABASE")
     TasksDatabase.identity = nil
+  end
+
+  test "stays ready when the database is ahead of the release, and says so" do
+    head = Story.connection_pool.migration_context.migrations.last.version
+    Story.connection.execute("INSERT INTO schema_migrations (version) VALUES ('#{head + 1}')")
+    get "/up/ready", headers: LOOPBACK
+    body = JSON.parse(response.body)
+    assert_not_includes body["failing"], "migrations"
+    assert_equal({ "ok" => true, "expected" => head, "actual" => head + 1,
+                   "warning" => "schema_migrations is at #{head + 1}, and db/migrate expects #{head}: the database is ahead of this release" },
+                 body.dig("checks", "migrations"))
+  ensure
+    Story.connection.execute("DELETE FROM schema_migrations WHERE version = '#{head + 1}'") if head
+  end
+
+  test "ready goes red when the database is behind the release" do
+    head = Story.connection_pool.migration_context.migrations.last.version
+    Story.connection.execute("DELETE FROM schema_migrations WHERE version = '#{head}'")
+    get "/up/ready", headers: LOOPBACK
+    check = JSON.parse(response.body).dig("checks", "migrations")
+    assert_equal false, check["ok"]
+    assert_match(/and db\/migrate expects #{head}: a migration did not run/, check["error"])
+  ensure
+    Story.connection.execute("INSERT OR IGNORE INTO schema_migrations (version) VALUES ('#{head}')") if head
+  end
+
+  test "goes red when the hub is ahead of the release" do
+    require_hub!
+    head = Hub.connection_pool.migration_context.migrations.last.version
+    Hub.connection.execute("INSERT INTO schema_migrations (version) VALUES ('#{head + 1}')")
+    get "/up/ready", headers: LOOPBACK
+    body = JSON.parse(response.body)
+    assert_includes body["failing"], "hub_migrations"
+    assert_equal "schema_migrations is at #{head + 1}, and db/hub-migrate expects #{head}: the database is ahead of this release",
+                 body.dig("checks", "hub_migrations", "error")
+  ensure
+    Hub.connection.execute("DELETE FROM schema_migrations WHERE version = '#{head + 1}'") if head
   end
 
   test "ready goes red on the hub head alone when its last migration did not run" do

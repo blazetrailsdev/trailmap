@@ -645,6 +645,7 @@ jobs:
         with:
           working-directory: rails
           bundler-cache: true
+      - run: bin/rubocop
       - run: bin/rails db:prepare
       - run: bin/rails test
       # twin-diff reads this twin through Prism, and this is the job with

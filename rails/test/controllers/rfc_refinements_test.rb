@@ -46,6 +46,18 @@ class RfcRefinementsTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "No refine report yet"
   end
 
+  test "names a report whose file is missing and still renders the tab" do
+    lost = refinement!("gone", rfc_id: "0136-trailmap", outcome: "changed", created_at: Time.utc(2026, 11, 3, 9, 30))
+    refinement!("kept", rfc_id: "0136-trailmap", outcome: "no-change", created_at: Time.utc(2026, 11, 1, 9))
+    lost.summary.blob.service.delete(lost.summary.key)
+
+    get "/rfc/0136-trailmap/refinements"
+
+    assert_response :ok
+    assert_includes response.body, "The report <code>summary.md</code> could not be read: its file is missing."
+    assert_includes response.body, "kept"
+  end
+
   test "says there is no refine report yet when there is none" do
     get "/rfc/0002-quiet/refinements"
 
