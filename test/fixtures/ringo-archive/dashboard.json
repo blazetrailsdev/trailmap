@@ -17,5 +17,16 @@
   "/broadcast/targets": { "all": 4, "ci-red": 1 },
   "/usage-status": { "manualPause": false, "watchConnected": false, "lastCheckTime": "" },
   "/ask/list": { "pending": [] },
-  "/pane/11/screen": {"exists": true, "html": "● Pushed red-build; CI is running.\n\n<span style=\"color:#5c6370;\">────────────────────────────────────────────────────────────</span>\n&gt;&nbsp;<span style=\"opacity:.65;\">check the CI run and fix what failed</span>\n<span style=\"color:#5c6370;\">────────────────────────────────────────────────────────────</span>\n<span style=\"opacity:.65;\">  ? for shortcuts</span>", "hash": "stub-11", "lines": 6, "cwd": "/w/red-build"}
+  "/pane/11/screen": {"exists": true, "html": "● Pushed red-build; CI is running.\n\n<span style=\"color:#5c6370;\">────────────────────────────────────────────────────────────</span>\n&gt;&nbsp;<span style=\"opacity:.65;\">check the CI run and fix what failed</span>\n<span style=\"color:#5c6370;\">────────────────────────────────────────────────────────────</span>\n<span style=\"opacity:.65;\">  ? for shortcuts</span>", "hash": "stub-11", "lines": 6, "cwd": "/w/red-build"},
+  "/api/external-prs": [
+    {"repo": "blazetrailsdev/trailmap", "pr": 901, "author": "octo-contrib", "title": "fix(pulls): wrap long branch names", "headSha": "a1b2c3d", "state": "open", "lastAction": "synchronize", "lastActor": "octo-contrib", "lastActivityAt": "2026-12-01T09:40:00Z"},
+    {"repo": "blazetrailsdev/trailmap", "pr": 902, "author": "drive-by-dev", "title": "docs: typo in README", "headSha": "d4e5f6a", "state": "open", "lastAction": "opened", "lastActor": "drive-by-dev", "lastActivityAt": "2026-12-01T08:10:00Z"}
+  ],
+  "/api/pr-trust": [
+    {"repo": "blazetrailsdev/trailmap", "pr": 901, "grantedBy": "owner", "grantedAt": "2026-12-01T09:00:00Z", "author": "octo-contrib", "headRepo": "octo-contrib/trailmap"}
+  ],
+  "/api/external-on-trusted": [
+    {"id": "r-1", "repo": "blazetrailsdev/trailmap", "pr": 901, "kind": "review", "author": "outside-reviewer", "state": "COMMENTED", "body": "The new wrap rule also applies to the backlog rows; at 390px the tag column drops below the title. Was that intended, or should the rule be scoped to the pulls tab?", "at": "2026-12-01T09:30:00Z"},
+    {"id": "c-2", "repo": "blazetrailsdev/trailmap", "pr": 901, "kind": "comment", "author": "another-reader", "body": "+1, same on /rfcs.", "at": "2026-12-01T09:35:00Z", "forwardedAt": "2026-12-01T09:50:00Z"}
+  ]
 }

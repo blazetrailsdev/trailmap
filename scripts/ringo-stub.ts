@@ -8,7 +8,9 @@ import { rfcSessionStub } from "./lib/rfc-session-stub.ts";
  * reads from its dashboard.json, so `/dashboard` draws a row in each of
  * Getting CI green, Reviewer convergence and Ready to merge, and an RFC
  * discussion session with one refine running, so `/rfc/<id>/session` draws
- * (scripts/lib/rfc-session-stub.ts). Both apps read it:
+ * (scripts/lib/rfc-session-stub.ts), and a repo's pulls tab draws its External
+ * inbox: a Trusted row, an untrusted one, and a held group under its PR.
+ * Both apps read it:
  *
  *   pnpm ringo:stub                       # listens on 127.0.0.1:8399
  *   RINGO_BASE=http://127.0.0.1:8399 bin/trails server
