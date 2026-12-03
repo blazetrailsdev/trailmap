@@ -135,8 +135,9 @@ The loop:
    node scripts/openapi-schema-loss.mjs /tmp/openapi-main.json tmp/openapi.json
    ```
 
-   It lists every request or response body whose schema went from present to
-   missing and exits 1 if there is one. A poorer document is a generator
+   It lists every request or response body (following `$ref`s) whose schema
+   went from present to missing, and separately every body that is gone from
+   the new document altogether, and exits 1 if there is either. A poorer document is a generator
    regression: fix it in trails, never commit it (alpha0.5 dropped 30 schemas
    this way).
 4. **Delete the workaround**, if a temporary one was ever agreed.

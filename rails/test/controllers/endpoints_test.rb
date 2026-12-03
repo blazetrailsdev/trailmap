@@ -71,6 +71,7 @@ class EndpointsTest < ActionDispatch::IntegrationTest
     get "/audits/lost-20260810T000000Z.html/raw"
 
     assert_response :not_found
+    assert_match %r{\Atext/plain}, response.media_type
     assert_equal "The report lost-20260810T000000Z.html could not be read: its file is missing.", response.body
   end
 

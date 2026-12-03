@@ -12,6 +12,13 @@ if (!beforePath || !afterPath) {
   process.exit(2);
 }
 
+/** Follows a local `$ref` such as `#/components/responses/Error`. */
+function resolve(doc, node) {
+  const ref = node?.$ref;
+  if (typeof ref !== "string" || !ref.startsWith("#/")) return node;
+  return ref.slice(2).split("/").reduce((at, key) => at?.[key.replace(/~1/g, "/").replace(/~0/g, "~")], doc);
+}
+
 /** `METHOD path request|response <status> <media type>` → has a schema. */
 function bodies(doc) {
   const out = new Map();
@@ -19,10 +26,11 @@ function bodies(doc) {
     for (const [method, op] of Object.entries(item ?? {})) {
       if (typeof op !== "object" || op === null) continue;
       const at = `${method.toUpperCase()} ${path}`;
-      for (const [type, media] of Object.entries(op.requestBody?.content ?? {})) {
+      for (const [type, media] of Object.entries(resolve(doc, op.requestBody)?.content ?? {})) {
         out.set(`${at} request ${type}`, Boolean(media?.schema));
       }
-      for (const [status, response] of Object.entries(op.responses ?? {})) {
+      for (const [status, raw] of Object.entries(op.responses ?? {})) {
+        const response = resolve(doc, raw);
         for (const [type, media] of Object.entries(response?.content ?? {})) {
           out.set(`${at} response ${status} ${type}`, Boolean(media?.schema));
         }
@@ -35,7 +43,9 @@ function bodies(doc) {
 const [before, after] = await Promise.all(
   [beforePath, afterPath].map(async (p) => bodies(JSON.parse(await readFile(p, "utf8")))),
 );
-const lost = [...before].filter(([key, had]) => had && !after.get(key)).map(([key]) => key);
-for (const key of lost) console.log(key);
-console.error(`${lost.length} bod${lost.length === 1 ? "y" : "ies"} lost a schema`);
-process.exit(lost.length ? 1 : 0);
+const lost = [...before].filter(([key, had]) => had && after.get(key) === false).map(([key]) => key);
+const gone = [...before].filter(([key, had]) => had && !after.has(key)).map(([key]) => key);
+for (const key of lost) console.log(`lost schema  ${key}`);
+for (const key of gone) console.log(`gone         ${key}`);
+console.error(`${lost.length} lost a schema; ${gone.length} gone from the second document (a removed route or renamed media type: check it was meant)`);
+process.exit(lost.length || gone.length ? 1 : 0);

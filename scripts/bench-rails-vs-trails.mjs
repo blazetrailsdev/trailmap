@@ -17,10 +17,10 @@
 // busy moment on the machine lands on both rather than skewing one.
 
 import { execFile, execFileSync } from "node:child_process";
+import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-import { writeFile } from "node:fs/promises";
 
 const PAGES = [
   "/up",
@@ -44,6 +44,10 @@ const args = Object.fromEntries(
 const SAMPLES = Number(args.samples ?? 30);
 const CONCURRENCY = Number(args.concurrency ?? 8);
 const SECONDS = Number(args.seconds ?? 10);
+if (args.json === true) {
+  console.error("--json needs a file name");
+  process.exit(2);
+}
 const pages = args.only ? String(args.only).split(",") : PAGES;
 
 function listener(app) {
@@ -100,9 +104,13 @@ async function underLoad(base, path, container) {
   let peak = 0;
   let sampling = true;
   const sampler = (async () => {
+    // No docker, or no access: stop rather than spawn in a tight loop beside
+    // the apps being measured.
     while (sampling) {
       const m = await memMiB(container);
-      if (m != null) peak = Math.max(peak, m);
+      if (m == null) break;
+      peak = Math.max(peak, m);
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
   })();
   await Promise.all(
@@ -132,6 +140,8 @@ for (const path of pages) {
   for (const name of ["trails", "rails"]) {
     const { url, container } = APPS[name];
     process.stderr.write(`${path} on ${name}… `);
+    // An app that is down or a wrong URL fails the run at once, by design:
+    // a table with one side missing compares nothing.
     const seq = await sequential(url, path);
     const load = seq.status < 400 ? await underLoad(url, path, container) : null;
     results.pages[path][name] = { seq, load };

@@ -132,6 +132,7 @@ describe("AuditsController", () => {
     const response = await get("raw", { id: "b-tie-20260815T000000Z.html" });
 
     expect(response.status).toBe(404);
+    expect(String(response.getHeader("Content-Type"))).toMatch(/^text\/plain/);
     expect(response.body).toBe("The report b-tie-20260815T000000Z.html could not be read: its file is missing.");
   });
 

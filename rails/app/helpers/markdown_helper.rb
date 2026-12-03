@@ -14,13 +14,14 @@ module MarkdownHelper
   # What Go's `url.PathEscape` leaves alone.
   GO_PATH_UNRESERVED = /[A-Za-z0-9\-_.~$&+:=@]/
 
-  # What a page shows in place of a stored report whose file is missing.
+  # The plain-text answer `raw` gives for a stored report whose file is missing.
   def unreadable_message(name)
     "The report #{name} could not be read: its file is missing."
   end
 
+  # What a page shows in place of a stored report whose file is missing.
   def unreadable_report(name)
-    render_markdown("The report `#{name}` could not be read: its file is missing.")
+    render_markdown(unreadable_message("`#{name}`"))
   end
 
   def render_markdown(src)
