@@ -9,6 +9,7 @@ import { getHttpAsync, setEnv, type HttpServer } from "@blazetrails/ruby-compat"
 import { Trails } from "@blazetrails/trailties";
 import { DeploysController, type DeployRow } from "../../app/controllers/deploys-controller.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
+import { closedRingoBase } from "../support/closed-port.ts";
 
 /** What the stand-in ringo's `/api/deploys` holds, newest first as ringo keeps it. */
 const RUNS: DeployRow[] = [
@@ -165,9 +166,9 @@ describe("DeploysController#index", () => {
   });
 
   it("says ringo is unreachable when it cannot be reached", async () => {
-    setEnv("RINGO_BASE", "http://127.0.0.1:1");
+    setEnv("RINGO_BASE", await closedRingoBase());
 
-    expect((await get("index")).body).toContain("ringo is unreachable");
+    expect((await get("index")).body).toContain("ringo is unreachable: connection refused");
   });
 
   it("says ringo answered something other than JSON, not that it is unreachable", async () => {
@@ -239,8 +240,10 @@ describe("DeploysController#log", () => {
 
   it("answers 503 with no ringo and 502 when ringo cannot be reached", async () => {
     expect((await get("log", { id: "ringo-100" })).status).toBe(503);
-    setEnv("RINGO_BASE", "http://127.0.0.1:1");
-    expect((await get("log", { id: "ringo-100" })).status).toBe(502);
+    setEnv("RINGO_BASE", await closedRingoBase());
+    const response = await get("log", { id: "ringo-100" });
+    expect(response.status).toBe(502);
+    expect(response.body).toContain("ringo is unreachable: connection refused");
   });
 });
 

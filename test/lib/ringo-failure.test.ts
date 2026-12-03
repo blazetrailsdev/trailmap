@@ -3,17 +3,8 @@
  * `Fleet::Relay.unreachable_reason` (rails/test/lib/fleet_test.rb).
  */
 import { describe, expect, it } from "vitest";
-import { getHttpAsync } from "@blazetrails/ruby-compat";
+import { closedPort } from "../support/closed-port.ts";
 import { ringoFailure, unreachableReason } from "../../lib/ringo-failure.ts";
-
-/** A port that was listening a moment ago and is now closed. */
-async function closedPort(): Promise<number> {
-  const server = (await getHttpAsync()).createServer((_req, res) => res.end());
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  const address = server.address();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return address && typeof address === "object" ? address.port : 0;
-}
 
 /** undici's shape: `fetch failed`, the code on `cause`. */
 function fetchFailed(code: string): TypeError {

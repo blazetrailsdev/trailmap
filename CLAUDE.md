@@ -40,6 +40,13 @@ README). Two things follow:
   `package.json` to the new alpha, `pnpm install`, and nothing else in the same
   change, so a regression can be reverted without taking application work with
   it.
+  One exception: CI runs `trails-tsc-views openapi --check`, so when the new
+  alpha's generator writes a different document, regenerate it in the bump
+  (`TASKS_DATABASE=<scratch> pnpm exec trails-tsc-views openapi`) and commit
+  `tmp/openapi.json` there. First run
+  `node scripts/openapi-schema-loss.mjs <main's doc> tmp/openapi.json`: a body
+  that lost its schema is a generator regression to fix in trails, and it
+  blocks the bump (alpha0.5 dropped 30 schemas this way).
 
 ## Two databases, and which one a model is on
 
