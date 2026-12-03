@@ -1,5 +1,6 @@
 /** `POST /audits`, the loopback endpoint that stores an audit agent's report. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { env } from "@blazetrails/ruby-compat";
 import { Audit } from "../../app/models/audit.ts";
 import { AuditReportsController } from "../../app/controllers/audit-reports-controller.ts";
@@ -28,6 +29,9 @@ describe("AuditReports", () => {
   beforeAll(() => {
     savedToken = env.TRAILMAP_INGEST_TOKEN;
     Object.assign(env, { TRAILMAP_INGEST_TOKEN: "audit-test-token" });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
   afterAll(() => {
     if (savedToken === undefined) Reflect.deleteProperty(env, "TRAILMAP_INGEST_TOKEN");
@@ -71,17 +75,27 @@ describe("AuditReports", () => {
 
   it("refuses a second pass with no writtenAt in the same second rather than replaying the first", async () => {
     const post = { slug: "api-audit", repo: "blazetrailsdev/trails" };
-    const first = await report({ ...post, body: "one" });
-    const second = await report({ ...post, body: "two" });
+    const [first, second] = (await travelTo(new Date("2026-11-19T10:20:30.250Z"), {}, async () => [
+      await report({ ...post, body: "one" }),
+      await report({ ...post, body: "two" }),
+    ])) as Awaited<ReturnType<typeof report>>[];
 
-    expect(first.status).toBe(201);
-    if (second.status === 201) {
-      expect(second.body.id).not.toBe(first.body.id);
-      expect(await Audit.count()).toBe(2);
-    } else {
+    expect(first!.status).toBe(201);
+    expect(second!.status).toBe(409);
+    expect(second!.body.id).toBeUndefined();
+    expect(await Audit.count()).toBe(1);
+  });
+
+  it("refuses a post with no writtenAt that loses the race to the unique index", async () => {
+    const post = { slug: "api-audit", repo: "blazetrailsdev/trails" };
+    await travelTo(new Date("2026-11-19T10:20:30Z"), {}, async () => {
+      await report({ ...post, body: "one" });
+      vi.spyOn(Audit, "findBy").mockResolvedValueOnce(null);
+      const second = await report({ ...post, body: "two" });
+
       expect(second.status).toBe(409);
-      expect(await Audit.count()).toBe(1);
-    }
+    });
+    expect(await Audit.count()).toBe(1);
   });
 
   it("stores a slug posted again as the next pass of the same audit", async () => {

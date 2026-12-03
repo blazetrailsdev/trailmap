@@ -5,10 +5,12 @@
 # passes}, id the filename `to_param` gives. A slug names an audit, not one
 # report: posting it again for the same repo adds the next pass and replaces
 # nothing. `pass` counts from 1 at the oldest; `passes` is how many the audit
-# now has. An existing (repo, slug, writtenAt) answers 200
-# with its id, for the import. A bad slug, unknown format, empty body or a
-# writtenAt that is not a time is a 422, as is a missing repo. A concurrent
-# import that loses the race to the unique index answers 200 with the winner's id. Needs the ingest bearer token.
+# now has. A post that names its writtenAt and finds that (repo, slug,
+# writtenAt) stored answers 200 with its id, for the import, as does one that
+# loses the race to the unique index. A post with no writtenAt never replays:
+# its second already holding a pass of the slug is a 409, found first or
+# through the race. A bad slug, unknown format, empty body or a writtenAt that
+# is not a time is a 422, as is a missing repo. Needs the ingest bearer token.
 class AuditReportsController < ApiController
   include IngestToken
   skip_before_action :require_ingest_token, only: :index
@@ -25,7 +27,7 @@ class AuditReportsController < ApiController
     }
   end
 
-  # A post with no writtenAt never replays: its second is taken by another pass of the slug.
+  # The 409 for a post with no writtenAt whose second already holds a pass of its slug.
   SAME_SECOND = { error: "a pass of this slug was already stored this second; post again, or give writtenAt" }.freeze
 
   def create

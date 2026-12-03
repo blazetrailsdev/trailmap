@@ -430,6 +430,30 @@ describe.skipIf(!hasHubTestDatabase())("GET /up/ready against the hub", () => {
       setEnv("HUB_DATABASE_URL", undefined);
     }
   });
+
+  // Only the task domain is migrated ahead of a release (by the tasks CLI);
+  // the hub is migrated by the release itself, so a hub ahead of it is red.
+  it("goes red when the hub is ahead of the release", async () => {
+    setEnv("HUB_DATABASE_URL", hubTestUrl()!);
+    const ahead = HUB_HEAD + 1;
+    const head = (sql: string) => Hub.connectionPool().withConnection((c) => c.execute(sql));
+    await head(`INSERT INTO schema_migrations (version) VALUES ('${ahead}')`);
+    try {
+      const { status, body } = await getJson("ready");
+
+      expect(status).toBe(503);
+      expect(body.failing).toEqual(["hub_migrations"]);
+      expect(body.checks.hub_migrations).toEqual({
+        ok: false,
+        expected: HUB_HEAD,
+        actual: ahead,
+        error: `schema_migrations is at ${ahead}, and db/hub-migrate expects ${HUB_HEAD}: the database is ahead of this release`,
+      });
+    } finally {
+      await head(`DELETE FROM schema_migrations WHERE version = '${ahead}'`);
+      setEnv("HUB_DATABASE_URL", undefined);
+    }
+  });
 });
 
 describe("GET /up/deep", () => {

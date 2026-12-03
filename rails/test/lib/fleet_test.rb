@@ -25,6 +25,20 @@ class FleetLibTest < ActiveSupport::TestCase
     assert_equal "ringo is unreachable: connection refused", error.plain
   end
 
+  test "words each cause the same as the trails app" do
+    cases = {
+      Errno::ECONNREFUSED.new => "connection refused",
+      SocketError.new("getaddrinfo: Name or service not known") => "host not found",
+      Errno::ECONNRESET.new => "connection reset",
+      Errno::EPIPE.new => "connection reset",
+      EOFError.new("end of file reached") => "connection reset",
+      Errno::EPROTO.new => "TLS failed",
+      OpenSSL::SSL::SSLError.new("certificate verify failed") => "TLS failed",
+      Errno::EHOSTUNREACH.new => "EHOSTUNREACH"
+    }
+    cases.each { |error, reason| assert_equal reason, Fleet::Relay.unreachable_reason(error), error.class.name }
+  end
+
   test "Relay.get_bounded stops reading once the body passes the limit" do
     server = TCPServer.new("127.0.0.1", 0)
     port = server.addr[1]

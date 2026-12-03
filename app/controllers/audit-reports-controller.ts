@@ -19,17 +19,20 @@ import { Audit, CONTENT_TYPES } from "../models/audit.ts";
  * report's place among them, counted from 1 at the oldest, and `passes` how
  * many the audit now has; `/audits` lists the audit once and opens its latest.
  *
- * An audit already stored for the same `(repo, slug, writtenAt)` answers 200
- * with its id, so the import can be run again. A bad slug, an unknown format,
- * an empty body or a `writtenAt` that is not a time is a 422, as is a missing
- * repo. A concurrent import that loses the race to the unique index answers
- * 200 with the winner's id. Loopback only,
+ * A post that names its `writtenAt` and finds a report already stored for the
+ * same `(repo, slug, writtenAt)` answers 200 with its id, so the import can be
+ * run again; so does a concurrent import that loses the race to the unique
+ * index. A post with no `writtenAt` is never such a replay: a report of its
+ * `(repo, slug)` already stored in the same second is a 409, found first or
+ * through the race. A bad slug, an unknown format, an empty body or a
+ * `writtenAt` that is not a time is a 422, as is a missing repo. Loopback only,
  * and it needs the ingest bearer token (IngestToken).
  */
-/** A post with no writtenAt never replays: its second is taken by another pass of the slug. */
-const SAME_SECOND = { error: "a pass of this slug was already stored this second; post again, or give writtenAt" };
 
 export class AuditReportsController extends ApiController {
+  /** The 409 for a post with no writtenAt whose second already holds a pass of its slug. */
+  static readonly sameSecond = { error: "a pass of this slug was already stored this second; post again, or give writtenAt" };
+
   static {
     include(this, IngestToken);
     this.skipBeforeAction(":_requireIngestToken", { only: ["index"] });
@@ -88,7 +91,7 @@ export class AuditReportsController extends ApiController {
     const existing = await Audit.findBy({ repo, slug, written_at: writtenAt });
     if (existing !== null) {
       if (writtenAtParam === undefined) {
-        await this.render({ json: SAME_SECOND, status: 409 });
+        await this.render({ json: AuditReportsController.sameSecond, status: 409 });
         return;
       }
       await this.render({ json: await this._stored(existing), status: 200 });
@@ -115,7 +118,7 @@ export class AuditReportsController extends ApiController {
       const winner = await Audit.findBy({ repo, slug, written_at: writtenAt });
       if (winner === null) throw e;
       if (writtenAtParam === undefined) {
-        await this.render({ json: SAME_SECOND, status: 409 });
+        await this.render({ json: AuditReportsController.sameSecond, status: 409 });
         return;
       }
       await this.render({ json: await this._stored(winner), status: 200 });

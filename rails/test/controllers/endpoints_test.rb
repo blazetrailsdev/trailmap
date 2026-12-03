@@ -179,6 +179,19 @@ class EndpointsTest < ActionDispatch::IntegrationTest
     Story.connection.execute("INSERT OR IGNORE INTO schema_migrations (version) VALUES ('#{head}')") if head
   end
 
+  test "goes red when the hub is ahead of the release" do
+    require_hub!
+    head = Hub.connection_pool.migration_context.migrations.last.version
+    Hub.connection.execute("INSERT INTO schema_migrations (version) VALUES ('#{head + 1}')")
+    get "/up/ready", headers: LOOPBACK
+    body = JSON.parse(response.body)
+    assert_includes body["failing"], "hub_migrations"
+    assert_equal "schema_migrations is at #{head + 1}, and db/hub-migrate expects #{head}: the database is ahead of this release",
+                 body.dig("checks", "hub_migrations", "error")
+  ensure
+    Hub.connection.execute("DELETE FROM schema_migrations WHERE version = '#{head + 1}'") if head
+  end
+
   test "ready goes red on the hub head alone when its last migration did not run" do
     require_hub!
     head = Hub.connection_pool.migration_context.migrations.last.version

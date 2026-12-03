@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # `POST /audits`, ported from ../../test/controllers/audit-reports.test.ts.
 class AuditReportsTest < ActionDispatch::IntegrationTest
@@ -56,17 +57,30 @@ class AuditReportsTest < ActionDispatch::IntegrationTest
 
   test "refuses a second pass with no writtenAt in the same second rather than replaying the first" do
     post = { slug: "api-audit", repo: "blazetrailsdev/trails" }
-    first = report(post.merge(body: "one"))
-    assert_response :created
-    second = report(post.merge(body: "two"))
+    travel_to Time.utc(2026, 11, 19, 10, 20, 30.25r) do
+      report(post.merge(body: "one"))
+      assert_response :created
+      second = report(post.merge(body: "two"))
 
-    if response.status == 201
-      assert_not_equal first["id"], second["id"]
-      assert_equal 2, Audit.count
-    else
       assert_response :conflict
-      assert_equal 1, Audit.count
+      assert_nil second["id"]
     end
+    assert_equal 1, Audit.count
+  end
+
+  test "refuses a post with no writtenAt that loses the race to the unique index" do
+    post = { slug: "api-audit", repo: "blazetrailsdev/trails" }
+    travel_to Time.utc(2026, 11, 19, 10, 20, 30) do
+      report(post.merge(body: "one"))
+      lookups = 0
+      find_by = Audit.method(:find_by)
+      Audit.stub(:find_by, ->(*args, **kw) { (lookups += 1) == 1 ? nil : find_by.call(*args, **kw) }) do
+        report(post.merge(body: "two"))
+      end
+
+      assert_response :conflict
+    end
+    assert_equal 1, Audit.count
   end
 
   test "stores a slug posted again as the next pass of the same audit" do
