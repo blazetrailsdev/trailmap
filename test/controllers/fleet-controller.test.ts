@@ -19,6 +19,7 @@ import {
 } from "../../app/controllers/fleet-controller.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 import { setX } from "../support/config-x.ts";
+import { closedRingoBase } from "../support/closed-port.ts";
 
 interface Received {
   url: string | undefined;
@@ -283,12 +284,12 @@ describe("FleetController#message", () => {
   });
 
   it("answers 502 when ringo cannot be reached", async () => {
-    setEnv("RINGO_BASE", "http://127.0.0.1:1");
+    setEnv("RINGO_BASE", await closedRingoBase());
 
     const response = await message("42", { text: "hi" });
 
     expect(response.status).toBe(502);
-    expect(response.body).toContain("ringo is unreachable");
+    expect(response.body).toContain("ringo is unreachable: connection refused");
   });
 
   it("answers 504 when ringo takes the request and does not answer", async () => {
@@ -424,12 +425,12 @@ describe("FleetController#screen", () => {
   });
 
   it("answers 502 when ringo cannot be reached", async () => {
-    setEnv("RINGO_BASE", "http://127.0.0.1:1");
+    setEnv("RINGO_BASE", await closedRingoBase());
 
     const response = await screen("42");
 
     expect(response.status).toBe(502);
-    expect(response.body).toContain("ringo is unreachable");
+    expect(response.body).toContain("ringo is unreachable: connection refused");
   });
 
   it("answers 504 when ringo takes the request and does not answer", async () => {
@@ -533,12 +534,12 @@ describe("FleetController#reviewers", () => {
   });
 
   it("answers 502 when ringo cannot be reached", async () => {
-    setEnv("RINGO_BASE", "http://127.0.0.1:1");
+    setEnv("RINGO_BASE", await closedRingoBase());
 
     const response = await reviewers();
 
     expect(response.status).toBe(502);
-    expect(response.body).toContain("ringo is unreachable");
+    expect(response.body).toContain("ringo is unreachable: connection refused");
   });
 
   it("answers 504 when ringo takes the request and does not answer", async () => {

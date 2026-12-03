@@ -15,6 +15,10 @@ module MarkdownHelper
   GO_PATH_UNRESERVED = /[A-Za-z0-9\-_.~$&+:=@]/
 
   # What a page shows in place of a stored report whose file is missing.
+  def unreadable_message(name)
+    "The report #{name} could not be read: its file is missing."
+  end
+
   def unreadable_report(name)
     render_markdown("The report `#{name}` could not be read: its file is missing.")
   end

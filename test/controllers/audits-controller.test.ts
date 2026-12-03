@@ -124,6 +124,17 @@ describe("AuditsController", () => {
     expect(response.body).toBe("<!doctype html><p>raw html</p>");
   });
 
+  it("raw 404s an audit whose file is missing", async () => {
+    const audit = (await Audit.findBy({ slug: "b-tie" }))!;
+    const blob = (await (await audit.body.attachment)!.blob)!;
+    await blob.service.delete(blob.key);
+
+    const response = await get("raw", { id: "b-tie-20260815T000000Z.html" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toBe("The report b-tie-20260815T000000Z.html could not be read: its file is missing.");
+  });
+
   it("404s a well-formed name with no audit", async () => {
     await expect(get("raw", { id: "missing-20260815T000000Z.md" })).rejects.toThrow(RecordNotFound);
   });

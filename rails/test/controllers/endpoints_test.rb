@@ -64,6 +64,16 @@ class EndpointsTest < ActionDispatch::IntegrationTest
     assert_select ".audit-passes", 0
   end
 
+  test "audits raw 404s an audit whose file is missing" do
+    lost = audit!("lost", "html", "<p>lost</p>", Time.utc(2026, 8, 10))
+    lost.body.blob.service.delete(lost.body.key)
+
+    get "/audits/lost-20260810T000000Z.html/raw"
+
+    assert_response :not_found
+    assert_equal "The report lost-20260810T000000Z.html could not be read: its file is missing.", response.body
+  end
+
   test "audits names an audit whose file is missing and still renders the page" do
     lost = audit!("lost", "md", "# Lost", Time.utc(2026, 8, 10))
     lost.body.blob.service.delete(lost.body.key)

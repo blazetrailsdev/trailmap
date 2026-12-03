@@ -124,6 +124,21 @@ The loop:
    at the call site there; trails' CLAUDE.md has the rules.
 3. **Bump the version**, once the fix is published, in a PR of its own so the
    bump is revertible on its own.
+   `package.json` and the lockfile change, and nothing else — except
+   `tmp/openapi.json` when CI's `trails-tsc-views openapi --check` fails on
+   the new generator. Regenerate it with
+   `TASKS_DATABASE=<scratch> pnpm exec trails-tsc-views openapi`, then compare
+   against `main`'s document:
+
+   ```sh
+   git show origin/main:tmp/openapi.json > /tmp/openapi-main.json
+   node scripts/openapi-schema-loss.mjs /tmp/openapi-main.json tmp/openapi.json
+   ```
+
+   It lists every request or response body whose schema went from present to
+   missing and exits 1 if there is one. A poorer document is a generator
+   regression: fix it in trails, never commit it (alpha0.5 dropped 30 schemas
+   this way).
 4. **Delete the workaround**, if a temporary one was ever agreed.
 
 If trailmap is blocked while the framework PR is in review, say so and stop —

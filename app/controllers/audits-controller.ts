@@ -1,7 +1,7 @@
 import { htmlSafe } from "@blazetrails/activesupport";
 import { ApplicationController } from "./application-controller.ts";
 import { Audit } from "../models/audit.ts";
-import { renderMarkdown, unreadableReport } from "../helpers/markdown-helper.ts";
+import { renderMarkdown, unreadableMessage, unreadableReport } from "../helpers/markdown-helper.ts";
 import { FileNotFoundError } from "@blazetrails/activestorage";
 import { stripFrontmatter } from "../models/concerns/document.ts";
 
@@ -46,7 +46,14 @@ export class AuditsController extends ApplicationController {
    */
   async raw(): Promise<void> {
     const audit = await Audit.find(String(this.params.get("id")));
-    const source = await audit.read();
+    let source: string;
+    try {
+      source = await audit.read();
+    } catch (e) {
+      if (!(e instanceof FileNotFoundError)) throw e;
+      await this.render({ plain: unreadableMessage(audit.toParam()), status: 404 });
+      return;
+    }
     this.response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     // An audit is agent-written and served from trailmap's own origin. An
     // `.html` report is a self-contained document whose charts and toggles

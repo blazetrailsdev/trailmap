@@ -24,7 +24,11 @@ class AuditsController < ApplicationController
   # protection refuses on a page and LoopbackOnly refuses on the API.
   def raw
     audit = Audit.find(params[:id])
-    source = audit.read
+    begin
+      source = audit.read
+    rescue ActiveStorage::FileNotFoundError
+      return render plain: helpers.unreadable_message(audit.to_param), status: :not_found
+    end
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     response.headers["Content-Security-Policy"] = "sandbox allow-scripts"
     return render html: source.html_safe, layout: false if audit.html?
