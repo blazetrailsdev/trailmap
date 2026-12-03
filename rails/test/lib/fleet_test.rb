@@ -32,6 +32,7 @@ class FleetLibTest < ActiveSupport::TestCase
       Errno::ECONNRESET.new => "connection reset",
       Errno::EPIPE.new => "connection reset",
       EOFError.new("end of file reached") => "connection reset",
+      IOError.new("closed stream") => "connection reset",
       Errno::EPROTO.new => "TLS failed",
       OpenSSL::SSL::SSLError.new("certificate verify failed") => "TLS failed",
       Errno::EHOSTUNREACH.new => "EHOSTUNREACH"

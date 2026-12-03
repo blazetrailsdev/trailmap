@@ -17,12 +17,21 @@ const CAUSES: Record<string, string> = {
   UND_ERR_SOCKET: "connection reset",
   UND_ERR_CLOSED: "connection reset",
   EPROTO: "TLS failed",
-  UNABLE_TO_VERIFY_LEAF_SIGNATURE: "TLS failed",
-  UNABLE_TO_GET_ISSUER_CERT_LOCALLY: "TLS failed",
-  DEPTH_ZERO_SELF_SIGNED_CERT: "TLS failed",
-  SELF_SIGNED_CERT_IN_CHAIN: "TLS failed",
-  CERT_HAS_EXPIRED: "TLS failed",
 };
+
+/**
+ * OpenSSL's X509 verify errors, which Node passes through as `code` (the
+ * `tls` docs' list). Rails answers every `OpenSSL::SSL::SSLError` alike.
+ */
+const X509_CODES = new Set([
+  "UNABLE_TO_GET_ISSUER_CERT", "UNABLE_TO_GET_CRL", "UNABLE_TO_DECRYPT_CERT_SIGNATURE",
+  "UNABLE_TO_DECRYPT_CRL_SIGNATURE", "UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY", "CERT_SIGNATURE_FAILURE",
+  "CRL_SIGNATURE_FAILURE", "CERT_NOT_YET_VALID", "CERT_HAS_EXPIRED", "CRL_NOT_YET_VALID", "CRL_HAS_EXPIRED",
+  "ERROR_IN_CERT_NOT_BEFORE_FIELD", "ERROR_IN_CERT_NOT_AFTER_FIELD", "ERROR_IN_CRL_LAST_UPDATE_FIELD",
+  "ERROR_IN_CRL_NEXT_UPDATE_FIELD", "DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "CERT_CHAIN_TOO_LONG", "CERT_REVOKED",
+  "INVALID_CA", "PATH_LENGTH_EXCEEDED", "INVALID_PURPOSE", "CERT_UNTRUSTED", "CERT_REJECTED", "HOSTNAME_MISMATCH",
+]);
 
 function codeOf(error: unknown): string | null {
   if (typeof error !== "object" || error === null) return null;
@@ -35,7 +44,7 @@ export function unreachableReason(error: unknown): string {
   const code = error instanceof Error ? codeOf(error.cause) : null;
   if (code === null) return error instanceof Error ? error.message : String(error);
   if (CAUSES[code]) return CAUSES[code];
-  if (code.startsWith("ERR_TLS_") || code.startsWith("ERR_SSL_")) return "TLS failed";
+  if (X509_CODES.has(code) || code.startsWith("ERR_TLS_") || code.startsWith("ERR_SSL_")) return "TLS failed";
   return code;
 }
 
