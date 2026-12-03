@@ -305,16 +305,12 @@ export const MarkdownHelper = {
   renderMarkdown,
 };
 
-function unreadableSentence(name: string): string {
-  return `The report ${name} could not be read: its file is missing.`;
-}
-
 /** The plain-text answer `raw` gives for a stored report whose file is missing. */
 export function unreadableMessage(name: string): string {
-  return unreadableSentence(name);
+  return `The report ${name} could not be read: its file is missing.`;
 }
 
 /** What a page shows in place of a stored report whose file is missing. */
 export function unreadableReport(name: string): SafeBuffer {
-  return renderMarkdown(unreadableSentence(`\`${name}\``));
+  return renderMarkdown(unreadableMessage(`\`${name}\``));
 }

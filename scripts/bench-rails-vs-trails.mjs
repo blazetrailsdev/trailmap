@@ -104,12 +104,17 @@ async function underLoad(base, path, container) {
   let peak = 0;
   let sampling = true;
   const sampler = (async () => {
-    // No docker, or no access: stop rather than spawn in a tight loop beside
-    // the apps being measured.
-    while (sampling) {
+    // No docker, or no access (three failures in a row): stop rather than
+    // spawn in a loop beside the apps being measured. A single transient
+    // failure only skips that sample.
+    let failures = 0;
+    while (sampling && failures < 3) {
       const m = await memMiB(container);
-      if (m == null) break;
-      peak = Math.max(peak, m);
+      if (m == null) failures++;
+      else {
+        failures = 0;
+        peak = Math.max(peak, m);
+      }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
   })();
