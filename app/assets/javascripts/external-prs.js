@@ -190,7 +190,7 @@ function boot(root) {
     );
     const actions = el("div", { className: "external-actions" });
     if (forwarding.has(item.id)) {
-      const text = el("textarea", { className: "external-forward", rows: 4, value: forwarding.get(item.id) });
+      const text = el("textarea", { className: "ctl external-forward", rows: 4, value: forwarding.get(item.id) });
       text.addEventListener("input", () => forwarding.set(item.id, text.value));
       text.addEventListener("blur", (event) => {
         // Focus moving to Send or Cancel: their click handler redraws, and a
@@ -249,7 +249,7 @@ function boot(root) {
   }
 
   function row(pr, state, grant) {
-    const focus = el("input", { type: "text", placeholder: "Focus (optional)", className: "external-focus", value: notes.get(pr.pr) ?? "" });
+    const focus = el("input", { type: "text", placeholder: "Focus (optional)", className: "ctl external-focus", value: notes.get(pr.pr) ?? "" });
     focus.dataset.pr = String(pr.pr);
     focus.addEventListener("input", () => notes.set(pr.pr, focus.value));
     const button = el("button", { type: "button", className: "btn ringo-write", textContent: "Draft review" });
