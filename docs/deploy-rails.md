@@ -64,6 +64,26 @@ dokku domains:set trailmap-rails trailmap-rails.deanoftech.com
 dokku sso:protect trailmap-rails
 ```
 
+### A failed release mails, as trailmap's does
+
+`rails/Procfile`'s `release` runs the trails app's `bin/release`, which mails
+the task's last lines to `EMAIL` when it fails. With no `EMAIL` or no
+`SMTP_ADDRESS` it mails nobody and says nothing, so a refused twin release goes
+unnoticed (trailmap#180). The twin borrows trailmap's relay settings. The
+release container joins only `attach-post-create` networks, so the relay's
+network goes there and not in `attach-post-deploy`. Otherwise `bin/release` gets
+`curl: (6) Could not resolve host` (docs/deploy.md, "The release container is
+on `attach-post-create` networks only"):
+
+```sh
+dokku config:export --format=envfile trailmap \
+  | grep -E '^(EMAIL|SMTP_ADDRESS|SMTP_PORT)=' \
+  | dokku config:import --no-restart trailmap-rails -
+dokku network:set trailmap-rails attach-post-create dokku.mail.default
+```
+
+Both apply from the next deploy on.
+
 The hub is SHARED. `rails/Procfile`'s `release` runs `bin/rails db:prepare`,
 which touches only the hub and the queue (the other two databases are
 `database_tasks: false` in production). The migration versions are identical in both apps, so
