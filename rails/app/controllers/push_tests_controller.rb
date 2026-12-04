@@ -7,6 +7,11 @@ class PushTestsController < ApplicationController
   # How long a push service keeps an undelivered test notification, in seconds.
   TTL = 60
 
+  # How long to wait for the push service, to connect and then to answer, in
+  # seconds. The push is sent inside the web request, and Net::HTTP's default
+  # of 60 for each would hold that request for two minutes.
+  TIMEOUT = 5
+
   def show
     @public_key = PushConfig.vapid&.fetch(:public_key)
   end
@@ -21,21 +26,26 @@ class PushTestsController < ApplicationController
     if endpoint.empty? || p256dh.empty? || auth.empty?
       return answer(false, "Give a subscription: endpoint, p256dh and auth.", :unprocessable_entity)
     end
-    problem = PushConfig.endpoint_problem(endpoint)
+    problem = PushConfig.endpoint_problem(endpoint) || PushConfig.keys_problem(p256dh, auth)
     return answer(false, problem, :unprocessable_entity) if problem
 
-    host = URI.parse(endpoint).host.downcase
+    host = PushConfig.endpoint_host(endpoint)
     pr = helpers.preview_pr
     message = {
       title: pr ? "trailmap##{pr} preview" : "trailmap",
       body: "A test notification, sent #{Time.now.utc.strftime("%H:%M:%S")} UTC.",
       url: push_test_path
     }.to_json
+    # RFC 8292 wants a mailto: or https: subject, and Apple's push service
+    # refuses any other. With none configured the site names itself, as https
+    # even where this request arrived as http (local, or a proxy whose
+    # forwarded scheme is not trusted).
+    subject = keys[:subject] || request.base_url.sub(/\Ahttp:/, "https:")
     begin
       WebPush.payload_send(
-        message: message, endpoint: endpoint, p256dh: p256dh, auth: auth,
-        vapid: { subject: keys[:subject] || request.base_url, public_key: keys[:public_key], private_key: keys[:private_key] },
-        ttl: TTL, urgency: "high"
+        message: message, endpoint: endpoint, p256dh: PushConfig.key(p256dh, 87), auth: PushConfig.key(auth, 22),
+        vapid: { subject: subject, public_key: keys[:public_key], private_key: keys[:private_key] },
+        ttl: TTL, urgency: "high", open_timeout: TIMEOUT, read_timeout: TIMEOUT
       )
     rescue WebPush::ExpiredSubscription, WebPush::InvalidSubscription
       return answer(false, "#{host} says this subscription is gone. Unsubscribe, then enable notifications again.", :gone)

@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFs } from "@blazetrails/ruby-compat";
-import { ExpiredSubscription, WebPush } from "@blazetrails/web-push";
+import { ExpiredSubscription, InvalidSubscription, WebPush } from "@blazetrails/web-push";
 import { PushTestsController } from "../../app/controllers/push-tests-controller.ts";
 import { setX } from "../support/config-x.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
-const SUBSCRIPTION = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh: "P256DH", auth: "AUTH" };
+const SUBSCRIPTION = {
+  endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+  p256dh: "BC9XWLfBu3KRFXbvrlH7cIJWC4398dmh50kpcfiQxb5owHCaT6B0Rnrjk5jg3b3fQln76gYQxMNxjELOP7gycj4",
+  auth: "kchDq80fpFl7OSEmUAM1vA",
+};
 
 async function request(
   method: "get" | "post",
@@ -63,6 +67,8 @@ describe("PushTestsController", () => {
       vapid: { subject: "mailto:ops@example.com", publicKey: "PUBLICKEY-PUBLICKEY", privateKey: "PRIVATEKEY" },
       ttl: 60,
       urgency: "high",
+      openTimeout: 5,
+      readTimeout: 5,
     });
     const message = JSON.parse(sent.message!);
     expect(message.title).toBe("trailmap");
@@ -70,11 +76,11 @@ describe("PushTestsController", () => {
     expect(message.url).toBe("/push-test");
   });
 
-  it("signs as the site itself when no subject is set, and names the preview in the title", async () => {
+  it("signs as the site itself, as https, when no subject is set, and names the preview in the title", async () => {
     setX("preview", "pr", "160");
     await request("post", "deliver", SUBSCRIPTION);
     const sent = payloadSend.mock.calls[0]![0];
-    expect(sent.vapid!.subject).toBe("http://test.host");
+    expect(sent.vapid!.subject).toBe("https://test.host");
     expect(JSON.parse(sent.message!).title).toBe("trailmap#160 preview");
   });
 
@@ -100,11 +106,40 @@ describe("PushTestsController", () => {
     expect(payloadSend).not.toHaveBeenCalled();
   });
 
+  it("refuses a key that cannot be encrypted to, as the subscription's fault and before anything is sent", async () => {
+    const offCurve = await request("post", "deliver", { ...SUBSCRIPTION, p256dh: "BC9XWLfBu3KRFXbvrlH7cIJWC4398dmh50kpcfiQxb5owHCaT6B0Rnrjk5jg3b3fQln76gYQxMNxjELOP7gycj8" });
+    expect(offCurve.status).toBe(422);
+    expect(JSON.parse(offCurve.body)).toEqual({ ok: false, message: "The subscription's p256dh is not a P-256 public key." });
+    const shortAuth = await request("post", "deliver", { ...SUBSCRIPTION, auth: "AUTH" });
+    expect(shortAuth.status).toBe(422);
+    expect(JSON.parse(shortAuth.body).message).toBe("The subscription's auth is not a 16-byte secret.");
+    expect(payloadSend).not.toHaveBeenCalled();
+  });
+
+  it("sends padded keys unpadded", async () => {
+    await request("post", "deliver", { ...SUBSCRIPTION, p256dh: `${SUBSCRIPTION.p256dh}=`, auth: `${SUBSCRIPTION.auth}==` });
+    expect(payloadSend.mock.calls[0]![0]).toMatchObject({ p256dh: SUBSCRIPTION.p256dh, auth: SUBSCRIPTION.auth });
+  });
+
+  it("refuses an endpoint a URL parser would repair, so both apps refuse the same ones", async () => {
+    const { status, body } = await request("post", "deliver", { ...SUBSCRIPTION, endpoint: "https://fcm.googleapis.com/fcm/send/a b" });
+    expect(status).toBe(422);
+    expect(JSON.parse(body).message).toBe("The subscription's endpoint is not a plain https URL.");
+    expect(payloadSend).not.toHaveBeenCalled();
+  });
+
   it("answers 410 when the push service says the subscription is gone", async () => {
     payloadSend.mockRejectedValue(new ExpiredSubscription({ body: "" } as never, "fcm.googleapis.com"));
     const { status, body } = await request("post", "deliver", SUBSCRIPTION);
     expect(status).toBe(410);
     expect(JSON.parse(body)).toEqual({ ok: false, message: "fcm.googleapis.com says this subscription is gone. Unsubscribe, then enable notifications again." });
+  });
+
+  it("answers 410 as well when the push service does not know the subscription (404)", async () => {
+    payloadSend.mockRejectedValue(new InvalidSubscription({ body: "" } as never, "fcm.googleapis.com"));
+    const { status, body } = await request("post", "deliver", SUBSCRIPTION);
+    expect(status).toBe(410);
+    expect(JSON.parse(body).message).toBe("fcm.googleapis.com says this subscription is gone. Unsubscribe, then enable notifications again.");
   });
 
   it("answers 502 with the first line of any other failure", async () => {

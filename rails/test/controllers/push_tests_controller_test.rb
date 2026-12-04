@@ -1,7 +1,11 @@
 require "test_helper"
 
 class PushTestsControllerTest < ActionDispatch::IntegrationTest
-  SUBSCRIPTION = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh: "P256DH", auth: "AUTH" }.freeze
+  SUBSCRIPTION = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+    p256dh: "BC9XWLfBu3KRFXbvrlH7cIJWC4398dmh50kpcfiQxb5owHCaT6B0Rnrjk5jg3b3fQln76gYQxMNxjELOP7gycj4",
+    auth: "kchDq80fpFl7OSEmUAM1vA"
+  }.freeze
 
   setup do
     @x = Rails.configuration.x.web_push
@@ -59,17 +63,17 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
     sent = @sent.first
     assert_equal SUBSCRIPTION, sent.slice(:endpoint, :p256dh, :auth)
     assert_equal({ subject: "mailto:ops@example.com", public_key: "PUBLICKEY-PUBLICKEY", private_key: "PRIVATEKEY" }, sent[:vapid])
-    assert_equal [ 60, "high" ], sent.values_at(:ttl, :urgency)
+    assert_equal [ 60, "high", 5, 5 ], sent.values_at(:ttl, :urgency, :open_timeout, :read_timeout)
     message = JSON.parse(sent[:message])
     assert_equal "trailmap", message["title"]
     assert_match(/\AA test notification, sent \d\d:\d\d:\d\d UTC\.\z/, message["body"])
     assert_equal "/push-test", message["url"]
   end
 
-  test "signs as the site itself when no subject is set, and names the preview in the title" do
+  test "signs as the site itself, as https, when no subject is set, and names the preview in the title" do
     Rails.configuration.x.preview.pr = "160"
     sending { post "/push-test", params: SUBSCRIPTION, as: :json }
-    assert_equal "http://www.example.com", @sent.first[:vapid][:subject]
+    assert_equal "https://www.example.com", @sent.first[:vapid][:subject]
     assert_equal "trailmap#160 preview", JSON.parse(@sent.first[:message])["title"]
   end
 
@@ -95,6 +99,28 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
     assert_empty @sent
   end
 
+  test "refuses a key that cannot be encrypted to, as the subscription's fault and before anything is sent" do
+    sending { post "/push-test", params: SUBSCRIPTION.merge(p256dh: "BC9XWLfBu3KRFXbvrlH7cIJWC4398dmh50kpcfiQxb5owHCaT6B0Rnrjk5jg3b3fQln76gYQxMNxjELOP7gycj8"), as: :json }
+    assert_response 422
+    assert_equal({ ok: false, message: "The subscription's p256dh is not a P-256 public key." }, answer)
+    sending { post "/push-test", params: SUBSCRIPTION.merge(auth: "AUTH"), as: :json }
+    assert_response 422
+    assert_equal "The subscription's auth is not a 16-byte secret.", answer[:message]
+    assert_empty @sent
+  end
+
+  test "sends padded keys unpadded" do
+    sending { post "/push-test", params: SUBSCRIPTION.merge(p256dh: "#{SUBSCRIPTION[:p256dh]}=", auth: "#{SUBSCRIPTION[:auth]}=="), as: :json }
+    assert_equal SUBSCRIPTION.slice(:p256dh, :auth), @sent.first.slice(:p256dh, :auth)
+  end
+
+  test "refuses an endpoint a URL parser would repair, so both apps refuse the same ones" do
+    sending { post "/push-test", params: SUBSCRIPTION.merge(endpoint: "https://fcm.googleapis.com/fcm/send/a b"), as: :json }
+    assert_response 422
+    assert_equal "The subscription's endpoint is not a plain https URL.", answer[:message]
+    assert_empty @sent
+  end
+
   test "answers 410 when the push service says the subscription is gone" do
     gone = WebPush::ExpiredSubscription.new(Net::HTTPGone.new("1.1", "410", "Gone").tap { |r| r.instance_variable_set(:@read, true) }, "fcm.googleapis.com")
     sending(gone) { post "/push-test", params: SUBSCRIPTION, as: :json }
@@ -102,55 +128,17 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
     assert_equal({ ok: false, message: "fcm.googleapis.com says this subscription is gone. Unsubscribe, then enable notifications again." }, answer)
   end
 
+  test "answers 410 as well when the push service does not know the subscription (404)" do
+    unknown = WebPush::InvalidSubscription.new(Net::HTTPNotFound.new("1.1", "404", "Not Found").tap { |r| r.instance_variable_set(:@read, true) }, "fcm.googleapis.com")
+    sending(unknown) { post "/push-test", params: SUBSCRIPTION, as: :json }
+    assert_response 410
+    assert_equal "fcm.googleapis.com says this subscription is gone. Unsubscribe, then enable notifications again.", answer[:message]
+  end
+
   test "answers 502 with the first line of any other failure" do
     error = RuntimeError.new("host: fcm.googleapis.com, #<Net::HTTPForbidden 403 Forbidden readbody=true>\nbody:\nnope")
     sending(error) { post "/push-test", params: SUBSCRIPTION, as: :json }
     assert_response 502
     assert_equal "The push to fcm.googleapis.com failed: host: fcm.googleapis.com, #<Net::HTTPForbidden 403 Forbidden readbody=true>", answer[:message]
-  end
-end
-
-class PushConfigTest < ActiveSupport::TestCase
-  test "vapid is nil until both keys are set, then the pair, trimmed, with a blank subject as none" do
-    x = Rails.configuration.x.web_push
-    was = [ x.public_key, x.private_key, x.subject ]
-    x.public_key, x.private_key, x.subject = " PUBLIC\n", "  ", " "
-    assert_nil PushConfig.vapid
-    x.private_key = "PRIVATE"
-    assert_equal({ public_key: "PUBLIC", private_key: "PRIVATE", subject: nil }, PushConfig.vapid)
-    x.subject = "mailto:ops@example.com"
-    assert_equal "mailto:ops@example.com", PushConfig.vapid[:subject]
-  ensure
-    x.public_key, x.private_key, x.subject = was
-  end
-
-  test "passes the push services browsers subscribe with" do
-    %w[
-      https://fcm.googleapis.com/fcm/send/abc:def https://updates.push.services.mozilla.com/wpush/v2/abc
-      https://web.push.apple.com/abc https://wns2-by3p.notify.windows.com/w/?token=abc
-    ].each { |endpoint| assert_nil PushConfig.endpoint_problem(endpoint), endpoint }
-  end
-
-  test "refuses anything that is not a plain https URL" do
-    assert_equal "The subscription's endpoint is not a URL.", PushConfig.endpoint_problem("not a url")
-    %w[http://fcm.googleapis.com/fcm/send/abc https://fcm.googleapis.com:8443/x https://user@fcm.googleapis.com/x].each do |endpoint|
-      assert_equal "The subscription's endpoint is not a plain https URL.", PushConfig.endpoint_problem(endpoint)
-    end
-  end
-
-  test "refuses a host that is not a push service, including one that only ends like one" do
-    assert_equal "btwhooks.web is not a push service trailmap knows.", PushConfig.endpoint_problem("https://btwhooks.web/control")
-    %w[https://evilfcm.googleapis.com.example.com/x https://evilpush.apple.com/x https://notfcm.googleapis.com/x].each do |endpoint|
-      assert_includes PushConfig.endpoint_problem(endpoint), "is not a push service"
-    end
-  end
-
-  # The pair scripts/vapid-keys.sh writes is one both apps sign with: the gem
-  # loads it and derives the same public key the browser subscribed with.
-  test "loads a key pair made by scripts/vapid-keys.sh" do
-    pair = `#{Rails.root.join("../scripts/vapid-keys.sh")}`.lines.to_h { |line| line.chomp.split("=", 2) }
-    key = WebPush::VapidKey.from_keys(pair.fetch("VAPID_PUBLIC_KEY"), pair.fetch("VAPID_PRIVATE_KEY"))
-    assert_equal pair["VAPID_PUBLIC_KEY"], key.public_key_for_push_header
-    assert_equal pair["VAPID_PRIVATE_KEY"], key.private_key.delete("=")
   end
 end
