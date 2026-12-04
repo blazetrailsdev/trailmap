@@ -48,6 +48,27 @@ usage() { die "usage: $0 up <pr> <sha> | down <pr> | sweep"; }
 # for the reason PROD_APP is.
 PREVIEW_REPO=blazetrailsdev/trailmap
 
+# A new VAPID pair, as the two KEY=value words dokku config:set takes. The
+# body is scripts/vapid-keys.sh's, repeated here because btwhooks feeds this
+# script to bash on stdin: there is no script directory to find a sibling in,
+# and for a fork's PR the checkout's own copy is the fork's code, which must
+# not run on the host. test/scripts/vapid-keys.test.ts holds the two together.
+vapidKeys() (
+  set -euo pipefail
+
+  der="$(mktemp)"
+  trap 'rm -f "$der"' EXIT
+  openssl ecparam -name prime256v1 -genkey -noout -outform DER -out "$der"
+
+  [ "$(wc -c <"$der")" -eq 121 ] || { echo "vapid-keys: unexpected key encoding from openssl" >&2; exit 1; }
+  [ "$(tail -c 65 "$der" | head -c 1 | od -An -tx1 | tr -d ' ')" = "04" ] ||
+    { echo "vapid-keys: no uncompressed public point in the key" >&2; exit 1; }
+
+  b64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+  echo "VAPID_PUBLIC_KEY=$(tail -c 65 "$der" | b64url)"
+  echo "VAPID_PRIVATE_KEY=$(head -c 39 "$der" | tail -c 32 | b64url)"
+)
+
 # Every name one PR's preview owns, from its number.
 forPr() {
   pr="$1"
@@ -316,7 +337,7 @@ up() {
   # can reach a browser that subscribed to production.
   if [ -z "$(dokku config:get "$app" VAPID_PRIVATE_KEY || true)" ]; then
     local vapid
-    vapid="$("$(dirname "$0")/vapid-keys.sh")" || die "could not make VAPID keys for $app"
+    vapid="$(vapidKeys)" || die "could not make VAPID keys for $app"
     # shellcheck disable=SC2086 # two KEY=value words, base64url, no spaces
     dokku config:set --no-restart "$app" $vapid
   fi
