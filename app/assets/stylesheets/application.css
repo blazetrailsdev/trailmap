@@ -1185,8 +1185,8 @@ kbd {
 .term-pad .term-key-enter { height: auto; }
 .term-key:hover { background: #21262d; }
 .term-key:disabled { opacity: 0.5; cursor: default; }
-.term-key-enter { background: #1f6feb; color: #ffffff; border-color: #1f6feb; }
-.term-key-enter:hover { background: #388bfd; border-color: #388bfd; }
+.term-key-enter { background: #4493f8; color: #0d1117; border-color: #4493f8; }
+.term-key-enter:hover { background: #6cb6ff; border-color: #6cb6ff; }
 .term-max-toggle { font-size: 16px; }
 /* Maximized: the terminal, its prompt and its keys fill the window. */
 html.term-maxed, html.term-maxed body { overflow: hidden; }
