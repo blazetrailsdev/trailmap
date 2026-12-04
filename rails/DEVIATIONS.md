@@ -118,7 +118,11 @@ non-action helper (trails#9833). `before_action :require_loopback` is
 
 - **Sort stability.** `Array#sort` is stable and Ruby's `sort` is not. Every
   port of a JS comparator sort goes through `StableSort.sort`. Without it the
-  ready queue reorders ties and `pnpm gate` would fail.
+  ready queue reorders ties and `pnpm gate` would fail. The exception is a
+  sort by `localeCompare` over every story (`Story.ranking_index_over`,
+  `Backlog.order`): `LocaleCompare.sort` builds each id's key once instead of
+  per comparison (the comparator made Rails `/backlog` take 5 s), and keeps
+  input order on a tie `compare` cannot break, so it is as stable.
 - **Collation.** `String#localeCompare` is ICU collation, and `String#<=>` is
   byte order. They disagree on punctuation (`a_b` < `a-b`) and case (`a` <
   `B` < `b`). `LocaleCompare.compare` reproduces ICU's order for ASCII and for

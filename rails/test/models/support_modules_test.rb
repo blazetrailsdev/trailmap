@@ -30,7 +30,7 @@ class SupportModulesTest < ActiveSupport::TestCase
   end
 
   test "LocaleCompare.sort orders strings as compare does" do
-    words = %w[a-b a_b A-b ab Ab aB AB a1 a.b b B abc a-c 0 z_ Z- arel-x arel_x a^b a\\b a~b a$ é e E ée] + [ "a b", "a\tb" ]
+    words = %w[a-b a_b A-b ab Ab aB AB a1 a.b b B abc a-c 0 z_ Z- arel-x arel_x a^b a\\b a~b a$ é e E ée] + [ "a b", "a\tb", "日", "→", "a€", "a\u{D417}", "\u{D7A3}", "a\u{1F600}", "\u{10FFFF}", "è" ]
     words.product(words).each do |x, y|
       assert_equal LocaleCompare.key(x) <=> LocaleCompare.key(y), LocaleCompare.primary(x) <=> LocaleCompare.primary(y), "#{x} vs #{y}"
     end
