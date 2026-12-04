@@ -217,6 +217,8 @@ export function paintScreen(screen, html, atBottom) {
   const was = recorded && intact(screen, recorded) ? recorded : null;
   if (was && was.html === html && was.epoch === epoch) return;
   if (!painted.has(screen)) {
+    // The dashboard's terminals come and go: forget the ones the page dropped.
+    for (const pre of painted) if (!pre.isConnected) painted.delete(pre);
     painted.add(screen);
     if (screen.addEventListener) linkHover(screen);
   }

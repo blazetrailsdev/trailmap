@@ -79,6 +79,23 @@ describe("listenPrompts", () => {
   });
 });
 
+describe("the scroll buttons", () => {
+  it("scroll the pane's screen to its top and bottom, sending nothing", () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    mountTerm(document.getElementById("s"), { id: "m", pane: "%4", label: "Message" });
+    const calls = [];
+    listenPrompts(document, life, () => ({ send: async () => (calls.push("send"), { ok: true }), press: async () => (calls.push("press"), { ok: true }) }));
+    const pre = document.getElementById("s");
+    Object.defineProperty(pre, "scrollHeight", { value: 900 });
+    pre.scrollTop = 300;
+    document.querySelector('button[data-term-scroll="top"]').click();
+    expect(pre.scrollTop).toBe(0);
+    document.querySelector('button[data-term-scroll="bottom"]').click();
+    expect(pre.scrollTop).toBeGreaterThan(0);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("linkHover", () => {
   it("lights every piece of a wrapped link while one is hovered", () => {
     const pre = document.createElement("pre");

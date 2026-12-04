@@ -1450,7 +1450,8 @@ body.audit-reading { overflow: hidden; }
 .read-only-preview .ringo-write,
 .read-only-preview #broadcastBtn,
 .read-only-preview #spawnBtn,
-.read-only-preview .loop-controls,
+.read-only-preview .loop-controls { display: none !important; }
+/* A terminal's prompt and keys stay in sight in a preview, inert: the preview's server refuses every write. Scrolling still works. */
 .read-only-preview .term-prompt,
-.read-only-preview .term-bar { display: none !important; }
+.read-only-preview .term-key[data-term-key] { pointer-events: none; opacity: 0.55; }
 .read-only-preview .loop-row { pointer-events: none; opacity: 0.6; }

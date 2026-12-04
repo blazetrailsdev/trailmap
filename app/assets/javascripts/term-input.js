@@ -36,17 +36,20 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
   const placeholder = promptPlaceholder(screenHtml);
   return (
     '<div class="term" data-term="' + esc(pane) + '">' + preHtml +
-    '<div class="term-prompt" data-ringo-write><span class="term-caret" aria-hidden="true">❯</span>' +
+    '<div class="term-prompt"><span class="term-caret" aria-hidden="true">❯</span>' +
     '<textarea class="term-input" rows="1" id="' + esc(id) + '" data-keep="' + esc(id) + '" data-term-input="' + esc(pane) +
     '" aria-label="' + esc(label) + '" aria-describedby="' + esc(id) + '-help" placeholder="' + esc(placeholder) +
     '" spellcheck="false" autocomplete="off"></textarea>' +
     '<span class="term-flash" aria-hidden="true"></span></div></div>' +
-    '<div class="term-bar" data-ringo-write><div class="term-keys" role="group" aria-label="Keys to press in the pane">' +
+    '<div class="term-bar"><div class="term-keys" role="group" aria-label="Keys to press in the pane">' +
     TERM_KEYS.map(
       ([key, text, name]) =>
         '<button type="button" class="term-key' + (key === "Enter" ? " term-key-enter" : "") + '" data-term-key="' + key +
         '" data-term-pane="' + esc(pane) + '" aria-label="' + name + '">' + text + "</button>",
     ).join("") +
+    '</div><div class="term-keys" role="group" aria-label="Scroll the screen">' +
+    '<button type="button" class="term-key" data-term-scroll="top" data-term-pane="' + esc(pane) + '" aria-label="Scroll to the top">⤒ Top</button>' +
+    '<button type="button" class="term-key" data-term-scroll="bottom" data-term-pane="' + esc(pane) + '" aria-label="Scroll to the bottom">⤓ Bottom</button>' +
     '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
     '<span class="sr-only" id="' + esc(id) + '-help">Enter sends; Option+Enter starts a new line; Tab takes the suggestion. ' +
     "With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane.</span></div>"
@@ -215,6 +218,14 @@ export function listenPrompts(root, life, handlers) {
     if (event.target instanceof HTMLTextAreaElement && event.target.dataset.termInput) fitPrompt(event.target);
   });
   const boxOf = (pane) => [...root.querySelectorAll("textarea[data-term-input]")].find((el) => el.dataset.termInput === pane) || null;
+  // Scrolling is the page's own: nothing goes to the pane, so it works on an exited one too.
+  life.listen(root, "click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button[data-term-scroll]") : null;
+    if (!button) return;
+    const term = [...root.querySelectorAll(".term")].find((el) => el.dataset.term === button.dataset.termPane);
+    const pre = term && term.querySelector("pre");
+    if (pre) pre.scrollTop = button.dataset.termScroll === "top" ? 0 : pre.scrollHeight;
+  });
   life.listen(root, "click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button[data-term-key]") : null;
     if (!button || button.disabled) return;
