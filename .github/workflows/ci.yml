@@ -140,6 +140,8 @@ jobs:
       # Proves the guard still detects both regressions, rather than passing
       # because it stopped looking.
       - run: ./scripts/check-nginx-sigil.sh --self-test
+      # Each rails/ symlink into the trails app has its target in the twin image.
+      - run: ./scripts/check-twin-symlinks.sh
 
   # The production smoke suite cannot run here: it asserts against the live
   # application, whose API binds to loopback on the box. What CI can hold is

@@ -40,6 +40,7 @@ RUN bundle install && rm -rf ~/.bundle "${BUNDLE_PATH}"/ruby/*/cache
 # The shared assets the symlinks point at, then the app.
 COPY app/assets/ /app/app/assets/
 COPY vendor/ringo/core.wasm vendor/ringo/parity.css vendor/ringo/parity-draw.js /app/vendor/ringo/
+COPY config/header-sections.json /app/config/header-sections.json
 COPY bin/release /app/bin/release
 COPY rails/ ./
 
