@@ -98,10 +98,10 @@
   --term-key-hover: #21262d;
   --term-key-border: #30363d;
   --term-key-ink: #c9d1d9;
-  --term-enter-bg: #4493f8;
-  --term-enter-hover: #6cb6ff;
+  --term-enter-bg: #161b22;
+  --term-enter-hover: #121d2f;
   --term-enter-border: #4493f8;
-  --term-enter-ink: #0d1117;
+  --term-enter-ink: #4493f8;
   --green: #3fb950;
   --green-bg: #12261e;
   --red: #f85149;
@@ -145,10 +145,10 @@
     --term-key-hover: #21262d;
     --term-key-border: #30363d;
     --term-key-ink: #c9d1d9;
-    --term-enter-bg: #4493f8;
-    --term-enter-hover: #6cb6ff;
+    --term-enter-bg: #161b22;
+    --term-enter-hover: #121d2f;
     --term-enter-border: #4493f8;
-    --term-enter-ink: #0d1117;
+    --term-enter-ink: #4493f8;
     --green: #3fb950;
     --green-bg: #12261e;
     --red: #f85149;
