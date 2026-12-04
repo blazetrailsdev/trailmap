@@ -580,11 +580,10 @@ export function sessionDetail(s, ctx, lead) {
     const id = "compose-" + key + suffix;
     return panel(name, terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id, actions: paneActions(pane, key, id) }));
   };
-  const ended = s.merged || s.status === "failed";
   const main =
     '<div class="dtabs" role="group" aria-label="Session panes">' + strip + "</div>" +
     terminal("agent", "") + terminal("reviewer", "-rev") +
-    panel("events", ended ? logHtml(s, ctx) : '<div class="events">' + logHtml(s, ctx) + "</div>");
+    panel("events", '<div class="events">' + logHtml(s, ctx) + "</div>");
   return (
     '<div class="detail" id="' + key + '-detail">' +
     '<div class="detail-log">' + main + "</div>" +

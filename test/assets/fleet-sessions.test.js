@@ -825,7 +825,7 @@ describe("sessionDetail / sessionGroups, directly", () => {
   it("opens a merged session on its log, its terminal behind its tab", () => {
     const html = sessionDetail({ ...PR, merged: true }, context(), null);
 
-    expect(html).toContain('<div class="dtab-panel" data-panel="events"><div class="log-head">');
+    expect(html).toContain('<div class="dtab-panel" data-panel="events"><div class="events"><div class="log-head">');
     expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
   });
 

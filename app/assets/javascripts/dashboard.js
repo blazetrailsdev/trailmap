@@ -258,9 +258,6 @@ function paintTerminal(pane, loop, html) {
 /** Start a loop for each terminal now on screen, and stop the rest. */
 function syncTerminals() {
   const want = new Set(terminalPanes(shownRows, ctx.open, ctx.tabs, ctx.reviewers));
-  // A tab is remembered only while its session is on the page and expanded.
-  const shown = new Set(shownRows.map(sessionKey));
-  if (shownRows.length) for (const key of ctx.tabs.keys()) if (!ctx.open.has(key) || !shown.has(key)) ctx.tabs.delete(key);
   for (const [pane, loop] of terminals) {
     if (want.has(pane)) continue;
     loop.stop();
@@ -315,6 +312,9 @@ function renderSessions(prs, spawns) {
   });
   const list = sessionList(sections, ctx, { [DEFAULT_REPO]: clearFailed });
   shownRows = list.rows;
+  // A tab is remembered only while its session is on the page and expanded.
+  const shown = new Set(shownRows.map(sessionKey));
+  for (const key of ctx.tabs.keys()) if (!ctx.open.has(key) || !shown.has(key)) ctx.tabs.delete(key);
   shownPrs = prs;
   // Painted inside, so a terminal the morph drew new gets its reader's scroll back on its screen.
   keepWhileRepainting(host, () => {
