@@ -167,8 +167,8 @@ export class RfcSession extends ApplicationRecord {
     }
     let state = this.state;
     if (sending) state = "resuming";
-    // A pane with no transcript is not a session yet: only a `live` row stays live on it.
-    else if (live) state = turns === null && this.state !== "live" ? this.state : "live";
+    // A pane with no transcript is not a session yet: a start stays `starting` on it.
+    else if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
     else if (this.state !== "starting") state = "parked";
     const pane = live ? (status.pane as string) : sending ? this.pane : null;
     // Written only over the state this was read in: a send that claimed the row meanwhile wins.

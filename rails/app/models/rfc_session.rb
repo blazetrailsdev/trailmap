@@ -132,8 +132,8 @@ class RfcSession < ApplicationRecord
       return []
     end
     to = if sending then "resuming"
-    # A pane with no transcript is not a session yet: only a `live` row stays live on it.
-    elsif live then turns.nil? && state != "live" ? state : "live"
+    # A pane with no transcript is not a session yet: a start stays `starting` on it.
+    elsif live then turns.nil? && state == "starting" ? "starting" : "live"
     elsif state != "starting" then "parked"
     else state
     end

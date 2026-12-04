@@ -139,15 +139,19 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) key.disabled = !session.pane;
   }
 
+  // Bumped by each start and send: a read begun before one says nothing after it.
+  let generation = 0;
   async function drawSession() {
     if (!statePath || sending) return;
+    const began = generation;
     const session = await readJson(statePath);
-    if (session !== null && !sending) paintSession(session);
+    if (session !== null && !sending && began === generation) paintSession(session);
   }
 
   /** Type `text` in; ringo answers once the prompt is back, so say so until then. */
   async function say(text) {
     sending = true;
+    generation++;
     paintSession({ ...shown, state: shown.state === "parked" ? "resuming" : shown.state });
     const outcome = await postJson(life.fetch, messagesPath, { text });
     sending = false;
@@ -161,6 +165,7 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
    */
   async function start(text) {
     sending = true;
+    generation++;
     paintSession({ ...shown, state: "starting" });
     const outcome = await postJson(life.fetch, messagesPath, {});
     sending = false;

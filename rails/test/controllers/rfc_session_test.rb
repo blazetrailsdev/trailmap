@@ -39,6 +39,8 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       next ringo_response(*@send) if @send.is_a?(Array) && url.end_with?("/send")
       next ringo_response(*@start) if @start && url.end_with?("/start")
       @send&.call
+      # ringo keeps a live pane only for the same session id: a start under another opens a new one.
+      @live = nil if url.end_with?("/start") && @session != request["sessionId"]
       @session = request["sessionId"]
       resumed = @live.nil?
       @live ||= "%#{@panes += 1}"
@@ -133,8 +135,6 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       say "too soon"
       assert_response :conflict
 
-      # ringo's stalled pane is gone; the new id gets a fresh one.
-      @live = nil
       @posts.clear
       say
       get "/rfc/#{RFC}/session/state"
