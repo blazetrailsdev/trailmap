@@ -39,6 +39,8 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       next ringo_response(*@send) if @send.is_a?(Array) && url.end_with?("/send")
       next ringo_response(*@start) if @start && url.end_with?("/start")
       @send&.call
+      # ringo keeps a live pane only for the same session id: a start under another opens a new one.
+      @live = nil if url.end_with?("/start") && @session != request["sessionId"]
       @session = request["sessionId"]
       resumed = @live.nil?
       @live ||= "%#{@panes += 1}"
@@ -115,6 +117,32 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       assert_equal({ "role" => "assistant", "text" => "You said: hello" }, state["turns"].last)
     end
     assert_equal %w[/rfc-session/start /rfc-session/send], @posts
+  end
+
+  test "starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout" do
+    ringo do
+      say
+      @turns.clear
+      get "/rfc/#{RFC}/session/state"
+      assert_equal %w[starting %61], state.values_at("state", "pane")
+      first = RfcSession.find_by!(rfc_id: RFC).session_id
+      RfcSession.where(rfc_id: RFC).update_all(updated_at: (RfcSession::START_TIMEOUT + 1).seconds.ago)
+      2.times do
+        get "/rfc/#{RFC}/session/state"
+        assert_equal [ "starting", nil ], state.values_at("state", "pane")
+      end
+      refute_equal first, RfcSession.find_by!(rfc_id: RFC).session_id
+      say "too soon"
+      assert_response :conflict
+
+      @posts.clear
+      say
+      get "/rfc/#{RFC}/session/state"
+      assert_equal %w[live %62], state.values_at("state", "pane")
+      say "still there?"
+      assert_equal [ "live", "%62" ], JSON.parse(response.body).values_at("state", "pane")
+      assert_equal %w[/rfc-session/start /rfc-session/send], @posts
+    end
   end
 
   test "shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it for one of two messages at once" do

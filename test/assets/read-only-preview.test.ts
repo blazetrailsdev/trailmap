@@ -13,9 +13,16 @@ async function hidden(): Promise<string[]> {
 describe("read-only preview", () => {
   it("hides every control that posts to ringo, on the fleet, RFC, story, pane and pulls pages", async () => {
     const selectors = await hidden();
-    for (const s of ["[data-action]", "[data-relay]", "[data-relay-status]", "[data-relay-note]", "[data-ringo-write]", ".ringo-write", ".pane-send", ".pane-keys", ".loop-controls"]) {
+    for (const s of ["[data-action]", "[data-relay]", "[data-relay-status]", "[data-relay-note]", "[data-ringo-write]", ".ringo-write", ".loop-controls"]) {
       expect(selectors).toContain(s);
     }
+  });
+
+  it("keeps a terminal's prompt and keys in sight, inert, rather than hiding them", async () => {
+    const selectors = await hidden();
+    expect(selectors.filter((s) => s.startsWith(".term"))).toEqual([]);
+    const css = String(await getFs().readFile(STYLESHEET, "utf8"));
+    expect(css).toContain(".read-only-preview .term-prompt,\n.read-only-preview .term-key[data-term-key] { pointer-events: none; opacity: 0.55; }");
   });
 
   it("marks the RFC page's Dispatch section, heading and all, in both apps", async () => {

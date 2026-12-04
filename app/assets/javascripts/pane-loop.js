@@ -4,6 +4,7 @@
  * `pane.js` hands it the fetch, whether the tab is hidden, and what to paint.
  */
 import { initialState, pollDelay, screenStep, shouldPoll } from "./pane-format.js";
+import { linkHover, linkRows } from "./term-links.js";
 
 export function createPaneLoop({ fetchScreen, hidden, paint }) {
   let state = initialState();
@@ -84,6 +85,26 @@ export function createPaneLoop({ fetchScreen, hidden, paint }) {
  * is left where they are.
  */
 const drawn = new WeakMap();
+
+/*
+ * Links (`term-links.js`): every screen's rows go through `linkRows`, with the
+ * page's story book once it sets one. A book that learns new ids bumps the
+ * epoch and repaints each screen, which rewrites only the rows that gained one.
+ */
+let stories;
+let epoch = 0;
+const painted = new Set();
+
+export function linkStories(book, atBottom) {
+  stories = book;
+  return () => {
+    epoch++;
+    for (const pre of painted) {
+      if (!pre.isConnected) painted.delete(pre);
+      else if (drawn.get(pre)) paintScreen(pre, drawn.get(pre).html, atBottom);
+    }
+  };
+}
 
 const OPEN_TAG = /<([a-z][a-z0-9]*)\b[^>]*>/gi;
 const CLOSE_TAG = /<\/([a-z][a-z0-9]*)\s*>/gi;
@@ -194,10 +215,16 @@ function scheduleFill(screen, state) {
 export function paintScreen(screen, html, atBottom) {
   const recorded = drawn.get(screen);
   const was = recorded && intact(screen, recorded) ? recorded : null;
-  if (was && was.html === html) return;
+  if (was && was.html === html && was.epoch === epoch) return;
+  if (!painted.has(screen)) {
+    // The dashboard's terminals come and go: forget the ones the page dropped.
+    for (const pre of painted) if (!pre.isConnected) painted.delete(pre);
+    painted.add(screen);
+    if (screen.addEventListener) linkHover(screen);
+  }
   const follow = atBottom(screen);
   const lines = html.split("\n");
-  const rows = lines.map((line, i) => (i < lines.length - 1 ? line + "\n" : line));
+  const rows = linkRows(lines.map((line, i) => (i < lines.length - 1 ? line + "\n" : line)), stories);
   if (!rows.every(balanced)) {
     screen.innerHTML = html;
     drawn.delete(screen);
@@ -226,7 +253,7 @@ export function paintScreen(screen, html, atBottom) {
         }
       }
     }
-    const state = { html, rows, nodes: [...(screen.childNodes ?? [])], pending, filling: false };
+    const state = { html, epoch, rows, nodes: [...(screen.childNodes ?? [])], pending, filling: false };
     drawn.set(screen, state);
     scheduleFill(screen, state);
   }

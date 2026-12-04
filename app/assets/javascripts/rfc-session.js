@@ -1,22 +1,25 @@
 /*
- * The RFC page's Session and Refinements tabs, live: the discussion, its message
- * box, and ringo's refine and sunset runs for the RFC with their panes' screens.
+ * The RFC page's Session and Refinements tabs, live: the session's pane with
+ * its prompt (the first message starts it), and ringo's refine and sunset runs for the RFC with their panes' screens.
  * State is never polled: it is re-read on a newer `rfc-*` event in ringo's
  * stream, on a change of the session's screen, and after a send.
  */
 import { paneHref, reconnectDelay } from "./fleet-format.js";
 import { POLL_MS, atBottom, screenUrl } from "./pane-format.js";
-import { createPaneLoop, paintScreen } from "./pane-loop.js";
+import { createPaneLoop, linkStories, paintScreen } from "./pane-loop.js";
 import { pageLife } from "./page-life.js";
+import { fitPrompt, listenPrompts, mountTerm, paintPrompt, paneRelay, postJson } from "./term-input.js";
+import { storyBook } from "./term-links.js";
 import { rfcEventMark, runText, sessionLabel, sessionTakesText } from "./rfc-format.js";
 
 const root = document.getElementById("rfcLive");
 if (root) live(root.dataset, pageLife());
 
-function live({ slug, spawnsPath, statePath, messagesPath }, life) {
+function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) {
   const byId = (id) => document.getElementById(id);
   const said = (error) => String((error && error.message) || error);
   const loops = new Map();
+  const relink = linkStories(storyBook(life.fetch, () => relink(), storiesPath), atBottom);
 
   /** Follow pane `%n` into `pre`, once; `onChange` hears each new screen. */
   function follow(pane, pre, onChange) {
@@ -37,7 +40,7 @@ function live({ slug, spawnsPath, statePath, messagesPath }, life) {
       paint(html) {
         if (html === null) return;
         paintScreen(pre, html, atBottom);
-        if (onChange) onChange();
+        if (onChange) onChange(html);
       },
     });
     loops.set(pre, { pane, loop });
@@ -81,75 +84,129 @@ function live({ slug, spawnsPath, statePath, messagesPath }, life) {
   }
 
   let sending = false;
-  let turnsTimer = null;
   let shown = { state: "none", pane: null };
+  let stateTimer = null;
+  // The first message, while the session it started comes up. A start Claude
+  // never comes up for, the server parks (RFC_SESSION_START_TIMEOUT_MS).
+  let held = null;
+  const screen = byId("rfcSessionScreen");
+  const box = screen ? (mountTerm(screen, { id: "rfcSessionMessage", pane: "rfc", label: "Message to the session" }), byId("rfcSessionMessage")) : null;
+
+  const IDLE_SCREEN = {
+    none: "No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.",
+    parked: "This session is parked: ringo closed its pane after five idle minutes. Your next message reopens it with the earlier turns intact.",
+    starting: "Starting the session…",
+    // A `starting` row without a pane: never started, or its start stalled and the server cleared it.
+    unstarted: "The session did not come up. Your next message starts it again.",
+    resuming: "Reopening the session…",
+  };
+
+  // A session no start is under way for: none yet, or a `starting` without a
+  // pane (a start ringo refused, or one Claude never came up for).
+  const unstarted = (session) => session.state === "none" || (session.state === "starting" && !session.pane);
+  // The first message starts the session, so the box takes text whenever no
+  // start or resume is under way.
+  const takesText = (session) => unstarted(session) || sessionTakesText(session.state);
 
   function paintSession(session) {
     shown = session;
     byId("rfcSessionState").textContent = sessionLabel(session.state);
     byId("rfcSessionState").className = "Label session-" + session.state;
     const link = byId("rfcSessionPane");
-    link.hidden = byId("rfcSessionScreen").hidden = !session.pane;
+    link.hidden = !session.pane;
+    // With no pane to show, the screen says why, and what the next message does.
+    if (!session.pane) {
+      loops.get(screen)?.loop.stop();
+      loops.delete(screen);
+      screen.textContent = session.state === "starting" ? IDLE_SCREEN.unstarted : IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
+    }
+    screen.classList.toggle("term-idle", !session.pane);
     if (session.pane) {
       link.textContent = "pane " + session.pane;
       link.href = paneHref(session.pane);
-      // Claude answers on the screen first; the turns follow it, a beat later.
-      follow(session.pane, byId("rfcSessionScreen"), () => {
-        turnsTimer ??= life.later(() => ((turnsTimer = null), drawSession()), POLL_MS);
+      follow(session.pane, screen, (html) => {
+        paintPrompt(box, html);
+        // A start or resume ends on the screen first; the state follows it.
+        if (!takesText(shown)) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
       });
     }
-    if (session.turns && session.turns.length > 0) {
-      const turns = byId("rfcSessionTurns");
-      turns.replaceChildren(
-        ...session.turns.map((turn) => {
-          const el = document.createElement("div");
-          el.className = "session-turn session-" + turn.role;
-          el.textContent = turn.text;
-          return el;
-        }),
-      );
-      turns.scrollTop = turns.scrollHeight;
-    }
-    const started = session.state !== "none" && !(session.state === "starting" && !session.pane);
-    byId("rfcSessionMessage").disabled = sending || !sessionTakesText(session.state);
-    byId("rfcSessionButton").textContent = started ? "Send" : "Start discussion";
-    byId("rfcSessionButton").disabled = sending || (started && !sessionTakesText(session.state));
+    box.disabled = sending || held !== null || !takesText(session);
+    if (held !== null && !sending && session.state === "live") sendHeld();
+    // A held message waits on the state, so read it again until it is live.
+    else if (held !== null && session.state === "starting" && session.pane) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
+    // A start that ends anywhere else gives the message back, to edit or send again.
+    else if (held !== null && !sending) releaseHeld(session);
+    for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) key.disabled = !session.pane;
   }
 
+  // Bumped by each start and send: a read begun before one says nothing after it.
+  let generation = 0;
   async function drawSession() {
     if (!statePath || sending) return;
+    const began = generation;
     const session = await readJson(statePath);
-    if (session !== null && !sending) paintSession(session);
+    if (session !== null && !sending && began === generation) paintSession(session);
   }
 
-  async function send(event) {
-    event.preventDefault();
-    const input = byId("rfcSessionMessage");
-    const text = input.disabled ? "" : input.value;
-    if (sending || (!input.disabled && text === "")) return;
+  /** Type `text` in; ringo answers once the prompt is back, so say so until then. */
+  async function say(text) {
     sending = true;
-    const result = byId("rfcSessionResult");
-    result.textContent = "";
-    // The answer comes only once the prompt is back, so say so until then.
-    const waiting = { parked: "resuming", none: "starting" }[shown.state] || shown.state;
-    paintSession({ ...shown, turns: null, state: waiting });
-    const meta = document.querySelector('meta[name="csrf-token"]');
-    try {
-      const response = await life.fetch(messagesPath, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(meta ? { "X-CSRF-Token": meta.content } : {}) },
-        body: JSON.stringify({ text }),
-      });
-      if (!response.ok) throw new Error((await response.text()).slice(0, 300) || "HTTP " + response.status);
-      input.value = "";
-    } catch (error) {
-      result.className = "bad";
-      result.textContent = said(error);
-    }
+    generation++;
+    paintSession({ ...shown, state: shown.state === "parked" ? "resuming" : shown.state });
+    const outcome = await postJson(life.fetch, messagesPath, { text });
     sending = false;
     drawSession();
+    return outcome;
   }
-  if (statePath) life.listen(byId("rfcSessionSend"), "submit", send);
+
+  /**
+   * The first message starts the session. ringo takes text only once Claude
+   * is up, so the message waits in the box and goes when the state says live.
+   */
+  async function start(text) {
+    sending = true;
+    generation++;
+    paintSession({ ...shown, state: "starting" });
+    const outcome = await postJson(life.fetch, messagesPath, {});
+    sending = false;
+    if (outcome.ok) held = text;
+    drawSession();
+    return outcome.ok ? { ok: true, held: "starting the session; your message goes once it is ready" } : outcome;
+  }
+
+  /** Give the held message back, editable, and say why it did not go. */
+  function releaseHeld(session) {
+    held = null;
+    box.disabled = sending || !takesText(session);
+    const status = byId("rfcSessionMessage-status");
+    status.textContent = unstarted(session)
+      ? "the session did not come up; your message is still in the box, and sending it starts the session again"
+      : "the session did not come up (" + sessionLabel(session.state) + "); your message is still in the box";
+    status.classList.add("bad");
+  }
+
+  async function sendHeld() {
+    const text = held;
+    held = null;
+    const outcome = await say(text);
+    const status = byId("rfcSessionMessage-status");
+    status.textContent = outcome.ok ? "" : outcome.error;
+    status.classList.toggle("bad", !outcome.ok);
+    if (outcome.ok && box.value.trim() === text) box.value = "";
+    fitPrompt(box);
+  }
+
+  if (statePath) {
+    listenPrompts(root, life, () => ({
+      async send(text) {
+        if (sending || !takesText(shown)) return { ok: false, error: "the session is " + sessionLabel(shown.state) };
+        if (unstarted(shown)) return start(text);
+        return say(text);
+      },
+      // No pane, nothing to press keys in: a bare Enter or arrow does nothing.
+      press: paneRelay(shown.pane) ? (key) => postJson(life.fetch, paneRelay(shown.pane).keys, { keys: [key] }) : undefined,
+    }));
+  }
 
   // ringo's stream, for the mark alone; reconnecting as the dashboard does.
   let mark = null;

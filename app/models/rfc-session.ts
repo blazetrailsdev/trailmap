@@ -7,6 +7,12 @@ export const RFC_SESSION_STATES = ["starting", "live", "parked", "resuming"] as 
 /** ringo waits up to 90s for a resumed session's prompt before it types the text. */
 export const RFC_SESSION_SEND_TIMEOUT_MS = 120_000;
 export const RFC_SESSION_READ_TIMEOUT_MS = 5_000;
+/**
+ * A start Claude has not written a transcript for by then is not coming up.
+ * The row goes back to an unstarted `starting` under a new session id: ringo
+ * reuses a live pane for the old id, and `--resume` has no transcript to load.
+ */
+export const RFC_SESSION_START_TIMEOUT_MS = 180_000;
 
 /** ringo's own refusal, or trailmap's on its behalf: the text and the status to answer with. */
 export class RingoRefusal extends Error {
@@ -83,7 +89,8 @@ export function sessionTurns(records: unknown): SessionTurn[] {
  * idle minutes and resumes it with `claude --resume <session_id>` on the next
  * message. `state` is what the tab shows:
  *
- * - `starting`: created, and until Claude has written a transcript;
+ * - `starting`: created, and until Claude has written a transcript; with no
+ *   pane it is not started yet (or its start stalled), and a start asks ringo;
  * - `live`: ringo has a pane for it;
  * - `parked`: ringo closed the pane; the transcript is still readable;
  * - `resuming`: a message is waiting on ringo to bring the pane back.
@@ -146,8 +153,21 @@ export class RfcSession extends ApplicationRecord {
     const live = status.state === "live" && status.sessionId === this.session_id && typeof status.pane === "string";
     // A `resuming` that outlived its send is one whose request died.
     const sending = this.state === "resuming" && Date.now() - this.updated_at.getTime() < RFC_SESSION_SEND_TIMEOUT_MS;
+    // A `starting` that outlived its start without a transcript is one Claude never came up for.
+    const stalled =
+      this.state === "starting" && this.pane !== null && turns === null && Date.now() - this.updated_at.getTime() >= RFC_SESSION_START_TIMEOUT_MS;
+    if (stalled) {
+      await RfcSession.where({ id: this.id, state: "starting", session_id: this.session_id }).updateAll({
+        session_id: crypto.randomUUID(),
+        pane: null,
+        updated_at: new Date(),
+      });
+      await this.reload();
+      return [];
+    }
     let state = this.state;
     if (sending) state = "resuming";
+    // A pane with no transcript is not a session yet: a start stays `starting` on it.
     else if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
     else if (this.state !== "starting") state = "parked";
     const pane = live ? (status.pane as string) : sending ? this.pane : null;

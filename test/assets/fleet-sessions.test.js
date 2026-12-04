@@ -28,7 +28,6 @@ import {
   reviewTurn,
   sessionCard,
   sessionDetail,
-  suggestHtml,
   terminalHtml,
   terminalPanes,
   sessionGroups,
@@ -617,16 +616,17 @@ describe("the expanded card", () => {
     expect(html).toContain('<a class="btn btn-sm" href="/panes/214">Open pane <svg');
   });
 
-  it("has a message box for a live session, posting to its pane", () => {
+  it("docks a prompt over a live session's terminal, sending to its pane", () => {
     const html = open(PR);
 
-    expect(html).toContain('<textarea class="ctl" rows="2" id="compose-' + sessionKey(PR) + '"');
-    expect(html).toContain('data-action="pane-send" data-pane="%214" data-key="' + sessionKey(PR) + '" data-source="compose-' + sessionKey(PR) + '"');
+    expect(html).toContain('<textarea class="term-input" rows="1" id="compose-' + sessionKey(PR) + '" data-keep="compose-' + sessionKey(PR) + '" data-term-input="%214"');
+    expect(html).toContain('data-term-key="Escape" data-term-pane="%214"');
+    expect(html).not.toContain(">Send</button>");
   });
 
   it("has none for a merged session or one with no pane", () => {
-    expect(open({ ...PR, merged: true })).not.toContain("composer");
-    expect(open({ ...PR, pane: "" })).not.toContain("composer");
+    expect(open({ ...PR, merged: true })).not.toContain("term-input");
+    expect(open({ ...PR, pane: "" })).not.toContain("term-input");
   });
 });
 
@@ -786,30 +786,15 @@ describe("terminalPanes / terminalHtml", () => {
   });
 });
 
-describe("suggestHtml", () => {
-  const screen = { html: '&gt;&nbsp;<span style="opacity:.65;">run "the" tests</span>' };
-
-  it("offers a Send suggestion button that types the dimmed suggestion into the pane", () => {
-    const html = suggestHtml("%11", "k", screen);
-    expect(html).toContain('data-action="pane-send"');
-    expect(html).toContain('data-pane="%11"');
-    expect(html).toContain('data-says="compose-note-k"');
-    expect(html).toContain('data-text="run &quot;the&quot; tests"');
-    expect(html).toContain('aria-describedby="suggest-k"');
-    expect(html).toContain('id="suggest-k">run &quot;the&quot; tests</span>');
+describe("the terminal's prompt", () => {
+  it("shows Claude Code's suggestion as the empty box's placeholder", () => {
+    const html = terminalHtml("%11", { html: '&gt;&nbsp;<span style="opacity:.65;">run "the" tests</span>', notice: "" }, "k");
+    expect(html).toContain('placeholder="run &quot;the&quot; tests"');
   });
 
-  it("labels its button in plain text, so the busy label restores to exactly that", () => {
-    const html = suggestHtml("%11", "k", screen);
-    const label = /<button[^>]*>([^<]*)<\/button>/.exec(html)[1];
-    expect(label).toBe("Send suggestion");
-    const request = controlRequest("pane-send", { pane: "%11", text: "run tests", key: "k", says: "compose-note-k" });
-    expect(controlOutcome(request, { ok: true, text: "" }, label).text).toBe("Send suggestion");
-    expect(controlOutcome(request, { error: "offline" }, label).text).toBe("Send suggestion");
-  });
-
-  it("draws nothing without a suggestion or a screen", () => {
-    expect(suggestHtml("%11", "k", { html: "&gt; typed" })).toBe("");
-    expect(suggestHtml("%11", "k", undefined)).toBe("");
+  it("falls back to a plain placeholder without a suggestion or a screen", () => {
+    expect(terminalHtml("%11", { html: "&gt; typed", notice: "" }, "k")).toContain('placeholder="Message the agent"');
+    expect(terminalHtml("%11", undefined, "k")).toContain('placeholder="Message the agent"');
   });
 });
+

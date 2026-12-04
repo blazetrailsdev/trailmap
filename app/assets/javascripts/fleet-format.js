@@ -468,8 +468,8 @@ export function controlRequest(action, data, page = {}) {
       const errorAlert = (message) => "Failed to send answer: " + message;
       return { path: "/ask/answer", body: { id: data.id, answer }, done: "sent", refresh: "asks", failureAlert: (text) => text, errorAlert };
     }
-    // A line typed into a session's pane, from its card's message box, a
-    // stall's prod or the palette: `POST fleet/pane/:id/send`, which is not
+    // A line typed into a session's pane, from a stall's prod or the
+    // palette (a card's terminal has its own prompt, term-input.js): `POST fleet/pane/:id/send`, which is not
     // under the control prefix, so it names its own `url`.
     case "pane-send": {
       const id = /^%([0-9]{1,10})$/.exec(String(data.pane || ""));

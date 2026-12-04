@@ -122,7 +122,7 @@ const ringo = (await getHttpAsync()).createServer((req, res) => {
       let [status, text] = ANSWERS[path] ?? [404, "not a ringo endpoint"];
       // ringo types a line into a live pane, and refuses one for a pane that went meanwhile.
       if (path === "/pane/5/send") [status, text] = sent.text === "too late" ? [410, PANE_GONE] : [204, ""];
-      if (path === "/pane/4/send" || path === "/pane/11/send") [status, text] = [204, ""];
+      if (path === "/pane/4/send" || path === "/pane/4/keys" || path === "/pane/11/send") [status, text] = [204, ""];
       // A setting ringo refuses, by its size; anything else IS the loop's new state.
       if (path === "/spawnloop/config") {
         if (sent.live_cap > 50) [status, text] = [400, "live_cap must be at most 50"];
@@ -242,16 +242,18 @@ const CASES: Array<{ name: string; on: string; act?: string; post: [string, unkn
       `other.dispatchEvent(new Event("input", { bubbles: true })); ` +
       `strip.querySelector('.ask-send button').click(); })()`,
     post: ["/ask/answer", { id: "ask-1", answer: "Rebase or merge? → Rebase\nWhich base? → release-8" }], after: `b.textContent === "sent"` },
-  { name: "message a session from its expanded card, by ⌘↵", on: `document.querySelector('#s-pr-o-r-8 .composer button')`,
-    act: `(() => { const box = document.querySelector('#s-pr-o-r-8 .composer textarea'); box.value = "please rebase"; ` +
-      `box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); })()`,
+  { name: "message a session from the prompt over its terminal, by Enter", on: `document.querySelector('#s-pr-o-r-8 .term-input')`,
+    act: `(() => { const box = document.querySelector('#s-pr-o-r-8 .term-input'); box.value = "please rebase"; ` +
+      `box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); })()`,
     post: ["/pane/4/send", { text: "please rebase" }],
     // A live card shows its pane's terminal, polled through the screen relay;
     // the stand-in says pane %4 has exited, and the card says so too.
-    after: `document.querySelector('#s-pr-o-r-8 .composer textarea').value === "" && ` +
+    after: `b.value === "" && ` +
       `document.querySelector('#s-pr-o-r-8 [data-terminal-notice="%4"]').textContent === "This pane has exited." && ` +
       // The sent line shows in the events beneath the terminal.
       `[...document.querySelectorAll('#s-pr-o-r-8 .events .log-you .log-text')].some((t) => t.textContent === "please rebase")` },
+  { name: "press a key in a session's pane from the strip under its terminal", on: `document.querySelector('#s-pr-o-r-8 button[data-term-key="Escape"]')`,
+    post: ["/pane/4/keys", { keys: ["Escape"] }], after: "!b.disabled" },
   { name: "refresh usage from the scraper pill", on: byId("watchPill"), post: ["/refresh-usage", null],
     after: `!b.disabled && ${byId("watchDot")}.className === "connected on"` },
   // Last, because a reviewer's refresh repaints the rows: the `+` gives way to the pane.
@@ -279,7 +281,7 @@ await evaluate(`${expand("s-pr-o-r-7")}.click(); true`);
 await until("PR #7 to collapse", () => evaluate(`${expand("s-pr-o-r-7")}.getAttribute("aria-expanded") === "false" && !${button("add-worker")}`));
 await evaluate(`${expand("s-pr-o-r-7")}.click(); document.querySelector('#s-pr-o-r-8 .session-main .session-note').click(); true`);
 await until("both rows expanded, the second by a click on the row", () =>
-  evaluate(`!!${button("add-worker")} && !!${button("add-reviewer", "8")} && !!document.querySelector('#s-pr-o-r-8 .composer')`),
+  evaluate(`!!${button("add-worker")} && !!${button("add-reviewer", "8")} && !!document.querySelector('#s-pr-o-r-8 .term-prompt')`),
 );
 console.log("ok  expand and collapse, and every pane control in the expanded card");
 
@@ -343,7 +345,7 @@ await evaluate(`${byId("broadcastDialog")}.close(); true`);
 console.log("ok  broadcast dialog opens on its message box");
 // Message mode, for #8's session, whose card is expanded above and whose
 // worker has a pane: the palette's "Message …" action for it.
-await until("#8's card to be expanded", () => evaluate(`!!document.querySelector('#s-pr-o-r-8 .composer')`));
+await until("#8's card to be expanded", () => evaluate(`!!document.querySelector('#s-pr-o-r-8 .term-prompt')`));
 await evaluate(`${openSearch}; ${byId("paletteInput")}.value = "r#8"; ${byId("paletteInput")}.dispatchEvent(new Event("input")); true`);
 await until("the palette to offer Message", () =>
   evaluate(`[...document.querySelectorAll(".palette-item")].some((i) => i.textContent.includes("Message"))`),
@@ -418,51 +420,32 @@ await until("the refused setting to be put back", () =>
 );
 console.log("ok  spawn loop, a refused setting alerts and takes ringo's value back");
 
-// The Send suggestion button in a live session's composer. It sends the
-// suggestion as typed; while it is in flight its slot is not repainted, even
-// by a screen that suggests something else; and a screen with no suggestion
-// takes it away.
-const suggest = `document.querySelector('#s-pr-o-r-9 [data-suggest="%11"] button')`;
+// Claude Code's suggestion is the empty prompt's placeholder. Tab takes it
+// into the box without sending; Enter sends it; a screen with no suggestion
+// puts the plain placeholder back.
+const box9 = `document.querySelector('#s-pr-o-r-9 textarea[data-term-input="%11"]')`;
 await evaluate(`${expand("s-pr-o-r-9")}.click(); true`);
-await until("the Send suggestion button beside its suggestion", () =>
-  evaluate(
-    `${suggest}?.textContent === "Send suggestion" && ` +
-      `document.querySelector('#s-pr-o-r-9 .pane-suggest-text').textContent === ${JSON.stringify(SUGGESTION)}`,
-  ),
-);
+await until("the suggestion as the prompt's placeholder", () => evaluate(`${box9}?.placeholder === ${JSON.stringify(SUGGESTION)}`));
 before = posts.length;
-await evaluate(`${suggest}.click(); true`);
+await evaluate(`${box9}.focus(); ${box9}.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true })); true`);
+await until("Tab to take the suggestion into the box", () => evaluate(`${box9}.value === ${JSON.stringify(SUGGESTION)} && document.activeElement === ${box9}`));
+if (posts.length !== before) throw new Error(`dashboard-e2e: Tab sent ${JSON.stringify(posts.slice(before))}`);
+await evaluate(`${box9}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); true`);
 const suggested = await until("the suggestion's POST", async () => held11 && posts[before]);
 if (JSON.stringify(suggested) !== JSON.stringify(["/pane/11/send", { text: SUGGESTION }])) {
-  throw new Error(`dashboard-e2e: Send suggestion sent ${JSON.stringify(suggested)}`);
+  throw new Error(`dashboard-e2e: the suggestion sent ${JSON.stringify(suggested)}`);
 }
-const note9 = `document.querySelector('#s-pr-o-r-9 .composer .field-status')`;
-await until("the button to say it is sending", () =>
-  evaluate(
-    `${suggest}.disabled && ${suggest}.textContent === "Sending…" && ` +
-      `${note9}.textContent === "Sending message" && ${note9}.classList.contains("sr-only")`,
-  ),
-);
-screen11 = suggesting("something else", "s2");
-const reads = screen11Reads;
-await until("a screen poll during the send", async () => screen11Reads > reads + 1);
-await new Promise((resolve) => setTimeout(resolve, 300));
-if (!(await evaluate(`${suggest}?.textContent === "Sending…" && ${suggest}.dataset.text === ${JSON.stringify(SUGGESTION)}`))) {
-  throw new Error("dashboard-e2e: a screen poll repainted the suggestion slot mid-send");
-}
-// Back to the same suggestion before answering, so the label can be read
-// before a poll redraws the slot.
-screen11 = suggesting(SUGGESTION, "s1");
+await until("the prompt to say it is sending", () => evaluate(`document.getElementById(${box9}.id + "-status").textContent === "sending…"`));
 (held11 as (() => void) | null)?.();
 held11 = null;
-await until("the label back once ringo answered", () => evaluate(`!${suggest}.disabled && ${suggest}.textContent === "Send suggestion"`));
+await until("the box to empty once ringo answered", () => evaluate(`${box9}.value === ""`));
 screen11 = suggesting(null, "s3");
-await until("the button to go with the suggestion", () => evaluate(`!${suggest} && !!document.querySelector('#s-pr-o-r-9 .composer')`));
-console.log("ok  Send suggestion, sent as suggested, held mid-send, and gone with the suggestion");
+await until("the plain placeholder without a suggestion", () => evaluate(`${box9}.placeholder === "Message the agent"`));
+console.log("ok  suggestion: the empty prompt's placeholder, taken by Tab without sending, sent by Enter");
 
-// The pane page's message box: a line goes through the relay with the page's
+// The pane page's prompt: a line goes through the relay with the page's
 // CSRF token and the box empties on a 204; ringo's refusal is shown as its own
-// text; and an exited pane's box and button are disabled.
+// text; and an exited pane's box and keys are disabled.
 const pane = await openTab("/panes/5");
 await until("the pane's screen", () => pane(`${byId("paneScreen")}.textContent === "$ " && !${byId("paneMessage")}.disabled`));
 await pane(
@@ -471,7 +454,7 @@ await pane(
 );
 const send = (text: string): string =>
   `${byId("paneMessage")}.value = ${JSON.stringify(text)}; ` +
-  `${byId("paneSendButton")}.closest("form").requestSubmit(); true`;
+  `${byId("paneMessage")}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); true`;
 before = posts.length;
 await pane(send("git status"));
 const typed = await until("the pane message's POST", async () => posts[before]);
@@ -480,7 +463,7 @@ if (JSON.stringify(typed) !== JSON.stringify(["/pane/5/send", { text: "git statu
 }
 await until("the pane message box to clear", () =>
   pane(
-    `${byId("paneMessage")}.value === "" && ${byId("paneSendResult")}.textContent === "sent" && ` +
+    `${byId("paneMessage")}.value === "" && ${byId("paneMessage-status")}.textContent === "" && ` +
       `window.sentHeaders[0].get("X-CSRF-Token") === document.querySelector('meta[name="csrf-token"]').content && ` +
       `window.sentHeaders[0].get("X-CSRF-Token").length > 0`,
   ),
@@ -489,14 +472,14 @@ console.log("ok  pane message, sent with the CSRF token and the box cleared");
 await pane(send("too late"));
 await until("ringo's refusal under the box", () =>
   pane(
-    `${byId("paneSendResult")}.textContent === ${JSON.stringify(PANE_GONE)} && ` +
-      `${byId("paneSendResult")}.className === "bad" && ${byId("paneMessage")}.value === "too late"`,
+    `${byId("paneMessage-status")}.textContent === ${JSON.stringify(PANE_GONE)} && ` +
+      `${byId("paneMessage-status")}.classList.contains("bad") && ${byId("paneMessage")}.value === "too late"`,
   ),
 );
 console.log("ok  pane message, ringo's 410 shown as its own text");
 const gone = await openTab("/panes/6");
 await until("an exited pane's box to be disabled", () =>
-  gone(`${byId("paneMessage")}.disabled && ${byId("paneSendButton")}.disabled`),
+  gone(`${byId("paneMessage")}.disabled && [...document.querySelectorAll("button[data-term-key]")].every((k) => k.disabled)`),
 );
 console.log("ok  pane message, disabled once the pane has exited");
 
@@ -505,7 +488,7 @@ console.log("ok  pane message, disabled once the pane has exited");
 // message box. The other row's expand flipping proves the list was repainted.
 const typing = [
   [`document.querySelectorAll('#s-pr-o-r-8 .ask-other input[type=text]')[0]`, `document.querySelector('#s-pr-o-r-8 input[value="Merge"]')`],
-  [`document.querySelector('#s-pr-o-r-8 .composer textarea')`, null],
+  [`document.querySelector('#s-pr-o-r-8 .term-input')`, null],
 ] as const;
 for (const [field, pick] of typing) {
   await evaluate(

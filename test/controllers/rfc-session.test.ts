@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getHttpAsync, setEnv, type HttpServer } from "@blazetrails/ruby-compat";
-import { RfcSession, RingoRefusal, askRingo, sessionTurns } from "../../app/models/rfc-session.ts";
+import { RFC_SESSION_START_TIMEOUT_MS, RfcSession, RingoRefusal, askRingo, sessionTurns } from "../../app/models/rfc-session.ts";
 import { RfcPagesController } from "../../app/controllers/rfc-pages-controller.ts";
 import { RfcSessionsController } from "../../app/controllers/rfc-sessions-controller.ts";
 import { rfcSessionStub } from "../../scripts/lib/rfc-session-stub.ts";
@@ -100,6 +100,36 @@ describe("RfcSessionsController", () => {
     expect(sent.json()).toMatchObject({ state: "live", pane: "%61" });
     expect(ringo.asked.filter((line) => line.startsWith("POST"))).toEqual(["POST /rfc-session/start", "POST /rfc-session/send"]);
     expect((await call("show", "get")).json().turns.at(-1)).toEqual({ role: "assistant", text: "You said: hello" });
+  });
+
+  it("starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout", async () => {
+    const real = ringo.answer.bind(ringo);
+    ringo.answer = (method, url, sent) =>
+      url.pathname === "/rfc-session/transcript" ? { status: 404, body: "no transcript for that session\n" } : real(method, url, sent);
+    await call("create", "post");
+    // ringo's pane is live, but with no transcript the row is not: it stays starting.
+    expect((await call("show", "get")).json()).toMatchObject({ state: "starting", pane: "%61" });
+    const first = (await RfcSession.findBy({ rfc_id: RFC }))!;
+
+    await RfcSession.where({ id: first.id }).updateAll({ updated_at: new Date(Date.now() - RFC_SESSION_START_TIMEOUT_MS - 1000) });
+    expect((await call("show", "get")).json()).toMatchObject({ state: "starting", pane: null });
+    // The next poll does not put it back on the stalled pane.
+    expect((await call("show", "get")).json()).toMatchObject({ state: "starting", pane: null });
+    const cleared = (await RfcSession.findBy({ rfc_id: RFC }))!;
+    expect(cleared.session_id).not.toBe(first.session_id);
+    expect(await call("create", "post", { text: "too soon" })).toMatchObject({ status: 409 });
+
+    ringo.answer = real;
+    ringo.asked.length = 0;
+    expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "%62" });
+    expect((await call("show", "get")).json()).toMatchObject({ state: "live", pane: "%62" });
+    ringo.answer = (method, url, sent) => {
+      const answer = real(method, url, sent);
+      if (url.pathname === "/rfc-session/send") expect(JSON.parse(String(answer?.body))).toMatchObject({ resumed: false });
+      return answer;
+    };
+    expect((await call("create", "post", { text: "still there?" })).json()).toMatchObject({ state: "live", pane: "%62" });
+    expect(ringo.asked.filter((line) => line.startsWith("POST"))).toEqual(["POST /rfc-session/start", "POST /rfc-session/send"]);
   });
 
   it("shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it for one of two messages at once", async () => {
@@ -200,7 +230,8 @@ describe("RfcSessionsController", () => {
     expect(tc.response.status).toBe(200);
     expect(tc.response.body).toContain(`class="tab active" href="/rfc/${RFC}/session" aria-current="page">Session</a>`);
     expect(tc.response.body).toContain(`data-state-path="/rfc/${RFC}/session/state" data-messages-path="/rfc/${RFC}/session/messages"`);
-    expect(tc.response.body).toContain('id="rfcSessionMessage"');
+    expect(tc.response.body).toContain('<pre id="rfcSessionScreen" class="terminal term-idle"');
+    expect(tc.response.body).not.toContain("Start discussion");
 
     await tc.get("refinements", { params: { id: RFC } });
     expect(tc.response.body).toContain(`data-spawns-path="/rfc/${RFC}/spawns"`);

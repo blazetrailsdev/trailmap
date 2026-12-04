@@ -29,3 +29,6 @@ declare module "*/app/assets/javascripts/page-life.js" {
   export function endAll(): void;
   export function pageLife(): import("../../vendor/ringo/parity-draw.js").ParityLife & { end(): void };
 }
+
+// rfc-session.js too: the Session tab's page code, imported only to boot it.
+declare module "*/app/assets/javascripts/rfc-session.js" {}
