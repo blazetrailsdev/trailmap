@@ -1172,11 +1172,11 @@ kbd {
 .term-flash.on { animation: term-flash 0.7s ease-out; }
 @keyframes term-flash { from { opacity: 1; } to { opacity: 0; } }
 .term-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; }
-/* Two rows: Esc over Tab, Home over End, the arrows as W-A-S-D, a tall Enter. */
+/* Two rows: Esc over Tab, Home over End, the arrows as W-A-S-D with maximize over Right, a tall Enter. */
 .term-pad {
   display: inline-grid; gap: 4px;
   grid-template-columns: repeat(2, minmax(52px, auto)) repeat(3, 44px) minmax(64px, auto);
-  grid-template-areas: "esc home . up . enter" "tab end left down right enter";
+  grid-template-areas: "esc home . up max enter" "tab end left down right enter";
 }
 .term-key {
   min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid #30363d; border-radius: 6px;
@@ -1187,7 +1187,7 @@ kbd {
 .term-key:disabled { opacity: 0.5; cursor: default; }
 .term-key-enter { background: #f0883e; color: #0d1117; border-color: #f0883e; }
 .term-key-enter:hover { background: #f3a05f; }
-.term-max-toggle { align-self: flex-start; font-size: 16px; }
+.term-max-toggle { font-size: 16px; }
 /* Maximized: the terminal, its prompt and its keys fill the window. */
 html.term-maxed, html.term-maxed body { overflow: hidden; }
 .term.term-max {
