@@ -6,58 +6,78 @@
  * Claude Code's own suggestion (`suggestedMessage`) is the box's placeholder,
  * so the browser shows it only while the box is empty; Tab takes it.
  */
-import { suggestedMessage } from "./fleet-format.js";
+import { DIM, PROMPT_START, suggestedMessage } from "./fleet-format.js";
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 export const PROMPT_PLACEHOLDER = "Message the agent";
 
-/** The keys the strip under the terminal presses, in order: ringo's names and their labels. */
+/**
+ * The keys the pad under the terminal presses: ringo's name, label, accessible
+ * name and place on the pad's grid. Past Esc/Tab and Home/End the columns are
+ * 20px halves, so a key spans two: Up sits over Down, against Enter's top,
+ * which overhangs all of Right; Enter's narrow foot hugs Right's side.
+ */
 export const TERM_KEYS = [
-  ["Escape", "Esc", "Escape"],
-  ["Tab", "Tab", "Tab"],
-  ["Left", "←", "Left"],
-  ["Up", "↑", "Up"],
-  ["Down", "↓", "Down"],
-  ["Right", "→", "Right"],
-  ["Enter", "Enter ⏎", "Enter"],
+  ["Escape", "⎋ Esc", "Escape", "1 / 1"],
+  ["Tab", "⇥ Tab", "Tab", "2 / 1"],
+  ["Up", "↑", "Up", "1 / 5 / 2 / 7"],
+  ["Left", "←", "Left", "2 / 3 / 3 / 5"],
+  ["Down", "↓", "Down", "2 / 5 / 3 / 7"],
+  ["Right", "→", "Right", "2 / 7 / 3 / 9"],
+  ["Enter", "Enter ⏎", "Enter", "1 / 7 / 3 / 11"],
 ];
+
+/** The ISO Enter's outline, 92 by 76: its fill and stroke follow the notch, which a clipped border would not. */
+const ENTER_SHAPE =
+  '<svg class="term-enter-shape" viewBox="0 0 92 76" aria-hidden="true"><path d="M6.5 .5H85.5A6 6 0 0 1 91.5 6.5V69.5A6 6 0 0 1 85.5 75.5H54.5A6 6 0 0 1 48.5 69.5V42.5A6 6 0 0 0 42.5 36.5H6.5A6 6 0 0 1 .5 30.5V6.5A6 6 0 0 1 6.5 .5Z"/></svg>';
 
 /** What the box shows while it is empty: the suggestion, or the plain prompt. */
 export const promptPlaceholder = (screenHtml) => suggestedMessage(screenHtml) || PROMPT_PLACEHOLDER;
 
 /**
- * The prompt bar and the key strip, for the terminal `preHtml` they sit over.
+ * The prompt, the key pad and the maximize toggle, for the terminal `preHtml`
+ * they sit over. The pad is two rows: Esc over Tab, Home over End (the
+ * screen's top and bottom), the arrows, and an ISO Enter whose
+ * overhang Up tucks under.
+ * The maximize toggle sits in the terminal's top-right corner: it changes the
+ * page, not the pane, so it is no key.
  * `id` names the box (and `data-keep`, so a dashboard repaint keeps a draft);
  * `pane` is what the page's handlers resolve the prompt by.
  */
 export function termHtml({ id, pane, label, preHtml, screenHtml }) {
   const placeholder = promptPlaceholder(screenHtml);
+  const p = esc(pane);
+  const scroll = (to, text, name, area) =>
+    '<button type="button" class="term-key" style="grid-area:' + area + '" data-term-scroll="' + to + '" data-term-pane="' + p +
+    '" aria-label="' + name + '">' + text + "</button>";
   return (
-    '<div class="term" data-term="' + esc(pane) + '">' + preHtml +
+    '<div class="term" data-term="' + p + '">' + preHtml +
+    '<button type="button" class="term-max-toggle" data-term-max="' + p +
+    '" aria-pressed="false" aria-label="Maximize the terminal">⤢</button>' +
     '<div class="term-prompt"><span class="term-caret" aria-hidden="true">❯</span>' +
-    '<textarea class="term-input" rows="1" id="' + esc(id) + '" data-keep="' + esc(id) + '" data-term-input="' + esc(pane) +
+    '<textarea class="term-input" rows="1" id="' + esc(id) + '" data-keep="' + esc(id) + '" data-term-input="' + p +
     '" aria-label="' + esc(label) + '" aria-describedby="' + esc(id) + '-help" placeholder="' + esc(placeholder) +
     '" spellcheck="false" autocomplete="off"></textarea>' +
-    '<span class="term-flash" aria-hidden="true"></span></div></div>' +
-    '<div class="term-bar"><div class="term-keys" role="group" aria-label="Keys to press in the pane">' +
+    '<span class="term-flash" aria-hidden="true"></span></div>' +
+    '<div class="term-bar"><div class="term-pad" role="group" aria-label="Keys to press in the pane">' +
     TERM_KEYS.map(
-      ([key, text, name]) =>
-        '<button type="button" class="term-key' + (key === "Enter" ? " term-key-enter" : "") + '" data-term-key="' + key +
-        '" data-term-pane="' + esc(pane) + '" aria-label="' + name + '">' + text + "</button>",
+      ([key, text, name, area]) =>
+        '<button type="button" class="term-key' + (key === "Enter" ? " term-key-enter" : "") + '" style="grid-area:' + area +
+        '" data-term-key="' + key + '" data-term-pane="' + p + '" aria-label="' + name + '">' +
+        (key === "Enter" ? ENTER_SHAPE + "<span>" + text + "</span>" : text) + "</button>",
     ).join("") +
-    '</div><div class="term-keys" role="group" aria-label="Scroll the screen">' +
-    '<button type="button" class="term-key" data-term-scroll="top" data-term-pane="' + esc(pane) + '" aria-label="Scroll to the top">⤒ Top</button>' +
-    '<button type="button" class="term-key" data-term-scroll="bottom" data-term-pane="' + esc(pane) + '" aria-label="Scroll to the bottom">⤓ Bottom</button>' +
+    scroll("top", "⤒ Home", "Scroll to the top", "1 / 2") +
+    scroll("bottom", "⤓ End", "Scroll to the bottom", "2 / 2") +
     '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
     '<span class="sr-only" id="' + esc(id) + '-help">Enter sends; Option+Enter starts a new line; Tab takes the suggestion. ' +
-    "With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane.</span></div>"
+    "With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane.</span></div></div>"
   );
 }
 
 /**
- * Put the prompt and the key strip around a terminal the page rendered:
+ * Put the prompt and the key pad around a terminal the page rendered:
  * `pre` moves into the markup `termHtml` draws, in its place.
  */
 export function mountTerm(pre, { id, pane, label }) {
@@ -66,7 +86,113 @@ export function mountTerm(pre, { id, pane, label }) {
   pre.replaceWith(...box.childNodes);
   const term = pre.ownerDocument.getElementById(id).closest(".term");
   term.prepend(pre);
+  placePrompt(term);
   return term;
+}
+
+const RULE = /^[\s\u00a0]*─{8,}[\s\u00a0]*$/;
+const INPUT_TAIL = 40;
+
+/**
+ * Claude Code's input box among a screen's lines (`texts`, plain; the caller
+ * passes only the tail): `[first, end)`, the lines between its two rules,
+ * from its `❯` line on (`>` in older Claude Code and in the ringo fixtures);
+ * null when the screen shows none (a shell, or Claude mid-dialog).
+ */
+export function claudeInputRows(texts) {
+  for (let i = texts.length - 1; i > 0; i--) {
+    if (!PROMPT_START.test(texts[i]) || !RULE.test(texts[i - 1])) continue;
+    let end = i + 1;
+    while (end < texts.length && !RULE.test(texts[end])) end++;
+    return end < texts.length ? [i, end] : null;
+  }
+  return null;
+}
+
+/**
+ * Whether Claude's input lines hold text someone typed: anything past the
+ * prompt that is not dim. Claude draws its suggestion and its own hints dim,
+ * so an empty box, or one showing only the suggestion, holds nothing.
+ */
+export function holdsTyped(lines) {
+  return lines.some((line, n) => {
+    let text = "";
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === 3) text += child.nodeValue;
+        else if (!(child.getAttribute && DIM.test(child.getAttribute("style") || ""))) walk(child);
+      }
+    };
+    walk(line);
+    if (n === 0) text = text.replace(PROMPT_START, "");
+    return text.replace(/[\s\u00a0│]/g, "") !== "";
+  });
+}
+
+/**
+ * Sit the prompt on Claude Code's own input lines when they are empty or
+ * show only the suggestion: they give way to it (the first takes the
+ * prompt's height, the rest fold away), so the rules around it and the status
+ * line under it stay in sight. Lines holding typed text are never hidden: a
+ * message from here would land after it, so the prompt docks over the bottom
+ * edge instead, as it does on a screen without the box. Run after every paint
+ * and resize; a scroll only moves it (`positionPrompt`).
+ */
+export function placePrompt(term) {
+  const pre = term && term.querySelector("pre");
+  const prompt = term && term.querySelector(".term-prompt");
+  if (!pre || !prompt) return;
+  for (const el of [...pre.querySelectorAll(".term-line-input")]) el.classList.remove("term-line-input", "term-line-input-first");
+  const from = Math.max(0, pre.children.length - INPUT_TAIL);
+  const lines = Array.prototype.slice.call(pre.children, from);
+  let rows = claudeInputRows(lines.map((el) => el.textContent.replace(/\n$/, "")));
+  if (rows && holdsTyped(lines.slice(rows[0], rows[1]))) rows = null;
+  term.classList.toggle("term-inline", !!rows);
+  term.style.setProperty("--term-input-h", prompt.offsetHeight + "px");
+  if (rows) {
+    for (let i = rows[0]; i < rows[1]; i++) lines[i].classList.add("term-line-input");
+    lines[rows[0]].classList.add("term-line-input-first");
+  }
+  positionPrompt(term);
+}
+
+/**
+ * Move the prompt to its line (or dock it) without re-reading the screen:
+ * what a scroll needs, since scrolling changes no line.
+ */
+export function positionPrompt(term) {
+  const pre = term && term.querySelector("pre");
+  const prompt = term && term.querySelector(".term-prompt");
+  if (!pre || !prompt) return;
+  const floor = pre.offsetTop + pre.clientTop;
+  const ceiling = floor + pre.clientHeight - prompt.offsetHeight;
+  const first = term.classList.contains("term-inline") ? pre.querySelector(".term-line-input-first") : null;
+  const top = first ? Math.max(floor, Math.min(first.offsetTop - pre.scrollTop, ceiling)) : Math.max(floor, ceiling - 10);
+  prompt.style.top = top + "px";
+}
+
+/**
+ * Carry what this file set on a terminal after it was drawn -- the prompt's
+ * place and height, the maximized state -- from `current` onto the `next`
+ * markup a morph would put in its place, but only when both are the same
+ * pane's: a morph may pair one row's terminal with another's.
+ */
+export const TERM_OWN = ".term, .term-prompt, textarea[data-term-input], button[data-term-max]";
+const paneOf = (el) => {
+  const term = el.closest("[data-term]");
+  return term ? term.dataset.term : el.dataset.termInput ?? el.dataset.termMax ?? null;
+};
+export function carryTermState(current, next) {
+  if (!current.matches(TERM_OWN) || !next.matches(TERM_OWN)) return false;
+  const pane = paneOf(current);
+  if (pane === null || pane !== paneOf(next)) return false;
+  for (const name of ["class", "style", "rows", "aria-pressed", "aria-label"]) {
+    const value = current.getAttribute(name);
+    if (value === null) next.removeAttribute(name);
+    else next.setAttribute(name, value);
+  }
+  if (current.matches("button")) next.textContent = current.textContent;
+  return true;
 }
 
 const ARROWS = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
@@ -100,9 +226,13 @@ export function promptAction({ key, altKey, shiftKey, ctrlKey, metaKey, isCompos
   return edge ? { press: arrow } : null;
 }
 
-/** Fit the box to its lines, up to a few; past that it scrolls. */
+/** Grow the box to show every line, wrapped ones too; the stylesheet caps it. */
 export function fitPrompt(box) {
-  box.rows = Math.min(6, box.value.split("\n").length);
+  box.rows = Math.max(1, box.value.split("\n").length);
+  box.style.height = "";
+  if (box.scrollHeight > box.clientHeight) box.style.height = box.scrollHeight + "px";
+  const term = box.closest && box.closest(".term");
+  if (term) placePrompt(term);
 }
 
 /** Show the latest screen's suggestion in `box` (`screenHtml` null leaves it). */
@@ -135,7 +265,7 @@ export function paneRelay(pane) {
   return id ? { send: "/fleet/pane/" + id[1] + "/send", keys: "/fleet/pane/" + id[1] + "/keys" } : null;
 }
 
-const KEY_GLYPHS = { Escape: "Esc", Tab: "Tab", Up: "↑", Down: "↓", Left: "←", Right: "→", Enter: "⏎" };
+const KEY_GLYPHS = { Escape: "⎋", Tab: "⇥", Up: "↑", Down: "↓", Left: "←", Right: "→", Enter: "⏎" };
 
 /**
  * Wire every prompt under `root`, now and later (the dashboard redraws its
@@ -221,12 +351,44 @@ export function listenPrompts(root, life, handlers) {
   });
   const boxOf = (pane) => [...root.querySelectorAll("textarea[data-term-input]")].find((el) => el.dataset.termInput === pane) || null;
   // Scrolling is the page's own: nothing goes to the pane, so it works on an exited one too.
+  const termOf = (pane) => [...root.querySelectorAll(".term")].find((el) => el.dataset.term === pane) || null;
   life.listen(root, "click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button[data-term-scroll]") : null;
     if (!button) return;
-    const term = [...root.querySelectorAll(".term")].find((el) => el.dataset.term === button.dataset.termPane);
+    const term = termOf(button.dataset.termPane);
     const pre = term && term.querySelector("pre");
     if (pre) pre.scrollTop = button.dataset.termScroll === "top" ? 0 : pre.scrollHeight;
+  });
+  life.listen(root, "click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button[data-term-max]") : null;
+    if (!button) return;
+    const term = termOf(button.dataset.termMax);
+    if (!term) return;
+    const on = term.classList.toggle("term-max");
+    button.setAttribute("aria-pressed", String(on));
+    button.setAttribute("aria-label", on ? "Restore the terminal" : "Maximize the terminal");
+    button.textContent = on ? "⤡" : "⤢";
+    const pre = term.querySelector("pre");
+    if (pre) pre.scrollTop = pre.scrollHeight;
+    placePrompt(term);
+  });
+  const view = root.defaultView || (root.ownerDocument && root.ownerDocument.defaultView);
+  const frame = view && view.requestAnimationFrame ? (fn) => view.requestAnimationFrame(fn) : (fn) => fn();
+  const scrolled = new Set();
+  life.listen(root, "scroll", (event) => {
+    const pre = event.target;
+    if (!(pre instanceof Element) || !pre.parentElement || !pre.parentElement.classList.contains("term")) return;
+    const first = scrolled.size === 0;
+    scrolled.add(pre.parentElement);
+    if (first) frame(() => { for (const term of scrolled) positionPrompt(term); scrolled.clear(); });
+  }, true);
+  // A new width rewraps the box's lines, so each is refitted (which places it too).
+  if (view) life.listen(view, "resize", () => {
+    for (const term of root.querySelectorAll(".term")) {
+      const box = term.querySelector("textarea[data-term-input]");
+      if (box) fitPrompt(box);
+      else placePrompt(term);
+    }
   });
   life.listen(root, "click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button[data-term-key]") : null;

@@ -577,7 +577,10 @@ const decodeEntities = (text) => text.replace(/&(amp|lt|gt|quot|nbsp|#39|#34);/g
 // ringo's whole markup for a cell run (`paneterm.go` html/css): one flat span
 // with a style attribute, or bare escaped text. Dim is exactly `opacity:.65;`.
 const SCREEN_RUN = /<span style="([^"<>]*)">([^<]*)<\/span>|([^<]+)/g;
-const DIM = /(?:^|;)opacity:\.65;/;
+export const DIM = /(?:^|;)opacity:\.65;/;
+// The start of Claude Code's input line: `❯` (`>` in older versions and the ringo fixtures) and a space.
+// term-input.js folds the same line, so both read it with this one pattern.
+export const PROMPT_START = /^[\s│]*[>❯][\s\u00a0]/;
 // Claude Code's own dim placeholders in the input box: an empty box's
 // `Try "…"`, and `Press up to edit queued messages…` while messages wait.
 const PLACEHOLDERS = ['Try "', "Press up to edit queued messages"];
@@ -602,7 +605,7 @@ export function suggestedMessage(html) {
     }
     if (covered !== lines[i].length) return null;
     const plain = parts.map((p) => p.text).join("");
-    const prompt = /^[\s│]*[>❯][\s\u00a0]/.exec(plain);
+    const prompt = PROMPT_START.exec(plain);
     if (!prompt) continue;
     let at = 0;
     let dim = "";

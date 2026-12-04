@@ -58,7 +58,7 @@ import {
 import { morph } from "./morph.js";
 import { atBottom, noticeText, screenUrl } from "./pane-format.js";
 import { createPaneLoop, linkStories, paintDrawnEmpty, paintScreen } from "./pane-loop.js";
-import { fitPrompt, listenPrompts, paintPrompt, paneRelay, postJson } from "./term-input.js";
+import { carryTermState, fitPrompt, listenPrompts, paintPrompt, paneRelay, postJson } from "./term-input.js";
 import { storyBook } from "./term-links.js";
 import {
   paletteActions,
@@ -290,6 +290,8 @@ life.listen(document, "visibilitychange", () => {
  */
 life.listen(document, "turbo:before-morph-element", (event) => {
   const { currentElement, newElement } = event.detail;
+  // What term-input.js set on a terminal after it was drawn stays, for the same pane only.
+  if (currentElement instanceof Element && newElement instanceof Element) carryTermState(currentElement, newElement);
   if (!(currentElement instanceof Element) || !currentElement.matches("pre[data-terminal]")) return;
   if (!(newElement instanceof Element) || newElement.dataset.terminal !== currentElement.dataset.terminal) return;
   // Only the screen inside is the loop's; the element's own attributes are
