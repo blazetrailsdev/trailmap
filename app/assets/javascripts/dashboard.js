@@ -147,6 +147,8 @@ const ctx = memory.ctx || {
   since: new Date().toISOString(),
 };
 memory.ctx = ctx;
+/** Each expanded session's picked tab -- agent, reviewer or events -- by key. */
+ctx.tabs = ctx.tabs || new Map();
 // A terminal's screen belongs to its loop, and the loops are this run's.
 ctx.screens = new Map();
 /** The last frame's rows by key, so the next frame can say what changed. */
@@ -255,7 +257,7 @@ function paintTerminal(pane, loop, html) {
 
 /** Start a loop for each terminal now on screen, and stop the rest. */
 function syncTerminals() {
-  const want = new Set(terminalPanes(shownRows, ctx.open));
+  const want = new Set(terminalPanes(shownRows, ctx.open, ctx.tabs, ctx.reviewers));
   for (const [pane, loop] of terminals) {
     if (want.has(pane)) continue;
     loop.stop();
@@ -1023,6 +1025,10 @@ life.listen(document, "click", (event) => {
       break;
     // The expand button is the control; a click anywhere else on the row is a
     // pointer shortcut to it, so no interactive element sits inside another.
+    case "tab":
+      ctx.tabs.set(ui.dataset.key, ui.dataset.tab);
+      paintNow();
+      break;
     case "row":
       if (!target.closest("a, button, input, textarea, select")) toggleSession(ui.dataset.key);
       break;

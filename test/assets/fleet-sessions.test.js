@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { controlOutcome, controlRequest, esc, ICONS, isGrooming, repoSections, reviewersByKey } from "../../app/assets/javascripts/fleet-format.js";
+import { controlOutcome, controlRequest, esc, ICONS, isGrooming, repoSections, reviewerKey, reviewersByKey } from "../../app/assets/javascripts/fleet-format.js";
 import {
   canAskReady,
   canMerge,
@@ -30,6 +30,7 @@ import {
   sessionDetail,
   terminalHtml,
   terminalPanes,
+  detailTab,
   sessionGroups,
   sessionKey,
   sessionList,
@@ -588,9 +589,9 @@ describe("the expanded card", () => {
   it("carries the worker and reviewer panes, which the collapsed card does not", () => {
     const html = open(PR, { reviewers });
 
-    expect(html).toContain('href="/panes/214"');
-    expect(html).toContain('href="/panes/215"');
-    expect(html.indexOf("/panes/214")).toBeLessThan(html.indexOf("/panes/215"));
+    expect(html).toContain("<code>%214</code>");
+    expect(html).toContain("<code>%215</code>");
+    expect(html.indexOf("<code>%214</code>")).toBeLessThan(html.indexOf("<code>%215</code>"));
     expect(sessionCard(PR, context({ reviewers }))).not.toContain("/panes/214");
   });
 
@@ -726,22 +727,68 @@ describe("sessionDetail / sessionGroups, directly", () => {
     expect(html).toContain('href="/panes/214">Open pane <svg');
     expect(html).toContain('data-action="pane-end" data-pane="%214"');
     expect(html.indexOf("End pane")).toBeGreaterThan(html.indexOf("Open pane"));
+    expect(html.indexOf("Open pane")).toBeLessThan(html.indexOf("data-terminal="));
   });
 
-  it("draws a live session's events beside its terminal, the operator's own lines among them", () => {
+  it("draws a live session's events in their own tab, the operator's own lines among them", () => {
     const key = sessionKey(PR);
     const log = new Map([[key, [
       { key, at: "2026-11-15T10:00:00Z", kind: "event", text: "CI failed" },
       { key, at: "2026-11-15T10:01:00Z", kind: "you", text: "please rebase" },
     ]]]);
-    const html = sessionDetail(PR, context({ log }), null);
+    expect(sessionDetail(PR, context({ log }), null)).not.toContain("please rebase");
 
-    expect(html).toContain('data-terminal="%214"');
-    expect(html).toContain("<h4>Events</h4>");
+    const html = sessionDetail(PR, context({ log, tabs: new Map([[key, "events"]]) }), null);
+    expect(html).not.toContain("data-terminal=");
     expect(html).toContain('<div class="log-row log-you"');
     expect(html).toContain("please rebase");
     expect(html).toContain("CI failed");
-    expect(html.indexOf("data-terminal")).toBeLessThan(html.indexOf("<h4>Events</h4>"));
+  });
+
+  it("tabs the worker, the reviewer and the events, each pane's with its status", () => {
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "idle" } };
+    const html = sessionDetail(PR, context({ reviewers }), null);
+
+    expect(html).toContain('data-tab="agent" aria-selected="true"');
+    expect(html).toContain('data-tab="reviewer" aria-selected="false"');
+    expect(html).toContain('data-tab="events" aria-selected="false"');
+    expect(html).toContain("<code>%300</code>");
+    expect(html).toContain('<span class="agent-chip" title="codex">codex</span>');
+    expect(html).not.toContain("Terminal <code>");
+  });
+
+  it("shows the reviewer's terminal, with its own Open and End pane, on its tab", () => {
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "idle" } };
+    const key = sessionKey(PR);
+    const tabs = new Map([[key, "reviewer"]]);
+    const html = sessionDetail(PR, context({ reviewers, tabs }), null);
+
+    expect(html).toContain('data-terminal="%300"');
+    expect(html).not.toContain('data-terminal="%214"');
+    expect(html).toContain('href="/panes/300">Open pane');
+    expect(html).toContain('data-action="pane-end" data-pane="%300" data-key="' + key + '" data-says="compose-' + key + '-rev-status"');
+    expect(terminalPanes([PR], new Set([key]), tabs, reviewers)).toEqual(["%300"]);
+  });
+
+  it("keeps a dead reviewer's tab, disabled, with its respawn beside it, and falls back to the worker", () => {
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex" } };
+    const tabs = new Map([[sessionKey(PR), "reviewer"]]);
+    const html = sessionDetail(PR, context({ reviewers, tabs }), null);
+
+    expect(html).toContain('data-tab="reviewer" aria-selected="false" disabled');
+    expect(html).toContain('data-action="add-reviewer"');
+    expect(html).toContain('data-respawn="1"');
+    expect(html).toContain('data-terminal="%214"');
+    expect(detailTab(PR, tabs, reviewers)).toBe("agent");
+  });
+
+  it("opens on Events when no pane is live, with the worker's respawn in its tab", () => {
+    const html = sessionDetail({ ...PR, pane: "" }, context({ reviewers: {} }), null);
+
+    expect(html).toContain('data-tab="events" aria-selected="true"');
+    expect(html).toContain('data-action="add-worker"');
+    expect(html).toContain('data-action="add-reviewer"');
+    expect(html).not.toContain("data-terminal=");
   });
 
   it("draws a merged session's detail with its session log, not a terminal", () => {

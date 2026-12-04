@@ -42,8 +42,8 @@ import {
   repoOf,
   repoSections,
   reviewerKey,
-  reviewerLine,
-  workerLine,
+  reviewerTab,
+  workerTab,
   reviewersByKey,
   reviewersPollOutcome,
   rfcSpawnRow,
@@ -276,7 +276,7 @@ describe("reviewersPollOutcome", () => {
 
     expect(failed).toEqual({ reviewers: null, ok: false, warn: "503 ringo is down" });
     // Unknown is not empty: no dash, because nothing said nobody is reviewing.
-    expect(reviewerLine(pr, failed.reviewers)).toBe("");
+    expect(reviewerTab(pr, failed.reviewers)).toBe("");
   });
 
   it("does not warn again while the relay stays down", () => {
@@ -315,7 +315,7 @@ describe("reviewersPollOutcome", () => {
     const empty = reviewersPollOutcome({ ok: true, status: 200, body: [] }, unanswered);
 
     expect(empty).toEqual({ reviewers: {}, ok: true });
-    expect(reviewerLine(pr, empty.reviewers)).toContain("—");
+    expect(reviewerTab(pr, empty.reviewers)).toContain("—");
   });
 });
 
@@ -330,20 +330,20 @@ describe("the + buttons on a PR row", () => {
   const pr = { owner: "o", repo: "r", pr: 7, branch: "a-branch" };
 
   it("offers a reviewer where there is none, and a respawn where its pane has gone", () => {
-    const none = reviewerLine(pr, {});
+    const none = reviewerTab(pr, {});
     expect(none).toContain('class="add-pane" data-action="add-reviewer" data-owner="o" data-repo="r" data-pr="7"');
     expect(none).not.toContain("data-respawn");
 
-    const gone = reviewerLine(pr, reviewersByKey([{ owner: "o", repo: "r", pr: 7, agent: "codex" }]));
+    const gone = reviewerTab(pr, reviewersByKey([{ owner: "o", repo: "r", pr: 7, agent: "codex" }]));
     expect(gone).toContain('data-pr="7" data-respawn="1"');
     expect(gone).toContain("agent-chip");
   });
 
   it("offers a worker only where there is no pane and the branch is known", () => {
-    expect(workerLine(pr)).toContain('data-action="add-worker" data-owner="o" data-repo="r" data-pr="7" data-branch="a-branch"');
-    expect(workerLine(pr)).toContain('class="pcell unassigned"');
-    expect(workerLine({ ...pr, branch: "" })).toBe("");
-    expect(workerLine({ ...pr, pane: "%4" })).not.toContain("add-worker");
+    expect(workerTab(pr)).toContain('data-action="add-worker" data-owner="o" data-repo="r" data-pr="7" data-branch="a-branch"');
+    expect(workerTab(pr)).toContain('class="dtab dead"');
+    expect(workerTab({ ...pr, branch: "" })).not.toContain("add-worker");
+    expect(workerTab({ ...pr, pane: "%4" })).not.toContain("add-worker");
   });
 
   it("posts what ringo's spawnReviewer and spawnWorker post", () => {
@@ -422,41 +422,41 @@ describe("the broadcast box", () => {
   });
 });
 
-describe("reviewerLine", () => {
+describe("reviewerTab", () => {
   const pr = { owner: "blazetrailsdev", repo: "trailmap", pr: 47 };
   const reviewers = reviewersByKey([
     { owner: "blazetrailsdev", repo: "trailmap", pr: 47, agent: "claude", pane_id: "%215", pane_status: "working" },
   ]);
 
-  it("gives the reviewer the worker's own shape: agent, pane link, status dot", () => {
-    const line = reviewerLine(pr, reviewers);
+  it("gives the reviewer the worker's own shape: agent, pane id, status dot", () => {
+    const line = reviewerTab(pr, reviewers);
 
     expect(line).toContain('title="reviewer"');
     expect(line).toContain("📋");
     expect(line).toContain(">claude</span>");
-    expect(line).toContain('href="/panes/215"');
+    expect(line).toContain("<code>%215</code>");
     expect(line).toContain('title="working"');
   });
 
   it("keys by repo as well as number, so trails#47 is not trailmap#47", () => {
-    expect(reviewerLine({ owner: "blazetrailsdev", repo: "trails", pr: 47 }, reviewers)).not.toContain("%215");
-    expect(reviewerLine({ owner: "blazetrailsdev", repo: "trails", pr: 47 }, reviewers)).toContain("—");
+    expect(reviewerTab({ owner: "blazetrailsdev", repo: "trails", pr: 47 }, reviewers)).not.toContain("%215");
+    expect(reviewerTab({ owner: "blazetrailsdev", repo: "trails", pr: 47 }, reviewers)).toContain("—");
   });
 
   it("says so when no reviewer is assigned, rather than leaving the row off", () => {
-    const line = reviewerLine(pr, {});
+    const line = reviewerTab(pr, {});
 
-    expect(line).toContain('class="pcell unassigned"');
+    expect(line).toContain('class="dtab dead"');
     // `.empty` is the list pages' empty-state block: a cell wearing it gets
     // 32px of padding and tears the reviewer line off the worker's.
-    expect(line).not.toContain("pcell empty");
+    expect(line).not.toContain(" empty");
     expect(line).toContain("—");
     expect(line).not.toContain("<code>");
   });
 
   it("keeps the agent, and drops to a dash, when the reviewer's pane has gone", () => {
     const pinned = reviewersByKey([{ ...pr, agent: "codex" }]);
-    const line = reviewerLine(pr, pinned);
+    const line = reviewerTab(pr, pinned);
 
     expect(line).toContain(">codex</span>");
     expect(line).toContain("—");
@@ -466,9 +466,9 @@ describe("reviewerLine", () => {
   it("marks an agent blocked by its usage limit, which no pane status says", () => {
     const blocked = reviewersByKey([{ ...pr, agent: "codex", pane_id: "%9", blocked_by_usage: true }]);
 
-    expect(reviewerLine(pr, blocked)).toContain("agent-chip blocked");
-    expect(reviewerLine(pr, blocked)).toContain("blocked by its usage limit");
-    expect(reviewerLine(pr, reviewers)).not.toContain("blocked");
+    expect(reviewerTab(pr, blocked)).toContain("agent-chip blocked");
+    expect(reviewerTab(pr, blocked)).toContain("blocked by its usage limit");
+    expect(reviewerTab(pr, reviewers)).not.toContain("blocked");
   });
 
   it("escapes the agent, which is ringo's string and not ours", () => {
@@ -492,7 +492,7 @@ describe("reviewerLine", () => {
   });
 });
 
-describe("reviewerLine before an answer has arrived", () => {
+describe("reviewerTab before an answer has arrived", () => {
   const pr = { owner: "blazetrailsdev", repo: "trailmap", pr: 47 };
 
   /*
@@ -503,14 +503,14 @@ describe("reviewerLine before an answer has arrived", () => {
    * would be at its most confident exactly when it knows least.
    */
   it("says nothing at all while there is no answer, rather than claiming nobody", () => {
-    expect(reviewerLine(pr, null)).toBe("");
-    expect(reviewerLine(pr, undefined)).toBe("");
-    expect(reviewerLine(pr)).toBe("");
+    expect(reviewerTab(pr, null)).toBe("");
+    expect(reviewerTab(pr, undefined)).toBe("");
+    expect(reviewerTab(pr)).toBe("");
   });
 
   it("claims nobody only once ringo has answered with an empty list", () => {
-    expect(reviewerLine(pr, reviewersByKey([]))).toContain("—");
-    expect(reviewerLine(pr, reviewersByKey([]))).toContain('class="pcell unassigned"');
+    expect(reviewerTab(pr, reviewersByKey([]))).toContain("—");
+    expect(reviewerTab(pr, reviewersByKey([]))).toContain('class="dtab dead"');
   });
 });
 
