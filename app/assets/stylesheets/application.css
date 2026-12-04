@@ -1144,7 +1144,7 @@ kbd {
   display: flex; align-items: flex-start; gap: 10px;
   background: rgba(22, 27, 34, 0.94); border: 1px solid #f0883e; border-radius: 6px;
   padding: 8px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-  font-family: var(--font-mono); font-size: 13px; line-height: 1.45; color: #e6edf3;
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: #e6edf3;
 }
 .term-caret { color: #f0883e; }
 .term-input {
@@ -1160,7 +1160,7 @@ kbd {
 .term-keys { display: inline-flex; border: 1px solid #30363d; border-radius: 6px; overflow: hidden; }
 .term-key {
   min-width: 44px; height: 36px; padding: 0 10px; border: 0; border-right: 1px solid #30363d;
-  background: #161b22; color: #c9d1d9; font: 600 13px var(--font-mono); cursor: pointer;
+  background: #161b22; color: #c9d1d9; font: 600 12px var(--font-mono); cursor: pointer;
 }
 .term-key:last-child { border-right: 0; }
 .term-key:hover { background: #21262d; }
