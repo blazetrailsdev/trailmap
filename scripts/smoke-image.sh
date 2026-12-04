@@ -43,6 +43,14 @@ run=(docker run --network "$name" -v "$data":/data
   -e TASKS_DATABASE=/data/tasks.db -e TASKS_DIR=/data
   -e SECRET_KEY_BASE=smoke-image-not-a-secret)
 
+# The twin's source shares the build context (.dockerignore) and the
+# Dockerfile excludes it from this image.
+echo "smoke-image: the image carries no rails/"
+if docker run --rm --entrypoint sh "$image" -c 'test -e /app/rails'; then
+  echo "smoke-image: /app/rails is in the trails image" >&2
+  exit 1
+fi
+
 # The release command migrates production's own databases and must NOT touch
 # its primary: that is the CLI's live tasks.db, declared `databaseTasks: false`
 # (config/database.ts). The boot connection may open (so create) an empty file
