@@ -141,6 +141,15 @@ describe("PushTestsController", () => {
     expect(order).toEqual(["pause", "send"]);
   });
 
+  it("takes a delay of 10, the most allowed, and one with spaces around it", async () => {
+    for (const delay of ["10", " 5 "]) {
+      const { status } = await request("post", "deliver", { ...SUBSCRIPTION, delay });
+      expect(status, delay).toBe(200);
+    }
+    expect(pause.mock.calls).toEqual([[10], [5]]);
+    expect(payloadSend).toHaveBeenCalledTimes(2);
+  });
+
   it("does not wait when no delay, or none at all, is asked for", async () => {
     await request("post", "deliver", SUBSCRIPTION);
     await request("post", "deliver", { ...SUBSCRIPTION, delay: "0" });

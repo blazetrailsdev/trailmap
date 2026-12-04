@@ -220,3 +220,20 @@ The Rails test environment builds its stats database from that same schema:
 loader, not a dump, so the test environment sets
 `dump_schema_after_migration = false`. A decision on purpose: the schema has
 one owner, and a column added there reaches both suites with no edit here.
+
+## `PushTestsController#deliver` waits a `delay` out inside the request, in both apps
+
+A decision, not a gap. The Rails way to send something later is a job,
+`PushJob.set(wait: delay.seconds).perform_later(...)`, and neither app does
+that here: the trails action awaits a timer and the Rails action calls `sleep`.
+A PR preview runs with its worker scaled to 0 (`scripts/preview.sh`), so a job
+would never run there, and a preview is where this page is used. A job also
+could not tell the page what the push service answered.
+
+The cost differs between the two. The trails action holds no thread while it
+waits. The Rails action holds one of Puma's threads for the delay (10 seconds
+at most) plus the push (5 to connect and 5 to read at most), so a signed-in
+person can occupy the Rails app's threads for that long by asking for several
+delayed pushes at once. The page is a test tool behind the app's sign-in, and
+that was judged acceptable for it. Anything that pushes for real belongs in a
+job.

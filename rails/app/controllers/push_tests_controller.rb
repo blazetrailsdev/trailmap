@@ -15,7 +15,9 @@ class PushTestsController < ApplicationController
   # The longest `delay` a request may ask for, in seconds. It is waited out
   # here, on the server, and never in the page: a phone suspends a page's
   # timers the moment its browser leaves the foreground, which is exactly when
-  # a background push is being tested.
+  # a background push is being tested. It is slept inside the request, and not
+  # with `set(wait:)` on a job, on purpose: a preview runs no worker
+  # (scripts/preview.sh), and this page has to work there (DEVIATIONS.md).
   MAX_DELAY = 10
 
   def show
@@ -37,7 +39,7 @@ class PushTestsController < ApplicationController
 
     delay = params[:delay].is_a?(String) ? params[:delay].strip : ""
     unless delay.empty? || (delay.match?(/\A\d{1,2}\z/) && delay.to_i <= MAX_DELAY)
-      return answer(false, "delay is a whole number of seconds, 10 at most.", :unprocessable_entity)
+      return answer(false, "delay is a whole number of seconds, #{MAX_DELAY} at most.", :unprocessable_entity)
     end
     sleep(delay.to_i) if delay.to_i.positive?
     host = PushConfig.endpoint_host(endpoint)

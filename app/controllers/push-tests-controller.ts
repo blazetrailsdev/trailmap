@@ -28,7 +28,9 @@ const MAX_DELAY = 10;
  *
  * A `delay` is waited out here, on the server, and never in the page: a phone
  * suspends a page's timers the moment its browser leaves the foreground, which
- * is exactly when a background push is being tested.
+ * is exactly when a background push is being tested. It is waited inside the
+ * request and not in a job on purpose: a preview runs no worker
+ * (scripts/preview.sh), and this page has to work there (rails/DEVIATIONS.md).
  *
  * Its door is `/mail-test`'s (the app's Authelia), and not `LoopbackOnly`.
  */
@@ -71,7 +73,7 @@ export class PushTestsController extends ApplicationController {
     }
     const delay = text(this.params.get("delay"));
     if (delay && !(/^\d{1,2}$/.test(delay) && Number(delay) <= MAX_DELAY)) {
-      await this.render({ json: { ok: false, message: "delay is a whole number of seconds, 10 at most." }, status: 422 });
+      await this.render({ json: { ok: false, message: `delay is a whole number of seconds, ${MAX_DELAY} at most.` }, status: 422 });
       return;
     }
     if (Number(delay) > 0) await PushTestsController.pause(Number(delay));

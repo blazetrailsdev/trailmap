@@ -17,17 +17,21 @@ self.addEventListener("push", (event) => {
   // Every open page is told the push arrived and whether the browser took the
   // notification, so /push-test can tell "the push never came" from "it came
   // and the operating system did not show it".
+  const tell = (failure) =>
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windows) => windows.forEach((client) => client.postMessage({ type: "push-received", title, body, failure })));
   event.waitUntil(
     self.registration
       .showNotification(title, { body, icon: "/icon.png", data: { url: data.url || "/" } })
       .then(
-        () => null,
-        (error) => String((error && error.message) || error),
-      )
-      .then((failure) =>
-        self.clients
-          .matchAll({ type: "window", includeUncontrolled: true })
-          .then((windows) => windows.forEach((client) => client.postMessage({ type: "push-received", title, body, failure }))),
+        () => tell(null),
+        // The pages are told, and the rejection still reaches waitUntil: the
+        // browser has to see that this push showed nothing.
+        (error) =>
+          tell(String((error && error.message) || error)).then(() => {
+            throw error;
+          }),
       ),
   );
 });

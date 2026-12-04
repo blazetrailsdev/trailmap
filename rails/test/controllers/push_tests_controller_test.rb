@@ -138,6 +138,17 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @sent.size
   end
 
+  test "takes a delay of 10, the most allowed, and one with spaces around it" do
+    pausing do
+      [ "10", " 5 " ].each do |delay|
+        sending { post "/push-test", params: SUBSCRIPTION.merge(delay: delay), as: :json }
+        assert_response 200, delay
+      end
+    end
+    assert_equal [ 10, 5 ], @slept.map(&:first)
+    assert_equal 2, @sent.size
+  end
+
   test "does not wait when no delay, or none at all, is asked for" do
     pausing do
       sending { post "/push-test", params: SUBSCRIPTION, as: :json }
