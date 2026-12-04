@@ -281,6 +281,22 @@ describe("the scroll and resize listeners", () => {
     expect(Number(box.rows)).toBe(2);
     vi.restoreAllMocks();
   });
+
+  it("move the prompt on every scroll where a frame runs at once", () => {
+    const { term, pre, prompt } = mounted("%13");
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((fn) => (fn(), 0));
+    listenPrompts(document, life, () => null);
+    lines(pre, [RULE, "❯ ", RULE]);
+    placePrompt(term);
+    const first = pre.querySelector(".term-line-input-first");
+    geometry(first, { offsetTop: 90 });
+    pre.dispatchEvent(new Event("scroll"));
+    expect(prompt.style.top).toBe("90px");
+    geometry(first, { offsetTop: 60 });
+    pre.dispatchEvent(new Event("scroll"));
+    expect(prompt.style.top).toBe("60px");
+    vi.restoreAllMocks();
+  });
 });
 
 describe("carryTermState", () => {

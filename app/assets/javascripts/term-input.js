@@ -6,7 +6,7 @@
  * Claude Code's own suggestion (`suggestedMessage`) is the box's placeholder,
  * so the browser shows it only while the box is empty; Tab takes it.
  */
-import { suggestedMessage } from "./fleet-format.js";
+import { DIM, PROMPT_START, suggestedMessage } from "./fleet-format.js";
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -91,7 +91,6 @@ export function mountTerm(pre, { id, pane, label }) {
 }
 
 const RULE = /^[\s\u00a0]*─{8,}[\s\u00a0]*$/;
-const PROMPT_LINE = /^[\s\u00a0]*[>❯][\s\u00a0]/;
 const INPUT_TAIL = 40;
 
 /**
@@ -102,15 +101,13 @@ const INPUT_TAIL = 40;
  */
 export function claudeInputRows(texts) {
   for (let i = texts.length - 1; i > 0; i--) {
-    if (!PROMPT_LINE.test(texts[i]) || !RULE.test(texts[i - 1])) continue;
+    if (!PROMPT_START.test(texts[i]) || !RULE.test(texts[i - 1])) continue;
     let end = i + 1;
     while (end < texts.length && !RULE.test(texts[end])) end++;
     return end < texts.length ? [i, end] : null;
   }
   return null;
 }
-
-const DIM_STYLE = /(?:^|;)opacity:\.65;/;
 
 /**
  * Whether Claude's input lines hold text someone typed: anything past the
@@ -123,11 +120,11 @@ export function holdsTyped(lines) {
     const walk = (node) => {
       for (const child of node.childNodes) {
         if (child.nodeType === 3) text += child.nodeValue;
-        else if (!(child.getAttribute && DIM_STYLE.test(child.getAttribute("style") || ""))) walk(child);
+        else if (!(child.getAttribute && DIM.test(child.getAttribute("style") || ""))) walk(child);
       }
     };
     walk(line);
-    if (n === 0) text = text.replace(PROMPT_LINE, "");
+    if (n === 0) text = text.replace(PROMPT_START, "");
     return text.replace(/[\s\u00a0│]/g, "") !== "";
   });
 }
@@ -381,8 +378,9 @@ export function listenPrompts(root, life, handlers) {
   life.listen(root, "scroll", (event) => {
     const pre = event.target;
     if (!(pre instanceof Element) || !pre.parentElement || !pre.parentElement.classList.contains("term")) return;
-    if (scrolled.size === 0) frame(() => { for (const term of scrolled) positionPrompt(term); scrolled.clear(); });
+    const first = scrolled.size === 0;
     scrolled.add(pre.parentElement);
+    if (first) frame(() => { for (const term of scrolled) positionPrompt(term); scrolled.clear(); });
   }, true);
   // A new width rewraps the box's lines, so each is refitted (which places it too).
   if (view) life.listen(view, "resize", () => {
