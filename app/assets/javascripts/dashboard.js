@@ -191,11 +191,16 @@ function keepWhileRepainting(host, paint) {
       if (selection && selection[0] !== null && el.setSelectionRange) el.setSelectionRange(selection[0], selection[1]);
     }
   }
-  for (const el of host.querySelectorAll("[data-log]")) {
-    const was = scrolls.find(([key]) => key === el.dataset.log);
-    // A log opens at its newest entry, and stays there while it is followed.
-    el.scrollTop = !was || was[2] ? el.scrollHeight : was[1];
-  }
+  // A log opens at its newest entry, and stays there while it is followed.
+  // Put back in the next frame, whose layout is done anyway: here, reading
+  // `scrollHeight` laid out the whole page inside the click that opened a row.
+  const logs = host.querySelectorAll("[data-log]");
+  if (logs.length) requestAnimationFrame(() => {
+    for (const el of logs) {
+      const was = scrolls.find(([key]) => key === el.dataset.log);
+      el.scrollTop = !was || was[2] ? el.scrollHeight : was[1];
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -278,7 +283,8 @@ life.listen(document, "visibilitychange", () => {
  * on every repaint of the list, to find the same screen the loop already
  * drew, was most of what a frame cost while a row was open. Its attributes
  * still follow the markup. A terminal the
- * morph has not seen before -- a row just opened -- is drawn from the markup.
+ * morph has not seen before -- a row just opened -- is drawn empty, and
+ * `renderSessions` paints the pane's last screen into it.
  */
 life.listen(document, "turbo:before-morph-element", (event) => {
   const { currentElement, newElement } = event.detail;
@@ -302,6 +308,11 @@ function renderSessions(prs, spawns) {
   shownRows = list.rows;
   shownPrs = prs;
   keepWhileRepainting(host, () => morph(host, list.html));
+  // A terminal the morph drew new -- moved, or re-keyed -- has the last screen back at once.
+  for (const pre of host.querySelectorAll("pre[data-terminal]")) {
+    const screen = ctx.screens.get(pre.dataset.terminal);
+    if (!pre.firstChild && screen && screen.html) paintScreen(pre, screen.html, atBottom);
+  }
   syncTerminals();
   return list.rows;
 }
