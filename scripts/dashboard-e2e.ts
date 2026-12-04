@@ -254,7 +254,7 @@ const CASES: Array<{ name: string; on: string; act?: string; post: [string, unkn
     post: ["/pane/4/keys", { keys: ["Escape"] }],
     // Then the Events tab: the line sent from the prompt is among them, and the terminal gives way to them.
     after: `!b.disabled && (document.querySelector('#s-pr-o-r-8 [data-tab="events"]').click(), true) && ` +
-      `!document.querySelector('#s-pr-o-r-8 .term-input') && ` +
+      `document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden && ` +
       `[...document.querySelectorAll('#s-pr-o-r-8 .events .log-you .log-text')].some((t) => t.textContent === "please rebase")` },
   { name: "refresh usage from the scraper pill", on: byId("watchPill"), post: ["/refresh-usage", null],
     after: `!b.disabled && ${byId("watchDot")}.className === "connected on"` },
@@ -494,7 +494,17 @@ const typing = [
 ] as const;
 // The earlier step left PR #8 on its Events tab; its terminal is the Agent tab's.
 await evaluate(`document.querySelector('#s-pr-o-r-8 [data-tab="agent"]').click(); true`);
-await until("PR #8's Agent tab to show its prompt", () => evaluate(`!!document.querySelector('#s-pr-o-r-8 .term-input')`));
+await until("PR #8's Agent tab to show its prompt", () => evaluate(`!document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden`));
+// A draft typed on Agent outlives a look at Events.
+const agentBox = `document.querySelector('#s-pr-o-r-8 [data-panel="agent"] .term-input')`;
+await evaluate(`${agentBox}.value = "a draft"; document.querySelector('#s-pr-o-r-8 [data-tab="events"]').click(); true`);
+await until("PR #8's Events tab", () => evaluate(`document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden`));
+await evaluate(`document.querySelector('#s-pr-o-r-8 [data-tab="agent"]').click(); true`);
+await until("the draft still in PR #8's prompt after Events and back", () =>
+  evaluate(`!document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden && ${agentBox}.value === "a draft"`),
+);
+await evaluate(`${agentBox}.value = ""; true`);
+console.log("ok  a draft survives a switch to Events and back");
 for (const [field, pick] of typing) {
   await evaluate(
     `(() => { ${pick ? `${pick}.click();` : ""} const f = ${field}; f.focus(); f.value = "half typed"; f.typedIn = true; f.setSelectionRange(4, 4); ` +

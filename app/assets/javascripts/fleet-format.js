@@ -186,20 +186,43 @@ export function reviewersPollOutcome(result, previous) {
   return outcome;
 }
 
+/** Whether a row is a pull request's, not a spawn's. */
+export const isPR = (s) => s.pr != null;
+/** A session's pane, and that pane's status and typed input, whichever row shape it is. */
+export const paneOf = (s) => s.pane || "";
+export const paneStatusOf = (s) => (isPR(s) ? s.paneStatus : s.pane_status) || "";
+export const paneInputOf = (s) => (isPR(s) ? s.paneInput : s.pane_input) || "";
+
 /**
- * One tab of an expanded session's detail: a pane's emoji, agent chip, id and
- * status dot, which selects that pane's terminal. A dead pane's tab is
- * disabled, a dash where its id was, and carries `add` beside it -- the `+`
- * that spawns or respawns whoever belongs there.
+ * One of an expanded session's tab buttons, which picks the panel below it.
+ * `aria-pressed`, not the ARIA tab pattern: each sits beside its own `+`.
+ */
+function tabButton(key, tab, selected, title, inner, disabled = false) {
+  return (
+    '<button type="button" class="dtab-pick" data-ui="tab" data-key="' + esc(key) + '" data-tab="' + tab + '" aria-pressed="' + selected + '"' +
+    (disabled ? " disabled" : "") + (title ? ' title="' + title + '"' : "") + ">" + inner + "</button>"
+  );
+}
+
+/** The Events tab: the session's log. */
+export function eventsTab(key, selected) {
+  return '<span class="dtab' + (selected ? " selected" : "") + '">' + tabButton(key, "events", selected, "", "Events") + "</span>";
+}
+
+/**
+ * One pane's tab: its emoji, agent chip, id and status dot. A pane a terminal
+ * can show (`paneHref`) is live, and its tab picks that terminal; any other
+ * is dead -- disabled, a dash where its id was -- and carries `add` beside it,
+ * the `+` that spawns or respawns whoever belongs there.
  */
 function paneTab(key, tab, selected, { emoji, role, pane, status, input, chip, add }) {
-  return (
-    '<span class="dtab' + (selected ? " selected" : "") + (pane ? "" : " dead") + '">' +
-    '<button type="button" role="tab" class="dtab-pick" data-ui="tab" data-key="' + esc(key) + '" data-tab="' + tab +
-    '" aria-selected="' + selected + '"' + (pane ? "" : " disabled") + ' title="' + role + '">' +
+  const live = !!paneHref(pane);
+  const inner =
     '<span class="plabel" aria-hidden="true">' + emoji + "</span>" + (role === "worker" ? "Agent" : "Reviewer") + chip +
-    (pane ? "<code>" + esc(pane) + "</code>" + paneDot(status, input) : '<span class="dash">—</span>') +
-    "</button>" + (add || "") + "</span>"
+    (live ? "<code>" + esc(pane) + "</code>" + paneDot(status, input) : '<span class="dash">—</span>');
+  return (
+    '<span class="dtab' + (selected ? " selected" : "") + (live ? "" : " dead") + '">' +
+    tabButton(key, tab, selected, role, inner, !live) + (live ? "" : add || "") + "</span>"
   );
 }
 
@@ -223,7 +246,7 @@ export function reviewerTab(pr, reviewers = null, key = "", selected = false) {
   if (!reviewers) return "";
   const entry = reviewers[reviewerKey(pr.owner, pr.repo, pr.pr)];
   const chip = entry ? agentChip(entry.agent, entry.blocked_by_usage) : "";
-  const live = entry && entry.pane_id;
+  const live = entry && paneHref(entry.pane_id);
   const args = { owner: pr.owner, repo: pr.repo, pr: pr.pr, ...(entry ? { respawn: "1" } : {}) };
   const title = entry ? "Respawn the reviewer for this PR" : "Spawn a reviewer for this PR";
   return paneTab(key, "reviewer", selected, {
@@ -243,9 +266,8 @@ export function reviewerTab(pr, reviewers = null, key = "", selected = false) {
  * worktree is resolved from it (`workerLine`, `dashboard.go:849`).
  */
 export function workerTab(s, key = "", selected = false) {
-  const pr = s.pr != null;
   const add =
-    !s.pane && pr && s.branch
+    !paneHref(paneOf(s)) && isPR(s) && s.branch
       ? control("add-worker", { owner: s.owner, repo: s.repo, pr: s.pr, branch: s.branch }, {
           cls: "add-pane",
           title: "Re-attach a worker to this PR's worktree",
@@ -255,9 +277,9 @@ export function workerTab(s, key = "", selected = false) {
   return paneTab(key, "agent", selected, {
     emoji: WORK_EMOJI,
     role: "worker",
-    pane: s.pane || "",
-    status: (pr ? s.paneStatus : s.pane_status) || "",
-    input: (pr ? s.paneInput : s.pane_input) || "",
+    pane: paneOf(s),
+    status: paneStatusOf(s),
+    input: paneInputOf(s),
     chip: "",
     add,
   });

@@ -258,6 +258,9 @@ function paintTerminal(pane, loop, html) {
 /** Start a loop for each terminal now on screen, and stop the rest. */
 function syncTerminals() {
   const want = new Set(terminalPanes(shownRows, ctx.open, ctx.tabs, ctx.reviewers));
+  // A tab is remembered only while its session is on the page and expanded.
+  const shown = new Set(shownRows.map(sessionKey));
+  if (shownRows.length) for (const key of ctx.tabs.keys()) if (!ctx.open.has(key) || !shown.has(key)) ctx.tabs.delete(key);
   for (const [pane, loop] of terminals) {
     if (want.has(pane)) continue;
     loop.stop();
@@ -1023,12 +1026,12 @@ life.listen(document, "click", (event) => {
       event.stopPropagation();
       toggleSession(ui.dataset.key);
       break;
-    // The expand button is the control; a click anywhere else on the row is a
-    // pointer shortcut to it, so no interactive element sits inside another.
     case "tab":
       ctx.tabs.set(ui.dataset.key, ui.dataset.tab);
       paintNow();
       break;
+    // The expand button is the control; a click anywhere else on the row is a
+    // pointer shortcut to it, so no interactive element sits inside another.
     case "row":
       if (!target.closest("a, button, input, textarea, select")) toggleSession(ui.dataset.key);
       break;

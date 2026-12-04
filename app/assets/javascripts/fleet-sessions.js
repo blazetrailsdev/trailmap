@@ -23,6 +23,10 @@
  */
 import {
   isGrooming,
+  isPR,
+  paneOf,
+  paneStatusOf,
+  eventsTab,
   OCTICON,
   CI_TITLES,
   activeFixers,
@@ -56,8 +60,6 @@ export const STALL_MS = 15 * 60_000;
 /** The most refs one `fleet/stories` request names (`FLEET_STORIES_MAX_REFS` on the server). */
 export const STORIES_MAX_REFS = 100;
 
-const isPR = (s) => s.pr != null;
-
 /** A session's key: stable across frames, and safe as an element id. */
 export function sessionKey(s) {
   const raw = isPR(s) ? "pr-" + s.owner + "-" + s.repo + "-" + s.pr : s.fixerOnly ? "fixer-" + s.owner + "-" + s.repo : "spawn-" + (s.branch || s.story_id || "");
@@ -67,9 +69,6 @@ export function sessionKey(s) {
 /** How the tasks database writes a PR on a story: `repo#N`, no owner. */
 export const prRef = (s) => s.repo + "#" + s.pr;
 
-/** A session's pane and that pane's status, whichever row shape it is. */
-const paneOf = (s) => s.pane || "";
-const paneStatusOf = (s) => (isPR(s) ? s.paneStatus : s.pane_status) || "";
 
 // ---------------------------------------------------------------------------
 // Bundle stories
@@ -458,20 +457,21 @@ export function logHtml(s, ctx) {
 
 /**
  * The tab an expanded session shows: the one the operator picked, while it
- * still has a live pane (or is Events); else the worker's terminal, else the
- * reviewer's, else Events. A merged or failed session has no terminals.
+ * still has a live pane (or is Events); else, for a session still running,
+ * the worker's terminal, then the reviewer's; else Events. A merged or failed
+ * session opens on its log, and shows a pane it still has only when picked.
  */
 export function detailTab(s, tabs, reviewers) {
   const live = liveTabs(s, reviewers);
   const want = tabs && tabs.get(sessionKey(s));
   if (want === "events" || (want && live[want])) return want;
+  if (s.merged || s.status === "failed") return "events";
   return live.agent ? "agent" : live.reviewer ? "reviewer" : "events";
 }
 
-/** Each tab's pane, where it has a live one a terminal can show. */
+/** Each tab's pane, where it has one a terminal can show. */
 function liveTabs(s, reviewers) {
   const out = {};
-  if (s.merged || s.status === "failed") return out;
   if (paneHref(paneOf(s))) out.agent = paneOf(s);
   const entry = isPR(s) && reviewers ? reviewers[reviewerKey(s.owner, s.repo, s.pr)] : undefined;
   if (entry && paneHref(entry.pane_id)) out.reviewer = entry.pane_id;
@@ -539,7 +539,7 @@ const LINK_EXTERNAL = OCTICON('<path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.
 function paneActions(pane, key, id) {
   return (
     '<a class="btn btn-sm" href="' + paneHref(pane) + '">Open pane ' + LINK_EXTERNAL + "</a>" +
-    '<button class="btn btn-sm" data-action="pane-end" data-pane="' + esc(pane) + '" data-key="' + key +
+    '<button class="btn btn-sm" data-action="pane-end" data-pane="' + esc(pane) + '" data-key="' + esc(key) +
     '" data-says="' + id + '-status">End pane</button>'
   );
 }
@@ -554,7 +554,6 @@ function paneActions(pane, key, id) {
  */
 export function sessionDetail(s, ctx, lead) {
   const key = sessionKey(s);
-  const active = !s.merged && s.status !== "failed";
   const facts = [];
   if (lead && lead.rfc) facts.push(["RFC", '<a href="/rfc/' + encodeURIComponent(lead.rfc) + '">' + esc(lead.rfc) + "</a>"]);
   if (s.branch) facts.push(["Branch", "<code>" + esc(s.branch) + "</code>"]);
@@ -568,23 +567,24 @@ export function sessionDetail(s, ctx, lead) {
     (isPR(s) ? cleanupControl(s, ctx.now) : "") +
     (isPR(s) ? queuedUnder(s, ctx.queue, "") : "");
 
-  let main;
-  if (!active) {
-    main = "<h4>Session log</h4>" + logHtml(s, ctx);
-  } else {
-    const tab = detailTab(s, ctx.tabs, ctx.reviewers);
-    const pane = liveTabs(s, ctx.reviewers)[tab];
-    const strip =
-      workerTab(s, key, tab === "agent") +
-      (isPR(s) ? reviewerTab(s, ctx.reviewers, key, tab === "reviewer") : "") +
-      '<span class="dtab' + (tab === "events" ? " selected" : "") + '"><button type="button" role="tab" class="dtab-pick" data-ui="tab" data-key="' + key +
-      '" data-tab="events" aria-selected="' + (tab === "events") + '">Events</button></span>';
-    const id = "compose-" + key + (tab === "reviewer" ? "-rev" : "");
-    const panel = pane
-      ? terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id, actions: paneActions(pane, key, id) })
-      : '<div class="events">' + logHtml(s, ctx) + "</div>";
-    main = '<div class="dtabs" role="tablist" aria-label="Session panes">' + strip + "</div>" + '<div class="dtab-panel" role="tabpanel">' + panel + "</div>";
-  }
+  const tab = detailTab(s, ctx.tabs, ctx.reviewers);
+  const live = liveTabs(s, ctx.reviewers);
+  const strip =
+    workerTab(s, key, tab === "agent") + (isPR(s) ? reviewerTab(s, ctx.reviewers, key, tab === "reviewer") : "") + eventsTab(key, tab === "events");
+  // Every panel is drawn and the others hidden, so a draft in one prompt
+  // survives a look at another tab: the morph keeps the node.
+  const panel = (name, html) => '<div class="dtab-panel" data-panel="' + name + '"' + (tab === name ? "" : " hidden") + ">" + html + "</div>";
+  const terminal = (name, suffix) => {
+    const pane = live[name];
+    if (!pane) return "";
+    const id = "compose-" + key + suffix;
+    return panel(name, terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id, actions: paneActions(pane, key, id) }));
+  };
+  const ended = s.merged || s.status === "failed";
+  const main =
+    '<div class="dtabs" role="group" aria-label="Session panes">' + strip + "</div>" +
+    terminal("agent", "") + terminal("reviewer", "-rev") +
+    panel("events", ended ? logHtml(s, ctx) : '<div class="events">' + logHtml(s, ctx) + "</div>");
   return (
     '<div class="detail" id="' + key + '-detail">' +
     '<div class="detail-log">' + main + "</div>" +

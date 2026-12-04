@@ -625,8 +625,8 @@ describe("the expanded card", () => {
     expect(html).not.toContain(">Send</button>");
   });
 
-  it("has none for a merged session or one with no pane", () => {
-    expect(open({ ...PR, merged: true })).not.toContain("term-input");
+  it("hides a merged session's behind its tab, and has none with no pane", () => {
+    expect(open({ ...PR, merged: true })).toContain('data-panel="agent" hidden>');
     expect(open({ ...PR, pane: "" })).not.toContain("term-input");
   });
 });
@@ -736,10 +736,11 @@ describe("sessionDetail / sessionGroups, directly", () => {
       { key, at: "2026-11-15T10:00:00Z", kind: "event", text: "CI failed" },
       { key, at: "2026-11-15T10:01:00Z", kind: "you", text: "please rebase" },
     ]]]);
-    expect(sessionDetail(PR, context({ log }), null)).not.toContain("please rebase");
+    expect(sessionDetail(PR, context({ log }), null)).toContain('<div class="dtab-panel" data-panel="events" hidden>');
 
     const html = sessionDetail(PR, context({ log, tabs: new Map([[key, "events"]]) }), null);
-    expect(html).not.toContain("data-terminal=");
+    expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
+    expect(html).toContain('<div class="dtab-panel" data-panel="events">');
     expect(html).toContain('<div class="log-row log-you"');
     expect(html).toContain("please rebase");
     expect(html).toContain("CI failed");
@@ -749,9 +750,9 @@ describe("sessionDetail / sessionGroups, directly", () => {
     const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "idle" } };
     const html = sessionDetail(PR, context({ reviewers }), null);
 
-    expect(html).toContain('data-tab="agent" aria-selected="true"');
-    expect(html).toContain('data-tab="reviewer" aria-selected="false"');
-    expect(html).toContain('data-tab="events" aria-selected="false"');
+    expect(html).toContain('data-tab="agent" aria-pressed="true"');
+    expect(html).toContain('data-tab="reviewer" aria-pressed="false"');
+    expect(html).toContain('data-tab="events" aria-pressed="false"');
     expect(html).toContain("<code>%300</code>");
     expect(html).toContain('<span class="agent-chip" title="codex">codex</span>');
     expect(html).not.toContain("Terminal <code>");
@@ -763,8 +764,9 @@ describe("sessionDetail / sessionGroups, directly", () => {
     const tabs = new Map([[key, "reviewer"]]);
     const html = sessionDetail(PR, context({ reviewers, tabs }), null);
 
+    expect(html).toContain('<div class="dtab-panel" data-panel="reviewer"><div class="terminal-head">');
     expect(html).toContain('data-terminal="%300"');
-    expect(html).not.toContain('data-terminal="%214"');
+    expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
     expect(html).toContain('href="/panes/300">Open pane');
     expect(html).toContain('data-action="pane-end" data-pane="%300" data-key="' + key + '" data-says="compose-' + key + '-rev-status"');
     expect(terminalPanes([PR], new Set([key]), tabs, reviewers)).toEqual(["%300"]);
@@ -775,7 +777,7 @@ describe("sessionDetail / sessionGroups, directly", () => {
     const tabs = new Map([[sessionKey(PR), "reviewer"]]);
     const html = sessionDetail(PR, context({ reviewers, tabs }), null);
 
-    expect(html).toContain('data-tab="reviewer" aria-selected="false" disabled');
+    expect(html).toContain('data-tab="reviewer" aria-pressed="false" disabled');
     expect(html).toContain('data-action="add-reviewer"');
     expect(html).toContain('data-respawn="1"');
     expect(html).toContain('data-terminal="%214"');
@@ -785,17 +787,46 @@ describe("sessionDetail / sessionGroups, directly", () => {
   it("opens on Events when no pane is live, with the worker's respawn in its tab", () => {
     const html = sessionDetail({ ...PR, pane: "" }, context({ reviewers: {} }), null);
 
-    expect(html).toContain('data-tab="events" aria-selected="true"');
+    expect(html).toContain('data-tab="events" aria-pressed="true"');
     expect(html).toContain('data-action="add-worker"');
     expect(html).toContain('data-action="add-reviewer"');
     expect(html).not.toContain("data-terminal=");
   });
 
-  it("draws a merged session's detail with its session log, not a terminal", () => {
+  it("keeps every prompt in the page whichever tab shows, so a draft outlives a look at Events", () => {
+    const key = sessionKey(PR);
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "idle" } };
+    const html = sessionDetail(PR, context({ reviewers, tabs: new Map([[key, "events"]]) }), null);
+
+    expect(html).toContain('data-keep="compose-' + key + '"');
+    expect(html).toContain('data-keep="compose-' + key + '-rev"');
+  });
+
+  it("disables the tab of a pane no terminal can show", () => {
+    const html = sessionDetail({ ...PR, pane: "not-a-pane" }, context(), null);
+
+    expect(html).toContain('data-tab="agent" aria-pressed="false" disabled');
+    expect(html).not.toContain("data-terminal=");
+  });
+
+  it("gives a merged session its tabs, opening on its log, and its still-live reviewer's terminal when picked", () => {
+    const merged = { ...PR, merged: true };
+    const key = sessionKey(merged);
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "working" } };
+
+    expect(detailTab(merged, new Map(), reviewers)).toBe("events");
+    expect(terminalPanes([merged], new Set([key]), new Map(), reviewers)).toEqual([]);
+    const picked = new Map([[key, "reviewer"]]);
+    const html = sessionDetail(merged, context({ reviewers, tabs: picked }), null);
+    expect(html).toContain('href="/panes/300">Open pane');
+    expect(terminalPanes([merged], new Set([key]), picked, reviewers)).toEqual(["%300"]);
+  });
+
+  it("opens a merged session on its log, its terminal behind its tab", () => {
     const html = sessionDetail({ ...PR, merged: true }, context(), null);
 
-    expect(html).toContain("Session log");
-    expect(html).not.toContain("data-terminal");
+    expect(html).toContain('<div class="dtab-panel" data-panel="events"><div class="log-head">');
+    expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
   });
 
   it("splits each repo's rows into active ones and merged ones, spawns first", () => {
