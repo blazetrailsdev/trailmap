@@ -37,10 +37,11 @@ copyPairs() {
 places() {
   local target="$1" src="$2" dest="$3"
   [ "$target" = "$src" ] || [[ "$target" == "$src"/* ]] || return 1
-  # A directory destination keeps the source's basename (or its contents, for
-  # a directory source given with a trailing slash in the Dockerfile).
   [ "${dest%/}" = "/app/$src" ] && return 0
-  [[ "$dest" == */ ]] && [ "${dest%/}" = "/app/$(dirname "$src")" ] && return 0
+  # A FILE copied into a directory keeps its basename. A directory never does:
+  # COPY copies its contents, trailing slash or not, so a directory source
+  # must name its own path.
+  [ -f "$src" ] && [[ "$dest" == */ ]] && [ "${dest%/}" = "/app/$(dirname "$src")" ] && return 0
   return 1
 }
 
@@ -69,9 +70,11 @@ if [ "${1:-}" = --self-test ]; then
   if check "$fixture" 2>/dev/null; then echo "self-test: a missing COPY passed" >&2; exit 1; fi
   sed 's#^COPY config/header-sections.json .*#COPY config/header-sections.json /app/rails/config/#' rails/Dockerfile >"$fixture"
   if check "$fixture" 2>/dev/null; then echo "self-test: a COPY to the wrong place passed" >&2; exit 1; fi
+  sed 's#^COPY app/assets/ /app/app/assets/#COPY app/assets /app/app/#' rails/Dockerfile >"$fixture"
+  if check "$fixture" 2>/dev/null; then echo "self-test: a directory COPYed to its parent passed" >&2; exit 1; fi
   sed 's#^COPY config/header-sections.json .*#COPY --chown=1000:1000 --link \\\n  config/header-sections.json /app/config/header-sections.json#' rails/Dockerfile >"$fixture"
   check "$fixture" || { echo "self-test: a flagged, continued COPY failed" >&2; exit 1; }
-  echo "self-test: caught a missing COPY and a misplaced one, and read a flagged, continued one"
+  echo "self-test: caught a missing COPY, a misplaced file and a misplaced directory, and read a flagged, continued one"
   exit 0
 fi
 

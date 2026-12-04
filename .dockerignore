@@ -2,8 +2,8 @@
 # The ONE ignore file for both images: dokku moves rails/Dockerfile to the
 # context root before building, so BuildKit never sees a file beside it, and
 # this is what the Rails twin builds with too (docs/deploy-rails.md). rails/
-# therefore stays in the context; the trails Dockerfile deletes it in its build
-# stage.
+# therefore stays in the context; the trails Dockerfile leaves it out with
+# `COPY --exclude=rails`.
 .git
 .gitignore
 node_modules
@@ -18,6 +18,7 @@ dist
 # rails/. Its Kamal, devcontainer and Dockerfile lines are left out: the twin
 # deploys with dokku, which needs rails/Dockerfile in the context.
 rails/.bundle
+rails/node_modules/
 rails/.env*
 rails/config/master.key
 rails/config/credentials/*.key
