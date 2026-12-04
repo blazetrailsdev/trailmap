@@ -37,6 +37,14 @@
   --btn-inset: rgba(255, 255, 255, 0.25);
   --btn-primary-border: rgba(31, 35, 40, 0.15);
   --btn-primary-inset: rgba(255, 255, 255, 0.12);
+  --term-key-bg: var(--btn-bg);
+  --term-key-hover: var(--btn-hover);
+  --term-key-border: var(--btn-border);
+  --term-key-ink: var(--ink);
+  --term-enter-bg: var(--btn-bg);
+  --term-enter-hover: var(--accent-bg);
+  --term-enter-border: var(--accent);
+  --term-enter-ink: var(--accent);
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
@@ -86,6 +94,14 @@
   --btn-inset: #2a313c;
   --accent: #4493f8;
   --accent-bg: #121d2f;
+  --term-key-bg: #161b22;
+  --term-key-hover: #21262d;
+  --term-key-border: #30363d;
+  --term-key-ink: #c9d1d9;
+  --term-enter-bg: #4493f8;
+  --term-enter-hover: #6cb6ff;
+  --term-enter-border: #4493f8;
+  --term-enter-ink: #0d1117;
   --green: #3fb950;
   --green-bg: #12261e;
   --red: #f85149;
@@ -125,6 +141,14 @@
     --btn-inset: #2a313c;
     --accent: #4493f8;
     --accent-bg: #121d2f;
+    --term-key-bg: #161b22;
+    --term-key-hover: #21262d;
+    --term-key-border: #30363d;
+    --term-key-ink: #c9d1d9;
+    --term-enter-bg: #4493f8;
+    --term-enter-hover: #6cb6ff;
+    --term-enter-border: #4493f8;
+    --term-enter-ink: #0d1117;
     --green: #3fb950;
     --green-bg: #12261e;
     --red: #f85149;
@@ -1179,8 +1203,8 @@ kbd {
   grid-template-areas: "esc home . . up enter enter" "tab end left down right enter enter";
 }
 .term-key {
-  min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid #30363d; border-radius: 6px;
-  background: #161b22; color: #c9d1d9; font: 600 12px var(--font-mono); cursor: pointer;
+  min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid var(--term-key-border); border-radius: 6px;
+  background: var(--term-key-bg); color: var(--term-key-ink); font: 600 12px var(--font-mono); cursor: pointer;
 }
 /*
  * An ISO Enter: an upside-down L, wide on the top row and narrow below. The
@@ -1188,15 +1212,20 @@ kbd {
  * gap), so the path is drawn in pixels, its corners rounded like the keys'.
  */
 .term-pad .term-key.term-key-enter {
-  height: auto; border-radius: 6px; padding: 10px 0 0; align-self: stretch;
+  height: auto; border-radius: 6px; padding: 10px 0 0; align-self: stretch; position: relative;
+  background: transparent; border: 0;
   display: flex; align-items: flex-start; justify-content: center;
   clip-path: path("M6 0H74A6 6 0 0 1 80 6V70A6 6 0 0 1 74 76H34A6 6 0 0 1 28 70V42A6 6 0 0 0 22 36H6A6 6 0 0 1 0 30V6A6 6 0 0 1 6 0Z");
 }
 .term-pad .term-key { padding: 0 6px; white-space: nowrap; }
-.term-key:hover { background: #21262d; }
+.term-key:hover { background: var(--term-key-hover); }
 .term-key:disabled { opacity: 0.5; cursor: default; }
-.term-key-enter { background: #4493f8; color: #0d1117; border-color: #4493f8; }
-.term-key-enter:hover { background: #6cb6ff; border-color: #6cb6ff; }
+.term-key-enter { color: var(--term-enter-ink); }
+.term-pad .term-key-enter:hover { background: transparent; }
+.term-enter-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
+.term-enter-shape path { fill: var(--term-enter-bg); stroke: var(--term-enter-border); stroke-width: 1; }
+.term-key-enter:hover .term-enter-shape path { fill: var(--term-enter-hover); }
+.term-key-enter > span { position: relative; }
 /* Maximize: in the terminal's top-right corner, clear of its scrollbar, faint until pointed at. */
 .term-max-toggle {
   position: absolute; top: 8px; right: 20px; z-index: 2; width: 28px; height: 28px; padding: 0;

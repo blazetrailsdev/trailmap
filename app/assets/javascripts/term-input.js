@@ -24,6 +24,10 @@ export const TERM_KEYS = [
   ["Enter", "Enter ⏎", "Enter", "enter"],
 ];
 
+/** The ISO Enter's outline, 80 by 76: its fill and stroke follow the notch, which a clipped border would not. */
+const ENTER_SHAPE =
+  '<svg class="term-enter-shape" viewBox="0 0 80 76" aria-hidden="true"><path d="M6.5 .5H73.5A6 6 0 0 1 79.5 6.5V69.5A6 6 0 0 1 73.5 75.5H34.5A6 6 0 0 1 28.5 69.5V42.5A6 6 0 0 0 22.5 36.5H6.5A6 6 0 0 1 .5 30.5V6.5A6 6 0 0 1 6.5 .5Z"/></svg>';
+
 /** What the box shows while it is empty: the suggestion, or the plain prompt. */
 export const promptPlaceholder = (screenHtml) => suggestedMessage(screenHtml) || PROMPT_PLACEHOLDER;
 
@@ -55,7 +59,8 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
     TERM_KEYS.map(
       ([key, text, name, area]) =>
         '<button type="button" class="term-key' + (key === "Enter" ? " term-key-enter" : "") + '" style="grid-area:' + area +
-        '" data-term-key="' + key + '" data-term-pane="' + p + '" aria-label="' + name + '">' + text + "</button>",
+        '" data-term-key="' + key + '" data-term-pane="' + p + '" aria-label="' + name + '">' +
+        (key === "Enter" ? ENTER_SHAPE + "<span>" + text + "</span>" : text) + "</button>",
     ).join("") +
     scroll("top", "⤒ Home", "Scroll to the top", "home") +
     scroll("bottom", "⤓ End", "Scroll to the bottom", "end") +
