@@ -52,13 +52,14 @@ import {
   sessionKey,
   sessionList,
   storiesQuery,
-  suggestHtml,
   terminalPanes,
   trackPanes,
 } from "./fleet-sessions.js";
 import { morph } from "./morph.js";
 import { atBottom, noticeText, screenUrl } from "./pane-format.js";
-import { createPaneLoop, paintDrawnEmpty, paintScreen } from "./pane-loop.js";
+import { createPaneLoop, linkStories, paintDrawnEmpty, paintScreen } from "./pane-loop.js";
+import { fitPrompt, listenPrompts, paintPrompt, paneRelay, postJson } from "./term-input.js";
+import { storyBook } from "./term-links.js";
 import {
   paletteActions,
   paletteFlat,
@@ -83,6 +84,7 @@ const controlPath = (config && config.dataset.controlPath) || "/fleet/control";
 const reviewersPath = (config && config.dataset.reviewersPath) || "/fleet/reviewers";
 const readPath = (config && config.dataset.readPath) || "/fleet/read";
 const storiesPath = (config && config.dataset.storiesPath) || "/fleet/stories";
+const relink = linkStories(storyBook(life.fetch, () => relink(), storiesPath), atBottom);
 const transcriptPath = (config && config.dataset.transcriptPath) || "/fleet/transcript";
 
 /**
@@ -243,12 +245,7 @@ function paintTerminal(pane, loop, html) {
   ctx.screens.set(pane, screen);
   const pre = document.querySelector('[data-terminal="' + CSS.escape(pane) + '"]');
   if (pre && html !== null) paintScreen(pre, html, atBottom);
-  const slot = document.querySelector('[data-suggest="' + CSS.escape(pane) + '"]');
-  // Only when the suggestion changes, so a focused button keeps its focus.
-  if (slot && html !== null) {
-    const next = suggestHtml(pane, slot.dataset.key, screen);
-    if (slot.innerHTML !== next && !slot.querySelector("button:disabled")) slot.innerHTML = next;
-  }
+  if (html !== null) paintPrompt(document.querySelector('textarea[data-term-input="' + CSS.escape(pane) + '"]'), html);
   const note = document.querySelector('[data-terminal-notice="' + CSS.escape(pane) + '"]');
   if (note) {
     note.textContent = notice;
@@ -316,6 +313,7 @@ function renderSessions(prs, spawns) {
   keepWhileRepainting(host, () => {
     morph(host, list.html);
     paintDrawnEmpty(host, ctx.screens, atBottom);
+    for (const box of host.querySelectorAll("textarea[data-term-input]")) fitPrompt(box);
   });
   syncTerminals();
   return list.rows;
@@ -739,16 +737,36 @@ poll("asks", 5_000, (answer) => {
   requestPaint();
 });
 
-// Enter in a free-text answer is its Send button; ⌘↵ in a message box is its.
+// Enter in a free-text answer is its Send button.
 life.listen(document, "keydown", (event) => {
   if (!(event.target instanceof Element) || event.isComposing) return;
   if (event.key === "Enter" && event.target.matches(".ask input[type=text]")) {
     event.preventDefault();
     event.target.closest(".ask").querySelector(".ask-send button").click();
-  } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && event.target.matches(".composer textarea")) {
-    event.preventDefault();
-    event.target.nextElementSibling.click();
   }
+});
+
+/** What this page typed into a session goes in that session's log. */
+function logSent(key, text) {
+  if (!ctx.log.has(key)) ctx.log.set(key, []);
+  ctx.log.get(key).push({ key, at: new Date().toISOString(), kind: "you", text });
+  paintNow();
+}
+
+// A terminal's prompt and keys (term-input.js), sent through trailmap's relay.
+// The box is `compose-<session key>`, so a sent line goes in that session's log.
+listenPrompts(document, life, (pane, box) => {
+  const relay = paneRelay(pane);
+  if (!relay) return null;
+  const after = (outcome) => (terminals.get(pane)?.pollNow(), outcome);
+  return {
+    send: (text) =>
+      postJson(life.fetch, relay.send, { text }).then((outcome) => {
+        if (outcome.ok && box) logSent(box.id.replace(/^compose-/, ""), text);
+        return after(outcome);
+      }),
+    press: (key) => postJson(life.fetch, relay.keys, { keys: [key] }).then(after),
+  };
 });
 
 // Typing an "Other" answer picks it, and any answer clears the "still needs an answer" hint.
@@ -951,13 +969,7 @@ life.listen(document, "click", async (event) => {
     byId("paletteDone").textContent = outcome.say ?? outcome.note ?? "";
     closePalette();
   }
-  if (outcome.sent) {
-    // What this page typed into a session goes in that session's log.
-    const key = outcome.sent.key || "";
-    if (!ctx.log.has(key)) ctx.log.set(key, []);
-    ctx.log.get(key).push({ key, at: new Date().toISOString(), kind: "you", text: outcome.sent.text });
-    paintNow();
-  }
+  if (outcome.sent) logSent(outcome.sent.key || "", outcome.sent.text);
   if (outcome.resetAfterMs) {
     life.later(() => {
       button.disabled = false;

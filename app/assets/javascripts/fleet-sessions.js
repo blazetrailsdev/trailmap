@@ -49,8 +49,8 @@ import {
   timeAgo,
   workerLine,
   WORK_EMOJI,
-  suggestedMessage,
 } from "./fleet-format.js";
+import { termHtml } from "./term-input.js";
 
 /** How long a worker pane sits idle, short of its next stage, before its row says it has stalled (RFC 0232 open question 6). */
 export const STALL_MS = 15 * 60_000;
@@ -475,35 +475,26 @@ export function terminalPanes(rows, open) {
  * (escaped text in styled spans, so it goes in as HTML), polled by
  * `dashboard.js` through the same relay as `/panes/:id`. `screen` is that
  * loop's last `{ html, notice, bad }`, or nothing before its first answer.
- * `data-log` keeps its scroll, and its following, through a repaint.
+ * `data-log` keeps its scroll, and its following, through a repaint. The
+ * prompt docked over it (`termHtml`) is keyed by `key`, whose `data-keep`
+ * keeps a draft through a repaint too.
  *
  * The `<pre>` is drawn empty: the screen is the loop's to paint
  * (`paintScreen`). Put in the markup, a busy pane's half a megabyte was parsed
  * again on every repaint of the list, only for the morph to skip it.
  */
-export function terminalHtml(pane, screen) {
+export function terminalHtml(pane, screen, key) {
   const notice = screen ? screen.notice : "connecting…";
   return (
     '<div class="terminal-head"><h4>Terminal <code>' + esc(pane) + "</code></h4>" +
     '<span class="pane-notice' + (screen && screen.bad ? " bad" : "") + '" data-terminal-notice="' + esc(pane) + '" role="status">' + esc(notice) + "</span></div>" +
-    '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen"></pre>'
-  );
-}
-
-/**
- * A button that sends the message Claude Code suggests in the pane's input
- * box, when it suggests one; nothing otherwise. `dashboard.js` repaints it
- * with each screen, so it follows the suggestion as it changes.
- */
-export function suggestHtml(pane, key, screen) {
-  const text = suggestedMessage(screen && screen.html);
-  if (!text) return "";
-  // The label is plain text, so the button's busy label restores exactly; the
-  // suggestion itself sits beside it, and names it for a screen reader.
-  return (
-    '<button class="btn btn-sm" data-action="pane-send" data-pane="' + esc(pane) + '" data-key="' + key +
-    '" data-text="' + esc(text) + '" data-says="compose-note-' + key + '" aria-describedby="suggest-' + key + '" title="' + esc(text) +
-    '">Send suggestion</button> <span class="pane-suggest-text" id="suggest-' + key + '">' + esc(text) + "</span>"
+    termHtml({
+      id: "compose-" + key,
+      pane,
+      label: "Message the agent in pane " + pane,
+      preHtml: '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen"></pre>',
+      screenHtml: screen ? screen.html : null,
+    })
   );
 }
 
@@ -520,22 +511,14 @@ const storyLink = (story, cls) =>
 const LINK_EXTERNAL = OCTICON('<path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"></path>');
 
 /**
- * The expanded card: the session log, a message box, and the controls and
- * facts the collapsed one leaves out. A live session shows its terminal, with
- * the log beneath it as a short strip of events: stage changes, PR events and
+ * The expanded card: the session log, and the controls and facts the
+ * collapsed one leaves out. A live session shows its terminal, with a prompt
+ * docked over it and the log beneath it as a short strip of events: stage changes, PR events and
  * what the operator sent.
  */
 export function sessionDetail(s, ctx, lead) {
   const key = sessionKey(s);
   const live = !!paneOf(s) && !s.merged && s.status !== "failed";
-  const composer = live
-    ? '<div class="composer"><textarea class="ctl" rows="2" id="compose-' + key + '" data-keep="compose-' + key +
-      '" aria-label="Message the agent" placeholder="Message the agent… (⌘↵ sends)"></textarea>' +
-      '<button class="btn btn-sm" data-action="pane-send" data-pane="' + esc(paneOf(s)) + '" data-key="' + key +
-      '" data-source="compose-' + key + '" data-clears="compose-' + key + '" data-says="compose-note-' + key + '">Send</button>' +
-      '<span data-suggest="' + esc(paneOf(s)) + '" data-key="' + key + '">' + suggestHtml(paneOf(s), key, ctx.screens && ctx.screens.get(paneOf(s))) + "</span>" +
-      '<span class="field-status" id="compose-note-' + key + '" role="status"></span></div>'
-    : "";
   const facts = [];
   if (lead && lead.rfc) facts.push(["RFC", '<a href="/rfc/' + encodeURIComponent(lead.rfc) + '">' + esc(lead.rfc) + "</a>"]);
   if (s.branch) facts.push(["Branch", "<code>" + esc(s.branch) + "</code>"]);
@@ -558,7 +541,7 @@ export function sessionDetail(s, ctx, lead) {
   const queued = isPR(s) ? queuedUnder(s, ctx.queue, "") : "";
   return (
     '<div class="detail" id="' + key + '-detail">' +
-    '<div class="detail-log">' + (live && href ? terminalHtml(paneOf(s), ctx.screens && ctx.screens.get(paneOf(s))) + '<h4>Events</h4><div class="events">' + logHtml(s, ctx) + "</div>" : "<h4>Session log</h4>" + logHtml(s, ctx)) + composer + "</div>" +
+    '<div class="detail-log">' + (live && href ? terminalHtml(paneOf(s), ctx.screens && ctx.screens.get(paneOf(s)), key) + '<h4>Events</h4><div class="events">' + logHtml(s, ctx) + "</div>" : "<h4>Session log</h4>" + logHtml(s, ctx)) + "</div>" +
     '<div class="detail-side">' + side + queued + "</div>" +
     "</div>"
   );

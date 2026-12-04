@@ -21,22 +21,7 @@
   </div>
 <% end %>
 
-<pre id="paneScreen" class="terminal" tabindex="0" aria-label="Pane <%= @pane %> screen"></pre>
-<form id="paneSend" class="pane-send" autocomplete="off">
-  <input id="paneMessage" class="ctl" type="text" required
-         placeholder="Type a line for the agent; Enter sends it" aria-label="Message to pane <%= @pane %>">
-  <button id="paneSendButton" class="btn btn-sm" type="submit">Send</button>
-  <span id="paneSendResult" class="muted" role="status"></span>
-</form>
-<div id="paneKeys" class="pane-keys" role="group" aria-label="Keys to press in pane <%= @pane %>">
-  <button class="btn btn-sm" type="button" data-key="Enter">Enter</button>
-  <button class="btn btn-sm" type="button" data-key="Up" aria-label="Up">&uarr;</button>
-  <button class="btn btn-sm" type="button" data-key="Down" aria-label="Down">&darr;</button>
-  <button class="btn btn-sm" type="button" data-key="Left" aria-label="Left">&larr;</button>
-  <button class="btn btn-sm" type="button" data-key="Right" aria-label="Right">&rarr;</button>
-  <button class="btn btn-sm" type="button" data-key="Escape">Esc</button>
-  <button class="btn btn-sm" type="button" data-key="Tab">Tab</button>
-</div>
-<div class="field-note">One line of text, then Enter, typed into the pane; or one key pressed, for a menu or a y/n prompt. With the screen focused, the arrow keys, Enter and Esc go to the pane too. Only the pane's last ~2000 rows are shown<span id="paneLines"></span>.</div>
+<pre id="paneScreen" class="terminal" tabindex="0" aria-label="Pane <%= @pane %> screen" data-pane="<%= @pane %>"></pre>
+<div class="field-note">Enter sends what you typed; Option+Enter starts a new line; Tab takes Claude’s suggestion. With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane, as they do with the screen focused. Only the pane's last ~2000 rows are shown<span id="paneLines"></span>.</div>
 
 <script src="<%= javascript_path("pane") %>" type="module"></script>

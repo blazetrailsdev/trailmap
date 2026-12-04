@@ -879,7 +879,7 @@ textarea.ctl { height: auto; }
 .merged-line b { color: var(--st-merged); font-weight: 600; }
 .mono { font-family: var(--font-mono); }
 
-/* An expanded session: its log and message box, and the controls beside them. */
+/* An expanded session: its terminal or log, and the controls beside them. */
 /* It continues its row rather than starting a new one: no full-width rule
    between them, only a short one inset to the content, and a line down the
    gutter beneath the row's icon joins the detail to the row it opened from. */
@@ -896,7 +896,6 @@ textarea.ctl { height: auto; }
   content: ""; position: absolute; top: 0; bottom: 16px; left: 23px;
   border-left: 1px solid var(--line);
 }
-.pane-suggest-text { display: inline-block; vertical-align: middle; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; color: var(--ink-2); }
 .detail h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .log-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin-bottom: 6px; }
 /* An expanded live session's terminal: its worker pane, as /panes/:id draws it, shorter. */
@@ -911,8 +910,6 @@ textarea.ctl { height: auto; }
 .log-text { overflow-wrap: anywhere; white-space: pre-wrap; }
 .log-you .log-kind, .log-user .log-kind { color: var(--accent); font-weight: 600; }
 .log-tool .log-text { font-family: var(--font-mono); font-size: 12px; }
-.composer { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
-.composer textarea { flex: 1 1 240px; min-width: 0; resize: vertical; }
 .kv { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 6px 10px; font-size: 12px; margin: 0 0 12px; }
 .kv dt { color: var(--ink-3); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
@@ -1116,10 +1113,6 @@ kbd {
 .pane-id { font-size: inherit; }
 .pane-notice { font-size: 12px; color: var(--muted); }
 .pane-notice.bad { color: var(--red); font-weight: 600; }
-.pane-send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
-.pane-send input { flex: 1 1 240px; min-width: 0; font: inherit; padding: 4px 8px; }
-.pane-send .bad { color: var(--red); }
-.pane-keys { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
 #panePause { margin-left: auto; }
 .terminal {
   background: #0d1117; color: #c9d1d9; color-scheme: dark;
@@ -1139,6 +1132,45 @@ kbd {
  * `textContent`); only `innerText` doubles the breaks, and nothing reads it.
  */
 .term-line { display: block; content-visibility: auto; contain-intrinsic-size: auto 1lh; }
+
+/*
+ * A live pane's prompt (term-input.js): docked over the terminal's bottom
+ * edge, as if typed into it. The terminal leaves room under its last line.
+ */
+.term { position: relative; margin-bottom: 8px; }
+.term > .terminal { margin-bottom: 0; padding-bottom: 64px; }
+.term-prompt {
+  position: absolute; left: 10px; right: 10px; bottom: 10px;
+  display: flex; align-items: flex-start; gap: 10px;
+  background: rgba(22, 27, 34, 0.94); border: 1px solid #f0883e; border-radius: 6px;
+  padding: 8px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  font-family: var(--font-mono); font-size: 13px; line-height: 1.45; color: #e6edf3;
+}
+.term-caret { color: #f0883e; }
+.term-input {
+  flex: 1; min-width: 0; resize: none; border: 0; outline: 0; padding: 0; margin: 0;
+  background: transparent; color: inherit; font: inherit; caret-color: #f0883e;
+}
+.term-input::placeholder { color: #8b949e; opacity: 1; }
+.term-input:disabled { opacity: 0.6; }
+.term-flash { min-width: 2.5ch; text-align: right; color: #d29922; opacity: 0; }
+.term-flash.on { animation: term-flash 0.7s ease-out; }
+@keyframes term-flash { from { opacity: 1; } to { opacity: 0; } }
+.term-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
+.term-keys { display: inline-flex; border: 1px solid #30363d; border-radius: 6px; overflow: hidden; }
+.term-key {
+  min-width: 44px; height: 36px; padding: 0 10px; border: 0; border-right: 1px solid #30363d;
+  background: #161b22; color: #c9d1d9; font: 600 13px var(--font-mono); cursor: pointer;
+}
+.term-key:last-child { border-right: 0; }
+.term-key:hover { background: #21262d; }
+.term-key:disabled { opacity: 0.5; cursor: default; }
+.term-key-enter { background: #f0883e; color: #0d1117; }
+.term-key-enter:hover { background: #f3a05f; }
+.term-status { font-size: 12px; color: var(--ink-2); }
+.term-status.bad { color: var(--red); }
+.terminal a.term-link { color: inherit; text-decoration: underline; text-decoration-color: rgba(88, 166, 255, 0.6); text-underline-offset: 2px; }
+.terminal a.term-link:hover, .terminal a.term-link.hover { text-decoration-color: #58a6ff; background: rgba(56, 139, 253, 0.15); }
 
 /* /audits: the list beside the selected report, which loads in an iframe. */
 .audits-layout { display: flex; gap: 18px; align-items: flex-start; }
@@ -1374,12 +1406,10 @@ body.audit-reading { overflow: hidden; }
 .refine-latest .box-header { display: flex; gap: 8px; align-items: center; }
 .refine-latest > .markdown { border: 0; border-radius: 0; }
 /* Its Session tab, and the refine and sunset runs both tabs show in flight. */
-.session-turns { max-height: 50vh; overflow-y: auto; }
-.session-turn { padding: 10px 16px; border-top: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; }
-.session-turn:first-child { border-top: 0; }
-.session-turn.session-user { background: var(--surface); font-weight: 500; }
 .Label.session-live { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
-#rfcSessionScreen, .rfc-spawn .terminal { height: 320px; min-height: 0; margin: 8px 0; }
+.rfc-spawn .terminal { height: 320px; min-height: 0; margin: 8px 0; }
+.session-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+#rfcSessionScreen { height: calc(100vh - 360px); min-height: 360px; white-space: pre-wrap; }
 .rfc-spawn { margin-bottom: 12px; }
 .field-note + .rfc-spawns { margin-top: 16px; }
 .rfc-spawn .terminal { margin: 0; border-radius: 0 0 6px 6px; border-width: 1px 0 0; }
@@ -1421,6 +1451,6 @@ body.audit-reading { overflow: hidden; }
 .read-only-preview #broadcastBtn,
 .read-only-preview #spawnBtn,
 .read-only-preview .loop-controls,
-.read-only-preview .pane-send,
-.read-only-preview .pane-keys { display: none !important; }
+.read-only-preview .term-prompt,
+.read-only-preview .term-bar { display: none !important; }
 .read-only-preview .loop-row { pointer-events: none; opacity: 0.6; }

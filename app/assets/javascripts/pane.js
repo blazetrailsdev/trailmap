@@ -15,23 +15,24 @@ import {
   updatedText,
   worktreeName,
 } from "./pane-format.js";
-import { createPaneLoop, paintScreen } from "./pane-loop.js";
+import { createPaneLoop, linkStories, paintScreen } from "./pane-loop.js";
 import { pageLife } from "./page-life.js";
+import { listenPrompts, mountTerm, paintPrompt, postJson } from "./term-input.js";
+import { storyBook } from "./term-links.js";
 
 const life = pageLife();
+const relink = linkStories(storyBook(life.fetch, () => relink()), atBottom);
 
 const byId = (id) => document.getElementById(id);
 const screenPath = byId("paneConfig").dataset.screenPath;
 const screen = byId("paneScreen");
 const pauseButton = byId("panePause");
 const sendPath = byId("paneConfig").dataset.sendPath;
-const sendForm = byId("paneSend");
-const sendInput = byId("paneMessage");
-const sendButton = byId("paneSendButton");
-const sendResult = byId("paneSendResult");
 const keysPath = byId("paneConfig").dataset.keysPath;
-const keyButtons = [...byId("paneKeys").querySelectorAll("button[data-key]")];
-let sending = false;
+const pane = screen.dataset.pane;
+mountTerm(screen, { id: "paneMessage", pane, label: "Message to pane " + pane });
+const sendInput = byId("paneMessage");
+const keyButtons = [...document.querySelectorAll("button[data-term-key]")];
 
 /** The header. Every value but the status dot goes in as text. */
 function paintHeader() {
@@ -49,74 +50,28 @@ function paintHeader() {
   pauseButton.disabled = state.exited;
   // An exited pane has nobody to read the line; ringo would refuse it with 410.
   sendInput.disabled = state.exited;
-  sendButton.disabled = state.exited || sending;
   for (const button of keyButtons) button.disabled = state.exited;
 }
 
-/**
- * POST the line through trailmap's relay with the page's CSRF token. A 204 is
- * "typed"; anything else shows ringo's (or the relay's) own text.
- */
-async function postToPane(path, body) {
-  const meta = document.querySelector('meta[name="csrf-token"]');
-  try {
-    const response = await life.fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(meta ? { "X-CSRF-Token": meta.content } : {}) },
-      body: JSON.stringify(body),
-    });
-    if (response.ok) return { ok: true };
-    return { ok: false, error: (await response.text()).slice(0, 300) || "HTTP " + response.status };
-  } catch (error) {
-    return { ok: false, error: error && error.message ? error.message : String(error) };
-  }
-}
+const postTo = (path, body) => postJson(life.fetch, path, body);
+const prompts = listenPrompts(document, life, () =>
+  loop.state.exited
+    ? null
+    : {
+        send: async (text) => {
+          const outcome = await postTo(sendPath, { text });
+          loop.pollNow();
+          return outcome;
+        },
+        press: pressKey,
+      },
+);
 
-sendForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const text = sendInput.value;
-  if (text === "" || sending) return;
-  sending = true;
-  // The button says so; the status region repeats it for a screen reader only.
-  sendResult.className = "sr-only";
-  sendResult.textContent = "Sending message";
-  sendButton.textContent = "Sending…";
-  paintHeader();
-  const outcome = await postToPane(sendPath, { text });
-  sending = false;
-  sendButton.textContent = "Send";
-  sendResult.className = "muted";
-  if (outcome.ok) {
-    sendInput.value = "";
-    sendResult.textContent = "sent";
-  } else {
-    sendResult.className = "bad";
-    sendResult.textContent = outcome.error;
-  }
-  paintHeader();
-  loop.pollNow();
-});
-
-/**
- * Press one key in the pane; the result line says what happened. One press at
- * a time: a press while another is in flight is dropped, so the line always
- * names the key it answers for.
- */
-let pressing = false;
+/** Press one key in the pane, and look again at once. */
 async function pressKey(key) {
-  if (loop.state.exited || pressing) return;
-  pressing = true;
-  sendResult.className = "muted";
-  sendResult.textContent = "pressing " + key + "…";
-  const outcome = await postToPane(keysPath, { keys: [key] });
-  pressing = false;
-  sendResult.className = outcome.ok ? "muted" : "bad";
-  sendResult.textContent = outcome.ok ? key + " pressed" : outcome.error;
+  const outcome = await postTo(keysPath, { keys: [key] });
   loop.pollNow();
-}
-
-for (const button of keyButtons) {
-  button.addEventListener("click", () => pressKey(button.dataset.key));
+  return outcome;
 }
 
 // With the screen focused, the keys a TUI prompt wants go to the pane. Tab is
@@ -128,7 +83,7 @@ screen.addEventListener("keydown", (event) => {
   event.preventDefault();
   // Holding a key down is one press, not a burst of send-keys.
   if (event.repeat) return;
-  pressKey(key);
+  prompts.press(pane, key);
 });
 
 async function fetchScreen(hash) {
@@ -152,7 +107,10 @@ const loop = createPaneLoop({
   fetchScreen,
   hidden: () => document.hidden,
   paint(html) {
-    if (html !== null) paintScreen(screen, html, atBottom);
+    if (html !== null) {
+      paintScreen(screen, html, atBottom);
+      paintPrompt(sendInput, html);
+    }
     paintHeader();
   },
 });

@@ -43,10 +43,10 @@ describe("PanesController", () => {
   it("declares everything the script fills in, and the terminal panel", async () => {
     const body = (await show("42")).body;
 
-    for (const id of ["paneWorktree", "paneStatus", "paneUpdated", "paneNotice", "panePause", "paneSend", "paneMessage", "paneSendButton", "paneSendResult"]) {
+    for (const id of ["paneWorktree", "paneStatus", "paneUpdated", "paneNotice", "panePause"]) {
       expect(body).toContain(`id="${id}"`);
     }
-    expect(body).toContain('<pre id="paneScreen" class="terminal"');
+    expect(body).toContain('<pre id="paneScreen" class="terminal" tabindex="0" aria-label="Pane %42 screen" data-pane="%42"></pre>');
     expect(body).toContain("last ~2000 rows");
     // Logical name only; scripts/smoke-boot.sh guards the digested link.
     expect(body).toMatch(/<script src="\/vite-test\/assets\/pane-[\w-]+\.js" type="module"><\/script>/);

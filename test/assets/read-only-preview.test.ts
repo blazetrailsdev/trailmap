@@ -13,7 +13,7 @@ async function hidden(): Promise<string[]> {
 describe("read-only preview", () => {
   it("hides every control that posts to ringo, on the fleet, RFC, story, pane and pulls pages", async () => {
     const selectors = await hidden();
-    for (const s of ["[data-action]", "[data-relay]", "[data-relay-status]", "[data-relay-note]", "[data-ringo-write]", ".ringo-write", ".pane-send", ".pane-keys", ".loop-controls"]) {
+    for (const s of ["[data-action]", "[data-relay]", "[data-relay-status]", "[data-relay-note]", "[data-ringo-write]", ".ringo-write", ".term-prompt", ".term-bar", ".loop-controls"]) {
       expect(selectors).toContain(s);
     }
   });

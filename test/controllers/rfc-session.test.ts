@@ -200,7 +200,8 @@ describe("RfcSessionsController", () => {
     expect(tc.response.status).toBe(200);
     expect(tc.response.body).toContain(`class="tab active" href="/rfc/${RFC}/session" aria-current="page">Session</a>`);
     expect(tc.response.body).toContain(`data-state-path="/rfc/${RFC}/session/state" data-messages-path="/rfc/${RFC}/session/messages"`);
-    expect(tc.response.body).toContain('id="rfcSessionMessage"');
+    expect(tc.response.body).toContain('<pre id="rfcSessionScreen" class="terminal"');
+    expect(tc.response.body).not.toContain("Start discussion");
 
     await tc.get("refinements", { params: { id: RFC } });
     expect(tc.response.body).toContain(`data-spawns-path="/rfc/${RFC}/spawns"`);
