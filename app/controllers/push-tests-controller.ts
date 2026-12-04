@@ -13,6 +13,9 @@ const TTL = 60;
  */
 const TIMEOUT = 5;
 
+/** The longest `delay` a request may ask for, in seconds. */
+const MAX_DELAY = 10;
+
 /**
  * `/push-test` — prove web push works, from this server to this browser.
  *
@@ -23,9 +26,16 @@ const TIMEOUT = 5;
  * Nothing is stored: there is no subscriptions table to copy into a preview
  * or to push to by accident.
  *
+ * A `delay` is waited out here, on the server, and never in the page: a phone
+ * suspends a page's timers the moment its browser leaves the foreground, which
+ * is exactly when a background push is being tested.
+ *
  * Its door is `/mail-test`'s (the app's Authelia), and not `LoopbackOnly`.
  */
 export class PushTestsController extends ApplicationController {
+  /** Wait `seconds` before pushing. A static so a test can replace it. */
+  static pause = (seconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
   async show(): Promise<void> {
     await this.render({ locals: { publicKey: vapid()?.publicKey ?? null } });
   }
@@ -59,6 +69,12 @@ export class PushTestsController extends ApplicationController {
       await this.render({ json: { ok: false, message: problem }, status: 422 });
       return;
     }
+    const delay = text(this.params.get("delay"));
+    if (delay && !(/^\d{1,2}$/.test(delay) && Number(delay) <= MAX_DELAY)) {
+      await this.render({ json: { ok: false, message: "delay is a whole number of seconds, 10 at most." }, status: 422 });
+      return;
+    }
+    if (Number(delay) > 0) await PushTestsController.pause(Number(delay));
     const host = pushEndpointHost(endpoint)!;
     const pr = previewPr();
     const notification = JSON.stringify({

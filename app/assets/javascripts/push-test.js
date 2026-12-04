@@ -24,6 +24,14 @@ export function unsupported(scope) {
   return null;
 }
 
+/** What the page says about a push its service worker reported (public/service-worker.js). */
+export function receivedText(message, at) {
+  const time = at.toTimeString().slice(0, 8);
+  const what = '"' + message.body + '" arrived at ' + time;
+  if (message.failure) return what + ", but the browser refused to show it: " + message.failure;
+  return what + " and the browser took the notification. If none appeared, the operating system is hiding it: check its notification settings for this browser, and Do Not Disturb.";
+}
+
 function start(root) {
   const life = pageLife();
   const byId = (id) => document.getElementById(id);
@@ -93,12 +101,15 @@ function start(root) {
     report(true, "Asked the service worker to show a notification.");
   }
 
-  async function send() {
+  // `delay` seconds are waited out by the server, so they pass whether or not
+  // this page is still running; keepalive lets the request outlive it too.
+  async function send(delay = 0) {
     const meta = document.querySelector('meta[name="csrf-token"]');
     const response = await life.fetch(root.dataset.deliverPath, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", ...(meta ? { "X-CSRF-Token": meta.content } : {}) },
-      body: JSON.stringify(subscriptionParams(subscription)),
+      body: JSON.stringify({ ...subscriptionParams(subscription), ...(delay ? { delay: String(delay) } : {}) }),
+      keepalive: true,
     });
     let answer;
     try {
@@ -115,14 +126,16 @@ function start(root) {
   life.listen(buttons.send, "click", () => run(send));
   life.listen(buttons.sendLater, "click", () =>
     run(async () => {
-      report(true, "Sending in 5 seconds…");
-      await new Promise((resolve) => life.later(resolve, 5000));
-      await send();
+      report(true, "The server pushes in 5 seconds. Switch tabs, leave the browser or lock the phone now.");
+      await send(5);
     }),
   );
 
   paint();
   if (!problem) {
+    life.listen(navigator.serviceWorker, "message", (event) => {
+      if (event.data && event.data.type === "push-received") byId("pushTestReceived").textContent = receivedText(event.data, new Date());
+    });
     // A subscription made on an earlier visit is still the browser's.
     run(async () => {
       const worker = await navigator.serviceWorker.getRegistration("/");

@@ -12,6 +12,12 @@ class PushTestsController < ApplicationController
   # of 60 for each would hold that request for two minutes.
   TIMEOUT = 5
 
+  # The longest `delay` a request may ask for, in seconds. It is waited out
+  # here, on the server, and never in the page: a phone suspends a page's
+  # timers the moment its browser leaves the foreground, which is exactly when
+  # a background push is being tested.
+  MAX_DELAY = 10
+
   def show
     @public_key = PushConfig.vapid&.fetch(:public_key)
   end
@@ -29,6 +35,11 @@ class PushTestsController < ApplicationController
     problem = PushConfig.endpoint_problem(endpoint) || PushConfig.keys_problem(p256dh, auth)
     return answer(false, problem, :unprocessable_entity) if problem
 
+    delay = params[:delay].is_a?(String) ? params[:delay].strip : ""
+    unless delay.empty? || (delay.match?(/\A\d{1,2}\z/) && delay.to_i <= MAX_DELAY)
+      return answer(false, "delay is a whole number of seconds, 10 at most.", :unprocessable_entity)
+    end
+    sleep(delay.to_i) if delay.to_i.positive?
     host = PushConfig.endpoint_host(endpoint)
     pr = helpers.preview_pr
     message = {

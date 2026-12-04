@@ -33,6 +33,16 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
     WebPush.define_singleton_method(:payload_send, original)
   end
 
+  # Run the block with the controller's sleep replaced: it records the seconds asked for and returns at once.
+  def pausing
+    slept = @slept = []
+    sent = @sent
+    PushTestsController.define_method(:sleep) { |seconds| slept << [ seconds, sent.size ] }
+    yield
+  ensure
+    PushTestsController.remove_method(:sleep)
+  end
+
   def answer = JSON.parse(response.body, symbolize_names: true)
 
   test "renders the buttons, the public key for the script, and never the private key" do
@@ -40,7 +50,7 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response 200
     assert_includes response.body, 'data-public-key="PUBLICKEY-PUBLICKEY"'
     assert_includes response.body, 'data-deliver-path="/push-test"'
-    %w[pushTestSubscribe pushTestUnsubscribe pushTestLocal pushTestSend pushTestSendLater].each do |id|
+    %w[pushTestSubscribe pushTestUnsubscribe pushTestLocal pushTestSend pushTestSendLater pushTestReceived].each do |id|
       assert_includes response.body, %(id="#{id}")
     end
     assert_match(/src="[^"]*push-test[^"]*\.js"/, response.body)
@@ -118,6 +128,34 @@ class PushTestsControllerTest < ActionDispatch::IntegrationTest
     sending { post "/push-test", params: SUBSCRIPTION.merge(endpoint: "https://fcm.googleapis.com/fcm/send/a b"), as: :json }
     assert_response 422
     assert_equal "The subscription's endpoint is not a plain https URL.", answer[:message]
+    assert_empty @sent
+  end
+
+  test "waits a delay out on the server, then pushes" do
+    pausing { sending { post "/push-test", params: SUBSCRIPTION.merge(delay: "5"), as: :json } }
+    assert_response 200
+    assert_equal [ [ 5, 0 ] ], @slept
+    assert_equal 1, @sent.size
+  end
+
+  test "does not wait when no delay, or none at all, is asked for" do
+    pausing do
+      sending { post "/push-test", params: SUBSCRIPTION, as: :json }
+      sending { post "/push-test", params: SUBSCRIPTION.merge(delay: "0"), as: :json }
+    end
+    assert_empty @slept
+    assert_equal 2, @sent.size
+  end
+
+  test "refuses a delay that is not a whole number of seconds, 10 at most" do
+    pausing do
+      %w[11 99 100 -1 1.5 5s five].each do |delay|
+        sending { post "/push-test", params: SUBSCRIPTION.merge(delay: delay), as: :json }
+        assert_response 422, delay
+        assert_equal "delay is a whole number of seconds, 10 at most.", answer[:message], delay
+      end
+    end
+    assert_empty @slept
     assert_empty @sent
   end
 

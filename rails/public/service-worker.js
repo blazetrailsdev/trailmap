@@ -1,5 +1,6 @@
 // trailmap's service worker: it shows the notifications the server pushes
-// (PushTestsController) and opens the page a clicked one names. It handles no
+// (PushTestsController), tells the open pages that one arrived, and opens the
+// page a clicked one names. It handles no
 // fetch, so it never stands between a page and the network.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -11,12 +12,23 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data.text() };
   }
+  const title = data.title || "trailmap";
+  const body = data.body || "";
+  // Every open page is told the push arrived and whether the browser took the
+  // notification, so /push-test can tell "the push never came" from "it came
+  // and the operating system did not show it".
   event.waitUntil(
-    self.registration.showNotification(data.title || "trailmap", {
-      body: data.body || "",
-      icon: "/icon.png",
-      data: { url: data.url || "/" },
-    }),
+    self.registration
+      .showNotification(title, { body, icon: "/icon.png", data: { url: data.url || "/" } })
+      .then(
+        () => null,
+        (error) => String((error && error.message) || error),
+      )
+      .then((failure) =>
+        self.clients
+          .matchAll({ type: "window", includeUncontrolled: true })
+          .then((windows) => windows.forEach((client) => client.postMessage({ type: "push-received", title, body, failure }))),
+      ),
   );
 });
 

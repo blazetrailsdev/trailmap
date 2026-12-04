@@ -9,6 +9,7 @@ this browser.</p>
   </div>
   <div class="box-row">Browser: <span id="pushTestBrowser">needs JavaScript</span></div>
   <div class="box-row">Subscription: <span id="pushTestSubscription">none</span></div>
+  <div class="box-row">Last push received: <span id="pushTestReceived">none since this page opened</span></div>
 </div>
 
 <h2>Subscribe</h2>
@@ -20,7 +21,8 @@ this browser.</p>
 
 <h2>Send</h2>
 <p class="muted">The first is shown by the service worker alone and never leaves the browser. The other two go
-through the server and the push service; the delayed one leaves time to switch tabs or minimise the window first.</p>
+through the server and the push service; the delayed one is held by the server, which leaves time to switch tabs,
+leave the browser or lock the phone first.</p>
 <p>
   <button type="button" class="btn btn-sm" id="pushTestLocal" disabled>Show a local notification</button>
   <button type="button" class="btn btn-green btn-sm" id="pushTestSend" disabled>Send a test push</button>

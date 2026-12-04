@@ -1740,6 +1740,9 @@
                   "auth": {
                     "type": "string"
                   },
+                  "delay": {
+                    "type": "string"
+                  },
                   "endpoint": {
                     "type": "string"
                   },
@@ -1805,6 +1808,22 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
+                    {
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "ok": {
+                          "const": false,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "message"
+                      ],
+                      "type": "object"
+                    },
                     {
                       "properties": {
                         "message": {

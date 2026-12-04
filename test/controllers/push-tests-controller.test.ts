@@ -23,10 +23,13 @@ async function request(
 
 describe("PushTestsController", () => {
   const payloadSend = vi.spyOn(WebPush, "payloadSend");
+  const pause = vi.spyOn(PushTestsController, "pause");
 
   beforeEach(() => {
     payloadSend.mockReset();
     payloadSend.mockResolvedValue(undefined as never);
+    pause.mockReset();
+    pause.mockResolvedValue();
     setX("webPush", "publicKey", "PUBLICKEY-PUBLICKEY");
     setX("webPush", "privateKey", "PRIVATEKEY");
   });
@@ -41,7 +44,7 @@ describe("PushTestsController", () => {
     expect(status).toBe(200);
     expect(body).toContain('data-public-key="PUBLICKEY-PUBLICKEY"');
     expect(body).toContain('data-deliver-path="/push-test"');
-    for (const id of ["pushTestSubscribe", "pushTestUnsubscribe", "pushTestLocal", "pushTestSend", "pushTestSendLater"]) {
+    for (const id of ["pushTestSubscribe", "pushTestUnsubscribe", "pushTestLocal", "pushTestSend", "pushTestSendLater", "pushTestReceived"]) {
       expect(body).toContain(`id="${id}"`);
     }
     expect(body).toMatch(/src="[^"]*push-test[^"]*\.js"/);
@@ -125,6 +128,33 @@ describe("PushTestsController", () => {
     const { status, body } = await request("post", "deliver", { ...SUBSCRIPTION, endpoint: "https://fcm.googleapis.com/fcm/send/a b" });
     expect(status).toBe(422);
     expect(JSON.parse(body).message).toBe("The subscription's endpoint is not a plain https URL.");
+    expect(payloadSend).not.toHaveBeenCalled();
+  });
+
+  it("waits a delay out on the server, then pushes", async () => {
+    const order: string[] = [];
+    pause.mockImplementation(async () => void order.push("pause"));
+    payloadSend.mockImplementation((async () => void order.push("send")) as never);
+    const { status } = await request("post", "deliver", { ...SUBSCRIPTION, delay: "5" });
+    expect(status).toBe(200);
+    expect(pause.mock.calls).toEqual([[5]]);
+    expect(order).toEqual(["pause", "send"]);
+  });
+
+  it("does not wait when no delay, or none at all, is asked for", async () => {
+    await request("post", "deliver", SUBSCRIPTION);
+    await request("post", "deliver", { ...SUBSCRIPTION, delay: "0" });
+    expect(pause).not.toHaveBeenCalled();
+    expect(payloadSend).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a delay that is not a whole number of seconds, 10 at most", async () => {
+    for (const delay of ["11", "99", "100", "-1", "1.5", "5s", "five"]) {
+      const { status, body } = await request("post", "deliver", { ...SUBSCRIPTION, delay });
+      expect(status, delay).toBe(422);
+      expect(JSON.parse(body).message, delay).toBe("delay is a whole number of seconds, 10 at most.");
+    }
+    expect(pause).not.toHaveBeenCalled();
     expect(payloadSend).not.toHaveBeenCalled();
   });
 
