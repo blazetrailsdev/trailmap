@@ -1172,17 +1172,27 @@ kbd {
 .term-flash.on { animation: term-flash 0.7s ease-out; }
 @keyframes term-flash { from { opacity: 1; } to { opacity: 0; } }
 .term-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; }
-/* Two rows: Esc over Tab, Home over End, the arrows as W-A-S-D with maximize over Right, a tall Enter. */
+/* Two rows: Esc over Tab, Home over End, the arrows as W-A-S-D with maximize over Right, and an ISO Enter. */
 .term-pad {
   display: inline-grid; gap: 4px;
-  grid-template-columns: repeat(2, minmax(52px, auto)) repeat(3, 44px) minmax(64px, auto);
-  grid-template-areas: "esc home . up max enter" "tab end left down right enter";
+  grid-template-columns: repeat(2, minmax(52px, auto)) repeat(3, 44px) 24px 52px;
+  grid-template-areas: "esc home . up max enter enter" "tab end left down right enter enter";
 }
 .term-key {
   min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid #30363d; border-radius: 6px;
   background: #161b22; color: #c9d1d9; font: 600 12px var(--font-mono); cursor: pointer;
 }
-.term-pad .term-key-enter { height: auto; }
+/*
+ * An ISO Enter: an upside-down L, wide on the top row and narrow below. The
+ * pad's columns fix it at 80 by 76 (24 + 4 + 52 wide, two 36px rows and the
+ * gap), so the path is drawn in pixels, its corners rounded like the keys'.
+ */
+.term-pad .term-key.term-key-enter {
+  height: auto; border-radius: 6px; padding: 10px 0 0; align-self: stretch;
+  display: flex; align-items: flex-start; justify-content: center;
+  clip-path: path("M6 0H74A6 6 0 0 1 80 6V70A6 6 0 0 1 74 76H34A6 6 0 0 1 28 70V42A6 6 0 0 0 22 36H6A6 6 0 0 1 0 30V6A6 6 0 0 1 6 0Z");
+}
+.term-pad .term-key { padding: 0 6px; white-space: nowrap; }
 .term-key:hover { background: #21262d; }
 .term-key:disabled { opacity: 0.5; cursor: default; }
 .term-key-enter { background: #4493f8; color: #0d1117; border-color: #4493f8; }
