@@ -1,3 +1,6 @@
+require "base64"
+require "openssl"
+
 # Web push: the application server's VAPID identity, and which push services
 # it will post to. The trails app's config/web-push.ts.
 module PushConfig

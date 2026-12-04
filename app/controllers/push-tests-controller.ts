@@ -33,7 +33,10 @@ export class PushTestsController extends ApplicationController {
   /**
    * `POST /push-test`: push one notification to the subscription in the body.
    * `{ ok, message }`. Each answer is rendered where it is decided, with its
-   * status as a literal, so the OpenAPI document lists all five.
+   * status as a literal, and each param is read by its literal name: a
+   * workaround for the OpenAPI generator, which documents neither through a
+   * helper (rails/DEVIATIONS.md; trails story
+   * `openapi-status-and-params-through-a-private-helper`).
    */
   async deliver(): Promise<void> {
     this.noStore();
