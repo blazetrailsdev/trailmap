@@ -1132,9 +1132,11 @@ kbd {
  * `textContent`); only `innerText` doubles the breaks, and nothing reads it.
  * A line is as wide as its text, never the screen: `content-visibility`
  * clips its paint to its own box, so a screen-wide line cut every row at the
- * terminal's width and the screen lost its sideways scroll.
+ * terminal's width and the screen lost its sideways scroll. Off screen a line
+ * keeps the width it was last drawn at (`auto`), so the sideways range holds
+ * still while scrolling; a line never yet drawn counts as the screen's width.
  */
-.term-line { display: block; width: max-content; min-width: 100%; content-visibility: auto; contain-intrinsic-block-size: auto 1lh; }
+.term-line { display: block; width: max-content; min-width: 100%; content-visibility: auto; contain-intrinsic-size: auto 0px auto 1lh; }
 
 /*
  * A live pane's prompt (term-input.js): docked over the terminal's bottom

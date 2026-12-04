@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * The RFC page's Session tab (`rfc-session.js`): a start that never comes up
- * gives the held first message back, editable, and says so.
+ * (ringo started a pane, Claude never wrote, so the server keeps it
+ * `starting`) gives the held first message back after its deadline, editable.
  */
 const posts: Array<{ url: string; body: unknown }> = [];
 let state: { state: string; pane: string | null } = { state: "none", pane: null };
@@ -13,7 +14,7 @@ const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(re
 
 beforeAll(async () => {
   document.body.innerHTML =
-    '<div id="rfcLive" data-slug="0001-x" data-spawns-path="/rfc/0001-x/spawns" data-state-path="/rfc/0001-x/session/state" data-messages-path="/rfc/0001-x/session/messages">' +
+    '<div id="rfcLive" data-slug="0001-x" data-spawns-path="/rfc/0001-x/spawns" data-stories-path="/fleet/stories" data-state-path="/rfc/0001-x/session/state" data-messages-path="/rfc/0001-x/session/messages">' +
     '<div class="session-head"><span class="Label" id="rfcSessionState"></span><a id="rfcSessionPane" hidden></a><span id="rfcSessionResult"></span></div>' +
     '<pre id="rfcSessionScreen" class="terminal" tabindex="0">No discussion yet.</pre><div id="rfcSpawns"></div></div>';
   vi.stubGlobal("WebSocket", class { close() {} });
@@ -40,29 +41,23 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a start that fails", () => {
-  it("gives the held message back to the box, editable, with the reason", async () => {
+describe("a start that never comes up", () => {
+  it("holds the message while starting, then gives it back once the deadline passes", async () => {
     box().value = "hello";
     box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    await settle(20);
+    await settle(2600);
+    expect(state).toEqual({ state: "starting", pane: "%61" });
     expect(box().disabled).toBe(true);
 
-    state = { state: "none", pane: null };
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 121_000);
     await settle(2600);
+    clock.mockRestore();
 
     expect(posts).toEqual([{ url: "/rfc/0001-x/session/messages", body: {} }]);
     expect(box().value).toBe("hello");
     expect(box().disabled).toBe(false);
-    expect(byId("rfcSessionMessage-status").textContent).toContain("did not start");
+    expect(byId("rfcSessionMessage-status").textContent).toContain("has not come up after 2 minutes");
   });
 
-  it("does nothing on a bare Enter or arrow while there is no pane", async () => {
-    posts.length = 0;
-    box().value = "";
-    box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    box().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
-    await settle(20);
-    expect(posts).toEqual([]);
-    expect(byId("rfcSessionMessage-status").textContent).toContain("did not start");
-  });
 });

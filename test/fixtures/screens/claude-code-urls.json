@@ -1,0 +1,20 @@
+{
+ "wrappedUrl": [
+  "",
+  "<span style=\"color:#7ee787;\">●</span> <span style=\"font-weight:600;\">Bash</span>(cd /mnt/theta/trails/worktrees/playground-menu-bar-needs-a-redesign-a-l-10f6/packages/website/playground; rm g.tmp.mjs;  ",
+  "      for c in light dark; do cp /tmp/claude-1…)                   ",
+  "<span style=\"color:#abb2bf;opacity:.65;\">  ⎿  </span>exit=1                      ",
+  "     Boot failed: TypeError: Failed to fetch dynamically imported module: <span style=\"color:#79c0ff;\">http://localhost:21361/@fs/mnt/theta/trails/workt</span>",
+  "     <span style=\"color:#79c0ff;\">rees/playground-menu-bar-needs-a-redesign-a-l-10f6/packages/activerecord/dist/connection-adapters/sqlite3-adapter.js</span>",
+  "     <span style=\"opacity:.65;\">… +3 lines (ctrl+o to expand)</span>                                                                                              "
+ ],
+ "commandNotWrapped": [
+  "     13",
+  "<span style=\"color:#abb2bf;opacity:.65;\"> </span> <span style=\"color:#abb2bf;opacity:.65;\">⎿</span> <span style=\"color:#abb2bf;opacity:.65;\"> Shell</span> <span style=\"color:#abb2bf;opacity:.65;\">cwd</span> <span style=\"color:#abb2bf;opacity:.65;\">was</span> <span style=\"color:#abb2bf;opacity:.65;\">reset</span> <span style=\"color:#abb2bf;opacity:.65;\">to</span> <span style=\"color:#abb2bf;opacity:.65;\">/mnt/theta/trails/worktrees/i-want-to-make-some-improvements-to-our-1885</span>",
+  "<span style=\"color:#abb2bf;opacity:.65;\"> </span> <span style=\"color:#abb2bf;opacity:.65;\">⎿</span> <span style=\"color:#abb2bf;opacity:.65;\"> Allowed</span> <span style=\"color:#abb2bf;opacity:.65;\">by</span> <span style=\"color:#abb2bf;opacity:.65;\">auto</span> <span style=\"color:#abb2bf;opacity:.65;\">mode</span>",
+  "",
+  "<span style=\"color:#7ee787;\">●</span> <span style=\"font-weight:600;\">Bash</span>(node /tmp/claude-1000/s/776486937008/scratchpad/shoot.mjs 9555 http://127.0.0.1:8650/dashboard",
+  "      /tmp/claude-1000/s/776486937008/scratchpad/shots/dash.png 1400 15…)",
+  "<span style=\"color:#abb2bf;opacity:.65;\"> </span> <span style=\"color:#abb2bf;opacity:.65;\">⎿</span> <span style=\"color:#abb2bf;opacity:.65;\"> </span>&#34;expanded 0 %1270&#34;"
+ ]
+}

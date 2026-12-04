@@ -4,7 +4,8 @@
  * the links go around those spans, never into them, so a URL that changes
  * colour halfway is one link.
  *
- * A URL the terminal wrapped carries on at the start of the next row. Each
+ * A URL the terminal wrapped carries on at the start of the next row, at the
+ * column its row's text started in. Each
  * row still gets its own `<a>` (`paintScreen` redraws rows one at a time),
  * all of them to the whole URL.
  *
@@ -29,6 +30,9 @@ const CONTINUES = /^(\s*)([^\s<>"'`│]+)/;
 const URL_ISH = /[/?=&%#._~\d-]/;
 const LIST_MARK = /^(?:[-*•+]|\d+[.)])$/;
 const TRAIL = /[.,;:!?'"]+$/;
+// Where a row's text starts: past its indent and a bullet, a tool's `⎿`, a
+// quote's `│` or `>`, or a list number. A wrapped line carries on there.
+const TEXT_START = /^\s*(?:[●⏺⎿•*│>+-]\s+|\d+[.)]\s+)?/;
 
 const parsed = new Map();
 const PARSED_MAX = 6000;
@@ -69,16 +73,6 @@ const NO_STORIES = { has: () => false, ask: null };
 export function linkRows(rows, stories = NO_STORIES) {
   const marks = rows.map(() => null);
   const candidate = stories.ask ? CANDIDATE_STORY : CANDIDATE;
-  let cols = -1;
-  const width = () => {
-    if (cols >= 0) return cols;
-    cols = 0;
-    for (const row of rows) {
-      const p = parse(row);
-      if (p) cols = Math.max(cols, p.plain.trimEnd().length);
-    }
-    return cols;
-  };
   const add = (i, from, to, link) => (marks[i] ||= []).push({ from, to, link });
 
   let carry = null;
@@ -93,20 +87,28 @@ export function linkRows(rows, stories = NO_STORIES) {
     const plain = p.plain;
     const taken = [];
     let next = null;
-    // Only a row as wide as the screen's widest, the URL its very last text, wrapped.
-    const reachesEdge = (end) => end === plain.trimEnd().length && end === width();
+    // A URL that is its row's last text may carry on in the next row.
+    const last = (end) => end === plain.trimEnd().length;
 
+    /*
+     * A wrapped URL's next row starts with more URL, exactly where the URL's
+     * row started its text (Claude Code wraps a block at its own column, not
+     * the screen's), and is no longer than that row. Checked on real screens:
+     * test/fixtures/screens/claude-code-urls.json.
+     */
     if (carry) {
       const m = CONTINUES.exec(plain);
-      const grows = !!m && URL_ISH.test(m[2]) && !LIST_MARK.test(m[2]);
+      const grows =
+        !!m && m[1].length === carry.indent && URL_ISH.test(m[2]) && !LIST_MARK.test(m[2]) && plain.trimEnd().length <= carry.end;
       if (grows) {
         const from = m[1].length;
         const to = from + m[2].length;
         carry.url += m[2];
         carry.parts.push([i, from, to]);
         taken.push([from, to]);
+        carry.end = plain.trimEnd().length;
       }
-      if (grows && reachesEdge(taken[0][1])) next = carry;
+      if (grows && last(taken[0][1])) next = carry;
       else finishGroup(carry, add);
     }
 
@@ -115,8 +117,8 @@ export function linkRows(rows, stories = NO_STORIES) {
       const to = from + m[0].length;
       if (taken.some(([a, b]) => from < b && to > a)) continue;
       taken.push([from, to]);
-      const group = { url: m[0], parts: [[i, from, to]] };
-      if (reachesEdge(to)) next = group;
+      const group = { url: m[0], parts: [[i, from, to]], indent: TEXT_START.exec(plain)[0].length, end: to };
+      if (last(to)) next = group;
       else finishGroup(group, add);
     }
     for (const m of plain.matchAll(REF_RE)) {
@@ -210,6 +212,7 @@ const KNOWN_MAX = 20000;
  * asked about once. `learnt()` runs when a batch found any, to relink.
  */
 export function storyBook(fetcher, learnt, path) {
+  if (!path) throw new Error("storyBook needs the page's fleet/stories path (data-stories-path)");
   const known = new Set();
   const asked = new Set();
   let queue = [];

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { linkRows, storyBook } from "../../app/assets/javascripts/term-links.js";
+
+const SCREENS = JSON.parse(readFileSync(new URL("../fixtures/screens/claude-code-urls.json", import.meta.url), "utf8"));
 
 const hrefs = (row) => [...row.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
 const link = (href) => '<a class="term-link" href="' + href + '" target="_blank" rel="noopener noreferrer">';
@@ -27,7 +30,7 @@ describe("linkRows", () => {
   });
 
   it("joins a URL the terminal wrapped onto the next row, linking each piece to the whole", () => {
-    const rows = linkRows(["x".repeat(29) + "\n", "see https://github.com/o/r/pu\n", "  ll/12/files).\n", "  and more\n"]);
+    const rows = linkRows(["x".repeat(29) + "\n", "  see https://github.com/o/r/pu\n", "  ll/12/files).\n", "  and more\n"]);
     expect(hrefs(rows[1])).toEqual(["https://github.com/o/r/pull/12/files"]);
     expect(rows[2]).toBe("  " + link("https://github.com/o/r/pull/12/files") + "ll/12/files</a>).\n");
     expect(rows[3]).toBe("  and more\n");
@@ -48,10 +51,26 @@ describe("linkRows", () => {
     expect(rows[3]).toBe("2. second\n");
   });
 
-  it("joins only from a row as wide as the screen's widest, the URL its last text", () => {
-    const rows = linkRows(["x".repeat(21) + "\n", "see https://e.com/ab\n", "  cd/ef\n"]);
-    expect(hrefs(rows[1])).toEqual(["https://e.com/ab"]);
-    expect(rows[2]).toBe("  cd/ef\n");
+  it("joins only a next row that starts where the URL's row started its text, and is no longer", () => {
+    const deeper = linkRows(["  see https://e.com/ab\n", "      cd/ef\n"]);
+    expect(hrefs(deeper[0])).toEqual(["https://e.com/ab"]);
+    expect(deeper[1]).toBe("      cd/ef\n");
+    const longer = linkRows(["  see https://e.com/ab\n", "  cd/ef/and/a/much/longer/path\n"]);
+    expect(hrefs(longer[0])).toEqual(["https://e.com/ab"]);
+  });
+
+  it("joins a URL Claude Code wrapped on a real screen, at its block's column rather than the screen's", () => {
+    const rows = linkRows(SCREENS.wrappedUrl.map((row) => row + "\n"));
+    const url = "http://localhost:21361/@fs/mnt/theta/trails/worktrees/playground-menu-bar-needs-a-redesign-a-l-10f6/packages/activerecord/dist/connection-adapters/sqlite3-adapter.js";
+    expect(hrefs(rows[4])).toEqual([url]);
+    expect(hrefs(rows[5])).toEqual([url]);
+    expect(hrefs(rows[6])).toEqual([]);
+  });
+
+  it("leaves a real screen's command, wrapped at a space, as a URL and a path", () => {
+    const rows = linkRows(SCREENS.commandNotWrapped.map((row) => row + "\n"));
+    expect(hrefs(rows[4])).toEqual(["http://127.0.0.1:8650/dashboard"]);
+    expect(hrefs(rows[5])).toEqual([]);
   });
 
   it("links owner/repo#N to GitHub", () => {
@@ -69,6 +88,10 @@ describe("linkRows", () => {
 });
 
 describe("storyBook", () => {
+  it("refuses to start without the page's stories path", () => {
+    expect(() => storyBook(async () => new Response("{}"), () => {})).toThrow(/data-stories-path/);
+  });
+
   it("asks fleet/stories once per id, in one batch, and says when it learnt one", async () => {
     const urls = [];
     let learnt = 0;

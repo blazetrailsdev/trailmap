@@ -8,6 +8,7 @@ describe("a terminal screen's lines", () => {
     const rule = /\.term-line \{([^}]*)\}/.exec(css)![1]!;
     expect(rule).toContain("width: max-content");
     expect(rule).toContain("min-width: 100%");
-    expect(rule).not.toMatch(/contain-intrinsic-size:/);
+    // Off screen it keeps the width and height it was last drawn at.
+    expect(rule).toContain("contain-intrinsic-size: auto 0px auto 1lh");
   });
 });

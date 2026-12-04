@@ -14,7 +14,7 @@ const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(re
 
 beforeAll(async () => {
   document.body.innerHTML =
-    '<div id="rfcLive" data-slug="0001-x" data-spawns-path="/rfc/0001-x/spawns" data-state-path="/rfc/0001-x/session/state" data-messages-path="/rfc/0001-x/session/messages">' +
+    '<div id="rfcLive" data-slug="0001-x" data-spawns-path="/rfc/0001-x/spawns" data-stories-path="/fleet/stories" data-state-path="/rfc/0001-x/session/state" data-messages-path="/rfc/0001-x/session/messages">' +
     '<div class="session-head"><span class="Label" id="rfcSessionState"></span><a id="rfcSessionPane" hidden></a><span id="rfcSessionResult"></span></div>' +
     '<pre id="rfcSessionScreen" class="terminal" tabindex="0">No discussion yet.</pre><div id="rfcSpawns"></div></div>';
   vi.stubGlobal("WebSocket", class { close() {} });
@@ -46,6 +46,14 @@ describe("the RFC session's prompt", () => {
     expect(byId("rfcSessionScreen").parentElement).toBe(box().closest(".term"));
     expect(document.body.textContent).not.toContain("Start discussion");
     expect(box().disabled).toBe(false);
+  });
+
+  it("does nothing on a bare Enter or arrow while there is no pane", async () => {
+    box().value = "";
+    box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    box().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+    await settle(20);
+    expect(posts).toEqual([]);
   });
 
   it("starts the session on the first message, holding the message until the session is live", async () => {
