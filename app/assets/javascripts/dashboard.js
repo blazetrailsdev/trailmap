@@ -58,7 +58,7 @@ import {
 import { morph } from "./morph.js";
 import { atBottom, noticeText, screenUrl } from "./pane-format.js";
 import { createPaneLoop, linkStories, paintDrawnEmpty, paintScreen } from "./pane-loop.js";
-import { fitPrompt, listenPrompts, paintPrompt, paneRelay, postJson } from "./term-input.js";
+import { carryTermState, fitPrompt, listenPrompts, paintPrompt, paneRelay, postJson } from "./term-input.js";
 import { storyBook } from "./term-links.js";
 import {
   paletteActions,
@@ -288,22 +288,10 @@ life.listen(document, "visibilitychange", () => {
  * morph has not seen before -- a row just opened -- is drawn empty, and
  * `renderSessions` paints the pane's last screen into it.
  */
-/*
- * What term-input.js set on a terminal's prompt after it was drawn -- where it
- * sits, how tall it grew, whether it is maximized -- is the page's, not the
- * markup's, so the morph carries it over.
- */
-const TERM_OWN = ".term, .term-prompt, textarea[data-term-input], button[data-term-max]";
 life.listen(document, "turbo:before-morph-element", (event) => {
   const { currentElement, newElement } = event.detail;
-  if (currentElement instanceof Element && newElement instanceof Element && currentElement.matches(TERM_OWN)) {
-    for (const name of ["class", "style", "rows", "aria-pressed", "aria-label"]) {
-      const value = currentElement.getAttribute(name);
-      if (value === null) newElement.removeAttribute(name);
-      else newElement.setAttribute(name, value);
-    }
-    if (currentElement.matches("button")) newElement.textContent = currentElement.textContent;
-  }
+  // What term-input.js set on a terminal after it was drawn stays, for the same pane only.
+  if (currentElement instanceof Element && newElement instanceof Element) carryTermState(currentElement, newElement);
   if (!(currentElement instanceof Element) || !currentElement.matches("pre[data-terminal]")) return;
   if (!(newElement instanceof Element) || newElement.dataset.terminal !== currentElement.dataset.terminal) return;
   // Only the screen inside is the loop's; the element's own attributes are

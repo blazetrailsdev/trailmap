@@ -1,12 +1,19 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
-import { claudeInputRows, fitPrompt, listenPrompts, mountTerm, paintPrompt, placePrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { carryTermState, claudeInputRows, fitPrompt, holdsTyped, listenPrompts, mountTerm, paintPrompt, placePrompt, positionPrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
 import { linkHover } from "../../app/assets/javascripts/term-links.js";
 import { linkStories, paintScreen } from "../../app/assets/javascripts/pane-loop.js";
 
 const SUGGESTING = '&gt;&nbsp;<span style="opacity:.65;">run the tests</span>';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-const life = { listen: (el, type, fn) => el.addEventListener(type, fn) };
+const owned = [];
+const life = {
+  listen: (el, type, fn, options) => {
+    el.addEventListener(type, fn, options);
+    owned.push(() => el.removeEventListener(type, fn, options));
+  },
+};
+afterEach(() => { for (const off of owned.splice(0)) off(); });
 
 describe("promptPlaceholder and paintPrompt", () => {
   it("shows the screen's suggestion, or the plain prompt, and leaves the box alone without a screen", () => {
@@ -148,7 +155,7 @@ describe("placePrompt", () => {
       pre.innerHTML = texts.map((t) => '<span class="term-line">' + t + "\n</span>").join("");
       placePrompt(term);
     };
-    draw(["● done", RULE, "❯ a", "  b", RULE, "  status"]);
+    draw(["● done", RULE, "❯&nbsp;", "  ", RULE, "  status"]);
     expect(term.classList.contains("term-inline")).toBe(true);
     const marked = [...pre.children].map((el) => el.className);
     expect(marked).toEqual(["term-line", "term-line", "term-line term-line-input term-line-input-first", "term-line term-line-input", "term-line", "term-line"]);
@@ -184,9 +191,112 @@ describe("the maximize toggle", () => {
     button.click();
     expect(term.classList.contains("term-max")).toBe(true);
     expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(document.documentElement.classList.contains("term-maxed")).toBe(true);
+    // The scroll lock is the stylesheet's `html:has(.term.term-max)` (terminal-css.test.ts), never a class
+    // on <html> that a dropped terminal or a Turbo body swap could leave behind.
+    expect(document.documentElement.className).toBe("");
     button.click();
     expect(term.classList.contains("term-max")).toBe(false);
-    expect(document.documentElement.classList.contains("term-maxed")).toBe(false);
+  });
+});
+
+const geometry = (el, props) => { for (const [k, v] of Object.entries(props)) Object.defineProperty(el, k, { value: v, configurable: true }); };
+const mounted = (pane) => {
+  document.body.innerHTML = '<pre id="s"></pre>';
+  const term = mountTerm(document.getElementById("s"), { id: "m", pane, label: "Message" });
+  const pre = document.getElementById("s");
+  geometry(pre, { offsetTop: 0, clientTop: 1, clientHeight: 400 });
+  geometry(term.querySelector(".term-prompt"), { offsetHeight: 20 });
+  return { term, pre, prompt: term.querySelector(".term-prompt") };
+};
+const lines = (pre, html) => { pre.innerHTML = html.map((t) => '<span class="term-line">' + t + "\n</span>").join(""); };
+
+describe("holdsTyped", () => {
+  const line = (html) => { const el = document.createElement("span"); el.innerHTML = html; return el; };
+  it("is false for an empty box and for Claude's dim suggestion, true for anything typed", () => {
+    expect(holdsTyped([line("❯&nbsp;")])).toBe(false);
+    expect(holdsTyped([line('&gt;&nbsp;<span style="opacity:.65;">check the CI run</span>')])).toBe(false);
+    expect(holdsTyped([line("❯ half a paste")])).toBe(true);
+    expect(holdsTyped([line("❯ "), line("  second line typed")])).toBe(true);
+  });
+});
+
+describe("placePrompt and positionPrompt", () => {
+  it("sit the prompt on Claude's line, clamped into the screen, and follow a scroll", () => {
+    const { term, pre, prompt } = mounted("%8");
+    lines(pre, ["● done", RULE, '❯ <span style="opacity:.65;">try this</span>', RULE, "  status"]);
+    placePrompt(term);
+    const first = pre.querySelector(".term-line-input-first");
+    geometry(first, { offsetTop: 120 });
+    positionPrompt(term);
+    expect(prompt.style.top).toBe("120px");
+    pre.scrollTop = 50;
+    geometry(pre, { scrollTop: 50 });
+    positionPrompt(term);
+    expect(prompt.style.top).toBe("70px");
+    geometry(pre, { scrollTop: 500 });
+    positionPrompt(term);
+    expect(prompt.style.top).toBe("1px");
+  });
+
+  it("docks the prompt ten pixels over the bottom edge, and never hides text typed into Claude's box", () => {
+    const { term, pre, prompt } = mounted("%9");
+    lines(pre, ["● done", RULE, "❯ typed by someone else", RULE, "  status"]);
+    placePrompt(term);
+    expect(term.classList.contains("term-inline")).toBe(false);
+    expect(pre.querySelector(".term-line-input")).toBeNull();
+    // floor 1, ceiling 1 + 400 - 20 = 381
+    expect(prompt.style.top).toBe("371px");
+  });
+});
+
+describe("paintScreen", () => {
+  it("places the prompt of the terminal it paints", () => {
+    const { term, pre } = mounted("%10");
+    paintScreen(pre, ["● done", RULE, "❯&nbsp;", RULE, "  status"].join("\n"), () => true);
+    expect(term.classList.contains("term-inline")).toBe(true);
+    expect(pre.querySelector(".term-line-input-first").textContent).toContain("❯");
+  });
+});
+
+describe("the scroll and resize listeners", () => {
+  it("move the prompt on a scroll of its screen, and refit its box on a resize", () => {
+    const { term, pre, prompt } = mounted("%12");
+    const frames = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((fn) => frames.push(fn));
+    listenPrompts(document, life, () => null);
+    lines(pre, [RULE, "❯ ", RULE]);
+    placePrompt(term);
+    geometry(pre.querySelector(".term-line-input-first"), { offsetTop: 90 });
+    // A real scroll does not bubble: the listener catches it on the way down.
+    pre.dispatchEvent(new Event("scroll"));
+    pre.dispatchEvent(new Event("scroll"));
+    // Two scrolls in one frame move the prompt once, on the frame.
+    expect(frames.length).toBe(1);
+    expect(prompt.style.top).not.toBe("90px");
+    frames[0]();
+    expect(prompt.style.top).toBe("90px");
+    const box = document.getElementById("m");
+    box.value = "a\nb";
+    window.dispatchEvent(new Event("resize"));
+    expect(Number(box.rows)).toBe(2);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("carryTermState", () => {
+  const build = (pane, cls) => {
+    const host = document.createElement("div");
+    host.innerHTML = '<div class="' + cls + '" data-term="' + pane + '" style="--term-input-h: 49px"></div>';
+    return host.firstElementChild;
+  };
+  it("keeps a terminal's own state across a morph of the same pane", () => {
+    const next = build("%1", "term");
+    expect(carryTermState(build("%1", "term term-inline term-max"), next)).toBe(true);
+    expect(next.className).toBe("term term-inline term-max");
+  });
+  it("never hands one pane's state to another's terminal", () => {
+    const next = build("%2", "term");
+    expect(carryTermState(build("%1", "term term-max"), next)).toBe(false);
+    expect(next.className).toBe("term");
   });
 });

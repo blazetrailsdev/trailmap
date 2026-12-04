@@ -1236,7 +1236,7 @@ kbd {
 .term-max-toggle:hover, .term-max-toggle:focus-visible { opacity: 1; background: #21262d; }
 .term.term-max > .term-max-toggle { top: 16px; right: 28px; }
 /* Maximized: the terminal, its prompt and its keys fill the window. */
-html.term-maxed, html.term-maxed body { overflow: hidden; }
+html:has(.term.term-max), html:has(.term.term-max) body { overflow: hidden; }
 .term.term-max {
   position: fixed; inset: 0; z-index: 1000; margin: 0; padding: 8px;
   display: flex; flex-direction: column; background: #0d1117;

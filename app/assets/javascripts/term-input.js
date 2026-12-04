@@ -95,12 +95,13 @@ const PROMPT_LINE = /^[\s\u00a0]*[>❯][\s\u00a0]/;
 const INPUT_TAIL = 40;
 
 /**
- * Claude Code's input box among a screen's last lines (`texts`, plain):
- * `[first, end)`, the lines between its two rules, from its `❯` line on;
+ * Claude Code's input box among a screen's lines (`texts`, plain; the caller
+ * passes only the tail): `[first, end)`, the lines between its two rules,
+ * from its `❯` line on (`>` in older Claude Code and in the ringo fixtures);
  * null when the screen shows none (a shell, or Claude mid-dialog).
  */
 export function claudeInputRows(texts) {
-  for (let i = texts.length - 1; i > 0 && i >= texts.length - INPUT_TAIL; i--) {
+  for (let i = texts.length - 1; i > 0; i--) {
     if (!PROMPT_LINE.test(texts[i]) || !RULE.test(texts[i - 1])) continue;
     let end = i + 1;
     while (end < texts.length && !RULE.test(texts[end])) end++;
@@ -109,11 +110,36 @@ export function claudeInputRows(texts) {
   return null;
 }
 
+const DIM_STYLE = /(?:^|;)opacity:\.65;/;
+
 /**
- * Sit the prompt on Claude Code's own input lines: they give way to it (the
- * first takes the prompt's height, the rest fold away), so the rules around it
- * and the status line under it stay in sight. A screen without one docks the
- * prompt over its bottom edge. Run after every paint, scroll and resize.
+ * Whether Claude's input lines hold text someone typed: anything past the
+ * prompt that is not dim. Claude draws its suggestion and its own hints dim,
+ * so an empty box, or one showing only the suggestion, holds nothing.
+ */
+export function holdsTyped(lines) {
+  return lines.some((line, n) => {
+    let text = "";
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === 3) text += child.nodeValue;
+        else if (!(child.getAttribute && DIM_STYLE.test(child.getAttribute("style") || ""))) walk(child);
+      }
+    };
+    walk(line);
+    if (n === 0) text = text.replace(PROMPT_LINE, "");
+    return text.replace(/[\s\u00a0│]/g, "") !== "";
+  });
+}
+
+/**
+ * Sit the prompt on Claude Code's own input lines when they are empty or
+ * show only the suggestion: they give way to it (the first takes the
+ * prompt's height, the rest fold away), so the rules around it and the status
+ * line under it stay in sight. Lines holding typed text are never hidden: a
+ * message from here would land after it, so the prompt docks over the bottom
+ * edge instead, as it does on a screen without the box. Run after every paint
+ * and resize; a scroll only moves it (`positionPrompt`).
  */
 export function placePrompt(term) {
   const pre = term && term.querySelector("pre");
@@ -122,19 +148,54 @@ export function placePrompt(term) {
   for (const el of [...pre.querySelectorAll(".term-line-input")]) el.classList.remove("term-line-input", "term-line-input-first");
   const from = Math.max(0, pre.children.length - INPUT_TAIL);
   const lines = Array.prototype.slice.call(pre.children, from);
-  const rows = claudeInputRows(lines.map((el) => el.textContent.replace(/\n$/, "")));
+  let rows = claudeInputRows(lines.map((el) => el.textContent.replace(/\n$/, "")));
+  if (rows && holdsTyped(lines.slice(rows[0], rows[1]))) rows = null;
   term.classList.toggle("term-inline", !!rows);
   term.style.setProperty("--term-input-h", prompt.offsetHeight + "px");
+  if (rows) {
+    for (let i = rows[0]; i < rows[1]; i++) lines[i].classList.add("term-line-input");
+    lines[rows[0]].classList.add("term-line-input-first");
+  }
+  positionPrompt(term);
+}
+
+/**
+ * Move the prompt to its line (or dock it) without re-reading the screen:
+ * what a scroll needs, since scrolling changes no line.
+ */
+export function positionPrompt(term) {
+  const pre = term && term.querySelector("pre");
+  const prompt = term && term.querySelector(".term-prompt");
+  if (!pre || !prompt) return;
   const floor = pre.offsetTop + pre.clientTop;
   const ceiling = floor + pre.clientHeight - prompt.offsetHeight;
-  if (!rows) {
-    prompt.style.top = Math.max(floor, ceiling - 10) + "px";
-    return;
+  const first = term.classList.contains("term-inline") ? pre.querySelector(".term-line-input-first") : null;
+  const top = first ? Math.max(floor, Math.min(first.offsetTop - pre.scrollTop, ceiling)) : Math.max(floor, ceiling - 10);
+  prompt.style.top = top + "px";
+}
+
+/**
+ * Carry what this file set on a terminal after it was drawn -- the prompt's
+ * place and height, the maximized state -- from `current` onto the `next`
+ * markup a morph would put in its place, but only when both are the same
+ * pane's: a morph may pair one row's terminal with another's.
+ */
+export const TERM_OWN = ".term, .term-prompt, textarea[data-term-input], button[data-term-max]";
+const paneOf = (el) => {
+  const term = el.closest("[data-term]");
+  return term ? term.dataset.term : el.dataset.termInput ?? el.dataset.termMax ?? null;
+};
+export function carryTermState(current, next) {
+  if (!current.matches(TERM_OWN) || !next.matches(TERM_OWN)) return false;
+  const pane = paneOf(current);
+  if (pane === null || pane !== paneOf(next)) return false;
+  for (const name of ["class", "style", "rows", "aria-pressed", "aria-label"]) {
+    const value = current.getAttribute(name);
+    if (value === null) next.removeAttribute(name);
+    else next.setAttribute(name, value);
   }
-  for (let i = rows[0]; i < rows[1]; i++) lines[i].classList.add("term-line-input");
-  lines[rows[0]].classList.add("term-line-input-first");
-  const top = lines[rows[0]].offsetTop - pre.scrollTop;
-  prompt.style.top = Math.max(floor, Math.min(top, ceiling)) + "px";
+  if (current.matches("button")) next.textContent = current.textContent;
+  return true;
 }
 
 const ARROWS = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
@@ -310,17 +371,27 @@ export function listenPrompts(root, life, handlers) {
     button.setAttribute("aria-pressed", String(on));
     button.setAttribute("aria-label", on ? "Restore the terminal" : "Maximize the terminal");
     button.textContent = on ? "⤡" : "⤢";
-    term.ownerDocument.documentElement.classList.toggle("term-maxed", !!term.ownerDocument.querySelector(".term.term-max"));
     const pre = term.querySelector("pre");
     if (pre) pre.scrollTop = pre.scrollHeight;
     placePrompt(term);
   });
+  const view = root.defaultView || (root.ownerDocument && root.ownerDocument.defaultView);
+  const frame = view && view.requestAnimationFrame ? (fn) => view.requestAnimationFrame(fn) : (fn) => fn();
+  const scrolled = new Set();
   life.listen(root, "scroll", (event) => {
     const pre = event.target;
-    if (pre instanceof Element && pre.parentElement && pre.parentElement.classList.contains("term")) placePrompt(pre.parentElement);
+    if (!(pre instanceof Element) || !pre.parentElement || !pre.parentElement.classList.contains("term")) return;
+    if (scrolled.size === 0) frame(() => { for (const term of scrolled) positionPrompt(term); scrolled.clear(); });
+    scrolled.add(pre.parentElement);
   }, true);
-  const view = root.defaultView || (root.ownerDocument && root.ownerDocument.defaultView);
-  if (view) life.listen(view, "resize", () => { for (const term of root.querySelectorAll(".term")) placePrompt(term); });
+  // A new width rewraps the box's lines, so each is refitted (which places it too).
+  if (view) life.listen(view, "resize", () => {
+    for (const term of root.querySelectorAll(".term")) {
+      const box = term.querySelector("textarea[data-term-input]");
+      if (box) fitPrompt(box);
+      else placePrompt(term);
+    }
+  });
   life.listen(root, "click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button[data-term-key]") : null;
     if (!button || button.disabled) return;

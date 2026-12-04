@@ -12,3 +12,11 @@ describe("a terminal screen's lines", () => {
     expect(rule).toContain("contain-intrinsic-size: auto 0px auto 1lh");
   });
 });
+
+describe("a maximized terminal", () => {
+  it("locks the page's scroll only while one is on the page, so a dropped one never leaves it locked", async () => {
+    const css = String(await getFs().readFile(STYLESHEET, "utf8"));
+    expect(css).toContain("html:has(.term.term-max), html:has(.term.term-max) body { overflow: hidden; }");
+    expect(css).not.toContain("term-maxed");
+  });
+});
