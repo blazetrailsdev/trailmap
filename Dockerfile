@@ -21,6 +21,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
 RUN npm install -g corepack && corepack enable pnpm && pnpm install --frozen-lockfile
 
 COPY . .
+# The Rails twin's source shares this build context (.dockerignore) and has
+# no place in this image.
+RUN rm -rf rails
 # Both boot the app, and sqlite3 refuses to start with no database file. The
 # real one is mounted at run time; a scratch file is enough to build against.
 RUN SECRET_KEY_BASE_DUMMY=1 TASKS_DATABASE=/tmp/build.db pnpm exec trails-tsc-views build --views app/views

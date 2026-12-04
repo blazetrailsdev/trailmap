@@ -30,10 +30,15 @@ the directory writable for the WAL `-shm` file even when nothing is written.
 
 The stylesheet, the fleet scripts and ringo's chart engine are symlinks from
 `rails/` into the trails app, so a build that only sees `rails/` would ship
-them dangling. The two images share that context but not an ignore file: the
-root `.dockerignore` drops `rails/` from the trails image, and BuildKit reads
-`rails/Dockerfile.dockerignore` in its place for this one. dokku is pointed at
-the subdirectory's files explicitly:
+them dangling. The two images share that context **and the root
+`.dockerignore`**. A `rails/Dockerfile.dockerignore` would never be read: dokku
+(builder-dockerfile `post-extract`) moves `rails/Dockerfile` to `./Dockerfile`
+before building, so BuildKit looks for an ignore file beside the root. Until
+2026-12-04 the root file excluded `rails/`, and every twin build since dokku's
+2026-10-29 upgrade failed on `COPY rails/ ./` ("/rails": not found) while the
+twin kept serving its 2026-10-26 image. The trails Dockerfile now deletes
+`rails/` in its build stage instead. dokku is pointed at the subdirectory's
+files explicitly:
 
 ```sh
 dokku apps:create trailmap-rails
