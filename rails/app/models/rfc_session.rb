@@ -2,14 +2,15 @@
 # owns the Claude session id; ringo owns the tmux pane, parks it after five
 # idle minutes and resumes it with `claude --resume <session_id>` on the next
 # message. `state` is what the tab shows: `starting` until Claude has written
-# a transcript (parked if it has not after START_TIMEOUT), `live` while ringo has a pane, `parked` once it closed it, and
+# a transcript (started again under a new id if it has not after START_TIMEOUT), `live` while ringo has a pane, `parked` once it closed it, and
 # `resuming` while a message waits on ringo to bring the pane back.
 class RfcSession < ApplicationRecord
   STATES = %w[starting live parked resuming].freeze
   # ringo waits up to 90s for a resumed session's prompt before it types.
   SEND_TIMEOUT = 120
-  # A start Claude has not written a transcript for by then is not coming up:
-  # the row parks, so the next message resumes it rather than waiting forever.
+  # A start Claude has not written a transcript for by then is not coming up.
+  # The row goes back to an unstarted `starting` under a new session id: ringo
+  # reuses a live pane for the old id, and `--resume` has no transcript to load.
   START_TIMEOUT = 180
   READ_TIMEOUT = 5
   # What Claude Code records for a slash command (ringo's `/exit` when it parks).
@@ -123,14 +124,20 @@ class RfcSession < ApplicationRecord
     # A `resuming` that outlived its send is one whose request died.
     sending = state == "resuming" && Time.current - updated_at < SEND_TIMEOUT
     # A `starting` that outlived its start without a transcript is one Claude never came up for.
-    stalled = state == "starting" && turns.nil? && Time.current - updated_at >= START_TIMEOUT
+    stalled = state == "starting" && pane && turns.nil? && Time.current - updated_at >= START_TIMEOUT
+    if stalled
+      self.class.where(id: id, state: "starting", session_id: session_id)
+        .update_all(session_id: SecureRandom.uuid, pane: nil, updated_at: Time.current)
+      reload
+      return []
+    end
     to = if sending then "resuming"
-    elsif stalled then "parked"
-    elsif live then turns.nil? && state == "starting" ? "starting" : "live"
+    # A pane with no transcript is not a session yet: only a `live` row stays live on it.
+    elsif live then turns.nil? && state != "live" ? state : "live"
     elsif state != "starting" then "parked"
     else state
     end
-    at = live && !stalled ? status["pane"] : (sending ? pane : nil)
+    at = live ? status["pane"] : (sending ? pane : nil)
     # Written only over the state this was read in: a send that claimed the row meanwhile wins.
     if to != state || at != pane
       self.class.where(id: id, state: state).update_all(state: to, pane: at, updated_at: Time.current)

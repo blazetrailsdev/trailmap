@@ -117,17 +117,31 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     assert_equal %w[/rfc-session/start /rfc-session/send], @posts
   end
 
-  test "parks a start Claude never wrote a transcript for, once it outlives the start timeout, and resumes it on the next message" do
+  test "starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout" do
     ringo do
       say
       @turns.clear
       get "/rfc/#{RFC}/session/state"
       assert_equal %w[starting %61], state.values_at("state", "pane")
+      first = RfcSession.find_by!(rfc_id: RFC).session_id
       RfcSession.where(rfc_id: RFC).update_all(updated_at: (RfcSession::START_TIMEOUT + 1).seconds.ago)
+      2.times do
+        get "/rfc/#{RFC}/session/state"
+        assert_equal [ "starting", nil ], state.values_at("state", "pane")
+      end
+      refute_equal first, RfcSession.find_by!(rfc_id: RFC).session_id
+      say "too soon"
+      assert_response :conflict
+
+      # ringo's stalled pane is gone; the new id gets a fresh one.
+      @live = nil
+      @posts.clear
+      say
       get "/rfc/#{RFC}/session/state"
-      assert_equal [ "parked", nil ], state.values_at("state", "pane")
+      assert_equal %w[live %62], state.values_at("state", "pane")
       say "still there?"
-      assert_equal "live", JSON.parse(response.body)["state"]
+      assert_equal [ "live", "%62" ], JSON.parse(response.body).values_at("state", "pane")
+      assert_equal %w[/rfc-session/start /rfc-session/send], @posts
     end
   end
 

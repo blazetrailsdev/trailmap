@@ -96,12 +96,17 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     none: "No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.",
     parked: "This session is parked: ringo closed its pane after five idle minutes. Your next message reopens it with the earlier turns intact.",
     starting: "Starting the session…",
+    // A `starting` row without a pane: never started, or its start stalled and the server cleared it.
+    unstarted: "The session did not come up. Your next message starts it again.",
     resuming: "Reopening the session…",
   };
 
+  // A session no start is under way for: none yet, or a `starting` without a
+  // pane (a start ringo refused, or one Claude never came up for).
+  const unstarted = (session) => session.state === "none" || (session.state === "starting" && !session.pane);
   // The first message starts the session, so the box takes text whenever no
   // start or resume is under way.
-  const takesText = (state) => state === "none" || sessionTakesText(state);
+  const takesText = (session) => unstarted(session) || sessionTakesText(session.state);
 
   function paintSession(session) {
     shown = session;
@@ -113,7 +118,7 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     if (!session.pane) {
       loops.get(screen)?.loop.stop();
       loops.delete(screen);
-      screen.textContent = IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
+      screen.textContent = session.state === "starting" ? IDLE_SCREEN.unstarted : IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
     }
     screen.classList.toggle("term-idle", !session.pane);
     if (session.pane) {
@@ -122,15 +127,15 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
       follow(session.pane, screen, (html) => {
         paintPrompt(box, html);
         // A start or resume ends on the screen first; the state follows it.
-        if (!takesText(shown.state)) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
+        if (!takesText(shown)) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
       });
     }
-    box.disabled = sending || held !== null || !takesText(session.state);
+    box.disabled = sending || held !== null || !takesText(session);
     if (held !== null && !sending && session.state === "live") sendHeld();
     // A held message waits on the state, so read it again until it is live.
-    else if (held !== null && session.state === "starting") stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
+    else if (held !== null && session.state === "starting" && session.pane) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
     // A start that ends anywhere else gives the message back, to edit or send again.
-    else if (held !== null && !sending) releaseHeld(session.state);
+    else if (held !== null && !sending) releaseHeld(session);
     for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) key.disabled = !session.pane;
   }
 
@@ -165,11 +170,13 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   }
 
   /** Give the held message back, editable, and say why it did not go. */
-  function releaseHeld(state) {
+  function releaseHeld(session) {
     held = null;
-    box.disabled = sending || !takesText(state);
+    box.disabled = sending || !takesText(session);
     const status = byId("rfcSessionMessage-status");
-    status.textContent = "the session did not come up (" + sessionLabel(state) + "); your message is still in the box";
+    status.textContent = unstarted(session)
+      ? "the session did not come up; your message is still in the box, and sending it starts the session again"
+      : "the session did not come up (" + sessionLabel(session.state) + "); your message is still in the box";
     status.classList.add("bad");
   }
 
@@ -187,8 +194,8 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   if (statePath) {
     listenPrompts(root, life, () => ({
       async send(text) {
-        if (sending || !takesText(shown.state)) return { ok: false, error: "the session is " + sessionLabel(shown.state) };
-        if (shown.state === "none") return start(text);
+        if (sending || !takesText(shown)) return { ok: false, error: "the session is " + sessionLabel(shown.state) };
+        if (unstarted(shown)) return start(text);
         return say(text);
       },
       // No pane, nothing to press keys in: a bare Enter or arrow does nothing.

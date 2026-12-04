@@ -102,19 +102,34 @@ describe("RfcSessionsController", () => {
     expect((await call("show", "get")).json().turns.at(-1)).toEqual({ role: "assistant", text: "You said: hello" });
   });
 
-  it("parks a start Claude never wrote a transcript for, once it outlives the start timeout, and resumes it on the next message", async () => {
+  it("starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout", async () => {
     const real = ringo.answer.bind(ringo);
     ringo.answer = (method, url, sent) =>
       url.pathname === "/rfc-session/transcript" ? { status: 404, body: "no transcript for that session\n" } : real(method, url, sent);
     await call("create", "post");
+    // ringo's pane is live, but with no transcript the row is not: it stays starting.
     expect((await call("show", "get")).json()).toMatchObject({ state: "starting", pane: "%61" });
+    const first = (await RfcSession.findBy({ rfc_id: RFC }))!;
 
-    const row = (await RfcSession.findBy({ rfc_id: RFC }))!;
-    await RfcSession.where({ id: row.id }).updateAll({ updated_at: new Date(Date.now() - RFC_SESSION_START_TIMEOUT_MS - 1000) });
-    expect((await call("show", "get")).json()).toMatchObject({ state: "parked", pane: null });
+    await RfcSession.where({ id: first.id }).updateAll({ updated_at: new Date(Date.now() - RFC_SESSION_START_TIMEOUT_MS - 1000) });
+    expect((await call("show", "get")).json()).toMatchObject({ state: "starting", pane: null });
+    // The next poll does not put it back on the stalled pane.
+    expect((await call("show", "get")).json()).toMatchObject({ state: "starting", pane: null });
+    const cleared = (await RfcSession.findBy({ rfc_id: RFC }))!;
+    expect(cleared.session_id).not.toBe(first.session_id);
+    expect(await call("create", "post", { text: "too soon" })).toMatchObject({ status: 409 });
 
     ringo.answer = real;
-    expect((await call("create", "post", { text: "still there?" })).json()).toMatchObject({ state: "live" });
+    ringo.asked.length = 0;
+    expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "%62" });
+    expect((await call("show", "get")).json()).toMatchObject({ state: "live", pane: "%62" });
+    ringo.answer = (method, url, sent) => {
+      const answer = real(method, url, sent);
+      if (url.pathname === "/rfc-session/send") expect(JSON.parse(String(answer?.body))).toMatchObject({ resumed: false });
+      return answer;
+    };
+    expect((await call("create", "post", { text: "still there?" })).json()).toMatchObject({ state: "live", pane: "%62" });
+    expect(ringo.asked.filter((line) => line.startsWith("POST"))).toEqual(["POST /rfc-session/start", "POST /rfc-session/send"]);
   });
 
   it("shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it for one of two messages at once", async () => {
