@@ -49,12 +49,12 @@ describe("the RFC session's prompt", () => {
   });
 
   it("starts the session on the first message, holding the message until the session is live", async () => {
-    box().value = "what is left here?";
+    box().value = "what is left here?  ";
     box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await settle(20);
 
     expect(posts).toEqual([{ url: "/rfc/0001-x/session/messages", body: {} }]);
-    expect(box().value).toBe("what is left here?");
+    expect(box().value).toBe("what is left here?  ");
     expect(box().disabled).toBe(true);
     expect(byId("rfcSessionMessage-status").textContent).toContain("goes once it is ready");
 

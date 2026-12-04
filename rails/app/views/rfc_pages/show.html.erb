@@ -30,14 +30,14 @@
   <div class="layout">
     <div>
       <% if %w[refinements session].include?(@tab) %>
-        <div id="rfcLive" data-slug="<%= @rfc.id %>" data-spawns-path="<%= rfc_spawns_path(@rfc.id) %>"<% if @tab == "session" %> data-state-path="<%= rfc_session_state_path(@rfc.id) %>" data-messages-path="<%= rfc_session_messages_path(@rfc.id) %>"<% end %>>
+        <div id="rfcLive" data-slug="<%= @rfc.id %>" data-spawns-path="<%= rfc_spawns_path(@rfc.id) %>" data-stories-path="<%= fleet_stories_path %>"<% if @tab == "session" %> data-state-path="<%= rfc_session_state_path(@rfc.id) %>" data-messages-path="<%= rfc_session_messages_path(@rfc.id) %>"<% end %>>
           <% if @tab == "session" %>
             <div class="session-head">
               <span class="Label" id="rfcSessionState">connecting&hellip;</span>
               <a id="rfcSessionPane" hidden></a>
               <span id="rfcSessionResult" class="muted" role="status"></span>
             </div>
-            <pre id="rfcSessionScreen" class="terminal" tabindex="0" aria-label="The session's pane">No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.</pre>
+            <pre id="rfcSessionScreen" class="terminal term-idle" tabindex="0" aria-label="The session's pane">No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.</pre>
             <div class="field-note">One agent per RFC; the first message starts it. ringo closes its pane after five idle minutes; the next message reopens it with the earlier turns intact.</div>
           <% end %>
           <div id="rfcSpawns" class="rfc-spawns"></div>

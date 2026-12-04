@@ -1,5 +1,5 @@
 # The RFC page's Session tab, behind its script: the discussion's state and
-# turns, the message box, and the refine and sunset runs ringo has in flight
+# turns, the message its prompt sends, and the refine and sunset runs ringo has in flight
 # for the RFC. JSON for `rfc-session.js`; the page is `RfcPagesController#discussion`.
 class RfcSessionsController < ApplicationController
   before_action :refuse_in_preview, only: :create

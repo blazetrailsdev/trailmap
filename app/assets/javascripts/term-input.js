@@ -75,7 +75,8 @@ const ARROWS = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight
  * What a keydown in the box does, from the key and the box's text and caret:
  * `{ send }`, `{ newline }`, `{ accept }` (the suggestion), `{ press: key }`,
  * or null to leave it to the browser. Arrows edit a line being typed, and go
- * to the pane once the caret is at the edge they move toward.
+ * to the pane once the caret is at the edge they move toward; Esc goes to the
+ * pane only from an empty box, so it never interrupts Claude mid-draft.
  */
 export function promptAction({ key, altKey, shiftKey, ctrlKey, metaKey, isComposing }, { value, start, end, suggestion }) {
   if (isComposing || ctrlKey || metaKey) return null;
@@ -84,14 +85,14 @@ export function promptAction({ key, altKey, shiftKey, ctrlKey, metaKey, isCompos
     return value.trim() ? { send: true } : { press: "Enter" };
   }
   if (altKey || shiftKey) return null;
-  if (key === "Escape") return { press: "Escape" };
+  if (key === "Escape") return value === "" ? { press: "Escape" } : null;
   if (key === "Tab") return value === "" && suggestion ? { accept: true } : null;
   const arrow = ARROWS[key];
   if (!arrow) return null;
   if (value === "") return { press: arrow };
   if (start !== end) return null;
   const edge = {
-    Up: value.lastIndexOf("\n", start - 1) === -1,
+    Up: start === 0 || value.lastIndexOf("\n", start - 1) === -1,
     Down: value.indexOf("\n", start) === -1,
     Left: start === 0,
     Right: start === value.length,
@@ -140,7 +141,8 @@ const KEY_GLYPHS = { Escape: "Esc", Tab: "Tab", Up: "↑", Down: "↓", Left: "�
  * Wire every prompt under `root`, now and later (the dashboard redraws its
  * rows): one listener per event, resolving the prompt by its pane.
  * `handlers(pane, box)` gives `{ send(text), press(key) }`, each a promise of
- * `{ ok, error }`, or null while that pane takes nothing. A send answering
+ * `{ ok, error }`, or null while that pane takes nothing; a handler without
+ * `press` has no pane to press keys in yet, and a key does nothing. A send answering
  * `{ ok: true, held: note }` keeps the text in the box and shows the note:
  * the page will send it itself later.
  */
@@ -163,7 +165,7 @@ export function listenPrompts(root, life, handlers) {
 
   async function press(box, pane, key) {
     const h = handlers(pane, box);
-    if (!h || busy.has(pane + " key")) return;
+    if (!h || !h.press || busy.has(pane + " key")) return;
     busy.add(pane + " key");
     if (box) flash(box, key);
     const outcome = await h.press(key);

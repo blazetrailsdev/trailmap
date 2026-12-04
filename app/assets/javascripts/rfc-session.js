@@ -15,11 +15,11 @@ import { rfcEventMark, runText, sessionLabel, sessionTakesText } from "./rfc-for
 const root = document.getElementById("rfcLive");
 if (root) live(root.dataset, pageLife());
 
-function live({ slug, spawnsPath, statePath, messagesPath }, life) {
+function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) {
   const byId = (id) => document.getElementById(id);
   const said = (error) => String((error && error.message) || error);
   const loops = new Map();
-  const relink = linkStories(storyBook(life.fetch, () => relink()), atBottom);
+  const relink = linkStories(storyBook(life.fetch, () => relink(), storiesPath), atBottom);
 
   /** Follow pane `%n` into `pre`, once; `onChange` hears each new screen. */
   function follow(pane, pre, onChange) {
@@ -114,6 +114,7 @@ function live({ slug, spawnsPath, statePath, messagesPath }, life) {
       loops.delete(screen);
       screen.textContent = IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
     }
+    screen.classList.toggle("term-idle", !session.pane);
     if (session.pane) {
       link.textContent = "pane " + session.pane;
       link.href = paneHref(session.pane);
@@ -126,7 +127,9 @@ function live({ slug, spawnsPath, statePath, messagesPath }, life) {
     box.disabled = sending || held !== null || !takesText(session.state);
     if (held !== null && !sending && session.state === "live") sendHeld();
     // A held message waits on the state, so read it again until it is live.
-    else if (held !== null) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
+    else if (held !== null && session.state === "starting") stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
+    // A start that ends anywhere else gives the message back, to edit or send again.
+    else if (held !== null && !sending) releaseHeld(session.state);
     for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) key.disabled = !session.pane;
   }
 
@@ -160,6 +163,14 @@ function live({ slug, spawnsPath, statePath, messagesPath }, life) {
     return outcome.ok ? { ok: true, held: "starting the session; your message goes once it is ready" } : outcome;
   }
 
+  function releaseHeld(state) {
+    held = null;
+    box.disabled = sending || !takesText(state);
+    const status = byId("rfcSessionMessage-status");
+    status.textContent = "the session did not start (" + sessionLabel(state) + "); your message is still in the box";
+    status.classList.add("bad");
+  }
+
   async function sendHeld() {
     const text = held;
     held = null;
@@ -167,7 +178,7 @@ function live({ slug, spawnsPath, statePath, messagesPath }, life) {
     const status = byId("rfcSessionMessage-status");
     status.textContent = outcome.ok ? "" : outcome.error;
     status.classList.toggle("bad", !outcome.ok);
-    if (outcome.ok && box.value === text) box.value = "";
+    if (outcome.ok && box.value.trim() === text) box.value = "";
     fitPrompt(box);
   }
 
@@ -178,11 +189,8 @@ function live({ slug, spawnsPath, statePath, messagesPath }, life) {
         if (shown.state === "none") return start(text);
         return say(text);
       },
-      press(key) {
-        const relay = paneRelay(shown.pane);
-        if (!relay) return Promise.resolve({ ok: false, error: "no pane yet: send a message to start one" });
-        return postJson(life.fetch, relay.keys, { keys: [key] });
-      },
+      // No pane, nothing to press keys in: a bare Enter or arrow does nothing.
+      press: paneRelay(shown.pane) ? (key) => postJson(life.fetch, paneRelay(shown.pane).keys, { keys: [key] }) : undefined,
     }));
   }
 

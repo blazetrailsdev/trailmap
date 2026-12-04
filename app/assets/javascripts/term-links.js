@@ -24,11 +24,11 @@ const URL_RE = /https?:\/\/[^\s<>"'`│]+/g;
 const REF_RE = /(?<![\w./#-])([A-Za-z0-9][\w.-]*)\/([\w.-]+)#(\d+)\b/g;
 const STORY_RE = /(?<![\w./#-])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![\w/#-])/g;
 const CONTINUES = /^(\s*)([^\s<>"'`│]+)/;
-// A wrapped URL's next row starts with more URL, not a word of the sentence.
+// A wrapped URL's next row starts with more URL, not a word of the sentence
+// or a list's `-`, `*`, `2.` or `3)`.
 const URL_ISH = /[/?=&%#._~\d-]/;
+const LIST_MARK = /^(?:[-*•+]|\d+[.)])$/;
 const TRAIL = /[.,;:!?'"]+$/;
-// How far short of the screen's widest row a row may end and still have wrapped.
-const WRAP_SLACK = 6;
 
 const parsed = new Map();
 const PARSED_MAX = 6000;
@@ -93,11 +93,12 @@ export function linkRows(rows, stories = NO_STORIES) {
     const plain = p.plain;
     const taken = [];
     let next = null;
-    const reachesEdge = (end) => end === plain.trimEnd().length && end >= width() - WRAP_SLACK;
+    // Only a row as wide as the screen's widest, the URL its very last text, wrapped.
+    const reachesEdge = (end) => end === plain.trimEnd().length && end === width();
 
     if (carry) {
       const m = CONTINUES.exec(plain);
-      const grows = !!m && URL_ISH.test(m[2]);
+      const grows = !!m && URL_ISH.test(m[2]) && !LIST_MARK.test(m[2]);
       if (grows) {
         const from = m[1].length;
         const to = from + m[2].length;
@@ -208,7 +209,7 @@ const KNOWN_MAX = 20000;
  * a batch at a time and remembered for the page's life, so a screen's ids are
  * asked about once. `learnt()` runs when a batch found any, to relink.
  */
-export function storyBook(fetcher, learnt, path = "/fleet/stories") {
+export function storyBook(fetcher, learnt, path) {
   const known = new Set();
   const asked = new Set();
   let queue = [];

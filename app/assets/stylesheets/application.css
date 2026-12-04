@@ -1130,8 +1130,11 @@ kbd {
  * ends the block, so it adds no blank line. A copied selection reads as
  * ringo's text, as it did inline (checked in Chromium: `getSelection()` gives
  * `textContent`); only `innerText` doubles the breaks, and nothing reads it.
+ * A line is as wide as its text, never the screen: `content-visibility`
+ * clips its paint to its own box, so a screen-wide line cut every row at the
+ * terminal's width and the screen lost its sideways scroll.
  */
-.term-line { display: block; content-visibility: auto; contain-intrinsic-size: auto 1lh; }
+.term-line { display: block; width: max-content; min-width: 100%; content-visibility: auto; contain-intrinsic-block-size: auto 1lh; }
 
 /*
  * A live pane's prompt (term-input.js): docked over the terminal's bottom
@@ -1409,7 +1412,9 @@ body.audit-reading { overflow: hidden; }
 .Label.session-live { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
 .rfc-spawn .terminal { height: 320px; min-height: 0; margin: 8px 0; }
 .session-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
-#rfcSessionScreen { height: calc(100vh - 360px); min-height: 360px; white-space: pre-wrap; }
+#rfcSessionScreen { height: calc(100vh - 360px); min-height: 360px; }
+/* What the Session tab's screen says with no pane: prose, so it wraps; a live screen never does. */
+.terminal.term-idle { white-space: pre-wrap; }
 .rfc-spawn { margin-bottom: 12px; }
 .field-note + .rfc-spawns { margin-top: 16px; }
 .rfc-spawn .terminal { margin: 0; border-radius: 0 0 6px 6px; border-width: 1px 0 0; }

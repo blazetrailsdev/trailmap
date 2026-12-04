@@ -31,14 +31,14 @@
   <div class="layout">
     <div>
       <% if (this.tab === "refinements" || this.tab === "session") { %>
-        <div id="rfcLive" data-slug="<%= rfc.id %>" data-spawns-path="<%= rfcSpawnsPath(rfc.id) %>"<% if (this.tab === "session") { %> data-state-path="<%= rfcSessionStatePath(rfc.id) %>" data-messages-path="<%= rfcSessionMessagesPath(rfc.id) %>"<% } %>>
+        <div id="rfcLive" data-slug="<%= rfc.id %>" data-spawns-path="<%= rfcSpawnsPath(rfc.id) %>" data-stories-path="<%= fleetStoriesPath() %>"<% if (this.tab === "session") { %> data-state-path="<%= rfcSessionStatePath(rfc.id) %>" data-messages-path="<%= rfcSessionMessagesPath(rfc.id) %>"<% } %>>
           <% if (this.tab === "session") { %>
             <div class="session-head">
               <span class="Label" id="rfcSessionState">connecting&hellip;</span>
               <a id="rfcSessionPane" hidden></a>
               <span id="rfcSessionResult" class="muted" role="status"></span>
             </div>
-            <pre id="rfcSessionScreen" class="terminal" tabindex="0" aria-label="The session's pane">No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.</pre>
+            <pre id="rfcSessionScreen" class="terminal term-idle" tabindex="0" aria-label="The session's pane">No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.</pre>
             <div class="field-note">One agent per RFC; the first message starts it. ringo closes its pane after five idle minutes; the next message reopens it with the earlier turns intact.</div>
           <% } %>
           <div id="rfcSpawns" class="rfc-spawns"></div>

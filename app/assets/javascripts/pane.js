@@ -21,7 +21,7 @@ import { listenPrompts, mountTerm, paintPrompt, postJson } from "./term-input.js
 import { storyBook } from "./term-links.js";
 
 const life = pageLife();
-const relink = linkStories(storyBook(life.fetch, () => relink()), atBottom);
+const relink = linkStories(storyBook(life.fetch, () => relink(), document.getElementById("paneConfig").dataset.storiesPath), atBottom);
 
 const byId = (id) => document.getElementById(id);
 const screenPath = byId("paneConfig").dataset.screenPath;

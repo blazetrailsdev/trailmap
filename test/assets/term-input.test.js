@@ -20,8 +20,14 @@ describe("promptAction", () => {
     expect(promptAction({ key: "Tab" }, at(""))).toBeNull();
   });
 
-  it("always presses Esc in the pane", () => {
-    expect(promptAction({ key: "Escape" }, at("draft"))).toEqual({ press: "Escape" });
+  it("presses Esc in the pane only from an empty box, never over a draft", () => {
+    expect(promptAction({ key: "Escape" }, at(""))).toEqual({ press: "Escape" });
+    expect(promptAction({ key: "Escape" }, at("draft"))).toBeNull();
+  });
+
+  it("counts the caret at 0 as the top edge, even before a leading newline", () => {
+    expect(promptAction({ key: "ArrowUp" }, at("\nsecond", 0))).toEqual({ press: "Up" });
+    expect(promptAction({ key: "ArrowUp" }, at("\nsecond", 1))).toBeNull();
   });
 
   it("sends every arrow to the pane while the box is empty", () => {

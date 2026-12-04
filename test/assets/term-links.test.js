@@ -27,7 +27,7 @@ describe("linkRows", () => {
   });
 
   it("joins a URL the terminal wrapped onto the next row, linking each piece to the whole", () => {
-    const rows = linkRows(["x".repeat(30) + "\n", "see https://github.com/o/r/pu\n", "  ll/12/files).\n", "  and more\n"]);
+    const rows = linkRows(["x".repeat(29) + "\n", "see https://github.com/o/r/pu\n", "  ll/12/files).\n", "  and more\n"]);
     expect(hrefs(rows[1])).toEqual(["https://github.com/o/r/pull/12/files"]);
     expect(rows[2]).toBe("  " + link("https://github.com/o/r/pull/12/files") + "ll/12/files</a>).\n");
     expect(rows[3]).toBe("  and more\n");
@@ -39,6 +39,19 @@ describe("linkRows", () => {
     expect(short[2]).toBe("  ll/12\n");
     const word = linkRows(["x".repeat(20) + "\n", "see https://e.com/a\n", "  and\n"]);
     expect(hrefs(word[1])).toEqual(["https://e.com/a"]);
+  });
+
+  it("never joins a list's bullet or number onto a URL that ends at the edge", () => {
+    const rows = linkRows(["x".repeat(19) + "\n", "see https://e.com/ab\n", "- next item\n", "2. second\n"]);
+    expect(hrefs(rows[1])).toEqual(["https://e.com/ab"]);
+    expect(rows[2]).toBe("- next item\n");
+    expect(rows[3]).toBe("2. second\n");
+  });
+
+  it("joins only from a row as wide as the screen's widest, the URL its last text", () => {
+    const rows = linkRows(["x".repeat(21) + "\n", "see https://e.com/ab\n", "  cd/ef\n"]);
+    expect(hrefs(rows[1])).toEqual(["https://e.com/ab"]);
+    expect(rows[2]).toBe("  cd/ef\n");
   });
 
   it("links owner/repo#N to GitHub", () => {
@@ -63,7 +76,7 @@ describe("storyBook", () => {
       urls.push(url);
       return new Response(JSON.stringify({ "a-b-c": [{ id: "a-b-c" }], "x-y-z": [] }), { status: 200 });
     };
-    const book = storyBook(fetcher, () => learnt++);
+    const book = storyBook(fetcher, () => learnt++, "/fleet/stories");
     book.ask("a-b-c");
     book.ask("x-y-z");
     book.ask("a-b-c");
