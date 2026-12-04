@@ -13,20 +13,26 @@ const esc = (s) =>
 
 export const PROMPT_PLACEHOLDER = "Message the agent";
 
-/** The keys the pad under the terminal presses: ringo's name, label, accessible name and grid area. */
+/**
+ * The keys the pad under the terminal presses: ringo's name, label, accessible
+ * name and place on the pad's grid. Past Esc/Tab and Home/End the columns are
+ * 20px halves, so a key spans two: Up sits half a key right of Down, in the
+ * nook over Right that Enter's overhang leaves, and Enter's narrow foot hugs
+ * Right from the side.
+ */
 export const TERM_KEYS = [
-  ["Escape", "⎋ Esc", "Escape", "esc"],
-  ["Tab", "⇥ Tab", "Tab", "tab"],
-  ["Up", "↑", "Up", "up"],
-  ["Left", "←", "Left", "left"],
-  ["Down", "↓", "Down", "down"],
-  ["Right", "→", "Right", "right"],
-  ["Enter", "Enter ⏎", "Enter", "enter"],
+  ["Escape", "⎋ Esc", "Escape", "1 / 1"],
+  ["Tab", "⇥ Tab", "Tab", "2 / 1"],
+  ["Up", "↑", "Up", "1 / 6 / 2 / 8"],
+  ["Left", "←", "Left", "2 / 3 / 3 / 5"],
+  ["Down", "↓", "Down", "2 / 5 / 3 / 7"],
+  ["Right", "→", "Right", "2 / 7 / 3 / 9"],
+  ["Enter", "Enter ⏎", "Enter", "1 / 8 / 3 / 11"],
 ];
 
-/** The ISO Enter's outline, 80 by 76: its fill and stroke follow the notch, which a clipped border would not. */
+/** The ISO Enter's outline, 68 by 76: its fill and stroke follow the notch, which a clipped border would not. */
 const ENTER_SHAPE =
-  '<svg class="term-enter-shape" viewBox="0 0 80 76" aria-hidden="true"><path d="M6.5 .5H73.5A6 6 0 0 1 79.5 6.5V69.5A6 6 0 0 1 73.5 75.5H34.5A6 6 0 0 1 28.5 69.5V42.5A6 6 0 0 0 22.5 36.5H6.5A6 6 0 0 1 .5 30.5V6.5A6 6 0 0 1 6.5 .5Z"/></svg>';
+  '<svg class="term-enter-shape" viewBox="0 0 68 76" aria-hidden="true"><path d="M6.5 .5H61.5A6 6 0 0 1 67.5 6.5V69.5A6 6 0 0 1 61.5 75.5H30.5A6 6 0 0 1 24.5 69.5V42.5A6 6 0 0 0 18.5 36.5H6.5A6 6 0 0 1 .5 30.5V6.5A6 6 0 0 1 6.5 .5Z"/></svg>';
 
 /** What the box shows while it is empty: the suggestion, or the plain prompt. */
 export const promptPlaceholder = (screenHtml) => suggestedMessage(screenHtml) || PROMPT_PLACEHOLDER;
@@ -34,7 +40,8 @@ export const promptPlaceholder = (screenHtml) => suggestedMessage(screenHtml) ||
 /**
  * The prompt, the key pad and the maximize toggle, for the terminal `preHtml`
  * they sit over. The pad is two rows: Esc over Tab, Home over End (the
- * screen's top and bottom), the arrows as W-A-S-D, and an ISO Enter.
+ * screen's top and bottom), the arrows, and an ISO Enter whose
+ * overhang Up tucks under.
  * The maximize toggle sits in the terminal's top-right corner: it changes the
  * page, not the pane, so it is no key.
  * `id` names the box (and `data-keep`, so a dashboard repaint keeps a draft);
@@ -62,8 +69,8 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
         '" data-term-key="' + key + '" data-term-pane="' + p + '" aria-label="' + name + '">' +
         (key === "Enter" ? ENTER_SHAPE + "<span>" + text + "</span>" : text) + "</button>",
     ).join("") +
-    scroll("top", "⤒ Home", "Scroll to the top", "home") +
-    scroll("bottom", "⤓ End", "Scroll to the bottom", "end") +
+    scroll("top", "⤒ Home", "Scroll to the top", "1 / 2") +
+    scroll("bottom", "⤓ End", "Scroll to the bottom", "2 / 2") +
     '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
     '<span class="sr-only" id="' + esc(id) + '-help">Enter sends; Option+Enter starts a new line; Tab takes the suggestion. ' +
     "With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane.</span></div></div>"
