@@ -34,7 +34,8 @@ class SupportModulesTest < ActiveSupport::TestCase
     words.product(words).each do |x, y|
       assert_equal LocaleCompare.key(x) <=> LocaleCompare.key(y), LocaleCompare.primary(x) <=> LocaleCompare.primary(y), "#{x} vs #{y}"
     end
-    assert_equal words.sort { |x, y| LocaleCompare.compare(x, y) }, LocaleCompare.sort(words.shuffle(random: Random.new(1)), &:itself)
+    shuffled = words.shuffle(random: Random.new(1))
+    assert_equal StableSort.sort(shuffled) { |x, y| LocaleCompare.compare(x, y) }, LocaleCompare.sort(shuffled, &:itself)
   end
 
   test "Meta.get and Meta.set" do
