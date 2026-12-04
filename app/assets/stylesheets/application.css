@@ -1130,6 +1130,15 @@ kbd {
   white-space: pre; overflow: auto; tab-size: 8;
   height: calc(100vh - 320px); min-height: 240px;
 }
+/*
+ * One line of a terminal screen (paintScreen). A block that skips layout while
+ * it is off screen: a 2000-line screen took 125 ms of layout per paint as
+ * inline spans, 16 ms like this, at the same height. Each line's own newline
+ * ends the block, so it adds no blank line. A copied selection reads as
+ * ringo's text, as it did inline (checked in Chromium: `getSelection()` gives
+ * `textContent`); only `innerText` doubles the breaks, and nothing reads it.
+ */
+.term-line { display: block; content-visibility: auto; contain-intrinsic-size: auto 1lh; }
 
 /* /audits: the list beside the selected report, which loads in an iframe. */
 .audits-layout { display: flex; gap: 18px; align-items: flex-start; }

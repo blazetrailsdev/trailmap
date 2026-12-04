@@ -476,14 +476,17 @@ export function terminalPanes(rows, open) {
  * `dashboard.js` through the same relay as `/panes/:id`. `screen` is that
  * loop's last `{ html, notice, bad }`, or nothing before its first answer.
  * `data-log` keeps its scroll, and its following, through a repaint.
+ *
+ * The `<pre>` is drawn empty: the screen is the loop's to paint
+ * (`paintScreen`). Put in the markup, a busy pane's half a megabyte was parsed
+ * again on every repaint of the list, only for the morph to skip it.
  */
 export function terminalHtml(pane, screen) {
   const notice = screen ? screen.notice : "connecting…";
   return (
     '<div class="terminal-head"><h4>Terminal <code>' + esc(pane) + "</code></h4>" +
     '<span class="pane-notice' + (screen && screen.bad ? " bad" : "") + '" data-terminal-notice="' + esc(pane) + '" role="status">' + esc(notice) + "</span></div>" +
-    '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen">' +
-    (screen && screen.html ? screen.html : "") + "</pre>"
+    '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen"></pre>'
   );
 }
 

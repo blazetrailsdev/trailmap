@@ -721,7 +721,7 @@ describe("sessionDetail / sessionGroups, directly", () => {
 
     expect(html.startsWith('<div class="detail" id="' + sessionKey(PR) + '-detail">')).toBe(true);
     expect(html).toContain('data-terminal="%214"');
-    expect(html).toContain('<span class="fg2">$ pnpm test</span></pre>');
+    expect(html).toContain('aria-label="Pane %214 screen"></pre>');
     expect(html).not.toContain("Session log");
     expect(html).toContain('href="/panes/214">Open pane <svg');
     expect(html).toContain('data-action="pane-end" data-pane="%214"');
@@ -777,11 +777,12 @@ describe("terminalPanes / terminalHtml", () => {
     expect(html).toContain('<pre class="terminal" tabindex="0" data-terminal="%214" data-log="term-%214" aria-label="Pane %214 screen"></pre>');
   });
 
-  it("draws a failing poll's notice in red, and keeps the last screen", () => {
+  it("draws a failing poll's notice in red, and leaves the screen to the pane's loop", () => {
     const html = terminalHtml("%214", { html: "<b>last</b>", notice: "ringo is unreachable", bad: true });
 
     expect(html).toContain('<span class="pane-notice bad" data-terminal-notice="%214" role="status">ringo is unreachable</span>');
-    expect(html).toContain("<b>last</b></pre>");
+    expect(html).toContain('aria-label="Pane %214 screen"></pre>');
+    expect(html).not.toContain("<b>last</b>");
   });
 });
 

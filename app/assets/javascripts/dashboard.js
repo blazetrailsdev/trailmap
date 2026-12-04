@@ -58,7 +58,7 @@ import {
 } from "./fleet-sessions.js";
 import { morph } from "./morph.js";
 import { atBottom, noticeText, screenUrl } from "./pane-format.js";
-import { createPaneLoop, paintScreen } from "./pane-loop.js";
+import { createPaneLoop, paintDrawnEmpty, paintScreen } from "./pane-loop.js";
 import {
   paletteActions,
   paletteFlat,
@@ -174,7 +174,7 @@ function keepWhileRepainting(host, paint) {
   const active = document.activeElement && host.contains(document.activeElement) ? document.activeElement : null;
   const focused = active ? active.dataset.keep : null;
   const selection = focused ? [active.selectionStart, active.selectionEnd] : null;
-  const scrolls = [...host.querySelectorAll("[data-log]")].map((el) => [el.dataset.log, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 4]);
+  const scrolls = [...host.querySelectorAll("[data-log]")].map((el) => [el.dataset.log, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 4, el]);
   paint();
   for (const [key, value, checked, was] of kept) {
     const el = host.querySelector('[data-keep="' + CSS.escape(key) + '"]');
@@ -191,11 +191,21 @@ function keepWhileRepainting(host, paint) {
       if (selection && selection[0] !== null && el.setSelectionRange) el.setSelectionRange(selection[0], selection[1]);
     }
   }
-  for (const el of host.querySelectorAll("[data-log]")) {
+  // A log opens at its newest entry, and stays there while it is followed.
+  // A log the morph drew new is put there now, so it is never painted at the
+  // top. One the morph kept still shows its own scroll, so it waits for the
+  // next frame: reading `scrollHeight` here laid out the whole page inside the
+  // click that opened a row.
+  const restore = (el) => {
     const was = scrolls.find(([key]) => key === el.dataset.log);
-    // A log opens at its newest entry, and stays there while it is followed.
     el.scrollTop = !was || was[2] ? el.scrollHeight : was[1];
+  };
+  const keptLogs = [];
+  for (const el of host.querySelectorAll("[data-log]")) {
+    if (scrolls.some(([, , , node]) => node === el)) keptLogs.push(el);
+    else restore(el);
   }
+  if (keptLogs.length) requestAnimationFrame(() => keptLogs.forEach(restore));
 }
 
 // ---------------------------------------------------------------------------
@@ -278,7 +288,8 @@ life.listen(document, "visibilitychange", () => {
  * on every repaint of the list, to find the same screen the loop already
  * drew, was most of what a frame cost while a row was open. Its attributes
  * still follow the markup. A terminal the
- * morph has not seen before -- a row just opened -- is drawn from the markup.
+ * morph has not seen before -- a row just opened -- is drawn empty, and
+ * `renderSessions` paints the pane's last screen into it.
  */
 life.listen(document, "turbo:before-morph-element", (event) => {
   const { currentElement, newElement } = event.detail;
@@ -301,7 +312,11 @@ function renderSessions(prs, spawns) {
   const list = sessionList(sections, ctx, { [DEFAULT_REPO]: clearFailed });
   shownRows = list.rows;
   shownPrs = prs;
-  keepWhileRepainting(host, () => morph(host, list.html));
+  // Painted inside, so a terminal the morph drew new gets its reader's scroll back on its screen.
+  keepWhileRepainting(host, () => {
+    morph(host, list.html);
+    paintDrawnEmpty(host, ctx.screens, atBottom);
+  });
   syncTerminals();
   return list.rows;
 }
