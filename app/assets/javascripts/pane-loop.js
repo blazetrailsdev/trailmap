@@ -115,7 +115,7 @@ function intact(screen, was) {
  * a parse per line: 2000 single-line writes took a 1.2 s task on /dashboard.
  */
 const MAX_REWRITES = 64;
-/** How many candidate offsets `scrolledBy` checks before giving up. */
+/** How many offsets at which `scrolledBy`'s anchor line matches it checks before giving up. */
 const MAX_SHIFT_CANDIDATES = 8;
 
 /**
@@ -134,9 +134,15 @@ function scrolledBy(was, rows) {
   let best = 0;
   let bestSame = same(0);
   if (bestSame === Math.min(was.length, rows.length)) return 0;
+  // Offsets are found from a line that is unlike its neighbours: a TUI's top
+  // is often a run of blank lines or rules, each of which matches anywhere.
+  let anchor = 0;
+  const limit = Math.min(rows.length - 1, MAX_REWRITES);
+  const plain = (i) => rows[i] === rows[i + 1] || (i > 0 && rows[i] === rows[i - 1]) || !rows[i].trim();
+  while (anchor < limit && plain(anchor)) anchor++;
   let tried = 0;
-  for (let k = 1; k < was.length && tried < MAX_SHIFT_CANDIDATES; k++) {
-    if (was[k] !== rows[0]) continue;
+  for (let k = 1; k + anchor < was.length && tried < MAX_SHIFT_CANDIDATES; k++) {
+    if (was[k + anchor] !== rows[anchor]) continue;
     tried++;
     const n = same(k);
     if (n > bestSame) [best, bestSame] = [k, n];
@@ -225,4 +231,17 @@ export function paintScreen(screen, html, atBottom) {
     scheduleFill(screen, state);
   }
   if (follow) screen.scrollTop = screen.scrollHeight;
+}
+
+/**
+ * Give each `pre[data-terminal]` in `host` that is empty its pane's last
+ * screen from `screens` (pane -> `{ html }`). The list's markup draws a
+ * terminal empty, so one the morph created -- a row moved, or re-keyed --
+ * shows its last screen at once instead of waiting for its loop's next poll.
+ */
+export function paintDrawnEmpty(host, screens, atBottom) {
+  for (const pre of host.querySelectorAll("pre[data-terminal]")) {
+    const screen = screens.get(pre.dataset.terminal);
+    if (!pre.firstChild && screen && screen.html) paintScreen(pre, screen.html, atBottom);
+  }
 }
