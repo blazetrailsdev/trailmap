@@ -16,23 +16,22 @@ export const PROMPT_PLACEHOLDER = "Message the agent";
 /**
  * The keys the pad under the terminal presses: ringo's name, label, accessible
  * name and place on the pad's grid. Past Esc/Tab and Home/End the columns are
- * 20px halves, so a key spans two: Up sits half a key right of Down, in the
- * nook over Right that Enter's overhang leaves, and Enter's narrow foot hugs
- * Right from the side.
+ * 20px halves, so a key spans two: Up sits over Down, against Enter's top,
+ * which overhangs all of Right; Enter's narrow foot hugs Right's side.
  */
 export const TERM_KEYS = [
   ["Escape", "⎋ Esc", "Escape", "1 / 1"],
   ["Tab", "⇥ Tab", "Tab", "2 / 1"],
-  ["Up", "↑", "Up", "1 / 6 / 2 / 8"],
+  ["Up", "↑", "Up", "1 / 5 / 2 / 7"],
   ["Left", "←", "Left", "2 / 3 / 3 / 5"],
   ["Down", "↓", "Down", "2 / 5 / 3 / 7"],
   ["Right", "→", "Right", "2 / 7 / 3 / 9"],
-  ["Enter", "Enter ⏎", "Enter", "1 / 8 / 3 / 11"],
+  ["Enter", "Enter ⏎", "Enter", "1 / 7 / 3 / 11"],
 ];
 
-/** The ISO Enter's outline, 68 by 76: its fill and stroke follow the notch, which a clipped border would not. */
+/** The ISO Enter's outline, 92 by 76: its fill and stroke follow the notch, which a clipped border would not. */
 const ENTER_SHAPE =
-  '<svg class="term-enter-shape" viewBox="0 0 68 76" aria-hidden="true"><path d="M6.5 .5H61.5A6 6 0 0 1 67.5 6.5V69.5A6 6 0 0 1 61.5 75.5H30.5A6 6 0 0 1 24.5 69.5V42.5A6 6 0 0 0 18.5 36.5H6.5A6 6 0 0 1 .5 30.5V6.5A6 6 0 0 1 6.5 .5Z"/></svg>';
+  '<svg class="term-enter-shape" viewBox="0 0 92 76" aria-hidden="true"><path d="M6.5 .5H85.5A6 6 0 0 1 91.5 6.5V69.5A6 6 0 0 1 85.5 75.5H54.5A6 6 0 0 1 48.5 69.5V42.5A6 6 0 0 0 42.5 36.5H6.5A6 6 0 0 1 .5 30.5V6.5A6 6 0 0 1 6.5 .5Z"/></svg>';
 
 /** What the box shows while it is empty: the suggestion, or the plain prompt. */
 export const promptPlaceholder = (screenHtml) => suggestedMessage(screenHtml) || PROMPT_PLACEHOLDER;

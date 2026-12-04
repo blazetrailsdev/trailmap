@@ -1208,15 +1208,15 @@ kbd {
 }
 /*
  * An ISO Enter: an upside-down L, wide on the top row and narrow below. Its
- * top overhangs half of Right; its foot hugs Right's side. Three half
- * columns fix it at 68 by 76, so the path is drawn in pixels, its corners
+ * top overhangs all of Right, meeting Up; its foot hugs Right's side. Four
+ * half columns fix it at 92 by 76, so the path is drawn in pixels, its corners
  * rounded like the keys'. Its grid cell overlaps Right's; the notch is clipped.
  */
 .term-pad .term-key.term-key-enter {
   height: auto; border-radius: 6px; padding: 10px 0 0; align-self: stretch; position: relative;
   background: transparent; border: 0;
   display: flex; align-items: flex-start; justify-content: center;
-  clip-path: path("M6 0H62A6 6 0 0 1 68 6V70A6 6 0 0 1 62 76H30A6 6 0 0 1 24 70V42A6 6 0 0 0 18 36H6A6 6 0 0 1 0 30V6A6 6 0 0 1 6 0Z");
+  clip-path: path("M6 0H86A6 6 0 0 1 92 6V70A6 6 0 0 1 86 76H54A6 6 0 0 1 48 70V42A6 6 0 0 0 42 36H6A6 6 0 0 1 0 30V6A6 6 0 0 1 6 0Z");
 }
 .term-pad .term-key { padding: 0 6px; white-space: nowrap; }
 .term-key:hover { background: var(--term-key-hover); }

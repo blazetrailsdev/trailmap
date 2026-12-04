@@ -158,17 +158,17 @@ describe("placePrompt", () => {
 });
 
 describe("the key pad", () => {
-  it("stacks Esc over Tab and Home over End, with Up tucked under Enter's overhang and maximize out of the pad", () => {
+  it("stacks Esc over Tab and Home over End, with Up over Down, against Enter's overhang and maximize out of the pad", () => {
     document.body.innerHTML = '<pre id="s"></pre>';
     mountTerm(document.getElementById("s"), { id: "m", pane: "%6", label: "Message" });
     const area = (sel) => document.querySelector(sel).getAttribute("style");
     expect(area('[data-term-key="Escape"]')).toBe("grid-area:1 / 1");
     expect(area('[data-term-key="Tab"]')).toBe("grid-area:2 / 1");
-    // Up sits half a key right of Down, ending where Enter's overhang starts; Enter's foot starts where Right ends.
+    // Up sits over Down, ending where Enter's overhang starts; Enter's foot starts where Right ends.
     expect(area('[data-term-key="Down"]')).toBe("grid-area:2 / 5 / 3 / 7");
-    expect(area('[data-term-key="Up"]')).toBe("grid-area:1 / 6 / 2 / 8");
+    expect(area('[data-term-key="Up"]')).toBe("grid-area:1 / 5 / 2 / 7");
     expect(area('[data-term-key="Right"]')).toBe("grid-area:2 / 7 / 3 / 9");
-    expect(area('[data-term-key="Enter"]')).toBe("grid-area:1 / 8 / 3 / 11");
+    expect(area('[data-term-key="Enter"]')).toBe("grid-area:1 / 7 / 3 / 11");
     expect(document.querySelector("[data-term-max]").parentElement.classList.contains("term")).toBe(true);
     expect(document.querySelector('[data-term-scroll="top"]').textContent).toBe("⤒ Home");
     expect(document.querySelector('[data-term-scroll="bottom"]').textContent).toBe("⤓ End");
