@@ -549,8 +549,9 @@ function paneActions(pane, key, id) {
  * session's events, and beside them the facts the collapsed row leaves out.
  * Each pane's tab carries its status; picking a live one shows its terminal,
  * with Open pane and End pane above it and a prompt docked over it. A dead
- * one's tab carries the `+` that respawns it. A merged or failed session has
- * no panes left to show, only its session log.
+ * one's tab carries the `+` that respawns it. A merged or failed session
+ * keeps its tabs but opens on Events, and shows a pane it still has only when
+ * that tab is picked (`detailTab`).
  */
 export function sessionDetail(s, ctx, lead) {
   const key = sessionKey(s);

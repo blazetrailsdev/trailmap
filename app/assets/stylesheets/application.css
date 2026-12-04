@@ -920,9 +920,8 @@ textarea.ctl { height: auto; }
   content: ""; position: absolute; top: 0; bottom: 16px; left: 23px;
   border-left: 1px solid var(--line);
 }
-.detail h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .log-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin-bottom: 6px; }
-/* An expanded live session's tabs: the worker's pane, the reviewer's, and the events. */
+/* An expanded session's tabs: the worker's pane, the reviewer's, and the events. */
 .dtabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 .dtab { display: inline-flex; align-items: center; gap: 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; }
 .dtab.selected { border-bottom-color: var(--accent); }
