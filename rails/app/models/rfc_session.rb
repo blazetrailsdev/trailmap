@@ -2,12 +2,15 @@
 # owns the Claude session id; ringo owns the tmux pane, parks it after five
 # idle minutes and resumes it with `claude --resume <session_id>` on the next
 # message. `state` is what the tab shows: `starting` until Claude has written
-# a transcript, `live` while ringo has a pane, `parked` once it closed it, and
+# a transcript (parked if it has not after START_TIMEOUT), `live` while ringo has a pane, `parked` once it closed it, and
 # `resuming` while a message waits on ringo to bring the pane back.
 class RfcSession < ApplicationRecord
   STATES = %w[starting live parked resuming].freeze
   # ringo waits up to 90s for a resumed session's prompt before it types.
   SEND_TIMEOUT = 120
+  # A start Claude has not written a transcript for by then is not coming up:
+  # the row parks, so the next message resumes it rather than waiting forever.
+  START_TIMEOUT = 180
   READ_TIMEOUT = 5
   # What Claude Code records for a slash command (ringo's `/exit` when it parks).
   LOCAL_COMMAND = /\A<(command-name|command-message|local-command-stdout)>/
@@ -119,12 +122,15 @@ class RfcSession < ApplicationRecord
     live = status["state"] == "live" && status["sessionId"] == session_id && status["pane"].is_a?(String)
     # A `resuming` that outlived its send is one whose request died.
     sending = state == "resuming" && Time.current - updated_at < SEND_TIMEOUT
+    # A `starting` that outlived its start without a transcript is one Claude never came up for.
+    stalled = state == "starting" && turns.nil? && Time.current - updated_at >= START_TIMEOUT
     to = if sending then "resuming"
+    elsif stalled then "parked"
     elsif live then turns.nil? && state == "starting" ? "starting" : "live"
     elsif state != "starting" then "parked"
     else state
     end
-    at = live ? status["pane"] : (sending ? pane : nil)
+    at = live && !stalled ? status["pane"] : (sending ? pane : nil)
     # Written only over the state this was read in: a send that claimed the row meanwhile wins.
     if to != state || at != pane
       self.class.where(id: id, state: state).update_all(state: to, pane: at, updated_at: Time.current)

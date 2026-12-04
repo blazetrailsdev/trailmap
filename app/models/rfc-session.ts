@@ -7,6 +7,11 @@ export const RFC_SESSION_STATES = ["starting", "live", "parked", "resuming"] as 
 /** ringo waits up to 90s for a resumed session's prompt before it types the text. */
 export const RFC_SESSION_SEND_TIMEOUT_MS = 120_000;
 export const RFC_SESSION_READ_TIMEOUT_MS = 5_000;
+/**
+ * A start Claude has not written a transcript for by then is not coming up:
+ * the row parks, so the next message resumes it rather than waiting forever.
+ */
+export const RFC_SESSION_START_TIMEOUT_MS = 180_000;
 
 /** ringo's own refusal, or trailmap's on its behalf: the text and the status to answer with. */
 export class RingoRefusal extends Error {
@@ -146,11 +151,14 @@ export class RfcSession extends ApplicationRecord {
     const live = status.state === "live" && status.sessionId === this.session_id && typeof status.pane === "string";
     // A `resuming` that outlived its send is one whose request died.
     const sending = this.state === "resuming" && Date.now() - this.updated_at.getTime() < RFC_SESSION_SEND_TIMEOUT_MS;
+    // A `starting` that outlived its start without a transcript is one Claude never came up for.
+    const stalled = this.state === "starting" && turns === null && Date.now() - this.updated_at.getTime() >= RFC_SESSION_START_TIMEOUT_MS;
     let state = this.state;
     if (sending) state = "resuming";
+    else if (stalled) state = "parked";
     else if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
     else if (this.state !== "starting") state = "parked";
-    const pane = live ? (status.pane as string) : sending ? this.pane : null;
+    const pane = live && !stalled ? (status.pane as string) : sending ? this.pane : null;
     // Written only over the state this was read in: a send that claimed the row meanwhile wins.
     if (state !== this.state || pane !== this.pane) {
       await RfcSession.where({ id: this.id, state: this.state }).updateAll({ state, pane, updated_at: new Date() });

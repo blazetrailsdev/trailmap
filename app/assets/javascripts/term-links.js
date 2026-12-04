@@ -33,6 +33,12 @@ const TRAIL = /[.,;:!?'"]+$/;
 // Where a row's text starts: past its indent and a bullet, a tool's `⎿`, a
 // quote's `│` or `>`, or a list number. A wrapped line carries on there.
 const TEXT_START = /^\s*(?:[●⏺⎿•*│>+-]\s+|\d+[.)]\s+)?/;
+// A token that is a URL of its own never continues the one before it.
+const OWN_URL = /^[a-z][\w+.-]*:\/\//i;
+// A wrap fills its row to its block's right margin: the rows around it at the
+// same text column, this many up and down, say where that margin is.
+const BLOCK_ROWS = 8;
+const MARGIN_SLACK = 2;
 
 const parsed = new Map();
 const PARSED_MAX = 6000;
@@ -74,6 +80,16 @@ export function linkRows(rows, stories = NO_STORIES) {
   const marks = rows.map(() => null);
   const candidate = stories.ask ? CANDIDATE_STORY : CANDIDATE;
   const add = (i, from, to, link) => (marks[i] ||= []).push({ from, to, link });
+  // The longest row near `i` whose text starts at `indent`, `i` itself left
+  // out: the margin a wrap there fills to. 0 when no row says.
+  const margin = (i, indent) => {
+    let widest = 0;
+    for (let j = Math.max(0, i - BLOCK_ROWS); j <= Math.min(rows.length - 1, i + BLOCK_ROWS); j++) {
+      const p = j === i ? null : parse(rows[j]);
+      if (p && p.plain.trim() && TEXT_START.exec(p.plain)[0].length === indent) widest = Math.max(widest, p.plain.trimEnd().length);
+    }
+    return widest;
+  };
 
   let carry = null;
   for (let i = 0; i < rows.length; i++) {
@@ -91,15 +107,21 @@ export function linkRows(rows, stories = NO_STORIES) {
     const last = (end) => end === plain.trimEnd().length;
 
     /*
-     * A wrapped URL's next row starts with more URL, exactly where the URL's
-     * row started its text (Claude Code wraps a block at its own column, not
-     * the screen's), and is no longer than that row. Checked on real screens:
+     * A wrapped URL fills its row to its block's margin (Claude Code wraps a
+     * block at its own column, not the screen's). Its next row starts with
+     * more URL, not a URL of its own, exactly where the URL's row started its
+     * text, and is no longer than that row. Checked on real screens:
      * test/fixtures/screens/claude-code-urls.json.
      */
     if (carry) {
       const m = CONTINUES.exec(plain);
       const grows =
-        !!m && m[1].length === carry.indent && URL_ISH.test(m[2]) && !LIST_MARK.test(m[2]) && plain.trimEnd().length <= carry.end;
+        !!m &&
+        m[1].length === carry.indent &&
+        URL_ISH.test(m[2]) &&
+        !LIST_MARK.test(m[2]) &&
+        !OWN_URL.test(m[2]) &&
+        plain.trimEnd().length <= carry.end;
       if (grows) {
         const from = m[1].length;
         const to = from + m[2].length;
@@ -117,8 +139,10 @@ export function linkRows(rows, stories = NO_STORIES) {
       const to = from + m[0].length;
       if (taken.some(([a, b]) => from < b && to > a)) continue;
       taken.push([from, to]);
-      const group = { url: m[0], parts: [[i, from, to]], indent: TEXT_START.exec(plain)[0].length, end: to };
-      if (last(to)) next = group;
+      const indent = TEXT_START.exec(plain)[0].length;
+      const group = { url: m[0], parts: [[i, from, to]], indent, end: to };
+      const edge = margin(i, indent);
+      if (last(to) && edge > 0 && Math.abs(to - edge) <= MARGIN_SLACK) next = group;
       else finishGroup(group, add);
     }
     for (const m of plain.matchAll(REF_RE)) {

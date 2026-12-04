@@ -30,7 +30,7 @@ describe("linkRows", () => {
   });
 
   it("joins a URL the terminal wrapped onto the next row, linking each piece to the whole", () => {
-    const rows = linkRows(["x".repeat(29) + "\n", "  see https://github.com/o/r/pu\n", "  ll/12/files).\n", "  and more\n"]);
+    const rows = linkRows(["  a paragraph, whose rows fill.\n", "  see https://github.com/o/r/pu\n", "  ll/12/files).\n", "  and more\n"]);
     expect(hrefs(rows[1])).toEqual(["https://github.com/o/r/pull/12/files"]);
     expect(rows[2]).toBe("  " + link("https://github.com/o/r/pull/12/files") + "ll/12/files</a>).\n");
     expect(rows[3]).toBe("  and more\n");
@@ -65,6 +65,22 @@ describe("linkRows", () => {
     expect(hrefs(rows[4])).toEqual([url]);
     expect(hrefs(rows[5])).toEqual([url]);
     expect(hrefs(rows[6])).toEqual([]);
+  });
+
+  it("never joins ordinary consecutive lines: a URL short of its block's margin, or a next row that is a URL of its own", () => {
+    for (const [first, second, url] of [
+      ["  PRs: https://github.com/o/r/pull/12", "  https://github.com/o/r/pull/9", "https://github.com/o/r/pull/12"],
+      ["  See https://example.com/docs", "  v1.2 adds the flag.", "https://example.com/docs"],
+      ["  Merged https://github.com/o/r/pull/12", "  app/foo.ts:12 changed", "https://github.com/o/r/pull/12"],
+      ["● Opened https://github.com/o/r/pull/244", "  CI-fixer runs next.", "https://github.com/o/r/pull/244"],
+    ]) {
+      const rows = linkRows([first + "\n", second + "\n"]);
+      expect(hrefs(rows[0])).toEqual([url]);
+      expect(hrefs(rows[1])).not.toContain(url + second.trim().split(" ")[0]);
+    }
+    const own = linkRows(["  fills its block to here, 38 columns!\n", "  PRs: https://github.com/o/r/pull/12\n", "  https://github.com/o/r/pull/9\n"]);
+    expect(hrefs(own[1])).toEqual(["https://github.com/o/r/pull/12"]);
+    expect(hrefs(own[2])).toEqual(["https://github.com/o/r/pull/9"]);
   });
 
   it("leaves a real screen's command, wrapped at a space, as a URL and a path", () => {

@@ -86,12 +86,9 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   let sending = false;
   let shown = { state: "none", pane: null };
   let stateTimer = null;
-  // The first message, while the session it started comes up, and since when.
+  // The first message, while the session it started comes up. A start Claude
+  // never comes up for, the server parks (RFC_SESSION_START_TIMEOUT_MS).
   let held = null;
-  let heldSince = 0;
-  // A start that has not come up by then is not going to: ringo started the
-  // pane, but Claude never wrote. The server keeps such a row `starting`.
-  const HELD_START_MS = 120_000;
   const screen = byId("rfcSessionScreen");
   const box = screen ? (mountTerm(screen, { id: "rfcSessionMessage", pane: "rfc", label: "Message to the session" }), byId("rfcSessionMessage")) : null;
 
@@ -131,7 +128,6 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     box.disabled = sending || held !== null || !takesText(session.state);
     if (held !== null && !sending && session.state === "live") sendHeld();
     // A held message waits on the state, so read it again until it is live.
-    else if (held !== null && session.state === "starting" && Date.now() - heldSince > HELD_START_MS) releaseHeld(session.state);
     else if (held !== null && session.state === "starting") stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
     // A start that ends anywhere else gives the message back, to edit or send again.
     else if (held !== null && !sending) releaseHeld(session.state);
@@ -163,7 +159,7 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     paintSession({ ...shown, state: "starting" });
     const outcome = await postJson(life.fetch, messagesPath, {});
     sending = false;
-    if (outcome.ok) [held, heldSince] = [text, Date.now()];
+    if (outcome.ok) held = text;
     drawSession();
     return outcome.ok ? { ok: true, held: "starting the session; your message goes once it is ready" } : outcome;
   }
@@ -171,12 +167,9 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   /** Give the held message back, editable, and say why it did not go. */
   function releaseHeld(state) {
     held = null;
-    box.disabled = sending;
+    box.disabled = sending || !takesText(state);
     const status = byId("rfcSessionMessage-status");
-    status.textContent =
-      state === "starting"
-        ? "the session has not come up after " + HELD_START_MS / 60_000 + " minutes; your message is still in the box"
-        : "the session did not start (" + sessionLabel(state) + "); your message is still in the box";
+    status.textContent = "the session did not come up (" + sessionLabel(state) + "); your message is still in the box";
     status.classList.add("bad");
   }
 

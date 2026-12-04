@@ -117,6 +117,20 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     assert_equal %w[/rfc-session/start /rfc-session/send], @posts
   end
 
+  test "parks a start Claude never wrote a transcript for, once it outlives the start timeout, and resumes it on the next message" do
+    ringo do
+      say
+      @turns.clear
+      get "/rfc/#{RFC}/session/state"
+      assert_equal %w[starting %61], state.values_at("state", "pane")
+      RfcSession.where(rfc_id: RFC).update_all(updated_at: (RfcSession::START_TIMEOUT + 1).seconds.ago)
+      get "/rfc/#{RFC}/session/state"
+      assert_equal [ "parked", nil ], state.values_at("state", "pane")
+      say "still there?"
+      assert_equal "live", JSON.parse(response.body)["state"]
+    end
+  end
+
   test "shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it for one of two messages at once" do
     ringo do
       say

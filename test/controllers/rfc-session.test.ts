@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getHttpAsync, setEnv, type HttpServer } from "@blazetrails/ruby-compat";
-import { RfcSession, RingoRefusal, askRingo, sessionTurns } from "../../app/models/rfc-session.ts";
+import { RFC_SESSION_START_TIMEOUT_MS, RfcSession, RingoRefusal, askRingo, sessionTurns } from "../../app/models/rfc-session.ts";
 import { RfcPagesController } from "../../app/controllers/rfc-pages-controller.ts";
 import { RfcSessionsController } from "../../app/controllers/rfc-sessions-controller.ts";
 import { rfcSessionStub } from "../../scripts/lib/rfc-session-stub.ts";
@@ -100,6 +100,21 @@ describe("RfcSessionsController", () => {
     expect(sent.json()).toMatchObject({ state: "live", pane: "%61" });
     expect(ringo.asked.filter((line) => line.startsWith("POST"))).toEqual(["POST /rfc-session/start", "POST /rfc-session/send"]);
     expect((await call("show", "get")).json().turns.at(-1)).toEqual({ role: "assistant", text: "You said: hello" });
+  });
+
+  it("parks a start Claude never wrote a transcript for, once it outlives the start timeout, and resumes it on the next message", async () => {
+    const real = ringo.answer.bind(ringo);
+    ringo.answer = (method, url, sent) =>
+      url.pathname === "/rfc-session/transcript" ? { status: 404, body: "no transcript for that session\n" } : real(method, url, sent);
+    await call("create", "post");
+    expect((await call("show", "get")).json()).toMatchObject({ state: "starting", pane: "%61" });
+
+    const row = (await RfcSession.findBy({ rfc_id: RFC }))!;
+    await RfcSession.where({ id: row.id }).updateAll({ updated_at: new Date(Date.now() - RFC_SESSION_START_TIMEOUT_MS - 1000) });
+    expect((await call("show", "get")).json()).toMatchObject({ state: "parked", pane: null });
+
+    ringo.answer = real;
+    expect((await call("create", "post", { text: "still there?" })).json()).toMatchObject({ state: "live" });
   });
 
   it("shows a parked session as parked, with its transcript, stays parked when ringo cannot reopen it, and reopens it for one of two messages at once", async () => {

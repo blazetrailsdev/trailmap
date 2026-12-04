@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * The RFC page's Session tab (`rfc-session.js`): a start that never comes up
- * (ringo started a pane, Claude never wrote, so the server keeps it
- * `starting`) gives the held first message back after its deadline, editable.
+ * (ringo started a pane, Claude never wrote) is parked by the server after
+ * its start timeout; the held first message comes back, editable and sendable.
  */
 const posts: Array<{ url: string; body: unknown }> = [];
 let state: { state: string; pane: string | null } = { state: "none", pane: null };
@@ -42,22 +42,29 @@ afterAll(() => {
 });
 
 describe("a start that never comes up", () => {
-  it("holds the message while starting, then gives it back once the deadline passes", async () => {
+  it("holds the message while starting, gives it back once the server parks the start, and stays open to send it", async () => {
     box().value = "hello";
     box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await settle(2600);
     expect(state).toEqual({ state: "starting", pane: "%61" });
     expect(box().disabled).toBe(true);
 
-    const now = Date.now();
-    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 121_000);
+    // The server's start timeout: a start without a transcript parks.
+    state = { state: "parked", pane: null };
     await settle(2600);
-    clock.mockRestore();
-
-    expect(posts).toEqual([{ url: "/rfc/0001-x/session/messages", body: {} }]);
     expect(box().value).toBe("hello");
     expect(box().disabled).toBe(false);
-    expect(byId("rfcSessionMessage-status").textContent).toContain("has not come up after 2 minutes");
-  });
+    expect(byId("rfcSessionMessage-status").textContent).toContain("did not come up");
 
+    // One poll later the box is still open.
+    await settle(2600);
+    expect(box().disabled).toBe(false);
+
+    box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await settle(50);
+    expect(posts).toEqual([
+      { url: "/rfc/0001-x/session/messages", body: {} },
+      { url: "/rfc/0001-x/session/messages", body: { text: "hello" } },
+    ]);
+  });
 });
