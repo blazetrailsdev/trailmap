@@ -1153,7 +1153,7 @@ kbd {
 .term-prompt {
   position: absolute; left: 10px; right: 10px; bottom: auto; z-index: 1;
   display: flex; align-items: flex-start; gap: 10px;
-  background: rgba(22, 27, 34, 0.94); border: 1px solid #f0883e; border-radius: 6px;
+  background: rgba(22, 27, 34, 0.94); border: 1px solid #4493f8; border-radius: 6px;
   padding: 8px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: #e6edf3;
 }
@@ -1161,10 +1161,10 @@ kbd {
   left: 13px; right: 13px; gap: 1ch; padding: 0; border: 0; border-radius: 0; box-shadow: none;
   background: #161b22; line-height: 1.35;
 }
-.term-caret { color: #f0883e; }
+.term-caret { color: #4493f8; }
 .term-input {
   flex: 1; min-width: 0; resize: none; border: 0; outline: 0; padding: 0; margin: 0; max-height: 60vh;
-  background: transparent; color: inherit; font: inherit; caret-color: #f0883e;
+  background: transparent; color: inherit; font: inherit; caret-color: #4493f8;
 }
 .term-input::placeholder { color: #8b949e; opacity: 1; }
 .term-input:disabled { opacity: 0.6; }
@@ -1185,8 +1185,8 @@ kbd {
 .term-pad .term-key-enter { height: auto; }
 .term-key:hover { background: #21262d; }
 .term-key:disabled { opacity: 0.5; cursor: default; }
-.term-key-enter { background: #f0883e; color: #0d1117; border-color: #f0883e; }
-.term-key-enter:hover { background: #f3a05f; }
+.term-key-enter { background: #1f6feb; color: #ffffff; border-color: #1f6feb; }
+.term-key-enter:hover { background: #388bfd; border-color: #388bfd; }
 .term-max-toggle { font-size: 16px; }
 /* Maximized: the terminal, its prompt and its keys fill the window. */
 html.term-maxed, html.term-maxed body { overflow: hidden; }

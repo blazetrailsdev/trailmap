@@ -15,7 +15,7 @@ export const PROMPT_PLACEHOLDER = "Message the agent";
 
 /** The keys the pad under the terminal presses: ringo's name, label, accessible name and grid area. */
 export const TERM_KEYS = [
-  ["Escape", "Esc", "Escape", "esc"],
+  ["Escape", "⎋ Esc", "Escape", "esc"],
   ["Tab", "⇥ Tab", "Tab", "tab"],
   ["Up", "↑", "Up", "up"],
   ["Left", "←", "Left", "left"],
@@ -54,8 +54,8 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
         '<button type="button" class="term-key' + (key === "Enter" ? " term-key-enter" : "") + '" style="grid-area:' + area +
         '" data-term-key="' + key + '" data-term-pane="' + p + '" aria-label="' + name + '">' + text + "</button>",
     ).join("") +
-    scroll("top", "Home", "Scroll to the top", "home") +
-    scroll("bottom", "End", "Scroll to the bottom", "end") +
+    scroll("top", "⤒ Home", "Scroll to the top", "home") +
+    scroll("bottom", "⤓ End", "Scroll to the bottom", "end") +
     '<button type="button" class="term-key term-max-toggle" style="grid-area:max" data-term-max="' + p +
     '" aria-pressed="false" aria-label="Maximize the terminal">⤢</button>' +
     '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
@@ -195,7 +195,7 @@ export function paneRelay(pane) {
   return id ? { send: "/fleet/pane/" + id[1] + "/send", keys: "/fleet/pane/" + id[1] + "/keys" } : null;
 }
 
-const KEY_GLYPHS = { Escape: "Esc", Tab: "⇥", Up: "↑", Down: "↓", Left: "←", Right: "→", Enter: "⏎" };
+const KEY_GLYPHS = { Escape: "⎋", Tab: "⇥", Up: "↑", Down: "↓", Left: "←", Right: "→", Enter: "⏎" };
 
 /**
  * Wire every prompt under `root`, now and later (the dashboard redraws its

@@ -168,8 +168,8 @@ describe("the key pad", () => {
     expect(area('[data-term-key="Down"]')).toBe("down");
     expect(area("[data-term-max]")).toBe("max");
     expect(document.querySelector("[data-term-max]").parentElement.classList.contains("term-pad")).toBe(true);
-    expect(document.querySelector('[data-term-scroll="top"]').textContent).toBe("Home");
-    expect(document.querySelector('[data-term-scroll="bottom"]').textContent).toBe("End");
+    expect(document.querySelector('[data-term-scroll="top"]').textContent).toBe("⤒ Home");
+    expect(document.querySelector('[data-term-scroll="bottom"]').textContent).toBe("⤓ End");
   });
 });
 
