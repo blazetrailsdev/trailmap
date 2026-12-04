@@ -37,7 +37,6 @@ import {
   plural,
   queuedUnder,
   reviewerKey,
-  reviewerEntry,
   reviewerTab,
   rfcSpawnRow,
   sessionStage,
@@ -474,7 +473,7 @@ function liveTabs(s, reviewers) {
   const out = {};
   if (s.merged || s.status === "failed") return out;
   if (paneHref(paneOf(s))) out.agent = paneOf(s);
-  const entry = isPR(s) ? reviewerEntry(s, reviewers) : null;
+  const entry = isPR(s) && reviewers ? reviewers[reviewerKey(s.owner, s.repo, s.pr)] : undefined;
   if (entry && paneHref(entry.pane_id)) out.reviewer = entry.pane_id;
   return out;
 }

@@ -220,8 +220,8 @@ function paneTab(key, tab, selected, { emoji, role, pane, status, input, chip, a
  * wants to be trusted on. Silence is the honest answer to "I do not know".
  */
 export function reviewerTab(pr, reviewers = null, key = "", selected = false) {
-  const entry = reviewerEntry(pr, reviewers);
-  if (entry === undefined) return "";
+  if (!reviewers) return "";
+  const entry = reviewers[reviewerKey(pr.owner, pr.repo, pr.pr)];
   const chip = entry ? agentChip(entry.agent, entry.blocked_by_usage) : "";
   const live = entry && entry.pane_id;
   const args = { owner: pr.owner, repo: pr.repo, pr: pr.pr, ...(entry ? { respawn: "1" } : {}) };
@@ -235,12 +235,6 @@ export function reviewerTab(pr, reviewers = null, key = "", selected = false) {
     chip,
     add: live ? "" : control("add-reviewer", args, { cls: "add-pane", title, label: "+" }),
   });
-}
-
-/** ringo's reviewer entry for a PR; null for none, undefined before ringo has answered. */
-export function reviewerEntry(pr, reviewers) {
-  if (!reviewers) return undefined;
-  return reviewers[reviewerKey(pr.owner, pr.repo, pr.pr)] || null;
 }
 
 /**
