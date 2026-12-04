@@ -312,8 +312,11 @@ function renderSessions(prs, spawns) {
   const list = sessionList(sections, ctx, { [DEFAULT_REPO]: clearFailed });
   shownRows = list.rows;
   shownPrs = prs;
-  keepWhileRepainting(host, () => morph(host, list.html));
-  paintDrawnEmpty(host, ctx.screens, atBottom);
+  // Painted inside, so a terminal the morph drew new gets its reader's scroll back on its screen.
+  keepWhileRepainting(host, () => {
+    morph(host, list.html);
+    paintDrawnEmpty(host, ctx.screens, atBottom);
+  });
   syncTerminals();
   return list.rows;
 }
