@@ -5,6 +5,7 @@
  */
 import { initialState, pollDelay, screenStep, shouldPoll } from "./pane-format.js";
 import { linkHover, linkRows } from "./term-links.js";
+import { placePrompt } from "./term-input.js";
 
 export function createPaneLoop({ fetchScreen, hidden, paint }) {
   let state = initialState();
@@ -257,7 +258,10 @@ export function paintScreen(screen, html, atBottom) {
     drawn.set(screen, state);
     scheduleFill(screen, state);
   }
+  const term = screen.parentElement && screen.parentElement.classList.contains("term") ? screen.parentElement : null;
+  if (term) placePrompt(term);
   if (follow) screen.scrollTop = screen.scrollHeight;
+  if (term && follow) placePrompt(term);
 }
 
 /**

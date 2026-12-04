@@ -1139,21 +1139,31 @@ kbd {
 .term-line { display: block; width: max-content; min-width: 100%; content-visibility: auto; contain-intrinsic-size: auto 0px auto 1lh; }
 
 /*
- * A live pane's prompt (term-input.js): docked over the terminal's bottom
- * edge, as if typed into it. The terminal leaves room under its last line.
+ * A live pane's prompt (term-input.js). On a Claude Code screen it takes the
+ * place of Claude's own input lines: the first grows to the prompt's height,
+ * the rest fold away, so the rules around it and the status line under it
+ * stay in sight. Any other screen docks it over the bottom edge, and the
+ * terminal leaves room under its last line. placePrompt sets `top`.
  */
-.term { position: relative; margin-bottom: 8px; }
-.term > .terminal { margin-bottom: 0; padding-bottom: 64px; }
+.term { position: relative; margin-bottom: 8px; --term-input-h: 2.4em; }
+.term > .terminal { margin-bottom: 0; }
+.term:not(.term-inline) > .terminal { padding-bottom: calc(var(--term-input-h) + 24px); }
+.term-inline .term-line-input { display: none; }
+.term-inline .term-line-input.term-line-input-first { display: block; visibility: hidden; height: var(--term-input-h); contain-intrinsic-size: none; }
 .term-prompt {
-  position: absolute; left: 10px; right: 10px; bottom: 10px;
+  position: absolute; left: 10px; right: 10px; bottom: auto; z-index: 1;
   display: flex; align-items: flex-start; gap: 10px;
   background: rgba(22, 27, 34, 0.94); border: 1px solid #f0883e; border-radius: 6px;
   padding: 8px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: #e6edf3;
 }
+.term-inline > .term-prompt {
+  left: 13px; right: 13px; gap: 1ch; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+  background: #161b22; line-height: 1.35;
+}
 .term-caret { color: #f0883e; }
 .term-input {
-  flex: 1; min-width: 0; resize: none; border: 0; outline: 0; padding: 0; margin: 0;
+  flex: 1; min-width: 0; resize: none; border: 0; outline: 0; padding: 0; margin: 0; max-height: 60vh;
   background: transparent; color: inherit; font: inherit; caret-color: #f0883e;
 }
 .term-input::placeholder { color: #8b949e; opacity: 1; }
@@ -1161,17 +1171,31 @@ kbd {
 .term-flash { min-width: 2.5ch; text-align: right; color: #d29922; opacity: 0; }
 .term-flash.on { animation: term-flash 0.7s ease-out; }
 @keyframes term-flash { from { opacity: 1; } to { opacity: 0; } }
-.term-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
-.term-keys { display: inline-flex; border: 1px solid #30363d; border-radius: 6px; overflow: hidden; }
+.term-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; }
+/* Two rows: Esc over Tab, Home over End, the arrows as W-A-S-D, a tall Enter. */
+.term-pad {
+  display: inline-grid; gap: 4px;
+  grid-template-columns: repeat(2, minmax(52px, auto)) repeat(3, 44px) minmax(64px, auto);
+  grid-template-areas: "esc home . up . enter" "tab end left down right enter";
+}
 .term-key {
-  min-width: 44px; height: 36px; padding: 0 10px; border: 0; border-right: 1px solid #30363d;
+  min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid #30363d; border-radius: 6px;
   background: #161b22; color: #c9d1d9; font: 600 12px var(--font-mono); cursor: pointer;
 }
-.term-key:last-child { border-right: 0; }
+.term-pad .term-key-enter { height: auto; }
 .term-key:hover { background: #21262d; }
 .term-key:disabled { opacity: 0.5; cursor: default; }
-.term-key-enter { background: #f0883e; color: #0d1117; }
+.term-key-enter { background: #f0883e; color: #0d1117; border-color: #f0883e; }
 .term-key-enter:hover { background: #f3a05f; }
+.term-max-toggle { align-self: flex-start; font-size: 16px; }
+/* Maximized: the terminal, its prompt and its keys fill the window. */
+html.term-maxed, html.term-maxed body { overflow: hidden; }
+.term.term-max {
+  position: fixed; inset: 0; z-index: 1000; margin: 0; padding: 8px;
+  display: flex; flex-direction: column; background: #0d1117;
+}
+.term.term-max > .terminal { flex: 1; height: auto; min-height: 0; margin: 0; }
+.term.term-max > .term-bar { color: #c9d1d9; }
 .term-status { font-size: 12px; color: var(--ink-2); }
 .term-status.bad { color: var(--red); }
 .terminal a.term-link { color: inherit; text-decoration: underline; text-decoration-color: rgba(88, 166, 255, 0.6); text-underline-offset: 2px; }

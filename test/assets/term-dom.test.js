@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { fitPrompt, listenPrompts, mountTerm, paintPrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
+import { claudeInputRows, fitPrompt, listenPrompts, mountTerm, paintPrompt, placePrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
 import { linkHover } from "../../app/assets/javascripts/term-links.js";
 import { linkStories, paintScreen } from "../../app/assets/javascripts/pane-loop.js";
 
@@ -21,14 +21,14 @@ describe("promptPlaceholder and paintPrompt", () => {
 });
 
 describe("fitPrompt", () => {
-  it("grows the box with its lines, up to six", () => {
+  it("grows the box to show every line", () => {
     const box = document.createElement("textarea");
     box.value = "a\nb\nc";
     fitPrompt(box);
     expect(Number(box.rows)).toBe(3);
     box.value = "x\n".repeat(20);
     fitPrompt(box);
-    expect(Number(box.rows)).toBe(6);
+    expect(Number(box.rows)).toBe(21);
   });
 });
 
@@ -39,7 +39,8 @@ describe("mountTerm", () => {
     const term = mountTerm(pre, { id: "m", pane: "%3", label: "Message" });
     expect(term.firstElementChild).toBe(pre);
     expect(term.querySelector("#m").dataset.termInput).toBe("%3");
-    expect(document.querySelector(".term-bar").nextElementSibling.id).toBe("after");
+    expect(term.querySelector(".term-bar")).not.toBeNull();
+    expect(term.nextElementSibling.id).toBe("after");
   });
 });
 
@@ -121,5 +122,67 @@ describe("linkStories", () => {
     relink();
     expect(pre.querySelector("a").getAttribute("href")).toBe("/story/a-story-id");
     linkStories(undefined, () => false);
+  });
+});
+
+const RULE = "─".repeat(40);
+
+describe("claudeInputRows", () => {
+  it("finds Claude Code's input lines between its rules, leaving the status line under them", () => {
+    const texts = ["● done", "", RULE, "❯ first line", "  second line", RULE, "  ⏵⏵ auto mode on (shift+tab to cycle)"];
+    expect(claudeInputRows(texts)).toEqual([3, 5]);
+  });
+  it("is null for a screen without one, or one whose box is not closed", () => {
+    expect(claudeInputRows(["$ ls", "a b c"])).toBeNull();
+    expect(claudeInputRows([RULE, "❯ typing"])).toBeNull();
+    expect(claudeInputRows(["❯ no rule above", RULE])).toBeNull();
+  });
+});
+
+describe("placePrompt", () => {
+  it("folds Claude's input lines under the prompt, and lets them go when the box is gone", () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    const term = mountTerm(document.getElementById("s"), { id: "m", pane: "%5", label: "Message" });
+    const pre = document.getElementById("s");
+    const draw = (texts) => {
+      pre.innerHTML = texts.map((t) => '<span class="term-line">' + t + "\n</span>").join("");
+      placePrompt(term);
+    };
+    draw(["● done", RULE, "❯ a", "  b", RULE, "  status"]);
+    expect(term.classList.contains("term-inline")).toBe(true);
+    const marked = [...pre.children].map((el) => el.className);
+    expect(marked).toEqual(["term-line", "term-line", "term-line term-line-input term-line-input-first", "term-line term-line-input", "term-line", "term-line"]);
+    draw(["$ ls"]);
+    expect(term.classList.contains("term-inline")).toBe(false);
+  });
+});
+
+describe("the key pad", () => {
+  it("stacks Esc over Tab and Home over End, with the arrows as W-A-S-D", () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    mountTerm(document.getElementById("s"), { id: "m", pane: "%6", label: "Message" });
+    const area = (sel) => document.querySelector(sel).style.gridArea.split(" ")[0];
+    expect(area('[data-term-key="Escape"]')).toBe("esc");
+    expect(area('[data-term-key="Tab"]')).toBe("tab");
+    expect(area('[data-term-key="Up"]')).toBe("up");
+    expect(area('[data-term-key="Down"]')).toBe("down");
+    expect(document.querySelector('[data-term-scroll="top"]').textContent).toBe("Home");
+    expect(document.querySelector('[data-term-scroll="bottom"]').textContent).toBe("End");
+  });
+});
+
+describe("the maximize toggle", () => {
+  it("fills the window with the terminal and gives it back", () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    const term = mountTerm(document.getElementById("s"), { id: "m", pane: "%7", label: "Message" });
+    listenPrompts(document, life, () => null);
+    const button = document.querySelector("button[data-term-max]");
+    button.click();
+    expect(term.classList.contains("term-max")).toBe(true);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(document.documentElement.classList.contains("term-maxed")).toBe(true);
+    button.click();
+    expect(term.classList.contains("term-max")).toBe(false);
+    expect(document.documentElement.classList.contains("term-maxed")).toBe(false);
   });
 });
