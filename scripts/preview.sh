@@ -20,6 +20,8 @@
 #     every outbound call the application makes resolves through it;
 #   - no mail or GitHub token is configured, and the worker, which alone runs
 #     jobs (and so mail), is scaled to 0;
+#   - web push is signed with a VAPID pair made here for this preview alone,
+#     and the application posts only to the browser push services it lists;
 #   - ringo is read only through the `ringo-readonly` proxy, which passes an
 #     allowlist of GETs and refuses the rest; the preview joins its `previews`
 #     network, never `fleet`. Without that app there is no RINGO_BASE at all.
@@ -45,6 +47,27 @@ usage() { die "usage: $0 up <pr> <sha> | down <pr> | sweep"; }
 # The repository whose PRs these are, for `sweep`'s question to GitHub. Fixed
 # for the reason PROD_APP is.
 PREVIEW_REPO=blazetrailsdev/trailmap
+
+# A new VAPID pair, as the two KEY=value words dokku config:set takes. The
+# body is scripts/vapid-keys.sh's, repeated here because btwhooks feeds this
+# script to bash on stdin: there is no script directory to find a sibling in,
+# and for a fork's PR the checkout's own copy is the fork's code, which must
+# not run on the host. test/scripts/vapid-keys.test.ts holds the two together.
+vapidKeys() (
+  set -euo pipefail
+
+  der="$(mktemp)"
+  trap 'rm -f "$der"' EXIT
+  openssl ecparam -name prime256v1 -genkey -noout -outform DER -out "$der"
+
+  [ "$(wc -c <"$der")" -eq 121 ] || { echo "vapid-keys: unexpected key encoding from openssl" >&2; exit 1; }
+  [ "$(tail -c 65 "$der" | head -c 1 | od -An -tx1 | tr -d ' ')" = "04" ] ||
+    { echo "vapid-keys: no uncompressed public point in the key" >&2; exit 1; }
+
+  b64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+  echo "VAPID_PUBLIC_KEY=$(tail -c 65 "$der" | b64url)"
+  echo "VAPID_PRIVATE_KEY=$(head -c 39 "$der" | tail -c 32 | b64url)"
+)
 
 # Every name one PR's preview owns, from its number.
 forPr() {
@@ -308,6 +331,16 @@ up() {
   if [ -z "$(dokku config:get "$app" SECRET_KEY_BASE || true)" ]; then
     dokku config:set --no-restart "$app" SECRET_KEY_BASE="$(openssl rand -hex 64)"
   fi
+  # Web push (/push-test): a VAPID pair of this preview's own, kept once set,
+  # because a browser's subscription is bound to the key it subscribed with.
+  # Never production's pair: a preview signs as itself, so nothing it sends
+  # can reach a browser that subscribed to production.
+  if [ -z "$(dokku config:get "$app" VAPID_PRIVATE_KEY || true)" ]; then
+    local vapid
+    vapid="$(vapidKeys)" || die "could not make VAPID keys for $app"
+    # shellcheck disable=SC2086 # two KEY=value words, base64url, no spaces
+    dokku config:set --no-restart "$app" $vapid
+  fi
   pinPorts
 
   # Mounts are re-derived from production on EVERY up, so a preview follows a
@@ -338,6 +371,7 @@ up() {
     TASKS_DIR="$tasksDir"
     TASKS_DATABASE="$data/tasks.db"
     AUTHELIA_DOMAIN="$(prodConfig AUTHELIA_DOMAIN || true)"
+    VAPID_SUBJECT="https://$domain"
   )
   [ -z "$statsDb" ] || env+=(STATS_DB="$data/stats.db")
   if [ -f "$data/stats-sync.db" ]; then

@@ -175,6 +175,9 @@ build boots the application's initializers too, so `pnpm views` needs them as
 well — which is why it is its own step and not a `prepare` hook on
 `pnpm install`.
 
+`/push-test` needs a VAPID key pair to send web push: `export $(scripts/vapid-keys.sh)`
+before booting (docs/deploy.md, "Web push"). Without one the page says so.
+
 `RINGO_BASE` is optional for booting, but without it every fleet request
 (`/fleet/socket`, `/fleet/reviewers`) answers 503 "no ringo origin is
 configured". The fleet page is `/dashboard`, not `/`. For a dashboard with no

@@ -50,6 +50,7 @@
     "@blazetrails/trailties": "0.1.0-alpha0.7",
     "@blazetrails/vite-assets": "0.1.0-alpha0.7",
     "@blazetrails/vite-trails": "0.1.0-alpha0.7",
+    "@blazetrails/web-push": "0.1.0-alpha0.7",
     "@hotwired/turbo": "8.0.23",
     "@sentry/node": "^10.78.0",
     "better-sqlite3": "^13.0.3",

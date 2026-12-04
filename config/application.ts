@@ -31,7 +31,7 @@ export class Trailmap extends Application {
     this.config.loadDefaults("8.0");
 
     // trailmap's own settings, read from the environment ONCE, here. Their
-    // readers (config/fleet.ts, config/tasks-content.ts) take them from
+    // readers (config/fleet.ts, config/tasks-content.ts, config/web-push.ts) take them from
     // `config.x` and never from `env`, so a test or a console sets the
     // setting rather than the process's environment. `TASKS_DATABASE` is NOT
     // here: config/database.ts owns it, and is its only reader.
@@ -39,6 +39,9 @@ export class Trailmap extends Application {
     this.config.x.tasks.dir = env.TASKS_DIR;
     this.config.x.deploys.logsDir = env.DEPLOY_LOGS_DIR;
     this.config.x.preview.pr = env.TRAILMAP_PREVIEW;
+    this.config.x.webPush.publicKey = env.VAPID_PUBLIC_KEY;
+    this.config.x.webPush.privateKey = env.VAPID_PRIVATE_KEY;
+    this.config.x.webPush.subject = env.VAPID_SUBJECT;
 
     // Log to STDOUT, as Rails' production template does, in every environment:
     // without a logger the framework installs a NullLogger, and what the

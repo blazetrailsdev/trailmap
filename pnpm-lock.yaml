@@ -61,6 +61,9 @@ importers:
       '@blazetrails/vite-trails':
         specifier: 0.1.0-alpha0.7
         version: 0.1.0-alpha0.7(@blazetrails/activestorage@0.1.0-alpha0.7(@blazetrails/nokogiri@0.1.0-alpha0.7)(@blazetrails/pg@0.1.0-alpha0.7(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.7(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.7)(@blazetrails/pg@0.1.0-alpha0.7(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.7)(@blazetrails/sqlite3@0.1.0-alpha0.7(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+      '@blazetrails/web-push':
+        specifier: 0.1.0-alpha0.7
+        version: 0.1.0-alpha0.7
       '@hotwired/turbo':
         specifier: 8.0.23
         version: 8.0.23
@@ -283,6 +286,10 @@ packages:
     resolution: {integrity: sha512-A3mZIugBL4hZELAUtX3RtDn09e2L1UP8nqu0kATClNRiuZyeCumDZ+tbyU5I2cqixW+2QIo17FFjFwvkq3Ss2A==}
     engines: {node: '>=26'}
 
+  '@blazetrails/jwt@0.1.0-alpha0.7':
+    resolution: {integrity: sha512-P1SNpe3P/4YlgLssgyRIEKLJRwDM/XMmy0PUUqi6vETdM1zr10ybaZfGPrUhuIOzDLZ/EuEsSxxDY1ciw20RQg==}
+    engines: {node: '>=26'}
+
   '@blazetrails/mail@0.1.0-alpha0.7':
     resolution: {integrity: sha512-TCM0Zgid74RgTvK9z1VwomJOP0D5XkQMz1uEMoGVyqiQj4bcJK+dmSJrnLxLPPakX7FuVxTsYOV3ylTKWxIgUA==}
     engines: {node: '>=26'}
@@ -426,6 +433,10 @@ packages:
 
   '@blazetrails/vite-trails@0.1.0-alpha0.7':
     resolution: {integrity: sha512-YynxtUwIh1EV+dkdMq0tfbhnR3geW3BG95/VjNpHL3PIe6J4kZhSG382axJfECZTvkXS0nqRMtknw863Q5JGHQ==}
+    engines: {node: '>=26'}
+
+  '@blazetrails/web-push@0.1.0-alpha0.7':
+    resolution: {integrity: sha512-XyD/dbwW46aNn/EjSDCi0X7nFFCCfXsroFJofI/QzY086bbW5Ox/R+IUe1pLPIofVuZrfuW4CD9ZJ5+je5dJxA==}
     engines: {node: '>=26'}
 
   '@blazetrails/zeitwerk@0.1.0-alpha0.7':
@@ -1975,6 +1986,10 @@ snapshots:
       '@blazetrails/date': 0.1.0-alpha0.7
       '@blazetrails/ruby-compat': 0.1.0-alpha0.7
 
+  '@blazetrails/jwt@0.1.0-alpha0.7':
+    dependencies:
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.7
+
   '@blazetrails/mail@0.1.0-alpha0.7':
     dependencies:
       '@blazetrails/date': 0.1.0-alpha0.7
@@ -2273,6 +2288,11 @@ snapshots:
       - vite
       - vitest
       - yaml
+
+  '@blazetrails/web-push@0.1.0-alpha0.7':
+    dependencies:
+      '@blazetrails/jwt': 0.1.0-alpha0.7
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.7
 
   '@blazetrails/zeitwerk@0.1.0-alpha0.7':
     dependencies:

@@ -24,6 +24,9 @@ module Trailmap
     config.x.tasks.dir = ENV["TASKS_DIR"]
     config.x.deploys.logs_dir = ENV["DEPLOY_LOGS_DIR"]
     config.x.preview.pr = ENV["TRAILMAP_PREVIEW"]
+    config.x.web_push.public_key = ENV["VAPID_PUBLIC_KEY"]
+    config.x.web_push.private_key = ENV["VAPID_PRIVATE_KEY"]
+    config.x.web_push.subject = ENV["VAPID_SUBJECT"]
 
     # ringo's chart engine, vendored by ../scripts/vendor-ringo.sh.
     config.assets.paths << Rails.root.join("vendor/ringo")

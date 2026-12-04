@@ -197,6 +197,18 @@ each language spells it; the rest of that report's list was converged.
   `trails-tsc-views` then types every view fed by instance assigns as `never`.
   Story `tsc-views-strict-mode-misses-instance-assigns`. Rails has no such step.
 
+## `PushTestsController#deliver` renders each answer inline and reads params one by one
+
+- **trails**: the Rails action answers through `answer(ok, message, status)`
+  and reads `%i[endpoint p256dh auth].map { |name| params[name] }`. The trails
+  action is written the long way: five `render({ json, status: <literal> })`
+  calls and three `this.params.get("<literal>")` reads. `trails-tsc-views
+  openapi` documents a status and a param only where each is a literal at the
+  call, so with the helper the document listed `200` alone and no request
+  body. A workaround, taken on purpose so `tmp/openapi.json` is complete;
+  story `openapi-status-and-params-through-a-private-helper` (RFC 0264)
+  removes it. The answers themselves are the same on both sides.
+
 ## Solid Queue runs on both sides; the stats sync is trails-only
 
 Both apps run Solid Queue against one queue database, and `TandemProbeJob`
@@ -212,3 +224,20 @@ The Rails test environment builds its stats database from that same schema:
 loader, not a dump, so the test environment sets
 `dump_schema_after_migration = false`. A decision on purpose: the schema has
 one owner, and a column added there reaches both suites with no edit here.
+
+## `PushTestsController#deliver` waits a `delay` out inside the request, in both apps
+
+A decision, not a gap. The Rails way to send something later is a job,
+`PushJob.set(wait: delay.seconds).perform_later(...)`, and neither app does
+that here: the trails action awaits a timer and the Rails action calls `sleep`.
+A PR preview runs with its worker scaled to 0 (`scripts/preview.sh`), so a job
+would never run there, and a preview is where this page is used. A job also
+could not tell the page what the push service answered.
+
+The cost differs between the two. The trails action holds no thread while it
+waits. The Rails action holds one of Puma's threads for the delay (10 seconds
+at most) plus the push (5 to connect and 5 to read at most), so a signed-in
+person can occupy the Rails app's threads for that long by asking for several
+delayed pushes at once. The page is a test tool behind the app's sign-in, and
+that was judged acceptable for it. Anything that pushes for real belongs in a
+job.

@@ -381,6 +381,35 @@ from the public URL to `bugsink.web:8000`: the app posts over the dokku
 must be attached to `fleet` (`dokku network:set bugsink attach-post-deploy
 fleet`) and allow that host name (`ALLOWED_HOSTS` includes `bugsink.web`).
 
+## Web push
+
+`/push-test` subscribes the visiting browser to web push and sends it a
+notification, through `@blazetrails/web-push` (the Rails twin: the `web-push`
+gem). The server signs each push with a VAPID key pair, and a browser's
+subscription is bound to the public key it subscribed with, so the pair is set
+once and kept:
+
+```sh
+dokku config:set trailmap $(scripts/vapid-keys.sh) VAPID_SUBJECT=mailto:<an address that reaches an operator>
+```
+
+`scripts/vapid-keys.sh` prints `VAPID_PUBLIC_KEY=` and `VAPID_PRIVATE_KEY=`
+from `openssl` alone. `VAPID_SUBJECT` is who a push service contacts about
+this sender (a `mailto:` or `https:` URL); unset, the app signs as its own
+origin. Without the two keys the page says so and its buttons stay off.
+`trailmap-rails` takes the same three settings, and a pair of its own: it is a
+different origin, so no browser subscription is shared between the two.
+
+Nothing is stored. The subscription stays in the browser, and each "Send"
+posts it back to `POST /push-test`, which pushes to it synchronously and
+answers with what the push service said. The endpoint in that POST comes from
+the browser, so the app refuses any host that is not one of the push services
+in `config/web-push.ts` (`PUSH_HOSTS`) before it connects: FCM, Mozilla, Apple
+and Windows. The app's container needs outbound HTTPS to those hosts.
+
+`public/service-worker.js` is the worker the page registers. It shows pushed
+notifications and handles no `fetch`, so it never serves a page.
+
 ## Deploying
 
 ```sh
@@ -1010,6 +1039,7 @@ the thing under review:
 | `settings`                              | emptied in the clone after import. It is where an operator points trailmap at something outside itself (today `ringo_base`, production's fleet), and every outbound call the application makes resolves through it. It is emptied again after the release task, because a PR's migration may seed a row, and then checked; a preview still holding one is stopped. With no row and no `RINGO_BASE`, the fleet relay, deploys and sessions pages have nothing to call |
 | ringo                                   | `RINGO_BASE=http://ringo-readonly.web:8080`, a GET-only proxy (below); never the `fleet` network |
 | Mail, `GH_TOKEN`                        | not configured                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Web push                                | a VAPID key pair of the preview's own, made by `scripts/vapid-keys.sh` on the first deploy and kept (`VAPID_SUBJECT` is the preview's URL). Never production's pair, so a preview cannot sign a push to a browser that subscribed to production. `/push-test` works there: it posts only to the browser push services in `config/web-push.ts`, and stores nothing |
 
 **Migrations are tested, and data is kept otherwise.** Each copy is keyed on
 one migration directory's git tree id at the PR's head: the hub, with

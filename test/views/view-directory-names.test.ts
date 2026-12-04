@@ -18,6 +18,7 @@ import { RepoWikiController } from "../../app/controllers/repo-wiki-controller.t
 import { ParityGraphsController } from "../../app/controllers/parity-graphs-controller.ts";
 import { PackagesController } from "../../app/controllers/packages-controller.ts";
 import { MailTestsController } from "../../app/controllers/mail-tests-controller.ts";
+import { PushTestsController } from "../../app/controllers/push-tests-controller.ts";
 import { AuditsController } from "../../app/controllers/audits-controller.ts";
 import { DeploysController } from "../../app/controllers/deploys-controller.ts";
 import { SearchesController } from "../../app/controllers/searches-controller.ts";
@@ -64,6 +65,7 @@ const PAGE_CONTROLLERS = [
   ParityGraphsController,
   PackagesController,
   MailTestsController,
+  PushTestsController,
 ];
 
 /** The two directories that back no controller: layouts and shared partials. */
