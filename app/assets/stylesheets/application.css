@@ -1172,11 +1172,11 @@ kbd {
 .term-flash.on { animation: term-flash 0.7s ease-out; }
 @keyframes term-flash { from { opacity: 1; } to { opacity: 0; } }
 .term-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; }
-/* Two rows: Esc over Tab, Home over End, the arrows as W-A-S-D with maximize over Right, and an ISO Enter. */
+/* Two rows: Esc over Tab, Home over End, the arrows with Up over Right, nestled against an ISO Enter. */
 .term-pad {
   display: inline-grid; gap: 4px;
   grid-template-columns: repeat(2, minmax(52px, auto)) repeat(3, 44px) 24px 52px;
-  grid-template-areas: "esc home . up max enter enter" "tab end left down right enter enter";
+  grid-template-areas: "esc home . . up enter enter" "tab end left down right enter enter";
 }
 .term-key {
   min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid #30363d; border-radius: 6px;
@@ -1197,7 +1197,14 @@ kbd {
 .term-key:disabled { opacity: 0.5; cursor: default; }
 .term-key-enter { background: #4493f8; color: #0d1117; border-color: #4493f8; }
 .term-key-enter:hover { background: #6cb6ff; border-color: #6cb6ff; }
-.term-max-toggle { font-size: 16px; }
+/* Maximize: in the terminal's top-right corner, clear of its scrollbar, faint until pointed at. */
+.term-max-toggle {
+  position: absolute; top: 8px; right: 20px; z-index: 2; width: 28px; height: 28px; padding: 0;
+  border: 1px solid #30363d; border-radius: 6px; background: rgba(22, 27, 34, 0.85);
+  color: #c9d1d9; font-size: 15px; line-height: 1; cursor: pointer; opacity: 0.7;
+}
+.term-max-toggle:hover, .term-max-toggle:focus-visible { opacity: 1; background: #21262d; }
+.term.term-max > .term-max-toggle { top: 16px; right: 28px; }
 /* Maximized: the terminal, its prompt and its keys fill the window. */
 html.term-maxed, html.term-maxed body { overflow: hidden; }
 .term.term-max {

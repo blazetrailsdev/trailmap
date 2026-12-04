@@ -30,8 +30,9 @@ export const promptPlaceholder = (screenHtml) => suggestedMessage(screenHtml) ||
 /**
  * The prompt, the key pad and the maximize toggle, for the terminal `preHtml`
  * they sit over. The pad is two rows: Esc over Tab, Home over End (the
- * screen's top and bottom), the arrows as W-A-S-D with the maximize toggle
- * over Right, and a tall Enter.
+ * screen's top and bottom), the arrows as W-A-S-D, and an ISO Enter.
+ * The maximize toggle sits in the terminal's top-right corner: it changes the
+ * page, not the pane, so it is no key.
  * `id` names the box (and `data-keep`, so a dashboard repaint keeps a draft);
  * `pane` is what the page's handlers resolve the prompt by.
  */
@@ -43,6 +44,8 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
     '" aria-label="' + name + '">' + text + "</button>";
   return (
     '<div class="term" data-term="' + p + '">' + preHtml +
+    '<button type="button" class="term-max-toggle" data-term-max="' + p +
+    '" aria-pressed="false" aria-label="Maximize the terminal">⤢</button>' +
     '<div class="term-prompt"><span class="term-caret" aria-hidden="true">❯</span>' +
     '<textarea class="term-input" rows="1" id="' + esc(id) + '" data-keep="' + esc(id) + '" data-term-input="' + p +
     '" aria-label="' + esc(label) + '" aria-describedby="' + esc(id) + '-help" placeholder="' + esc(placeholder) +
@@ -56,8 +59,6 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
     ).join("") +
     scroll("top", "⤒ Home", "Scroll to the top", "home") +
     scroll("bottom", "⤓ End", "Scroll to the bottom", "end") +
-    '<button type="button" class="term-key term-max-toggle" style="grid-area:max" data-term-max="' + p +
-    '" aria-pressed="false" aria-label="Maximize the terminal">⤢</button>' +
     '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
     '<span class="sr-only" id="' + esc(id) + '-help">Enter sends; Option+Enter starts a new line; Tab takes the suggestion. ' +
     "With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane.</span></div></div>"

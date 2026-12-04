@@ -158,7 +158,7 @@ describe("placePrompt", () => {
 });
 
 describe("the key pad", () => {
-  it("stacks Esc over Tab and Home over End, with the arrows as W-A-S-D", () => {
+  it("stacks Esc over Tab and Home over End, with the arrows as W-A-S-D and maximize out of the pad", () => {
     document.body.innerHTML = '<pre id="s"></pre>';
     mountTerm(document.getElementById("s"), { id: "m", pane: "%6", label: "Message" });
     const area = (sel) => document.querySelector(sel).style.gridArea.split(" ")[0];
@@ -166,8 +166,7 @@ describe("the key pad", () => {
     expect(area('[data-term-key="Tab"]')).toBe("tab");
     expect(area('[data-term-key="Up"]')).toBe("up");
     expect(area('[data-term-key="Down"]')).toBe("down");
-    expect(area("[data-term-max]")).toBe("max");
-    expect(document.querySelector("[data-term-max]").parentElement.classList.contains("term-pad")).toBe(true);
+    expect(document.querySelector("[data-term-max]").parentElement.classList.contains("term")).toBe(true);
     expect(document.querySelector('[data-term-scroll="top"]').textContent).toBe("⤒ Home");
     expect(document.querySelector('[data-term-scroll="bottom"]').textContent).toBe("⤓ End");
   });
