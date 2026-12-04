@@ -48,6 +48,14 @@ run=(docker run --network "$name" -v "$data":/data
 # (config/database.ts). The boot connection may open (so create) an empty file
 # there, as Rails' would; what must never reach it is a schema. SQLite keeps
 # table names as plain text, so a migrated file — or its WAL — names this one.
+# The twin's source shares the build context (.dockerignore) and the
+# Dockerfile excludes it from this image.
+echo "smoke-image: the image carries no rails/"
+if docker run --rm --entrypoint sh "$image" -c 'test -e /app/rails'; then
+  echo "smoke-image: /app/rails is in the trails image" >&2
+  exit 1
+fi
+
 echo "smoke-image: the release command does not migrate TASKS_DATABASE"
 "${run[@]}" --rm "$image" sh -c 'rm -f /data/tasks.db* && bin/trails db:migrate'
 if cat "$data"/tasks.db* 2>/dev/null | grep -aq schema_migrations; then

@@ -142,6 +142,7 @@ jobs:
       - run: ./scripts/check-nginx-sigil.sh --self-test
       # Each rails/ symlink into the trails app has its target in the twin image.
       - run: ./scripts/check-twin-symlinks.sh
+      - run: ./scripts/check-twin-symlinks.sh --self-test
 
   # The production smoke suite cannot run here: it asserts against the live
   # application, whose API binds to loopback on the box. What CI can hold is
@@ -205,6 +206,16 @@ jobs:
   # a broken Dockerfile step, a file `.dockerignore` kept out of the context or
   # a runtime stage missing what the build stage had passes every other job.
   # The script brings its own Postgres and network, so there is no service here.
+  # The Rails twin's image, built as dokku builds it (rails/Dockerfile moved to
+  # the root, so the root .dockerignore applies), booted to /up. Nothing built
+  # it before trailmap#243, and it failed to deploy for five weeks unseen.
+  twin-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/smoke-twin-image.sh
+
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -10,8 +10,28 @@ node_modules
 log/*
 tmp/*
 dist
+# A worktree's link to its tasks checkout (.gitignore). The image gets the real
+# one as a mount at run time.
+/tasks
+
+# The twin's half: railties' app/templates/dockerignore.tt (Rails 8.0), under
+# rails/. Its Kamal, devcontainer and Dockerfile lines are left out: the twin
+# deploys with dokku, which needs rails/Dockerfile in the context.
+rails/.bundle
+rails/.env*
+rails/config/master.key
+rails/config/credentials/*.key
 rails/log/*
 rails/tmp/*
+!rails/log/.keep
+!rails/tmp/.keep
+rails/tmp/pids/*
+!rails/tmp/pids/.keep
 rails/storage/*
+!rails/storage/.keep
+rails/tmp/storage/*
+!rails/tmp/storage/.keep
+rails/app/assets/builds/*
+!rails/app/assets/builds/.keep
 rails/public/assets
 rails/vendor/bundle
