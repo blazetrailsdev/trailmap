@@ -807,6 +807,23 @@ restart (`dokku ps:restart trailmap web`) does not touch. Its `javascriptStack`
 says what was running; `libuv` lists the open sockets, so a pile of held
 relays to ringo shows up as one handle per connection.
 
+**A hang with an idle event loop.** If the report shows the loop idle (no
+JavaScript on the stack) and the hung requests never logged `Started`, the
+pool threads were held by abandoned requests: the trails Node server hands each
+request one of 5 pool threads, and before trails#11027 a request whose client
+hung up while it was queued held its thread forever, so once all 5 were held
+the server accepted connections and answered none. The fix ships in
+`@blazetrails/*` 0.1.0-alpha0.7 and later; check the installed version
+(`docker exec trailmap.web.1 grep version node_modules/@blazetrails/rack/package.json`)
+before anything else. To prove a build survives it, three runs in a row of
+
+```sh
+ab -c 8 -t 5 http://<web container ip>:8080/ && curl -m 5 http://<web container ip>:8080/up
+```
+
+must each answer `/up` with 200; before the fix this hung the server within
+two or three runs. Production on alpha0.7 passed three in a row on 2026-12-03.
+
 ## Gotchas found the hard way
 
 - **Node 26 or newer.** The `@blazetrails/*` packages declare
