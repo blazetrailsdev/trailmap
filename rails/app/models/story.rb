@@ -195,9 +195,7 @@ class Story < ApplicationRecord
     def ranking_index_over(stories)
       rfcs = Rfc.pluck(:id, :status, :priority)
       group = ->(model, col) { model.order(:rowid).pluck(:story_id, col).group_by(&:first).transform_values { |v| v.map(&:last) } }
-      stories = StableSort.sort(stories) do |a, b|
-        ((a.priority || Ranking::PRIORITY_UNSET) <=> (b.priority || Ranking::PRIORITY_UNSET)).nonzero? || LocaleCompare.compare(a.id, b.id)
-      end
+      stories = LocaleCompare.sort(stories, rank: ->(s) { s.priority || Ranking::PRIORITY_UNSET }, &:id)
       Ranking::Index.new(
         stories: stories,
         rfc_status: rfcs.to_h { |id, status, _| [ id, status ] },

@@ -29,6 +29,15 @@ class SupportModulesTest < ActiveSupport::TestCase
     assert_equal(-1, LocaleCompare.key("a") <=> LocaleCompare.key("b"))
   end
 
+  test "LocaleCompare.sort orders strings as compare does" do
+    words = %w[a-b a_b A-b ab Ab aB AB a1 a.b b B abc a-c 0 z_ Z- arel-x arel_x a^b a\\b a~b a$ é e E ée] + [ "a b", "a\tb", "日", "→", "a€", "a\u{D417}", "\u{D7A3}", "a\u{1F600}", "\u{10FFFF}", "è" ]
+    words.product(words).each do |x, y|
+      assert_equal LocaleCompare.key(x) <=> LocaleCompare.key(y), LocaleCompare.primary(x) <=> LocaleCompare.primary(y), "#{x} vs #{y}"
+    end
+    shuffled = words.shuffle(random: Random.new(1))
+    assert_equal StableSort.sort(shuffled) { |x, y| LocaleCompare.compare(x, y) }, LocaleCompare.sort(shuffled, &:itself)
+  end
+
   test "Meta.get and Meta.set" do
     assert_nil Meta.get("last_ingested_sha")
     Meta.set("last_ingested_sha", "abc")

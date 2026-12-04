@@ -38,17 +38,11 @@ module Backlog
 
   # Status group first, then the ready queue in pick order, then id.
   def order(stories, queue_pos)
-    rank = ->(s) { STATUS_ORDER.index(s.status) || 99 }
-    StableSort.sort(stories) do |a, b|
-      by_status = rank.call(a) <=> rank.call(b)
-      next by_status unless by_status.zero?
-      pa = queue_pos[a.id]
-      pb = queue_pos[b.id]
-      if pa && pb then pa <=> pb
-      elsif pa then -1
-      elsif pb then 1
-      else LocaleCompare.compare(a.id, b.id)
-      end
+    # Status, then queue position, then the unqueued by id.
+    rank = lambda do |s|
+      at = queue_pos[s.id]
+      [ STATUS_ORDER.index(s.status) || 99, at ? 0 : 1, at || 0 ]
     end
+    LocaleCompare.sort(stories, rank: rank, &:id)
   end
 end
