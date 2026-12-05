@@ -50,6 +50,7 @@ import {
   frameEvents,
   frameRows,
   sessionKey,
+  sentLogEntry,
   sessionList,
   storiesQuery,
   terminalPanes,
@@ -761,7 +762,7 @@ function logSent(key, text) {
 }
 
 // A terminal's prompt and keys (term-input.js), sent through trailmap's relay.
-// The box is `compose-<session key>`, so a sent line goes in that session's log.
+// A sent line goes in the log of the session whose row holds the box (`sentLogEntry`).
 listenPrompts(document, life, (pane, box) => {
   const relay = paneRelay(pane);
   if (!relay) return null;
@@ -769,7 +770,8 @@ listenPrompts(document, life, (pane, box) => {
   return {
     send: (text) =>
       postJson(life.fetch, relay.send, { text }).then((outcome) => {
-        if (outcome.ok && box) logSent(box.id.replace(/^compose-/, ""), text);
+        const entry = outcome.ok ? sentLogEntry(box, text) : null;
+        if (entry) logSent(entry.key, entry.text);
         return after(outcome);
       }),
     press: (key) => postJson(life.fetch, relay.keys, { keys: [key] }).then(after),

@@ -516,6 +516,17 @@ export function terminalHtml(pane, screen, key, { id = "compose-" + key } = {}) 
 }
 
 /**
+ * Where a line sent from a session's prompt is logged: the session it is in
+ * (its row's `<article>` id), marked when it went to the reviewer's pane.
+ * Null for a prompt outside a session row.
+ */
+export function sentLogEntry(box, text) {
+  const row = box && box.closest("article.session");
+  if (!row) return null;
+  return { key: row.id, text: box.closest('[data-panel="reviewer"]') ? "to reviewer: " + text : text };
+}
+
+/**
  * The selected pane's end of the tab row: its poll's notice, then Open pane
  * and End pane. End pane reports on the pane's prompt's status line, `id`.
  */
@@ -553,11 +564,11 @@ function paneActions(pane, key, id) {
 /**
  * The expanded card: tabs for the worker's pane, the reviewer's and the
  * session's events, and beside them the facts the collapsed row leaves out.
- * Each pane's tab carries its status; picking a live one shows its terminal,
- * with its notice, Open pane and End pane on the tab row and a prompt docked over it. A dead
- * one's tab carries the `+` that respawns it. A merged or failed session
- * keeps its tabs but opens on Events, and shows a pane it still has only when
- * that tab is picked (`detailTab`).
+ * Each pane's tab carries its status; picking a live one shows its terminal
+ * with a prompt docked over it, and puts its notice, Open pane and End pane
+ * on the tab row. A dead one's tab carries the `+` that respawns it. A merged
+ * or failed session keeps its tabs but opens on Events, and shows a pane it
+ * still has only when that tab is picked (`detailTab`).
  */
 export function sessionDetail(s, ctx, lead) {
   const key = sessionKey(s);
