@@ -1184,8 +1184,15 @@ After changing the conf, `cp` it again and `dokku ps:restart ringo-readonly`.
 
 **Production predates this recipe** (as of trailmap#248): it mounts the file
 `/home/dokku/ringo-readonly/default.conf`, and its DNS record and proxy are
-still in place. Until it is migrated, a conf change is copied there instead
-(via a container, since the directory is dokku's). To migrate it once:
+still in place. Until it is migrated, a conf change is copied there through a
+container, since the directory is dokku's and not the deploy user's:
+
+```sh
+docker run --rm -v /home/dokku/ringo-readonly:/d -v "$PWD/config/ringo-readonly":/s:ro alpine cp /s/default.conf /d/default.conf
+dokku ps:restart ringo-readonly
+```
+
+To migrate it once:
 
 ```sh
 dokku storage:unmount ringo-readonly /home/dokku/ringo-readonly/default.conf:/etc/nginx/conf.d/default.conf:ro
