@@ -19,7 +19,8 @@
 #     operator points trailmap at something outside itself (today, ringo), and
 #     every outbound call the application makes resolves through it;
 #   - no mail or GitHub token is configured, and the worker, which alone runs
-#     jobs (and so mail), is scaled to 0;
+#     jobs (and so mail), is scaled to 0 (a recorded decision: docs/deploy.md,
+#     "What a preview may touch");
 #   - web push is signed with a VAPID pair made here for this preview alone,
 #     and the application posts only to the browser push services it lists;
 #   - ringo is read only through the `ringo-readonly` proxy, which passes an

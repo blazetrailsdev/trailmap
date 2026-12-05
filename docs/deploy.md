@@ -1114,8 +1114,8 @@ trusting the PR's code. A queue configuration that drops `config/recurring.yml`
 and leaves mail unconfigured removes two known effects, not the unknown ones.
 So the push test page keeps waiting its `delay` inside the request
 (`rails/DEVIATIONS.md` has the cost), which also lets it report what the push
-service answered. A feature that must run in a job is tried in development or
-behind a flag in production, not on a preview.
+service answered. A feature that must run in a job is tried in development, not
+on a preview.
 
 ### Previews read ringo through a GET-only proxy
 
