@@ -499,27 +499,33 @@ export function terminalPanes(rows, open, tabs = null, reviewers = null) {
  * same relay as `/panes/:id`. `screen` is that loop's last `{ html, notice,
  * bad }`, or nothing before its first answer. `data-log` keeps its scroll, and
  * its following, through a repaint. The prompt docked over it (`termHtml`) is
- * `id`, whose `data-keep` keeps a draft through a repaint too. `actions` sit
- * in the bar above it, beside the poll's notice.
+ * `id`, whose `data-keep` keeps a draft through a repaint too.
  *
  * The `<pre>` is drawn empty: the screen is the loop's to paint
  * (`paintScreen`). Put in the markup, a busy pane's half a megabyte was parsed
  * again on every repaint of the list, only for the morph to skip it.
  */
-export function terminalHtml(pane, screen, key, { id = "compose-" + key, actions = "" } = {}) {
+export function terminalHtml(pane, screen, key, { id = "compose-" + key } = {}) {
+  return termHtml({
+    id,
+    pane,
+    label: "Message the agent in pane " + pane,
+    preHtml: '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen"></pre>',
+    screenHtml: screen ? screen.html : null,
+  });
+}
+
+/**
+ * The selected pane's end of the tab row: its poll's notice, then Open pane
+ * and End pane. End pane reports on the pane's prompt's status line, `id`.
+ */
+export function paneBar(pane, screen, key, id = "compose-" + key) {
   const notice = screen ? screen.notice : "connecting…";
   return (
-    '<div class="terminal-head">' +
+    '<span class="terminal-head">' +
     '<span class="pane-notice' + (screen && screen.bad ? " bad" : "") + '" data-terminal-notice="' + esc(pane) + '" role="status">' + esc(notice) + "</span>" +
-    (actions ? '<span class="terminal-actions">' + actions + "</span>" : "") +
-    "</div>" +
-    termHtml({
-      id,
-      pane,
-      label: "Message the agent in pane " + pane,
-      preHtml: '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen"></pre>',
-      screenHtml: screen ? screen.html : null,
-    })
+    paneActions(pane, key, id) +
+    "</span>"
   );
 }
 
@@ -579,10 +585,12 @@ export function sessionDetail(s, ctx, lead) {
     const pane = live[name];
     if (!pane) return "";
     const id = "compose-" + key + suffix;
-    return panel(name, terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id, actions: paneActions(pane, key, id) }));
+    return panel(name, terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id }));
   };
+  const shown = live[tab];
+  const bar = shown ? paneBar(shown, ctx.screens && ctx.screens.get(shown), key, "compose-" + key + (tab === "reviewer" ? "-rev" : "")) : "";
   const main =
-    '<div class="dtabs" role="group" aria-label="Session panes">' + strip + "</div>" +
+    '<div class="dtabs"><div class="dtab-list" role="group" aria-label="Session panes">' + strip + "</div>" + bar + "</div>" +
     terminal("agent", "") + terminal("reviewer", "-rev") +
     panel("events", '<div class="events">' + logHtml(s, ctx) + "</div>");
   return (

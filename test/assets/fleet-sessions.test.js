@@ -29,6 +29,7 @@ import {
   sessionCard,
   sessionDetail,
   terminalHtml,
+  paneBar,
   terminalPanes,
   detailTab,
   sessionGroups,
@@ -727,7 +728,9 @@ describe("sessionDetail / sessionGroups, directly", () => {
     expect(html).toContain('href="/panes/214">Open pane <svg');
     expect(html).toContain('data-action="pane-end" data-pane="%214"');
     expect(html.indexOf("End pane")).toBeGreaterThan(html.indexOf("Open pane"));
-    expect(html.indexOf("Open pane")).toBeLessThan(html.indexOf("data-terminal="));
+    // Open pane and End pane share the tab row, after the tabs and before the terminal.
+    expect(html.indexOf("Open pane")).toBeGreaterThan(html.indexOf('data-tab="events"'));
+    expect(html.indexOf("Open pane")).toBeLessThan(html.indexOf('<div class="dtab-panel"'));
   });
 
   it("draws a live session's events in their own tab, the operator's own lines among them", () => {
@@ -764,7 +767,8 @@ describe("sessionDetail / sessionGroups, directly", () => {
     const tabs = new Map([[key, "reviewer"]]);
     const html = sessionDetail(PR, context({ reviewers, tabs }), null);
 
-    expect(html).toContain('<div class="dtab-panel" data-panel="reviewer"><div class="terminal-head">');
+    expect(html).toContain('<div class="dtab-panel" data-panel="reviewer"><div class="term" data-term="%300">');
+    expect(html).toContain('<span class="terminal-head"><span class="pane-notice" data-terminal-notice="%300"');
     expect(html).toContain('data-terminal="%300"');
     expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
     expect(html).toContain('href="/panes/300">Open pane');
@@ -849,16 +853,15 @@ describe("terminalPanes / terminalHtml", () => {
   });
 
   it("draws a terminal that says it is connecting before its first screen", () => {
+    expect(paneBar("%214", undefined, "k")).toContain("connecting…");
     const html = terminalHtml("%214", undefined);
-
-    expect(html).toContain("connecting…");
     expect(html).toContain('<pre class="terminal" tabindex="0" data-terminal="%214" data-log="term-%214" aria-label="Pane %214 screen"></pre>');
   });
 
   it("draws a failing poll's notice in red, and leaves the screen to the pane's loop", () => {
-    const html = terminalHtml("%214", { html: "<b>last</b>", notice: "ringo is unreachable", bad: true });
-
-    expect(html).toContain('<span class="pane-notice bad" data-terminal-notice="%214" role="status">ringo is unreachable</span>');
+    const screen = { html: "<b>last</b>", notice: "ringo is unreachable", bad: true };
+    expect(paneBar("%214", screen, "k")).toContain('<span class="pane-notice bad" data-terminal-notice="%214" role="status">ringo is unreachable</span>');
+    const html = terminalHtml("%214", screen);
     expect(html).toContain('aria-label="Pane %214 screen"></pre>');
     expect(html).not.toContain("<b>last</b>");
   });
