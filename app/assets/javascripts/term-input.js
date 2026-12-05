@@ -72,7 +72,7 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
         '" data-term-key="' + key + '" data-term-pane="' + p + '" aria-label="' + name + '">' +
         (key === "Enter" ? ENTER_SHAPE + "<span>" + text + "</span>" : text) + "</button>",
     ).join("") +
-        '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
+    '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
     '<span class="sr-only" id="' + esc(id) + '-help">Enter sends; Option+Enter starts a new line; Tab takes the suggestion. ' +
     "With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane.</span></div></div>"
   );
@@ -365,9 +365,9 @@ export function listenPrompts(root, life, handlers) {
     const button = event.target instanceof Element ? event.target.closest("button[data-term-clear]") : null;
     if (!button) return;
     const box = boxOf(button.dataset.termClear);
-    if (!box) return;
+    if (!box || box.disabled) return;
     box.value = "";
-    fitPrompt(box);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
     status(box, "");
     box.focus();
   });

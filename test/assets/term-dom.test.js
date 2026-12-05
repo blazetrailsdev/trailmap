@@ -192,9 +192,28 @@ describe("the key pad", () => {
     listenPrompts(document, life, () => ({ send: async () => (calls.push("send"), { ok: true }), press: async () => (calls.push("press"), { ok: true }) }));
     const box = document.getElementById("m");
     box.value = "half a thought";
+    document.getElementById("m-status").textContent = "old error";
+    let inputs = 0;
+    box.addEventListener("input", () => inputs++);
     document.querySelector("button[data-term-clear]").click();
     expect(box.value).toBe("");
+    expect(inputs).toBe(1);
+    expect(document.activeElement).toBe(box);
+    expect(document.getElementById("m-status").textContent).toBe("");
     expect(calls).toEqual([]);
+  });
+
+  it("leaves a disabled box alone: its text is a message being sent or held", () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    mountTerm(document.getElementById("s"), { id: "m", pane: "%6", label: "Message" });
+    listenPrompts(document, life, () => null);
+    const box = document.getElementById("m");
+    box.value = "held message";
+    box.disabled = true;
+    document.getElementById("m-status").textContent = "sending…";
+    document.querySelector("button[data-term-clear]").click();
+    expect(box.value).toBe("held message");
+    expect(document.getElementById("m-status").textContent).toBe("sending…");
   });
 });
 

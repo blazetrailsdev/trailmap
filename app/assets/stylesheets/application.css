@@ -1225,14 +1225,14 @@ kbd {
  */
 .term-pad {
   display: inline-grid; gap: 4px;
-  grid-template-columns: 36px minmax(52px, auto) 0 repeat(9, 20px);
+  grid-template-columns: 44px minmax(52px, auto) 0 repeat(9, 20px);
   grid-template-rows: 36px 36px;
 }
 @media (max-width: 600px) {
-  .term-pad { display: grid; width: 100%; grid-template-columns: 36px minmax(52px, auto) 1fr repeat(9, 20px); }
+  .term-pad { display: grid; width: 100%; grid-template-columns: 44px minmax(52px, auto) 1fr repeat(9, 20px); }
 }
 .term-key {
-  min-width: 36px; height: 36px; padding: 0 10px; border: 1px solid var(--term-key-border); border-radius: 6px;
+  min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid var(--term-key-border); border-radius: 6px;
   background: var(--term-key-bg); color: var(--term-key-ink); font: 600 12px var(--font-mono); cursor: pointer;
 }
 /*
