@@ -1464,6 +1464,9 @@ async function recordMissingArtifact(sha: string): Promise<void> {
  * Where an artifact holds `package-summary.json`: trails#11028 moved it from
  * `scripts/parity/output/` into `packages/parity/lib/output/`.
  */
+/** trails#9743 added the package summary to the artifact. */
+const FIRST_SUMMARY_PR = 9743;
+
 const PACKAGE_SUMMARY_PATHS = [
   "packages/parity/lib/output/package-summary.json",
   "scripts/parity/output/package-summary.json",
@@ -1528,9 +1531,11 @@ export async function syncPackageSummaries(
         // An artifact from before trails#9743 carries no package summary. A newer
         // one without it means trails moved the file again, as trails#11028 did:
         // add the new path above, since the commit is recorded and not retried.
-        console.warn(
-          `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${fs.readdirSync(dir).join(", ")}`,
-        );
+        if (prNumber != null && prNumber >= FIRST_SUMMARY_PR) {
+          console.warn(
+            `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${(await fs.readdir!(dir)).join(", ")}`,
+          );
+        }
         await recordMissingArtifact(sha);
         missing++;
         continue;
