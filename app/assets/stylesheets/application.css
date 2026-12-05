@@ -1551,3 +1551,5 @@ body.audit-reading { overflow: hidden; }
 .read-only-preview .term-prompt,
 .read-only-preview .term-key[data-term-key] { pointer-events: none; opacity: 0.55; }
 .read-only-preview .loop-row { pointer-events: none; opacity: 0.6; }
+/* A parked session's last screen: kept, but plainly not live. */
+.terminal.term-paused { opacity: 0.7; }

@@ -19,7 +19,7 @@ const SESSION_LABELS = {
   none: "not started",
   starting: "starting…",
   live: "live",
-  parked: "parked — the next message reopens it",
+  parked: "paused — the next message reopens it",
   resuming: "resuming…",
 };
 

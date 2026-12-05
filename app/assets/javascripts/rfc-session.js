@@ -92,6 +92,20 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   const screen = byId("rfcSessionScreen");
   const box = screen ? (mountTerm(screen, { id: "rfcSessionMessage", pane: "rfc", label: "Message to the session" }), byId("rfcSessionMessage")) : null;
 
+  // The session's last screen, kept across a park (and a reload): a parked
+  // session shows what it last said, under a "paused" pill, not a blank.
+  const screenKey = "rfc-session-screen:" + slug;
+  let lastScreen = null;
+  try {
+    lastScreen = window.localStorage.getItem(screenKey);
+  } catch {}
+  function keepScreen(html) {
+    lastScreen = html;
+    try {
+      window.localStorage.setItem(screenKey, html);
+    } catch {}
+  }
+
   const IDLE_SCREEN = {
     none: "No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.",
     parked: "This session is parked: ringo closed its pane after five idle minutes. Your next message reopens it with the earlier turns intact.",
@@ -110,6 +124,7 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
 
   function paintSession(session) {
     shown = session;
+    const paused = !session.pane && (session.state === "parked" || session.state === "resuming") && lastScreen !== null;
     byId("rfcSessionState").textContent = sessionLabel(session.state);
     byId("rfcSessionState").className = "Label session-" + session.state;
     const link = byId("rfcSessionPane");
@@ -118,13 +133,16 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     if (!session.pane) {
       loops.get(screen)?.loop.stop();
       loops.delete(screen);
-      screen.textContent = session.state === "starting" ? IDLE_SCREEN.unstarted : IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
+      if (paused) paintScreen(screen, lastScreen, atBottom);
+      else screen.textContent = session.state === "starting" ? IDLE_SCREEN.unstarted : IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
     }
-    screen.classList.toggle("term-idle", !session.pane);
+    screen.classList.toggle("term-idle", !session.pane && !paused);
+    screen.classList.toggle("term-paused", paused);
     if (session.pane) {
       link.textContent = "pane " + session.pane;
       link.href = paneHref(session.pane);
       follow(session.pane, screen, (html) => {
+        keepScreen(html);
         paintPrompt(box, html);
         // A start or resume ends on the screen first; the state follows it.
         if (!takesText(shown)) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
@@ -136,7 +154,12 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     else if (held !== null && session.state === "starting" && session.pane) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
     // A start that ends anywhere else gives the message back, to edit or send again.
     else if (held !== null && !sending) releaseHeld(session);
-    for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) key.disabled = !session.pane;
+    // Enter sends what is typed, and a paused session takes a message, so it
+    // stays live with no pane; the other keys need a pane to press in.
+    const sends = !sending && held === null && takesText(session);
+    for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) {
+      key.disabled = !session.pane && !(key.dataset.termKey === "Enter" && sends);
+    }
   }
 
   // Bumped by each start and send: a read begun before one says nothing after it.
