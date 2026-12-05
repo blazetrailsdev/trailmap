@@ -114,7 +114,7 @@ describe("a 500", () => {
     });
 
     expect(status).toBe(500);
-    expect(String(headers["content-type"])).toMatch(/^text\/html/);
+    expect(String((headers as Record<string, string>)["content-type"])).toMatch(/^text\/html/);
   });
 });
 
