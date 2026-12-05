@@ -1,4 +1,4 @@
-import type { Headers } from "@blazetrails/rack";
+import { Headers } from "@blazetrails/rack";
 import { describe, it, expect } from "vitest";
 import { RouteSet } from "@blazetrails/actionpack";
 import { assertRecognizes } from "@blazetrails/actionpack/testing";
@@ -91,6 +91,7 @@ describe("config/routes", () => {
     });
     const [status, headers] = await routeSet().call(env("/audits/view/a-tie.md"));
     expect(status).toBe(301);
+    expect(headers).toBeInstanceOf(Headers);
     expect((headers as Headers).get("location")).toBe("http://example.com/audits/a-tie.md/raw");
 
     const [refused] = await routeSet().call(env("/audits/view/.hidden.md"));
