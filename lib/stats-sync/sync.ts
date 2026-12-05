@@ -1461,6 +1461,15 @@ async function recordMissingArtifact(sha: string): Promise<void> {
 }
 
 /**
+ * Where an artifact holds `package-summary.json`: trails#11028 moved it from
+ * `scripts/parity/output/` into `packages/parity/lib/output/`.
+ */
+const PACKAGE_SUMMARY_PATHS = [
+  "packages/parity/lib/output/package-summary.json",
+  "scripts/parity/output/package-summary.json",
+];
+
+/**
  * Download each merged commit's `parity-outputs-<sha>` artifact and store its
  * package summary (RFC 0222). A commit whose artifact is missing or expired is
  * recorded in `sync_log` and never retried; nothing is recomputed.
@@ -1506,12 +1515,17 @@ export async function syncPackageSummaries(
       await gh(
         `run download ${commit.run_id} --repo ${REPO} --name parity-outputs-${sha} --dir ${dir}`,
       );
-      let text: string;
-      try {
-        text = await fs.readFile(path.join(dir, "scripts/parity/output/package-summary.json"), "utf-8");
-      } catch (err) {
+      let text: string | null = null;
+      for (const summaryPath of PACKAGE_SUMMARY_PATHS) {
+        try {
+          text = await fs.readFile(path.join(dir, summaryPath), "utf-8");
+          break;
+        } catch (err) {
+          if ((err as { code?: string }).code !== "ENOENT") throw err;
+        }
+      }
+      if (text === null) {
         // An artifact from before trails#9743 carries no package summary.
-        if ((err as { code?: string }).code !== "ENOENT") throw err;
         await recordMissingArtifact(sha);
         missing++;
         continue;

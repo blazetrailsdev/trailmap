@@ -17,7 +17,8 @@ const FIXTURE = getPath().resolve("test/fixtures/stats-sync/package-summary.json
 const BARE = getPath().resolve("test/fixtures/stats-sync/package-summary-bare.json");
 // `run download <run> ... --name parity-outputs-<sha> --dir <dir>`: run 1 has
 // the artifact, run 2's has expired, runs 3 and 5 carry FIXTURE, run 4 BARE
-// (no tag sites, no ratios, no skips) and run 6 an artifact with no summary.
+// (no tag sites, no ratios, no skips) at the post-trails#11028 path, and run 6
+// an artifact with no summary.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >> "$(dirname "$0")/calls"
 case "$*" in
@@ -27,8 +28,8 @@ case "$*" in
     cp "${FIXTURE}" "$last/scripts/parity/output/package-summary.json" ;;
   "run download 4 "*)
     for last; do :; done
-    mkdir -p "$last/scripts/parity/output"
-    cp "${BARE}" "$last/scripts/parity/output/package-summary.json" ;;
+    mkdir -p "$last/packages/parity/lib/output"
+    cp "${BARE}" "$last/packages/parity/lib/output/package-summary.json" ;;
   "run download 6 "*) ;;
   "run download 2 "*) echo "no valid artifacts found to download" >&2; exit 1 ;;
   *) echo '[]' ;;
