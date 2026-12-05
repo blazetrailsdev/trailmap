@@ -107,4 +107,25 @@ class DeploysControllerTest < ActionDispatch::IntegrationTest
   ensure
     Rails.configuration.x.preview.pr = was
   end
+
+  test "index serves the first gear of runs, the rest on page 2, and refreshes for a running run on any page" do
+    first = Pager::GEARS.first
+    many = Array.new(first + 3) { |n| { id: "run-#{n}", app: "trailmap", status: "failed", started: "2026-10-22T19:00:00Z", seconds: 1 } }
+    many[-1] = many[-1].merge(id: "run-last", status: "running")
+    answers = { "/api/deploys" => [ 200, many.to_json ] }
+
+    with_ringo(answers) { get "/deploys" }
+    body = response.body
+    assert_equal first, body.scan('class="deploy-row"').size
+    assert_includes body, "1&ndash;#{first} of #{first + 3}"
+    assert_includes body, 'rel="next" href="/deploys?page=2"'
+    assert_not_includes body, 'data-run="run-last"'
+    assert_includes body, 'id="deploysConfig"'
+    # deploys.js swaps .deploys-history whole: both pagers sit inside it.
+    assert_equal 2, body[body.index('<div class="deploys-history">')..].scan('class="pager"').size
+
+    with_ringo(answers) { get "/deploys", params: { page: "2" } }
+    assert_equal 3, response.body.scan('class="deploy-row"').size
+    assert_includes response.body, 'data-run="run-last"'
+  end
 end

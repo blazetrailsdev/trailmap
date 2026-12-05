@@ -19,6 +19,8 @@
 <% elsif @runs.empty? %>
   <div class="card"><div class="field-note">No deploys yet.</div></div>
 <% else %>
+  <%# One element, so deploys.js swaps the pagers with the rows they count. %>
+  <div class="deploys-history">
   <%= render "shared/pager", pager: @pager %>
   <div class="card deploys">
     <% @runs.each do |run| %>
@@ -40,6 +42,7 @@
     <% end %>
   </div>
   <%= render "shared/pager", pager: @pager %>
+  </div>
 <% end %>
 
 <script src="<%= javascript_path("deploys") %>" type="module"></script>

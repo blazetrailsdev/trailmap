@@ -7,7 +7,7 @@ import {
   searchPhrase,
   type SearchHit,
 } from "../models/concerns/search.ts";
-import { PAGE_GEARS, onPage as pageOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 
 /**
  * `/search?q=` — stories and RFCs by id, title and body
@@ -17,6 +17,13 @@ import { PAGE_GEARS, onPage as pageOf, pagerFor, requestedPage } from "../models
  * mention `serialize`". The page is the backlog's pager over a ranked list,
  * not a second pager.
  */
+/**
+ * Search's own gears: a fixed fifty. Every hit on a page reads its document
+ * from disk for the snippet (`withSnippets`), so a page of the list gears'
+ * 250 or 500 would be that many file reads in one request.
+ */
+export const SEARCH_GEARS: readonly number[] = [50];
+
 export class SearchesController extends ApplicationController {
   async show(): Promise<void> {
     const raw = this.params.get("q");
@@ -26,13 +33,13 @@ export class SearchesController extends ApplicationController {
 
     const pager = pagerFor(
       hits.length,
-      PAGE_GEARS,
       requestedPage(this.params.get("page")),
       // Not `searchPath({ q, page })`: that sorts `page` first and writes a space `+`.
       (page) => `${this.searchPath()}?q=${encodeURIComponent(phrase ?? "")}&page=${page}`,
+      SEARCH_GEARS,
     );
     const onPage = await withSnippets(
-      pageOf(hits, pager),
+      sliceOf(hits, pager),
       phrase ?? "",
     );
 

@@ -158,4 +158,20 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response 502
     assert_equal "ringo answered 502", response.body
   end
+
+  test "index draws the first gear of archives, counts them all, and links page 2" do
+    first = Pager::GEARS.first
+    many = Array.new(first + 2) { |n| ARCHIVES.first.merge("pr" => 5000 + n) }
+    answers = RINGO.merge("/api/sessions" => [ 200, many.to_json ])
+
+    with_ringo(answers) { get "/sessions" }
+    assert_includes response.body, "#{first + 2} recorded"
+    assert_includes response.body, "trails#5000<"
+    assert_not_includes response.body, "trails##{5000 + first}<"
+    assert_includes response.body, 'rel="next" href="/sessions?page=2"'
+
+    with_ringo(answers) { get "/sessions", params: { page: "2" } }
+    assert_includes response.body, "trails##{5000 + first + 1}<"
+    assert_not_includes response.body, "trails#5000<"
+  end
 end

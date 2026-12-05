@@ -4,7 +4,7 @@ import { SessionArchive, SessionArchiveUnavailable } from "../models/session-arc
 import { Setting } from "../models/setting.ts";
 import { archivePathProblem, readBounded, type BoundedRead } from "../../lib/archive-read.ts";
 import { ringoFailure } from "../../lib/ringo-failure.ts";
-import { PAGE_GEARS, onPage, pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 import { parseTranscript, renderPaneLog, type Transcript } from "../../lib/ringo-core.ts";
 
 /**
@@ -119,11 +119,11 @@ export class SessionsController extends ApplicationController {
       if (!(error instanceof SessionArchiveUnavailable)) throw error;
       problem = error.message;
     }
-    const pager = pagerFor(archives.length, PAGE_GEARS, requestedPage(this.params.get("page")), (page) =>
+    const pager = pagerFor(archives.length, requestedPage(this.params.get("page")), (page) =>
       this.sessionsPath({ page }),
     );
     await this.render({
-      locals: { archives: onPage(archives, pager), total: archives.length, pager, problem, status: await status, now: new Date() },
+      locals: { archives: sliceOf(archives, pager), total: archives.length, pager, problem, status: await status, now: new Date() },
     });
   }
 

@@ -20,7 +20,7 @@ import { storyActions, type StoryActions } from "../models/concerns/story-action
 import { VerbExit } from "../models/verb-exit.ts";
 import { ApplicationRecord } from "../models/application-record.ts";
 import { daysSince } from "../models/concerns/elapsed.ts";
-import { PAGE_GEARS, onPage as pageOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 import { depGraphFor } from "../models/concerns/dep-graph.ts";
 
 /** The tab captions, which are not all the filter's own name. */
@@ -179,11 +179,10 @@ export class StoryPagesController extends ApplicationController {
     // `page=9` should not go blank because stories shipped.
     const pager = pagerFor(
       shown.length,
-      PAGE_GEARS,
       requestedPage(this.params.get("page")),
       (page) => this.backlogPath({ filter, page }),
     );
-    const onPage = pageOf(shown, pager);
+    const onPage = sliceOf(shown, pager);
 
     const records = new Map<string, Story>();
     for (const story of await Story.where({ id: onPage.map((l) => l.id) }).toArray()) {

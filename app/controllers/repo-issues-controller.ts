@@ -5,7 +5,7 @@ import {
   storyForRepo,
   type ScopedStory,
 } from "../models/concerns/repo-scope.ts";
-import { PAGE_GEARS, onPage, pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 
 /** One row of the issues list. A `.tse` cannot compute, so this is built here. */
 export interface IssueRow {
@@ -50,7 +50,6 @@ export class RepoIssuesController extends RepoController {
 
     const pager = pagerFor(
       shown.length,
-      PAGE_GEARS,
       requestedPage(this.params.get("page")),
       (page) => this.repoIssuesPath(this.repoOwner.login, this.repo.name, { state, page }),
     );
@@ -60,7 +59,7 @@ export class RepoIssuesController extends RepoController {
         state,
         pager,
         tabCounts: { open: open.length, closed: closed.length },
-        rows: onPage(shown, pager).map(toRow),
+        rows: sliceOf(shown, pager).map(toRow),
       }),
     });
   }

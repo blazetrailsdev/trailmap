@@ -21,7 +21,7 @@ import { ApplicationController } from "../../app/controllers/application-control
 import { OwnersController } from "../../app/controllers/owners-controller.ts";
 import { RepoCodeController } from "../../app/controllers/repo-code-controller.ts";
 import { RepoIssuesController } from "../../app/controllers/repo-issues-controller.ts";
-import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
+import { GEARS } from "../../app/models/concerns/pager.ts";
 import { RepoPullsController } from "../../app/controllers/repo-pulls-controller.ts";
 import { RepoActionsController } from "../../app/controllers/repo-actions-controller.ts";
 import { RepoProjectsController } from "../../app/controllers/repo-projects-controller.ts";
@@ -180,7 +180,7 @@ describe.skipIf(!hasHubTestDatabase())("the repo tabs", () => {
   it("pages the issues list, counting the whole tab rather than the page", async () => {
     // `trails` has 9,163 closed stories on the live database, and the first
     // draft of this page drew every one of them — seven megabytes of HTML.
-    const extra = PAGE_GEARS[0]! + 5;
+    const extra = GEARS[0]! + 5;
     for (let n = 0; n < extra; n += 1) {
       await Story.create({
         id: `bulk-${String(n).padStart(3, "0")}`,

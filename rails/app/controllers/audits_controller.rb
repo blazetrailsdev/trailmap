@@ -14,7 +14,7 @@ class AuditsController < ApplicationController
   def show
     selected = Audit.find(params[:id])
     @groups = Audit.by_passes(Audit.newest_first)
-    load_selected(selected, audit_path(selected))
+    load_selected(selected) { |page| audit_path(selected, page: page) }
     render :index
   end
 
@@ -40,14 +40,14 @@ class AuditsController < ApplicationController
   private
 
   # Markdown renders inline; an `.html` audit only ever in the sandboxed frame.
-  def load_selected(selected, path = audits_path)
+  def load_selected(selected, &href_for)
     @selected = selected
     @passes = @groups.find { |group| group.include?(selected) } || []
     # The side list is paged; with no `page=` it opens on the page holding
     # the open audit, so following a link in it never moves the list.
     @total = @groups.size
     requested = params[:page].nil? ? Pager.page_holding(@groups.index(@passes) || 0) : Pager.requested_page(params[:page])
-    @pager = Pager.for(@total, requested) { |page| "#{path}?page=#{page}" }
+    @pager = Pager.for(@total, requested, &(href_for || ->(page) { audits_path(page: page) }))
     @groups = @pager.slice_of(@groups)
     @body = selected.nil? || selected.html? ? nil : helpers.render_markdown(Document.strip_frontmatter(selected.read))
   rescue ActiveStorage::FileNotFoundError

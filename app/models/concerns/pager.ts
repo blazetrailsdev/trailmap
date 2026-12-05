@@ -30,13 +30,13 @@ export function requestedPage(param: unknown): number {
 
 /**
  * The gears every paged list shares: geared pagination's ratios, page N
- * holding `PAGE_GEARS[N-1]` rows and every page past the last gear the last
+ * holding `GEARS[N-1]` rows and every page past the last gear the last
  * gear's size. The first page is the one nearly every visit reads, so it is
  * the smallest and the fastest to render; someone paging on is browsing, and
  * gets more of the list per request. High throughout, because one reader
  * scans these pages and a click is dearer than a row.
  */
-export const PAGE_GEARS: readonly number[] = [50, 100, 250, 500];
+export const GEARS: readonly number[] = [50, 100, 250, 500];
 
 /**
  * The pager for `total` rows, geared by `gears` (`GearedPagination::Ratios`
@@ -48,9 +48,9 @@ export const PAGE_GEARS: readonly number[] = [50, 100, 250, 500];
  */
 export function pagerFor(
   total: number,
-  gears: readonly number[],
   requested: number,
   hrefFor: (page: number) => string,
+  gears: readonly number[] = GEARS,
 ): Pager {
   const ratios = new Ratios([...gears]);
   let pages = 0;
@@ -72,7 +72,7 @@ export function pagerFor(
 }
 
 /** The 1-based page that holds the row at 0-based `index`, under `gears`. */
-export function pageHolding(index: number, gears: readonly number[]): number {
+export function pageHolding(index: number, gears: readonly number[] = GEARS): number {
   const ratios = new Ratios([...gears]);
   let page = 1;
   for (let end = ratios.get(1); index >= end; end += ratios.get(page)) page += 1;
@@ -80,7 +80,7 @@ export function pageHolding(index: number, gears: readonly number[]): number {
 }
 
 /** The rows of `list` on `pager`'s page. */
-export function onPage<T>(list: readonly T[], pager: Pager): T[] {
+export function sliceOf<T>(list: readonly T[], pager: Pager): T[] {
   return list.slice(pager.from === 0 ? 0 : pager.from - 1, pager.to);
 }
 
@@ -89,9 +89,9 @@ export function onPage<T>(list: readonly T[], pager: Pager): T[] {
  * module of `module_function`s, bundling the named exports above.
  */
 export const Pager = {
-  PAGE_GEARS,
+  GEARS,
   pagerFor,
   requestedPage,
-  onPage,
+  sliceOf,
   pageHolding,
 };

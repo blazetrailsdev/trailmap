@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setX } from "../support/config-x.ts";
 import { ActionController } from "@blazetrails/actionpack";
 import { Dir, setEnv } from "@blazetrails/ruby-compat";
-import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
+import { GEARS } from "../../app/models/concerns/pager.ts";
 import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
 import { RfcPagesController } from "../../app/controllers/rfc-pages-controller.ts";
@@ -198,7 +198,7 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController", () => {
 
 describe("RfcPagesController#index, geared", () => {
   it("cuts the sorted tab to the first gear and links page 2, keeping the tab and sort", async () => {
-    const extra = PAGE_GEARS[0]! + 2;
+    const extra = GEARS[0]! + 2;
     for (let n = 0; n < extra; n += 1) {
       await Rfc.create({ id: `9${String(n).padStart(3, "0")}-paged`, status: "draft", title: `Paged ${n}` });
     }
@@ -210,7 +210,7 @@ describe("RfcPagesController#index, geared", () => {
     const rows = (body: string) => [...body.matchAll(/class="row-title" href="\/rfc\/([^"]+)"/g)].map((m) => m[1]);
 
     const first = await index({ status: "draft", sort: "id" });
-    expect(rows(first)).toHaveLength(PAGE_GEARS[0]!);
+    expect(rows(first)).toHaveLength(GEARS[0]!);
     expect(first).toMatch(/rel="next" href="\/rfcs\?[^"]*page=2/);
     expect(first).toMatch(/rel="next" href="[^"]*sort=id/);
     expect(first).toMatch(/rel="next" href="[^"]*status=draft/);

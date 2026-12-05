@@ -9,11 +9,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
 import { StoryPagesController } from "../../app/controllers/story-pages-controller.ts";
-import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
+import { GEARS } from "../../app/models/concerns/pager.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
 // Geared: the first page is the smallest, the second larger.
-const [FIRST, SECOND] = PAGE_GEARS as [number, number];
+const [FIRST, SECOND] = GEARS as [number, number];
 const READY = FIRST + SECOND + 5;
 
 async function index(params: Record<string, string> = {}): Promise<string> {

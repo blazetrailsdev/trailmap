@@ -4,7 +4,7 @@ import { Audit } from "../models/audit.ts";
 import { renderMarkdown, unreadableMessage, unreadableReport } from "../helpers/markdown-helper.ts";
 import { FileNotFoundError } from "@blazetrails/activestorage";
 import { stripFrontmatter } from "../models/concerns/document.ts";
-import { PAGE_GEARS, onPage, pageHolding, pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pageHolding, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 
 /**
  * `/audits` — the agent-written progress reports, newest first;
@@ -100,13 +100,14 @@ export class AuditsController extends ApplicationController {
     const param = this.params.get("page");
     const requested =
       param === undefined || param === null
-        ? pageHolding(Math.max(0, groups.indexOf(passes)), PAGE_GEARS)
+        ? pageHolding(Math.max(0, groups.indexOf(passes)))
         : requestedPage(param);
-    const path = selected === null || action === undefined ? this.auditsPath() : this.auditPath(selected);
-    const pager = pagerFor(groups.length, PAGE_GEARS, requested, (page) => `${path}?page=${page}`);
+    const hrefFor = (page: number) =>
+      selected === null || action === undefined ? this.auditsPath({ page }) : this.auditPath(selected, { page });
+    const pager = pagerFor(groups.length, requested, hrefFor);
     await this.render({
       ...(action ? { action } : {}),
-      locals: { groups: onPage(groups, pager), total: groups.length, pager, selected, passes, body },
+      locals: { groups: sliceOf(groups, pager), total: groups.length, pager, selected, passes, body },
     });
   }
 }

@@ -40,5 +40,11 @@ class GearedPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "page 2 of 2"
     assert_includes response.body, 'class="audit-item active"'
     assert_includes response.body, %(rel="prev" href="/audits/#{oldest.to_param}?page=1")
+
+    # An explicit page= beats the page holding the open audit.
+    get "/audits/#{oldest.to_param}", params: { page: "1" }
+    assert_includes response.body, "page 1 of 2"
+    assert_not_includes response.body, 'class="audit-item active"'
+    assert_includes response.body, %(rel="next" href="/audits/#{oldest.to_param}?page=2")
   end
 end

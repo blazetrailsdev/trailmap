@@ -2,7 +2,7 @@ import { htmlSafe } from "@blazetrails/activesupport";
 import { ApplicationController } from "./application-controller.ts";
 import { ringoFailure } from "../../lib/ringo-failure.ts";
 import { Setting } from "../models/setting.ts";
-import { PAGE_GEARS, onPage, pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 import { PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES } from "./sessions-controller.ts";
 import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally } from "../models/deploy-log.ts";
 
@@ -57,10 +57,10 @@ export class DeploysController extends ApplicationController {
     // While a deploy runs the page re-reads itself (app/assets/javascripts/deploys.js),
     // as ringo's polls `/api/deploys`; a finished history is left still.
     const refreshing = runs.some((run) => run.status === "running");
-    const pager = pagerFor(runs.length, PAGE_GEARS, requestedPage(this.params.get("page")), (page) =>
+    const pager = pagerFor(runs.length, requestedPage(this.params.get("page")), (page) =>
       this.deploysPath({ page }),
     );
-    await this.render({ locals: { runs: onPage(runs, pager), pager, problem, refreshing } });
+    await this.render({ locals: { runs: sliceOf(runs, pager), pager, problem, refreshing } });
   }
 
   /** One run's log, as ringo serves it: the capture verbatim, as plain text. */
