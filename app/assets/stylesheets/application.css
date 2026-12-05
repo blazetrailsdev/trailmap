@@ -1218,27 +1218,34 @@ kbd {
 .term-flash.on { animation: term-flash 0.7s ease-out; }
 @keyframes term-flash { from { opacity: 1; } to { opacity: 0; } }
 .term-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; }
-/* Two rows: Esc over Tab, Home over End, the arrows on 20px half columns (term-input.js places each key), and an ISO Enter. */
+/*
+ * Two rows (term-input.js places each key): maximize over clear, Home over End,
+ * a spacer, then 20px half columns for Esc, the arrows, Tab and Enter. On a
+ * phone the spacer takes the slack, so Enter sits on the right edge.
+ */
 .term-pad {
   display: inline-grid; gap: 4px;
-  grid-template-columns: repeat(2, minmax(52px, auto)) repeat(8, 20px);
+  grid-template-columns: 36px minmax(52px, auto) 0 repeat(9, 20px);
   grid-template-rows: 36px 36px;
 }
+@media (max-width: 600px) {
+  .term-pad { display: grid; width: 100%; grid-template-columns: 36px minmax(52px, auto) 1fr repeat(9, 20px); }
+}
 .term-key {
-  min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid var(--term-key-border); border-radius: 6px;
+  min-width: 36px; height: 36px; padding: 0 10px; border: 1px solid var(--term-key-border); border-radius: 6px;
   background: var(--term-key-bg); color: var(--term-key-ink); font: 600 12px var(--font-mono); cursor: pointer;
 }
 /*
- * An ISO Enter: an upside-down L, wide on the top row and narrow below. Its
- * top overhangs all of Right, meeting Up; its foot hugs Right's side. Four
- * half columns fix it at 92 by 76, so the path is drawn in pixels, its corners
- * rounded like the keys'. Its grid cell overlaps Right's; the notch is clipped.
+ * The AT Enter: an L, narrow on the top row (two halves, after Tab) and wide
+ * below (three halves, from Right's edge). That fixes it at 68 by 76, so the
+ * path is drawn in pixels, its corners rounded like the keys'. Its grid cell
+ * overlaps Tab's; the notch is clipped.
  */
 .term-pad .term-key.term-key-enter {
-  height: auto; border-radius: 6px; padding: 10px 0 0; align-self: stretch; position: relative;
+  height: auto; border-radius: 6px; padding: 0 0 12px; align-self: stretch; position: relative;
   background: transparent; border: 0;
-  display: flex; align-items: flex-start; justify-content: center;
-  clip-path: path("M6 0H86A6 6 0 0 1 92 6V70A6 6 0 0 1 86 76H54A6 6 0 0 1 48 70V42A6 6 0 0 0 42 36H6A6 6 0 0 1 0 30V6A6 6 0 0 1 6 0Z");
+  display: flex; align-items: flex-end; justify-content: center;
+  clip-path: path("M30 0H62A6 6 0 0 1 68 6V70A6 6 0 0 1 62 76H6A6 6 0 0 1 0 70V46A6 6 0 0 1 6 40H18A6 6 0 0 0 24 34V6A6 6 0 0 1 30 0Z");
 }
 .term-pad .term-key { padding: 0 6px; white-space: nowrap; }
 .term-key:hover { background: var(--term-key-hover); }
@@ -1249,14 +1256,7 @@ kbd {
 .term-enter-shape path { fill: var(--term-enter-bg); stroke: var(--term-enter-border); stroke-width: 1; }
 .term-key-enter:hover .term-enter-shape path { fill: var(--term-enter-hover); }
 .term-key-enter > span { position: relative; }
-/* Maximize: in the terminal's top-right corner, clear of its scrollbar, faint until pointed at. */
-.term-max-toggle {
-  position: absolute; top: 8px; right: 20px; z-index: 2; width: 28px; height: 28px; padding: 0;
-  border: 1px solid #30363d; border-radius: 6px; background: rgba(22, 27, 34, 0.85);
-  color: #c9d1d9; font-size: 16px; line-height: 1; cursor: pointer; opacity: 0.7;
-}
-.term-max-toggle:hover, .term-max-toggle:focus-visible { opacity: 1; background: #21262d; }
-.term.term-max > .term-max-toggle { top: 16px; right: 28px; }
+.term-pad .term-key[data-term-max], .term-pad .term-key[data-term-clear] { padding: 0; font-size: 16px; }
 /* Maximized: the terminal, its prompt and its keys fill the window. */
 html:has(.term.term-max), html:has(.term.term-max) body { overflow: hidden; }
 .term.term-max {

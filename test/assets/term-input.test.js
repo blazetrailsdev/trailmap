@@ -57,8 +57,9 @@ describe("promptAction", () => {
 describe("termHtml", () => {
   it("draws the terminal, the prompt over it and the key strip, all for one pane", () => {
     const html = termHtml({ id: "m", pane: "%7", label: "Message", preHtml: "<pre></pre>", screenHtml: null });
-    expect(html).toContain('<div class="term" data-term="%7"><pre></pre><button type="button" class="term-max-toggle" data-term-max="%7"');
-    expect(html).toContain("</button><div class=\"term-prompt\"");
+    expect(html).toContain('<div class="term" data-term="%7"><pre></pre><div class="term-prompt"');
+    expect(html).toContain('class="term-key" style="grid-area:1 / 1" data-term-max="%7"');
+    expect(html).toContain('data-term-clear="%7"');
     expect(html).toContain('placeholder="' + PROMPT_PLACEHOLDER + '"');
     for (const key of ["Escape", "Tab", "Left", "Up", "Down", "Right", "Enter"]) expect(html).toContain('data-term-key="' + key + '" data-term-pane="%7"');
     expect(html).not.toMatch(/>Send</);

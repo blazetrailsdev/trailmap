@@ -165,20 +165,36 @@ describe("placePrompt", () => {
 });
 
 describe("the key pad", () => {
-  it("stacks Esc over Tab and Home over End, with Up over Down, against Enter's overhang and maximize out of the pad", () => {
+  it("puts maximize over clear, Esc beside Home over Left, Tab between Up and Enter's narrow top, and Enter's wide foot after Right", () => {
     document.body.innerHTML = '<pre id="s"></pre>';
     mountTerm(document.getElementById("s"), { id: "m", pane: "%6", label: "Message" });
     const area = (sel) => document.querySelector(sel).getAttribute("style");
-    expect(area('[data-term-key="Escape"]')).toBe("grid-area:1 / 1");
-    expect(area('[data-term-key="Tab"]')).toBe("grid-area:2 / 1");
-    // Up sits over Down, ending where Enter's overhang starts; Enter's foot starts where Right ends.
-    expect(area('[data-term-key="Down"]')).toBe("grid-area:2 / 5 / 3 / 7");
-    expect(area('[data-term-key="Up"]')).toBe("grid-area:1 / 5 / 2 / 7");
-    expect(area('[data-term-key="Right"]')).toBe("grid-area:2 / 7 / 3 / 9");
-    expect(area('[data-term-key="Enter"]')).toBe("grid-area:1 / 7 / 3 / 11");
-    expect(document.querySelector("[data-term-max]").parentElement.classList.contains("term")).toBe(true);
+    expect(area("[data-term-max]")).toBe("grid-area:1 / 1");
+    expect(area("[data-term-clear]")).toBe("grid-area:2 / 1");
+    expect(area('[data-term-scroll="top"]')).toBe("grid-area:1 / 2");
+    expect(area('[data-term-scroll="bottom"]')).toBe("grid-area:2 / 2");
+    expect(area('[data-term-key="Escape"]')).toBe("grid-area:1 / 4 / 2 / 6");
+    expect(area('[data-term-key="Left"]')).toBe("grid-area:2 / 4 / 3 / 6");
+    expect(area('[data-term-key="Up"]')).toBe("grid-area:1 / 6 / 2 / 8");
+    expect(area('[data-term-key="Down"]')).toBe("grid-area:2 / 6 / 3 / 8");
+    expect(area('[data-term-key="Tab"]')).toBe("grid-area:1 / 8 / 2 / 11");
+    expect(area('[data-term-key="Right"]')).toBe("grid-area:2 / 8 / 3 / 10");
+    expect(area('[data-term-key="Enter"]')).toBe("grid-area:1 / 10 / 3 / 13");
+    expect(document.querySelector("[data-term-max]").parentElement.classList.contains("term-pad")).toBe(true);
     expect(document.querySelector('[data-term-scroll="top"]').textContent).toBe("⤒ Home");
     expect(document.querySelector('[data-term-scroll="bottom"]').textContent).toBe("⤓ End");
+  });
+
+  it("clears the box's draft, and sends nothing to the pane", () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    mountTerm(document.getElementById("s"), { id: "m", pane: "%6", label: "Message" });
+    const calls = [];
+    listenPrompts(document, life, () => ({ send: async () => (calls.push("send"), { ok: true }), press: async () => (calls.push("press"), { ok: true }) }));
+    const box = document.getElementById("m");
+    box.value = "half a thought";
+    document.querySelector("button[data-term-clear]").click();
+    expect(box.value).toBe("");
+    expect(calls).toEqual([]);
   });
 });
 

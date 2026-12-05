@@ -15,34 +15,34 @@ export const PROMPT_PLACEHOLDER = "Message the agent";
 
 /**
  * The keys the pad under the terminal presses: ringo's name, label, accessible
- * name and place on the pad's grid. Past Esc/Tab and Home/End the columns are
- * 20px halves, so a key spans two: Up sits over Down, against Enter's top,
- * which overhangs all of Right; Enter's narrow foot hugs Right's side.
+ * name and place on the pad's grid. Column 1 is maximize over clear, column 2
+ * Home over End, column 3 a spacer (empty on a wide screen, the slack on a
+ * phone), and past it 20px halves, so a key spans two: Esc over Left, Up over
+ * Down, and Tab filling the top row from Up to Enter. Enter is the AT keyboard's
+ * L: narrow on top, its foot wide, starting where Right ends.
  */
 export const TERM_KEYS = [
-  ["Escape", "⎋ Esc", "Escape", "1 / 1"],
-  ["Tab", "⇥ Tab", "Tab", "2 / 1"],
-  ["Up", "↑", "Up", "1 / 5 / 2 / 7"],
-  ["Left", "←", "Left", "2 / 3 / 3 / 5"],
-  ["Down", "↓", "Down", "2 / 5 / 3 / 7"],
-  ["Right", "→", "Right", "2 / 7 / 3 / 9"],
-  ["Enter", "Enter ⏎", "Enter", "1 / 7 / 3 / 11"],
+  ["Escape", "⎋ Esc", "Escape", "1 / 4 / 2 / 6"],
+  ["Up", "↑", "Up", "1 / 6 / 2 / 8"],
+  ["Tab", "⇥ Tab", "Tab", "1 / 8 / 2 / 11"],
+  ["Left", "←", "Left", "2 / 4 / 3 / 6"],
+  ["Down", "↓", "Down", "2 / 6 / 3 / 8"],
+  ["Right", "→", "Right", "2 / 8 / 3 / 10"],
+  ["Enter", "Enter ⏎", "Enter", "1 / 10 / 3 / 13"],
 ];
 
-/** The ISO Enter's outline, 92 by 76: its fill and stroke follow the notch, which a clipped border would not. */
+/** The AT Enter's outline, 68 by 76: its fill and stroke follow the notch, which a clipped border would not. */
 const ENTER_SHAPE =
-  '<svg class="term-enter-shape" viewBox="0 0 92 76" aria-hidden="true"><path d="M6.5 .5H85.5A6 6 0 0 1 91.5 6.5V69.5A6 6 0 0 1 85.5 75.5H54.5A6 6 0 0 1 48.5 69.5V42.5A6 6 0 0 0 42.5 36.5H6.5A6 6 0 0 1 .5 30.5V6.5A6 6 0 0 1 6.5 .5Z"/></svg>';
+  '<svg class="term-enter-shape" viewBox="0 0 68 76" aria-hidden="true"><path d="M30.5 .5H61.5A6 6 0 0 1 67.5 6.5V69.5A6 6 0 0 1 61.5 75.5H6.5A6 6 0 0 1 .5 69.5V46.5A6 6 0 0 1 6.5 40.5H18.5A6 6 0 0 0 24.5 34.5V6.5A6 6 0 0 1 30.5 .5Z"/></svg>';
 
 /** What the box shows while it is empty: the suggestion, or the plain prompt. */
 export const promptPlaceholder = (screenHtml) => suggestedMessage(screenHtml) || PROMPT_PLACEHOLDER;
 
 /**
- * The prompt, the key pad and the maximize toggle, for the terminal `preHtml`
- * they sit over. The pad is two rows: Esc over Tab, Home over End (the
- * screen's top and bottom), the arrows, and an ISO Enter whose
- * overhang Up tucks under.
- * The maximize toggle sits in the terminal's top-right corner: it changes the
- * page, not the pane, so it is no key.
+ * The prompt and the key pad, for the terminal `preHtml` they sit over. The
+ * pad's first column changes the page, not the pane: maximize over clear (the
+ * box's draft). Then Home over End (the screen's top and bottom), then the
+ * keys of TERM_KEYS.
  * `id` names the box (and `data-keep`, so a dashboard repaint keeps a draft);
  * `pane` is what the page's handlers resolve the prompt by.
  */
@@ -54,23 +54,25 @@ export function termHtml({ id, pane, label, preHtml, screenHtml }) {
     '" aria-label="' + name + '">' + text + "</button>";
   return (
     '<div class="term" data-term="' + p + '">' + preHtml +
-    '<button type="button" class="term-max-toggle" data-term-max="' + p +
-    '" aria-pressed="false" aria-label="Maximize the terminal">⤢</button>' +
     '<div class="term-prompt"><span class="term-caret" aria-hidden="true">❯</span>' +
     '<textarea class="term-input" rows="1" id="' + esc(id) + '" data-keep="' + esc(id) + '" data-term-input="' + p +
     '" aria-label="' + esc(label) + '" aria-describedby="' + esc(id) + '-help" placeholder="' + esc(placeholder) +
     '" spellcheck="false" autocomplete="off"></textarea>' +
     '<span class="term-flash" aria-hidden="true"></span></div>' +
     '<div class="term-bar"><div class="term-pad" role="group" aria-label="Keys to press in the pane">' +
+    '<button type="button" class="term-key" style="grid-area:1 / 1" data-term-max="' + p +
+    '" aria-pressed="false" aria-label="Maximize the terminal">⤢</button>' +
+    '<button type="button" class="term-key" style="grid-area:2 / 1" data-term-clear="' + p +
+    '" aria-label="Clear the message">⌫</button>' +
+    scroll("top", "⤒ Home", "Scroll to the top", "1 / 2") +
+    scroll("bottom", "⤓ End", "Scroll to the bottom", "2 / 2") +
     TERM_KEYS.map(
       ([key, text, name, area]) =>
         '<button type="button" class="term-key' + (key === "Enter" ? " term-key-enter" : "") + '" style="grid-area:' + area +
         '" data-term-key="' + key + '" data-term-pane="' + p + '" aria-label="' + name + '">' +
         (key === "Enter" ? ENTER_SHAPE + "<span>" + text + "</span>" : text) + "</button>",
     ).join("") +
-    scroll("top", "⤒ Home", "Scroll to the top", "1 / 2") +
-    scroll("bottom", "⤓ End", "Scroll to the bottom", "2 / 2") +
-    '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
+        '</div><span class="term-status" id="' + esc(id) + '-status" role="status"></span>' +
     '<span class="sr-only" id="' + esc(id) + '-help">Enter sends; Option+Enter starts a new line; Tab takes the suggestion. ' +
     "With the box empty, or the caret at its edge, the arrow keys, Esc and Enter go to the pane.</span></div></div>"
   );
@@ -358,6 +360,16 @@ export function listenPrompts(root, life, handlers) {
     const term = termOf(button.dataset.termPane);
     const pre = term && term.querySelector("pre");
     if (pre) pre.scrollTop = button.dataset.termScroll === "top" ? 0 : pre.scrollHeight;
+  });
+  life.listen(root, "click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button[data-term-clear]") : null;
+    if (!button) return;
+    const box = boxOf(button.dataset.termClear);
+    if (!box) return;
+    box.value = "";
+    fitPrompt(box);
+    status(box, "");
+    box.focus();
   });
   life.listen(root, "click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button[data-term-max]") : null;
