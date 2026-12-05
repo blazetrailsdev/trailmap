@@ -16,6 +16,8 @@
   <% }) %>
 </div>
 
+<%= render({ partial: "shared/pager", locals: { pager: this.pager } }) %>
+
 <div class="box rfc-list">
   <% if (this.rows.length === 0) { %>
     <div class="empty">Nothing <%= this.filter %>.</div>
@@ -56,5 +58,7 @@
     </div>
   <% } %>
 </div>
+
+<%= render({ partial: "shared/pager", locals: { pager: this.pager } }) %>
 
 <script src="<%= await viteAssetPath("rfc-sort.js") %>" type="module"></script>

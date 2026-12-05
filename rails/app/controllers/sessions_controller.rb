@@ -65,7 +65,10 @@ class SessionsController < ApplicationController
     no_store
     @now = Time.now
     @status = SessionArchive.status
-    @archives = SessionArchive.all
+    archives = SessionArchive.all
+    @total = archives.size
+    @pager = Pager.for(@total, Pager.requested_page(params[:page])) { |page| sessions_path(page: page) }
+    @archives = @pager.slice_of(archives)
   rescue SessionArchive::Unavailable => e
     @archives = []
     @problem = e.message

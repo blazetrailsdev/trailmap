@@ -4,6 +4,7 @@ import { AuditsController } from "../../app/controllers/audits-controller.ts";
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { AUDIT_FILE_RE, Audit } from "../../app/models/audit.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
+import { GEARS } from "../../app/models/concerns/pager.ts";
 
 /** `/audits`, `/audits/<file>` and `/audits/<file>/raw`, over audits with attached bodies. */
 async function get(action: "index" | "show" | "raw", params: Record<string, string> = {}) {
@@ -286,5 +287,47 @@ describe("Audit", () => {
 
   it("reads its body", async () => {
     expect(await (await Audit.find("a-tie-20260815T000000Z.md")).read()).toBe("# tie");
+  });
+});
+
+describe("AuditsController, geared side list", () => {
+  beforeEach(async () => {
+    // Older than every fixture above, so they sort after the first page's.
+    for (let n = 0; n < GEARS[0]!; n += 1) {
+      const day = String(1 + (n % 28)).padStart(2, "0");
+      const hour = String(Math.floor(n / 28)).padStart(2, "0");
+      const audit = await Audit.create({ slug: `bulk-${n}`, title: `bulk ${n}`, format: "md", repo: "blazetrailsdev/trails", written_at: `2026-07-${day}T${hour}:00:00Z` });
+      await audit.body.attach({ io: new StringIO(`# bulk ${n}`), filename: `bulk-${n}.md`, contentType: "text/markdown" });
+    }
+  });
+
+  it("lists the first gear of audits and counts them all", async () => {
+    const body = (await get("index")).body;
+    expect(body.match(/class="audit-item/g)).toHaveLength(GEARS[0]!);
+    expect(body).toContain('rel="next" href="/audits?page=2"');
+  });
+
+  it("opens the list on the page holding the open audit, and pages it under that audit's url", async () => {
+    const oldest = (await Audit.newestFirst().toArray()).at(-1)!;
+    const body = (await get("show", { id: oldest.toParam() })).body;
+    expect(body).toContain("page 2 of 2");
+    expect(body).toContain('class="audit-item active"');
+    expect(body).toContain(`rel="prev" href="/audits/${oldest.toParam()}?page=1"`);
+  });
+
+  it("opens the first audit of a requested page, so the open audit is a row beside it", async () => {
+    const groups = Audit.byPasses(await Audit.newestFirst().toArray());
+    const firstOfPage2 = groups[GEARS[0]!]![0]!;
+    const body = (await get("index", { page: "2" })).body;
+    expect(body).toContain("page 2 of 2");
+    expect(body).toContain(`class="audit-item active" href="/audits/${firstOfPage2.toParam()}"`);
+  });
+
+  it("lets an explicit page= override the page holding the open audit", async () => {
+    const oldest = (await Audit.newestFirst().toArray()).at(-1)!;
+    const body = (await get("show", { id: oldest.toParam(), page: "1" })).body;
+    expect(body).toContain("page 1 of 2");
+    expect(body).not.toContain('class="audit-item active"');
+    expect(body).toContain(`rel="next" href="/audits/${oldest.toParam()}?page=2"`);
   });
 });

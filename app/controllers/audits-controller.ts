@@ -4,6 +4,7 @@ import { Audit } from "../models/audit.ts";
 import { renderMarkdown, unreadableMessage, unreadableReport } from "../helpers/markdown-helper.ts";
 import { FileNotFoundError } from "@blazetrails/activestorage";
 import { stripFrontmatter } from "../models/concerns/document.ts";
+import { sliceOf, pageHolding, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 
 /**
  * `/audits` — the agent-written progress reports, newest first;
@@ -28,10 +29,15 @@ import { stripFrontmatter } from "../models/concerns/document.ts";
  * read `stats.db`, which RFC 0136 leaves Go-owned, so those stay on ringo.
  */
 export class AuditsController extends ApplicationController {
-  /** The list, with the newest audit open on its latest pass. */
+  /**
+   * The list, with the newest audit on the requested page open on its latest
+   * pass: `?page=3` opens that page's first audit, so the open audit is
+   * always a row of the list beside it.
+   */
   async index(): Promise<void> {
     const groups = Audit.byPasses(await Audit.newestFirst().toArray());
-    await this._renderPage(groups, groups[0]?.[0] ?? null);
+    const pager = pagerFor(groups.length, requestedPage(this.params.get("page")), () => "");
+    await this._renderPage(groups, groups[Math.max(0, pager.from - 1)]?.[0] ?? null);
   }
 
   /** The list, with this pass of its audit open. */
@@ -92,10 +98,21 @@ export class AuditsController extends ApplicationController {
         body = unreadableReport(selected.toParam());
       }
     }
+    // `passes` is the open audit's own group, the very array in `groups`.
+    const passes = groups.find((group) => group.some((a) => a.id === selected?.id)) ?? [];
+    // The side list is paged; with no `page=` it opens on the page holding
+    // the open audit, so following a link in it never moves the list.
+    const param = this.params.get("page");
+    const requested =
+      param === undefined || param === null
+        ? pageHolding(Math.max(0, groups.indexOf(passes)))
+        : requestedPage(param);
+    const hrefFor = (page: number) =>
+      selected === null || action === undefined ? this.auditsPath({ page }) : this.auditPath(selected, { page });
+    const pager = pagerFor(groups.length, requested, hrefFor);
     await this.render({
       ...(action ? { action } : {}),
-      // `passes` is the open audit's own group, the very array in `groups`.
-      locals: { groups, selected, passes: groups.find((group) => group.some((a) => a.id === selected?.id)) ?? [], body },
+      locals: { groups: sliceOf(groups, pager), total: groups.length, pager, selected, passes, body },
     });
   }
 }

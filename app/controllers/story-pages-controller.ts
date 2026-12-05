@@ -20,15 +20,8 @@ import { storyActions, type StoryActions } from "../models/concerns/story-action
 import { VerbExit } from "../models/verb-exit.ts";
 import { ApplicationRecord } from "../models/application-record.ts";
 import { daysSince } from "../models/concerns/elapsed.ts";
-import { pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 import { depGraphFor } from "../models/concerns/dep-graph.ts";
-
-/**
- * Rows to a page. A hundred is a screenful of scanning with the page still
- * under 150 KB; the Closed tab at one page was 2,482 rows and 3.9 MB, and
- * grows with every story that ships.
- */
-export const BACKLOG_PAGE_SIZE = 100;
 
 /** The tab captions, which are not all the filter's own name. */
 const BACKLOG_TAB_LABELS: Record<BacklogFilter, string> = {
@@ -186,11 +179,10 @@ export class StoryPagesController extends ApplicationController {
     // `page=9` should not go blank because stories shipped.
     const pager = pagerFor(
       shown.length,
-      BACKLOG_PAGE_SIZE,
       requestedPage(this.params.get("page")),
       (page) => this.backlogPath({ filter, page }),
     );
-    const onPage = shown.slice(pager.from === 0 ? 0 : pager.from - 1, pager.to);
+    const onPage = sliceOf(shown, pager);
 
     const records = new Map<string, Story>();
     for (const story of await Story.where({ id: onPage.map((l) => l.id) }).toArray()) {

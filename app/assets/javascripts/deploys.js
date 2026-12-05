@@ -10,7 +10,7 @@
 import { pageLife } from "./page-life.js";
 
 const life = pageLife();
-const LIST = ".card.deploys";
+const LIST = ".deploys-history";
 
 /**
  * Fill an opened row's log, once per render. Marked loaded only on a 200, so

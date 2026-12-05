@@ -3,8 +3,6 @@
 # `Ranking.claimable_in`, the function `pnpm gate` proves, never a second
 # ranking written for this page.
 class StoryPagesController < ApplicationController
-  PAGE_SIZE = 100
-
   TAB_LABELS = { "open" => "Open", "done" => "Closed", "ready" => "Ready", "draft" => "Draft",
                  "blocked" => "Blocked", "icebox" => "Icebox" }.freeze
 
@@ -32,8 +30,8 @@ class StoryPagesController < ApplicationController
               href: backlog_href(key), active: key == @filter)
     end
     shown = Backlog.order(listed.select { |s| Backlog.matches?(s, @filter, index.rfc_status) }, queue_pos)
-    @pager = Pager.for(shown.size, PAGE_SIZE, Pager.requested_page(params[:page])) { |page| backlog_href(@filter, page) }
-    on_page = shown[(@pager.from.zero? ? 0 : @pager.from - 1)...@pager.to]
+    @pager = Pager.for(shown.size, Pager.requested_page(params[:page])) { |page| backlog_href(@filter, page) }
+    on_page = @pager.slice_of(shown)
 
     records = Story.where(id: on_page.map(&:id)).index_by(&:id)
     @queue_size = queue.size

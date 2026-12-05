@@ -58,10 +58,18 @@ class SupportModulesTest < ActiveSupport::TestCase
   end
 
   test "Pager.for clamps the page and builds the neighbours' links" do
-    pager = Pager.for(45, 20, 9) { |n| "?page=#{n}" }
+    pager = Pager.for(45, 9, gears: [ 20 ]) { |n| "?page=#{n}" }
     assert_equal [ 3, 3, 45, 41, 45, "?page=2", nil ], pager.to_a
-    first = Pager.for(0, 20, 0) { |n| "?page=#{n}" }
+    first = Pager.for(0, 0, gears: [ 20 ]) { |n| "?page=#{n}" }
     assert_equal [ 1, 1, 0, 0, 0, nil, nil ], first.to_a
+  end
+
+  test "Pager.for gears its pages, as the trails app's pager test does" do
+    gears = [ 2, 3, 5 ]
+    ranges = (1..5).map { |page| Pager.for(16, page, gears: gears) { |n| n }.then { |p| [ p.from, p.to ] } }
+    assert_equal [ [ 1, 2 ], [ 3, 5 ], [ 6, 10 ], [ 11, 15 ], [ 16, 16 ] ], ranges
+    assert_equal [ 5, 6, 7, 8, 9 ], Pager.for(16, 3, gears: gears) { |n| n }.slice_of((0...16).to_a)
+    assert_equal [ 1, 1, 2, 2, 3, 3, 4, 5 ], [ 0, 1, 2, 4, 5, 9, 10, 15 ].map { |at| Pager.page_holding(at, gears: gears) }
   end
 
   test "Backlog.filter?" do

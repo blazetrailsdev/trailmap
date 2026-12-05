@@ -3,8 +3,6 @@
 class RepoIssuesController < RepoController
   self.tab = "issues"
 
-  PAGE_SIZE = 100
-
   Row = Struct.new(:id, :title, :status, :rfc_id, :pr, :assignee, :est_loc, :priority, keyword_init: true)
 
   def index
@@ -12,11 +10,11 @@ class RepoIssuesController < RepoController
     open, closed = stories.partition { |s| !closed_status?(s.status) }
     @state = params[:state] == "closed" ? "closed" : "open"
     shown = by_priority_then_id(@state == "closed" ? closed : open)
-    @pager = Pager.for(shown.size, PAGE_SIZE, Pager.requested_page(params[:page])) do |page|
+    @pager = Pager.for(shown.size, Pager.requested_page(params[:page])) do |page|
       repo_issues_path(@owner.login, @repo.name, state: @state, page: page)
     end
     @tab_counts = { open: open.size, closed: closed.size }
-    @rows = shown[(@pager.from.zero? ? 0 : @pager.from - 1)...@pager.to].map { |s| row_of(s) }
+    @rows = @pager.slice_of(shown).map { |s| row_of(s) }
   end
 
   # SCOPED: a story of another repository is a 404 here.

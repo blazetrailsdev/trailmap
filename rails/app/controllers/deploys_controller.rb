@@ -8,7 +8,10 @@ class DeploysController < ApplicationController
   def index
     no_store
     base = Setting.ringo_base
-    @runs, @problem = base.nil? ? [ [], "no ringo origin is configured" ] : history(base)
+    runs, @problem = base.nil? ? [ [], "no ringo origin is configured" ] : history(base)
+    @refreshing = runs.any? { |run| run["status"] == "running" }
+    @pager = Pager.for(runs.size, Pager.requested_page(params[:page])) { |page| deploys_path(page: page) }
+    @runs = @pager.slice_of(runs)
   end
 
   def log

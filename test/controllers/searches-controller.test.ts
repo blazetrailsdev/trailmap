@@ -3,10 +3,7 @@ import { getFs } from "@blazetrails/ruby-compat";
 import { setX } from "../support/config-x.ts";
 import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
-import {
-  SEARCH_PAGE_SIZE,
-  SearchesController,
-} from "../../app/controllers/searches-controller.ts";
+import { SEARCH_GEARS, SearchesController } from "../../app/controllers/searches-controller.ts";
 import {
   compareHits,
   search,
@@ -205,7 +202,7 @@ describe("SearchesController", () => {
   });
 
   it("pages with the shared pager, keeping the phrase in its links", async () => {
-    for (let i = 0; i <= SEARCH_PAGE_SIZE; i++) {
+    for (let i = 0; i <= SEARCH_GEARS[0]!; i++) {
       await Story.create({
         id: `paged-${String(i).padStart(2, "0")}`,
         rfc_id: "0042-serialize",
@@ -219,5 +216,15 @@ describe("SearchesController", () => {
     const second = (await show({ q: "paged hit", page: "2" })).body;
     expect(second).toContain("51&ndash;51 of 51");
     expect(second.match(/class="item-row"/g)).toHaveLength(1);
+  });
+
+  it("keeps every page at fifty, so no page reads more than fifty documents for snippets", async () => {
+    const total = 3 * SEARCH_GEARS[0]! + 1;
+    for (let i = 0; i < total; i++) {
+      await Story.create({ id: `fixed-${String(i).padStart(3, "0")}`, rfc_id: "0042-serialize", status: "ready", title: "Fixed hit" });
+    }
+    const third = (await show({ q: "fixed hit", page: "3" })).body;
+    expect(third).toContain(`101&ndash;150 of ${total}`);
+    expect(third.match(/class="item-row"/g)).toHaveLength(SEARCH_GEARS[0]!);
   });
 });

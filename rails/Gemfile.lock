@@ -72,6 +72,8 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
+    addressable (2.10.0)
+      public_suffix (>= 2.0.2, < 8.0)
     ast (2.4.3)
     base64 (0.3.0)
     bcrypt (3.1.20)
@@ -98,6 +100,9 @@ GEM
     fugit (1.11.2)
       et-orbi (~> 1, >= 1.2.11)
       raabro (~> 1.4)
+    geared_pagination (1.2.0)
+      activesupport (>= 5.0)
+      addressable (>= 2.5.0)
     globalid (1.4.0)
       activesupport (>= 6.1)
     i18n (1.14.8)
@@ -171,6 +176,7 @@ GEM
       actionpack (>= 7.0.0)
       activesupport (>= 7.0.0)
       rack
+    public_suffix (7.1.0)
     puma (8.0.2)
       nio4r (~> 2.0)
     raabro (1.5.0)
@@ -331,6 +337,7 @@ DEPENDENCIES
   bootsnap
   brakeman
   debug
+  geared_pagination (~> 1.2)
   i18n (= 1.14.8)
   importmap-rails
   json (< 3)

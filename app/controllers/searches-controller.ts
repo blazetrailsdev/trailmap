@@ -7,18 +7,22 @@ import {
   searchPhrase,
   type SearchHit,
 } from "../models/concerns/search.ts";
-import { pagerFor, requestedPage } from "../models/concerns/pager.ts";
+import { sliceOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 
-/** Results to a page. Each carries a body snippet, so fewer than the backlog's hundred. */
-export const SEARCH_PAGE_SIZE = 50;
+/**
+ * Search's own gears: a fixed fifty. Every hit on a page reads its document
+ * from disk for the snippet (`withSnippets`), so a page of the list gears'
+ * 250 or 500 would be that many file reads in one request.
+ */
+export const SEARCH_GEARS: readonly number[] = [50];
 
 /**
  * `/search?q=` — stories and RFCs by id, title and body
  * (`app/models/concerns/search.ts` has the matching and the ranking).
  *
  * Surface ringo never had: nothing before this could answer "which stories
- * mention `serialize`". The page is the backlog's pager over a ranked list,
- * not a second pager.
+ * mention `serialize`". The page is the shared pager over a ranked list, at
+ * search's own fixed gear.
  */
 export class SearchesController extends ApplicationController {
   async show(): Promise<void> {
@@ -29,13 +33,13 @@ export class SearchesController extends ApplicationController {
 
     const pager = pagerFor(
       hits.length,
-      SEARCH_PAGE_SIZE,
       requestedPage(this.params.get("page")),
       // Not `searchPath({ q, page })`: that sorts `page` first and writes a space `+`.
       (page) => `${this.searchPath()}?q=${encodeURIComponent(phrase ?? "")}&page=${page}`,
+      SEARCH_GEARS,
     );
     const onPage = await withSnippets(
-      hits.slice(pager.from === 0 ? 0 : pager.from - 1, pager.to),
+      sliceOf(hits, pager),
       phrase ?? "",
     );
 
