@@ -102,14 +102,14 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   if (stored) lastScreen = stored.html;
   let unsaved = false;
   function keepScreen(html) {
-    lastScreen = html;
+    lastScreen = tailLines(html);
     lastScreenFor = shown.sessionId ?? null;
     unsaved = true;
   }
   function saveScreen() {
     if (!unsaved) return;
     unsaved = false;
-    writeScreens({ ...readScreens(), [slug]: lastScreen === null ? undefined : { sessionId: lastScreenFor, html: tailLines(lastScreen), at: Date.now() } });
+    writeScreens({ ...readScreens(), [slug]: lastScreen === null ? undefined : { sessionId: lastScreenFor, html: lastScreen, at: Date.now() } });
   }
   function forgetScreen() {
     if (lastScreen === null && !readScreens()[slug]) return;

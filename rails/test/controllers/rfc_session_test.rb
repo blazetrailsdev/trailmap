@@ -110,7 +110,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       say
       assert_equal %w[starting %61], state.values_at("state", "pane")
       get "/rfc/#{RFC}/session/state"
-      assert_equal "live", state["state"]
+      assert_equal [ "live", RfcSession.find_by!(rfc_id: RFC).session_id ], state.values_at("state", "sessionId")
       say "hello"
       assert_equal %w[live %61], state.values_at("state", "pane")
       get "/rfc/#{RFC}/session/state"

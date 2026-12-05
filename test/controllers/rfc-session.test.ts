@@ -93,7 +93,8 @@ describe("RfcSessionsController", () => {
 
   it("starts the session on a post with no text, then sends one with it", async () => {
     expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "%61" });
-    expect((await call("show", "get")).json()).toMatchObject({ state: "live", pane: "%61" });
+    const sessionId = (await RfcSession.findBy({ rfc_id: RFC }))!.session_id;
+    expect((await call("show", "get")).json()).toMatchObject({ state: "live", pane: "%61", sessionId });
 
     const sent = await call("create", "post", { text: "hello" });
 
