@@ -1131,6 +1131,12 @@ configured by `config/ringo-readonly/default.conf`.
   `test/config/ringo-readonly.test.ts` holds the list to `FLEET_READS` and to
   the relays that ask for the rest. `/events` has a location of its own, the
   only one with an hour's read timeout and no buffering.
+- **Every GET ringo serves is now side-effect free.** Re-read at btwebooks
+  `3c58fd3`: each handler `main.go` mounts that writes, spawns or sends
+  (`/sessions/enroll`, `/sessions/backfill`, `/spawnloop/cost/rescan`,
+  `/spawn` among them) answers any method but POST with 405 before it acts,
+  and `webhook/methods_test.go` holds that per handler. The allowlist stays:
+  it also keeps reads trailmap has no use for off the previews network.
 - **What was audited**, each handler read at btwebooks `76509fd` (and
   `7c1db20` for the two trust reads, not yet on main):
 
