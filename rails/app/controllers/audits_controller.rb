@@ -6,9 +6,12 @@
 # (repo, slug). The list has one row per audit, which opens its latest pass;
 # the open audit lists its passes, and an earlier one keeps its own url.
 class AuditsController < ApplicationController
+  # `?page=3` opens that page's first audit, so the open audit is always a
+  # row of the list beside it.
   def index
     @groups = Audit.by_passes(Audit.newest_first)
-    load_selected(@groups.first&.first)
+    from = Pager.for(@groups.size, Pager.requested_page(params[:page])) { "" }.from
+    load_selected(@groups[[ from - 1, 0 ].max]&.first)
   end
 
   def show

@@ -29,10 +29,15 @@ import { sliceOf, pageHolding, pagerFor, requestedPage } from "../models/concern
  * read `stats.db`, which RFC 0136 leaves Go-owned, so those stay on ringo.
  */
 export class AuditsController extends ApplicationController {
-  /** The list, with the newest audit open on its latest pass. */
+  /**
+   * The list, with the newest audit on the requested page open on its latest
+   * pass: `?page=3` opens that page's first audit, so the open audit is
+   * always a row of the list beside it.
+   */
   async index(): Promise<void> {
     const groups = Audit.byPasses(await Audit.newestFirst().toArray());
-    await this._renderPage(groups, groups[0]?.[0] ?? null);
+    const pager = pagerFor(groups.length, requestedPage(this.params.get("page")), () => "");
+    await this._renderPage(groups, groups[Math.max(0, pager.from - 1)]?.[0] ?? null);
   }
 
   /** The list, with this pass of its audit open. */

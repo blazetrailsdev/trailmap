@@ -315,6 +315,14 @@ describe("AuditsController, geared side list", () => {
     expect(body).toContain(`rel="prev" href="/audits/${oldest.toParam()}?page=1"`);
   });
 
+  it("opens the first audit of a requested page, so the open audit is a row beside it", async () => {
+    const groups = Audit.byPasses(await Audit.newestFirst().toArray());
+    const firstOfPage2 = groups[GEARS[0]!]![0]!;
+    const body = (await get("index", { page: "2" })).body;
+    expect(body).toContain("page 2 of 2");
+    expect(body).toContain(`class="audit-item active" href="/audits/${firstOfPage2.toParam()}"`);
+  });
+
   it("lets an explicit page= override the page holding the open audit", async () => {
     const oldest = (await Audit.newestFirst().toArray()).at(-1)!;
     const body = (await get("show", { id: oldest.toParam(), page: "1" })).body;

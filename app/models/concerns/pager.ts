@@ -54,7 +54,11 @@ export function pagerFor(
 ): Pager {
   const ratios = new Ratios([...gears]);
   let pages = 0;
-  for (let residual = total; residual > 0; residual -= ratios.get(pages)) pages += 1;
+  let residual = total;
+  while (residual > 0) {
+    pages += 1;
+    residual -= ratios.get(pages);
+  }
   pages = Math.max(1, pages);
   const page = Math.min(Math.max(requested, 1), pages);
   const portion = new PortionAtOffset({ pageNumber: page, perPage: ratios });

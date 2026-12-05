@@ -1,5 +1,5 @@
 # `/search?q=` — stories and RFCs by id, title and body (Search has the
-# matching and ranking), paged like the backlog.
+# matching and ranking), paged by the shared pager at its own fixed gear.
 class SearchesController < ApplicationController
   # Search's own gears: a fixed fifty. Every hit on a page reads its document
   # for the snippet (Search.with_snippets), so the list gears' 250 or 500

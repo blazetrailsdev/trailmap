@@ -3,7 +3,7 @@
 Pager = Struct.new(:page, :pages, :total, :from, :to, :prev_href, :next_href, keyword_init: true) do
   # geared_pagination's ratios, shared by every paged list: the first page,
   # the one nearly every visit reads, is the smallest and fastest; a reader
-  # paging on gets more per request. The trails app's `PAGE_GEARS`.
+  # paging on gets more per request. The trails app's `GEARS`.
   const_set(:GEARS, [ 50, 100, 250, 500 ].freeze)
 
   # The page a request means. Digits only; anything else is the first page.
