@@ -23,6 +23,11 @@
  */
 import {
   isGrooming,
+  isPR,
+  promptId,
+  paneOf,
+  paneStatusOf,
+  eventsTab,
   OCTICON,
   CI_TITLES,
   activeFixers,
@@ -33,12 +38,11 @@ import {
   isFixerPR,
   isFixerStory,
   paneHref,
-  paneLine,
   paneOverridePill,
   plural,
   queuedUnder,
   reviewerKey,
-  reviewerLine,
+  reviewerTab,
   rfcSpawnRow,
   sessionStage,
   ciMark,
@@ -47,8 +51,7 @@ import {
   stageLabel,
   stageName,
   timeAgo,
-  workerLine,
-  WORK_EMOJI,
+  workerTab,
 } from "./fleet-format.js";
 import { termHtml } from "./term-input.js";
 
@@ -57,8 +60,6 @@ export const STALL_MS = 15 * 60_000;
 
 /** The most refs one `fleet/stories` request names (`FLEET_STORIES_MAX_REFS` on the server). */
 export const STORIES_MAX_REFS = 100;
-
-const isPR = (s) => s.pr != null;
 
 /** A session's key: stable across frames, and safe as an element id. */
 export function sessionKey(s) {
@@ -69,9 +70,6 @@ export function sessionKey(s) {
 /** How the tasks database writes a PR on a story: `repo#N`, no owner. */
 export const prRef = (s) => s.repo + "#" + s.pr;
 
-/** A session's pane and that pane's status, whichever row shape it is. */
-const paneOf = (s) => s.pane || "";
-const paneStatusOf = (s) => (isPR(s) ? s.paneStatus : s.pane_status) || "";
 
 // ---------------------------------------------------------------------------
 // Bundle stories
@@ -459,42 +457,84 @@ export function logHtml(s, ctx) {
 }
 
 /**
- * The panes whose terminal is on screen: each open, live session's worker
- * pane that names a tmux pane. `dashboard.js` polls exactly these.
+ * The tab an expanded session shows: the one the operator picked, while it
+ * still has a live pane (or is Events); else, for a session still running,
+ * the worker's terminal, then the reviewer's; else Events. A merged or failed
+ * session opens on its log, and shows a pane it still has only when picked.
  */
-export function terminalPanes(rows, open) {
-  return [...new Set(
-    rows
-      .filter((s) => open.has(sessionKey(s)) && !s.merged && s.status !== "failed" && paneHref(paneOf(s)))
-      .map(paneOf),
-  )];
+export function detailTab(s, tabs, reviewers) {
+  const live = liveTabs(s, reviewers);
+  const want = tabs && tabs.get(sessionKey(s));
+  if (want === "events" || (want && live[want])) return want;
+  if (s.merged || s.status === "failed") return "events";
+  return live.agent ? "agent" : live.reviewer ? "reviewer" : "events";
+}
+
+/** Each tab's pane, where it has one a terminal can show. */
+function liveTabs(s, reviewers) {
+  const out = {};
+  if (paneHref(paneOf(s))) out.agent = paneOf(s);
+  const entry = isPR(s) && reviewers ? reviewers[reviewerKey(s.owner, s.repo, s.pr)] : undefined;
+  if (entry && paneHref(entry.pane_id)) out.reviewer = entry.pane_id;
+  return out;
 }
 
 /**
- * A live session's terminal: its worker pane's screen as ringo renders it
- * (escaped text in styled spans, so it goes in as HTML), polled by
- * `dashboard.js` through the same relay as `/panes/:id`. `screen` is that
- * loop's last `{ html, notice, bad }`, or nothing before its first answer.
- * `data-log` keeps its scroll, and its following, through a repaint. The
- * prompt docked over it (`termHtml`) is keyed by `key`, whose `data-keep`
- * keeps a draft through a repaint too.
+ * The panes whose terminal is on screen: each open, live session's selected
+ * tab's pane, worker or reviewer. `dashboard.js` polls exactly these.
+ */
+export function terminalPanes(rows, open, tabs = null, reviewers = null) {
+  return [
+    ...new Set(
+      rows
+        .filter((s) => open.has(sessionKey(s)))
+        .map((s) => liveTabs(s, reviewers)[detailTab(s, tabs, reviewers)])
+        .filter(Boolean),
+    ),
+  ];
+}
+
+/**
+ * A live pane's terminal: its screen as ringo renders it (escaped text in
+ * styled spans, so it goes in as HTML), polled by `dashboard.js` through the
+ * same relay as `/panes/:id`. `screen` is that loop's last `{ html, notice,
+ * bad }`, or nothing before its first answer. `data-log` keeps its scroll, and
+ * its following, through a repaint. The prompt docked over it (`termHtml`) is
+ * `id`, whose `data-keep` keeps a draft through a repaint too.
  *
  * The `<pre>` is drawn empty: the screen is the loop's to paint
  * (`paintScreen`). Put in the markup, a busy pane's half a megabyte was parsed
  * again on every repaint of the list, only for the morph to skip it.
  */
-export function terminalHtml(pane, screen, key) {
+export function terminalHtml(pane, screen, key, { id = "compose-" + key } = {}) {
+  return termHtml({
+    id,
+    pane,
+    label: "Message the agent in pane " + pane,
+    preHtml: '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen"></pre>',
+    screenHtml: screen ? screen.html : null,
+  });
+}
+
+/**
+ * Where a line sent from a session's prompt is logged: the session it is in
+ * (its row's `<article>` id), marked when it went to the reviewer's pane.
+ * Null for a prompt outside a session row.
+ */
+export function sentLogEntry(box, text) {
+  const row = box && box.closest("article.session");
+  if (!row) return null;
+  return { key: row.id, text: box.closest('[data-panel="reviewer"]') ? "to reviewer: " + text : text };
+}
+
+/** The selected pane's end of the tab row: its poll's notice, then Open pane. End pane is its tab's `×`. */
+export function paneBar(pane, screen) {
   const notice = screen ? screen.notice : "connecting…";
   return (
-    '<div class="terminal-head"><h4>Terminal <code>' + esc(pane) + "</code></h4>" +
-    '<span class="pane-notice' + (screen && screen.bad ? " bad" : "") + '" data-terminal-notice="' + esc(pane) + '" role="status">' + esc(notice) + "</span></div>" +
-    termHtml({
-      id: "compose-" + key,
-      pane,
-      label: "Message the agent in pane " + pane,
-      preHtml: '<pre class="terminal" tabindex="0" data-terminal="' + esc(pane) + '" data-log="term-' + esc(pane) + '" aria-label="Pane ' + esc(pane) + ' screen"></pre>',
-      screenHtml: screen ? screen.html : null,
-    })
+    '<span class="terminal-head">' +
+    '<span class="pane-notice' + (screen && screen.bad ? " bad" : "") + '" data-terminal-notice="' + esc(pane) + '" role="status">' + esc(notice) + "</span>" +
+    '<a class="btn btn-sm" href="' + paneHref(pane) + '">Open pane ' + LINK_EXTERNAL + "</a>" +
+    "</span>"
   );
 }
 
@@ -510,15 +550,20 @@ const storyLink = (story, cls) =>
 // GitHub's link-external octicon: the Open pane link leaves the dashboard.
 const LINK_EXTERNAL = OCTICON('<path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"></path>');
 
+
+
 /**
- * The expanded card: the session log, and the controls and facts the
- * collapsed one leaves out. A live session shows its terminal, with a prompt
- * docked over it and the log beneath it as a short strip of events: stage changes, PR events and
- * what the operator sent.
+ * The expanded card: tabs for the worker's pane, the reviewer's and the
+ * session's events, and beside them the facts the collapsed row leaves out.
+ * Each pane's tab carries its status; picking a live one shows its terminal
+ * with a prompt docked over it, and puts its notice and Open pane on the tab
+ * row. A live pane's tab carries the `×` that ends it, a dead one's the `+`
+ * that respawns it. A merged
+ * or failed session keeps its tabs but opens on Events, and shows a pane it
+ * still has only when that tab is picked (`detailTab`).
  */
 export function sessionDetail(s, ctx, lead) {
   const key = sessionKey(s);
-  const live = !!paneOf(s) && !s.merged && s.status !== "failed";
   const facts = [];
   if (lead && lead.rfc) facts.push(["RFC", '<a href="/rfc/' + encodeURIComponent(lead.rfc) + '">' + esc(lead.rfc) + "</a>"]);
   if (s.branch) facts.push(["Branch", "<code>" + esc(s.branch) + "</code>"]);
@@ -527,22 +572,35 @@ export function sessionDetail(s, ctx, lead) {
     facts.push(["Review", plural(s.reviewCycles || 0, "cycle") + " &middot; " + plural(s.openFindings || 0, "open finding")]);
     if (CI_TITLES[s.ciStatus]) facts.push(["CI", CI_TITLES[s.ciStatus]]);
   }
-  const panes = isPR(s) ? workerLine(s) + reviewerLine(s, ctx.reviewers) : paneLine(WORK_EMOJI, s.pane, s.pane_status, s.pane_input);
-  const href = paneHref(paneOf(s));
   const side =
     '<dl class="kv">' + facts.map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>").join("") + "</dl>" +
-    (panes ? '<div class="panes">' + panes + "</div>" : "") +
     (isPR(s) ? cleanupControl(s, ctx.now) : "") +
-    (href ? '<a class="btn btn-sm" href="' + href + '">Open pane ' + LINK_EXTERNAL + "</a>" : "") +
-    (live && href
-      ? '<button class="btn btn-sm" data-action="pane-end" data-pane="' + esc(paneOf(s)) + '" data-key="' + key +
-        '" data-says="compose-note-' + key + '">End pane</button>'
-      : "");
-  const queued = isPR(s) ? queuedUnder(s, ctx.queue, "") : "";
+    (isPR(s) ? queuedUnder(s, ctx.queue, "") : "");
+
+  const tab = detailTab(s, ctx.tabs, ctx.reviewers);
+  const live = liveTabs(s, ctx.reviewers);
+  const strip =
+    workerTab(s, key, tab === "agent") + (isPR(s) ? reviewerTab(s, ctx.reviewers, key, tab === "reviewer") : "") + eventsTab(key, tab === "events");
+  // Every panel is drawn and the others hidden, so a draft in one prompt
+  // survives a look at another tab: the morph keeps the node.
+  const panel = (name, html) => '<div class="dtab-panel" data-panel="' + name + '"' + (tab === name ? "" : " hidden") + ">" + html + "</div>";
+  // Each pane's prompt id; End pane reports on its `-status` line.
+  const terminal = (name) => {
+    const pane = live[name];
+    if (!pane) return "";
+    const id = promptId(key, name);
+    return panel(name, terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id }));
+  };
+  const shown = live[tab];
+  const bar = shown ? paneBar(shown, ctx.screens && ctx.screens.get(shown)) : "";
+  const main =
+    '<div class="dtabs"><div class="dtab-list" role="group" aria-label="Session panes">' + strip + "</div>" + bar + "</div>" +
+    terminal("agent") + terminal("reviewer") +
+    panel("events", '<div class="events">' + logHtml(s, ctx) + "</div>");
   return (
     '<div class="detail" id="' + key + '-detail">' +
-    '<div class="detail-log">' + (live && href ? terminalHtml(paneOf(s), ctx.screens && ctx.screens.get(paneOf(s)), key) + '<h4>Events</h4><div class="events">' + logHtml(s, ctx) + "</div>" : "<h4>Session log</h4>" + logHtml(s, ctx)) + "</div>" +
-    '<div class="detail-side">' + side + queued + "</div>" +
+    '<div class="detail-log">' + main + "</div>" +
+    '<div class="detail-side">' + side + "</div>" +
     "</div>"
   );
 }

@@ -50,6 +50,7 @@ import {
   frameEvents,
   frameRows,
   sessionKey,
+  sentLogEntry,
   sessionList,
   storiesQuery,
   terminalPanes,
@@ -147,6 +148,8 @@ const ctx = memory.ctx || {
   since: new Date().toISOString(),
 };
 memory.ctx = ctx;
+/** Each expanded session's picked tab -- agent, reviewer or events -- by key. */
+ctx.tabs = ctx.tabs || new Map();
 // A terminal's screen belongs to its loop, and the loops are this run's.
 ctx.screens = new Map();
 /** The last frame's rows by key, so the next frame can say what changed. */
@@ -255,7 +258,7 @@ function paintTerminal(pane, loop, html) {
 
 /** Start a loop for each terminal now on screen, and stop the rest. */
 function syncTerminals() {
-  const want = new Set(terminalPanes(shownRows, ctx.open));
+  const want = new Set(terminalPanes(shownRows, ctx.open, ctx.tabs, ctx.reviewers));
   for (const [pane, loop] of terminals) {
     if (want.has(pane)) continue;
     loop.stop();
@@ -310,6 +313,9 @@ function renderSessions(prs, spawns) {
   });
   const list = sessionList(sections, ctx, { [DEFAULT_REPO]: clearFailed });
   shownRows = list.rows;
+  // A tab is remembered only while its session is on the page and expanded.
+  const shown = new Set(shownRows.map(sessionKey));
+  for (const key of ctx.tabs.keys()) if (!ctx.open.has(key) || !shown.has(key)) ctx.tabs.delete(key);
   shownPrs = prs;
   // Painted inside, so a terminal the morph drew new gets its reader's scroll back on its screen.
   keepWhileRepainting(host, () => {
@@ -756,7 +762,7 @@ function logSent(key, text) {
 }
 
 // A terminal's prompt and keys (term-input.js), sent through trailmap's relay.
-// The box is `compose-<session key>`, so a sent line goes in that session's log.
+// A sent line goes in the log of the session whose row holds the box (`sentLogEntry`).
 listenPrompts(document, life, (pane, box) => {
   const relay = paneRelay(pane);
   if (!relay) return null;
@@ -764,7 +770,8 @@ listenPrompts(document, life, (pane, box) => {
   return {
     send: (text) =>
       postJson(life.fetch, relay.send, { text }).then((outcome) => {
-        if (outcome.ok && box) logSent(box.id.replace(/^compose-/, ""), text);
+        const entry = outcome.ok ? sentLogEntry(box, text) : null;
+        if (entry) logSent(entry.key, entry.text);
         return after(outcome);
       }),
     press: (key) => postJson(life.fetch, relay.keys, { keys: [key] }).then(after),
@@ -1020,6 +1027,10 @@ life.listen(document, "click", (event) => {
     case "expand":
       event.stopPropagation();
       toggleSession(ui.dataset.key);
+      break;
+    case "tab":
+      ctx.tabs.set(ui.dataset.key, ui.dataset.tab);
+      paintNow();
       break;
     // The expand button is the control; a click anywhere else on the row is a
     // pointer shortcut to it, so no interactive element sits inside another.

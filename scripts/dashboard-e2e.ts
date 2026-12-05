@@ -249,20 +249,22 @@ const CASES: Array<{ name: string; on: string; act?: string; post: [string, unkn
     // A live card shows its pane's terminal, polled through the screen relay;
     // the stand-in says pane %4 has exited, and the card says so too.
     after: `b.value === "" && ` +
-      `document.querySelector('#s-pr-o-r-8 [data-terminal-notice="%4"]').textContent === "This pane has exited." && ` +
-      // The sent line shows in the events beneath the terminal.
-      `[...document.querySelectorAll('#s-pr-o-r-8 .events .log-you .log-text')].some((t) => t.textContent === "please rebase")` },
+      `document.querySelector('#s-pr-o-r-8 [data-terminal-notice="%4"]').textContent === "This pane has exited."` },
   { name: "press a key in a session's pane from the strip under its terminal", on: `document.querySelector('#s-pr-o-r-8 button[data-term-key="Escape"]')`,
-    post: ["/pane/4/keys", { keys: ["Escape"] }], after: "!b.disabled" },
+    post: ["/pane/4/keys", { keys: ["Escape"] }],
+    // Then the Events tab: the line sent from the prompt is among them, and the terminal gives way to them.
+    after: `!b.disabled && (document.querySelector('#s-pr-o-r-8 [data-tab="events"]').click(), true) && ` +
+      `document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden && ` +
+      `[...document.querySelectorAll('#s-pr-o-r-8 .events .log-you .log-text')].some((t) => t.textContent === "please rebase")` },
   { name: "refresh usage from the scraper pill", on: byId("watchPill"), post: ["/refresh-usage", null],
     after: `!b.disabled && ${byId("watchDot")}.className === "connected on"` },
   // Last, because a reviewer's refresh repaints the rows: the `+` gives way to the pane.
   { name: "add reviewer", on: button("add-reviewer", "7"),
     post: ["/reviewer/assign", { owner: "o", repo: "r", pr: 7, agent: "codex", respawn: false }],
-    after: `!b && !!document.querySelector('a.pane-link[href="/panes/97"]')` },
+    after: `!b && [...document.querySelectorAll('[data-tab="reviewer"]:not([disabled]) code')].some((c) => c.textContent === "%97")` },
   { name: "respawn a reviewer whose pane has gone", on: button("add-reviewer", "8"),
     post: ["/reviewer/assign", { owner: "o", repo: "r", pr: 8, agent: "codex", respawn: true }],
-    after: `!b && !!document.querySelector('a.pane-link[href="/panes/98"]')` },
+    after: `!b && [...document.querySelectorAll('[data-tab="reviewer"]:not([disabled]) code')].some((c) => c.textContent === "%98")` },
 ];
 
 // Both rows drawn and the live counts on the page means the stream and all three polls have landed.
@@ -490,6 +492,19 @@ const typing = [
   [`document.querySelectorAll('#s-pr-o-r-8 .ask-other input[type=text]')[0]`, `document.querySelector('#s-pr-o-r-8 input[value="Merge"]')`],
   [`document.querySelector('#s-pr-o-r-8 .term-input')`, null],
 ] as const;
+// The earlier step left PR #8 on its Events tab; its terminal is the Agent tab's.
+await evaluate(`document.querySelector('#s-pr-o-r-8 [data-tab="agent"]').click(); true`);
+await until("PR #8's Agent tab to show its prompt", () => evaluate(`!document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden`));
+// A draft typed on Agent outlives a look at Events.
+const agentBox = `document.querySelector('#s-pr-o-r-8 [data-panel="agent"] .term-input')`;
+await evaluate(`${agentBox}.value = "a draft"; document.querySelector('#s-pr-o-r-8 [data-tab="events"]').click(); true`);
+await until("PR #8's Events tab", () => evaluate(`document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden`));
+await evaluate(`document.querySelector('#s-pr-o-r-8 [data-tab="agent"]').click(); true`);
+await until("the draft still in PR #8's prompt after Events and back", () =>
+  evaluate(`!document.querySelector('#s-pr-o-r-8 [data-panel="agent"]').hidden && ${agentBox}.value === "a draft"`),
+);
+await evaluate(`${agentBox}.value = ""; true`);
+console.log("ok  a draft survives a switch to Events and back");
 for (const [field, pick] of typing) {
   await evaluate(
     `(() => { ${pick ? `${pick}.click();` : ""} const f = ${field}; f.focus(); f.value = "half typed"; f.typedIn = true; f.setSelectionRange(4, 4); ` +

@@ -186,15 +186,67 @@ export function reviewersPollOutcome(result, previous) {
   return outcome;
 }
 
+/** Whether a row is a pull request's, not a spawn's. */
+export const isPR = (s) => s.pr != null;
+/** A session's pane, and that pane's status and typed input, whichever row shape it is. */
+export const paneOf = (s) => s.pane || "";
+export const paneStatusOf = (s) => (isPR(s) ? s.paneStatus : s.pane_status) || "";
+export const paneInputOf = (s) => (isPR(s) ? s.paneInput : s.pane_input) || "";
+
+/** The id of a session's prompt for a pane tab; End pane reports on its `-status` line. */
+export const promptId = (key, tab) => "compose-" + key + (tab === "reviewer" ? "-rev" : "");
+
 /**
- * The reviewer row of a PR's pane mini-table, right below the worker's.
+ * One of an expanded session's tab buttons, which picks the panel below it.
+ * `aria-pressed`, not the ARIA tab pattern: each sits beside its own `+`.
+ */
+function tabButton(key, tab, selected, title, inner, disabled = false) {
+  return (
+    '<button type="button" class="dtab-pick" data-ui="tab" data-key="' + esc(key) + '" data-tab="' + tab + '" aria-pressed="' + selected + '"' +
+    (disabled ? " disabled" : "") + (title ? ' title="' + title + '"' : "") + ">" + inner + "</button>"
+  );
+}
+
+/** A live pane tab's `×`: End pane, reporting on that pane's prompt's status line. */
+function endButton(pane, key, tab, role) {
+  return (
+    '<button type="button" class="dtab-end" data-action="pane-end" data-pane="' + esc(pane) + '" data-key="' + esc(key) +
+    '" data-says="' + esc(promptId(key, tab)) + '-status" title="End the ' + role + "'s pane " + esc(pane) +
+    '" aria-label="End the ' + role + "'s pane " + esc(pane) + '">&times;</button>'
+  );
+}
+
+/** The Events tab: the session's log. */
+export function eventsTab(key, selected) {
+  return '<span class="dtab' + (selected ? " selected" : "") + '">' + tabButton(key, "events", selected, "", "Events") + "</span>";
+}
+
+/**
+ * One pane's tab: its emoji, agent chip, id and status dot. A pane a terminal
+ * can show (`paneHref`) is live, and its tab picks that terminal; any other
+ * is dead -- disabled, a dash where its id was -- and carries `add` beside it,
+ * the `+` that spawns or respawns whoever belongs there. A live one carries
+ * an `×` beside it instead, which ends the pane.
+ */
+function paneTab(key, tab, selected, { emoji, role, pane, status, input, chip, add }) {
+  const live = !!paneHref(pane);
+  const inner =
+    '<span class="plabel" aria-hidden="true">' + emoji + "</span>" + (role === "worker" ? "Agent" : "Reviewer") + chip +
+    (live ? "<code>" + esc(pane) + "</code>" + paneDot(status, input) : '<span class="dash">—</span>');
+  return (
+    '<span class="dtab' + (selected ? " selected" : "") + (live ? "" : " dead") + '">' +
+    tabButton(key, tab, selected, role, inner, !live) + (live ? endButton(pane, key, tab, role) : add || "") + "</span>"
+  );
+}
+
+/**
+ * The reviewer's tab of a PR's detail, right after the worker's.
  *
- * Three states, all of them worth a row: a reviewer with a live pane (agent,
- * pane id, status dot -- the same shape as the worker's line, linked to the
- * same live view), a reviewer pinned to a PR whose pane has gone (the agent
- * and a dash, because the assignment outlives the pane), and no reviewer at
- * all (a dash). The last two offer ringo's `+`, which spawns a reviewer -- as
- * the loop's CURRENT reviewer, not the old pin, when it is a respawn.
+ * Three states, all of them worth a tab: a reviewer with a live pane (agent,
+ * pane id, status dot), a reviewer pinned to a PR whose pane has gone (the
+ * agent and a dash, because the assignment outlives the pane), and no reviewer
+ * at all (a dash). The last two offer ringo's `+`, which spawns a reviewer --
+ * as the loop's CURRENT reviewer, not the old pin, when it is a respawn.
  *
  * And a fourth state that is NOT one of them: no answer yet. `reviewers` is
  * null before the first poll lands and while every poll is failing, and then
@@ -203,35 +255,47 @@ export function reviewersPollOutcome(result, previous) {
  * unreachable ringo would be stating as fact the one thing the page most
  * wants to be trusted on. Silence is the honest answer to "I do not know".
  */
-export function reviewerLine(pr, reviewers = null) {
+export function reviewerTab(pr, reviewers = null, key = "", selected = false) {
   if (!reviewers) return "";
   const entry = reviewers[reviewerKey(pr.owner, pr.repo, pr.pr)];
   const chip = entry ? agentChip(entry.agent, entry.blocked_by_usage) : "";
-  if (entry && entry.pane_id) return paneLine(REV_EMOJI, entry.pane_id, entry.pane_status, entry.pane_input, chip);
+  const live = entry && paneHref(entry.pane_id);
   const args = { owner: pr.owner, repo: pr.repo, pr: pr.pr, ...(entry ? { respawn: "1" } : {}) };
   const title = entry ? "Respawn the reviewer for this PR" : "Spawn a reviewer for this PR";
-  return unassignedLine(REV_EMOJI, "reviewer", chip, control("add-reviewer", args, { cls: "add-pane", title, label: "+" }));
+  return paneTab(key, "reviewer", selected, {
+    emoji: REV_EMOJI,
+    role: "reviewer",
+    pane: live ? entry.pane_id : "",
+    status: live ? entry.pane_status : "",
+    input: live ? entry.pane_input : "",
+    chip,
+    add: live ? "" : control("add-reviewer", args, { cls: "add-pane", title, label: "+" }),
+  });
 }
 
 /**
- * The worker row. With no pane it offers a `+` that re-attaches a worker to
- * the PR's existing worktree -- only when the branch is known, because the
+ * The worker's tab. A PR with no pane offers a `+` that re-attaches a worker
+ * to its existing worktree -- only when the branch is known, because the
  * worktree is resolved from it (`workerLine`, `dashboard.go:849`).
  */
-export function workerLine(pr) {
-  if (pr.pane) return paneLine(WORK_EMOJI, pr.pane, pr.paneStatus, pr.paneInput);
-  if (!pr.branch) return "";
-  const args = { owner: pr.owner, repo: pr.repo, pr: pr.pr, branch: pr.branch };
-  const title = "Re-attach a worker to this PR's worktree";
-  return unassignedLine(WORK_EMOJI, "worker", "", control("add-worker", args, { cls: "add-pane", title, label: "+" }));
-}
-
-/** A pane row with no pane in it: a dash, and the button that would fill it. */
-function unassignedLine(label, role, lead, button) {
-  return (
-    '<div class="pcell unassigned"><span class="plabel" title="' + role + '">' + label + "</span>" +
-    '<span class="pval">' + lead + '<span class="dash">—</span>' + button + "</span></div>"
-  );
+export function workerTab(s, key = "", selected = false) {
+  const add =
+    !paneHref(paneOf(s)) && isPR(s) && s.branch
+      ? control("add-worker", { owner: s.owner, repo: s.repo, pr: s.pr, branch: s.branch }, {
+          cls: "add-pane",
+          title: "Re-attach a worker to this PR's worktree",
+          label: "+",
+        })
+      : "";
+  return paneTab(key, "agent", selected, {
+    emoji: WORK_EMOJI,
+    role: "worker",
+    pane: paneOf(s),
+    status: paneStatusOf(s),
+    input: paneInputOf(s),
+    chip: "",
+    add,
+  });
 }
 
 /** Whether the in-flight CI fixer is the worker on this story / this PR. */

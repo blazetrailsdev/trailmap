@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { controlOutcome, controlRequest, esc, ICONS, isGrooming, repoSections, reviewersByKey } from "../../app/assets/javascripts/fleet-format.js";
+import { controlOutcome, controlRequest, esc, ICONS, isGrooming, repoSections, reviewerKey, reviewersByKey } from "../../app/assets/javascripts/fleet-format.js";
 import {
   canAskReady,
   canMerge,
@@ -29,7 +29,9 @@ import {
   sessionCard,
   sessionDetail,
   terminalHtml,
+  paneBar,
   terminalPanes,
+  detailTab,
   sessionGroups,
   sessionKey,
   sessionList,
@@ -588,9 +590,9 @@ describe("the expanded card", () => {
   it("carries the worker and reviewer panes, which the collapsed card does not", () => {
     const html = open(PR, { reviewers });
 
-    expect(html).toContain('href="/panes/214"');
-    expect(html).toContain('href="/panes/215"');
-    expect(html.indexOf("/panes/214")).toBeLessThan(html.indexOf("/panes/215"));
+    expect(html).toContain("<code>%214</code>");
+    expect(html).toContain("<code>%215</code>");
+    expect(html.indexOf("<code>%214</code>")).toBeLessThan(html.indexOf("<code>%215</code>"));
     expect(sessionCard(PR, context({ reviewers }))).not.toContain("/panes/214");
   });
 
@@ -624,8 +626,8 @@ describe("the expanded card", () => {
     expect(html).not.toContain(">Send</button>");
   });
 
-  it("has none for a merged session or one with no pane", () => {
-    expect(open({ ...PR, merged: true })).not.toContain("term-input");
+  it("hides a merged session's behind its tab, and has none with no pane", () => {
+    expect(open({ ...PR, merged: true })).toContain('data-panel="agent" hidden>');
     expect(open({ ...PR, pane: "" })).not.toContain("term-input");
   });
 });
@@ -724,31 +726,115 @@ describe("sessionDetail / sessionGroups, directly", () => {
     expect(html).toContain('aria-label="Pane %214 screen"></pre>');
     expect(html).not.toContain("Session log");
     expect(html).toContain('href="/panes/214">Open pane <svg');
-    expect(html).toContain('data-action="pane-end" data-pane="%214"');
-    expect(html.indexOf("End pane")).toBeGreaterThan(html.indexOf("Open pane"));
+    // End pane is the × on the pane's own tab, right after its tab button.
+    expect(html).toMatch(/data-tab="agent"[^>]*>.*?<\/button><button type="button" class="dtab-end" data-action="pane-end" data-pane="%214"/);
+    expect(html).not.toContain(">End pane<");
+    // Open pane is on the tab row, after the tabs and before the terminal.
+    expect(html.indexOf("Open pane")).toBeGreaterThan(html.indexOf('data-tab="events"'));
+    expect(html.indexOf("Open pane")).toBeLessThan(html.indexOf('<div class="dtab-panel"'));
   });
 
-  it("draws a live session's events beside its terminal, the operator's own lines among them", () => {
+  it("draws a live session's events in their own tab, the operator's own lines among them", () => {
     const key = sessionKey(PR);
     const log = new Map([[key, [
       { key, at: "2026-11-15T10:00:00Z", kind: "event", text: "CI failed" },
       { key, at: "2026-11-15T10:01:00Z", kind: "you", text: "please rebase" },
     ]]]);
-    const html = sessionDetail(PR, context({ log }), null);
+    expect(sessionDetail(PR, context({ log }), null)).toContain('<div class="dtab-panel" data-panel="events" hidden>');
 
-    expect(html).toContain('data-terminal="%214"');
-    expect(html).toContain("<h4>Events</h4>");
+    const html = sessionDetail(PR, context({ log, tabs: new Map([[key, "events"]]) }), null);
+    expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
+    expect(html).toContain('<div class="dtab-panel" data-panel="events">');
     expect(html).toContain('<div class="log-row log-you"');
     expect(html).toContain("please rebase");
     expect(html).toContain("CI failed");
-    expect(html.indexOf("data-terminal")).toBeLessThan(html.indexOf("<h4>Events</h4>"));
   });
 
-  it("draws a merged session's detail with its session log, not a terminal", () => {
+  it("tabs the worker, the reviewer and the events, each pane's with its status", () => {
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "idle" } };
+    const html = sessionDetail(PR, context({ reviewers }), null);
+
+    expect(html).toContain('data-tab="agent" aria-pressed="true"');
+    expect(html).toContain('data-tab="reviewer" aria-pressed="false"');
+    expect(html).toContain('data-tab="events" aria-pressed="false"');
+    expect(html).toContain("<code>%300</code>");
+    expect(html).toContain('<span class="agent-chip" title="codex">codex</span>');
+    expect(html).not.toContain("Terminal <code>");
+  });
+
+  it("shows the reviewer's terminal and Open pane, with an × on its tab that ends it", () => {
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "idle" } };
+    const key = sessionKey(PR);
+    const tabs = new Map([[key, "reviewer"]]);
+    const html = sessionDetail(PR, context({ reviewers, tabs }), null);
+
+    expect(html).toContain('<div class="dtab-panel" data-panel="reviewer"><div class="term" data-term="%300">');
+    expect(html).toContain('<span class="terminal-head"><span class="pane-notice" data-terminal-notice="%300"');
+    expect(html).toContain('data-terminal="%300"');
+    expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
+    expect(html).toContain('href="/panes/300">Open pane');
+    expect(html).toContain('class="dtab-end" data-action="pane-end" data-pane="%300" data-key="' + key + '" data-says="compose-' + key + '-rev-status"');
+    expect(terminalPanes([PR], new Set([key]), tabs, reviewers)).toEqual(["%300"]);
+  });
+
+  it("keeps a dead reviewer's tab, disabled, with its respawn beside it, and falls back to the worker", () => {
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex" } };
+    const tabs = new Map([[sessionKey(PR), "reviewer"]]);
+    const html = sessionDetail(PR, context({ reviewers, tabs }), null);
+
+    expect(html).toContain('data-tab="reviewer" aria-pressed="false" disabled');
+    expect(html).toContain('data-action="add-reviewer"');
+    expect(html).toContain('data-respawn="1"');
+    // Only the live worker's tab has an ×; the dead reviewer's has its + instead.
+    expect(html.match(/class="dtab-end"/g)).toHaveLength(1);
+    expect(html).toContain('class="dtab-end" data-action="pane-end" data-pane="%214"');
+    expect(html).toContain('data-terminal="%214"');
+    expect(detailTab(PR, tabs, reviewers)).toBe("agent");
+  });
+
+  it("opens on Events when no pane is live, with the worker's respawn in its tab", () => {
+    const html = sessionDetail({ ...PR, pane: "" }, context({ reviewers: {} }), null);
+
+    expect(html).toContain('data-tab="events" aria-pressed="true"');
+    expect(html).toContain('data-action="add-worker"');
+    expect(html).toContain('data-action="add-reviewer"');
+    expect(html).not.toContain("data-terminal=");
+  });
+
+  it("keeps every prompt in the page whichever tab shows, so a draft outlives a look at Events", () => {
+    const key = sessionKey(PR);
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "idle" } };
+    const html = sessionDetail(PR, context({ reviewers, tabs: new Map([[key, "events"]]) }), null);
+
+    expect(html).toContain('data-keep="compose-' + key + '"');
+    expect(html).toContain('data-keep="compose-' + key + '-rev"');
+  });
+
+  it("disables the tab of a pane no terminal can show", () => {
+    const html = sessionDetail({ ...PR, pane: "not-a-pane" }, context(), null);
+
+    expect(html).toContain('data-tab="agent" aria-pressed="false" disabled');
+    expect(html).not.toContain("data-terminal=");
+  });
+
+  it("gives a merged session its tabs, opening on its log, and its still-live reviewer's terminal when picked", () => {
+    const merged = { ...PR, merged: true };
+    const key = sessionKey(merged);
+    const reviewers = { [reviewerKey(PR.owner, PR.repo, PR.pr)]: { agent: "codex", pane_id: "%300", pane_status: "working" } };
+
+    expect(detailTab(merged, new Map(), reviewers)).toBe("events");
+    expect(terminalPanes([merged], new Set([key]), new Map(), reviewers)).toEqual([]);
+    const picked = new Map([[key, "reviewer"]]);
+    const html = sessionDetail(merged, context({ reviewers, tabs: picked }), null);
+    expect(html).toContain('href="/panes/300">Open pane');
+    expect(terminalPanes([merged], new Set([key]), picked, reviewers)).toEqual(["%300"]);
+  });
+
+  it("opens a merged session on its log, its terminal behind its tab", () => {
     const html = sessionDetail({ ...PR, merged: true }, context(), null);
 
-    expect(html).toContain("Session log");
-    expect(html).not.toContain("data-terminal");
+    expect(html).toContain('<div class="dtab-panel" data-panel="events"><div class="events"><div class="log-head">');
+    expect(html).toContain('<div class="dtab-panel" data-panel="agent" hidden>');
   });
 
   it("splits each repo's rows into active ones and merged ones, spawns first", () => {
@@ -771,16 +857,15 @@ describe("terminalPanes / terminalHtml", () => {
   });
 
   it("draws a terminal that says it is connecting before its first screen", () => {
+    expect(paneBar("%214", undefined)).toContain("connecting…");
     const html = terminalHtml("%214", undefined);
-
-    expect(html).toContain("connecting…");
     expect(html).toContain('<pre class="terminal" tabindex="0" data-terminal="%214" data-log="term-%214" aria-label="Pane %214 screen"></pre>');
   });
 
   it("draws a failing poll's notice in red, and leaves the screen to the pane's loop", () => {
-    const html = terminalHtml("%214", { html: "<b>last</b>", notice: "ringo is unreachable", bad: true });
-
-    expect(html).toContain('<span class="pane-notice bad" data-terminal-notice="%214" role="status">ringo is unreachable</span>');
+    const screen = { html: "<b>last</b>", notice: "ringo is unreachable", bad: true };
+    expect(paneBar("%214", screen)).toContain('<span class="pane-notice bad" data-terminal-notice="%214" role="status">ringo is unreachable</span>');
+    const html = terminalHtml("%214", screen);
     expect(html).toContain('aria-label="Pane %214 screen"></pre>');
     expect(html).not.toContain("<b>last</b>");
   });
