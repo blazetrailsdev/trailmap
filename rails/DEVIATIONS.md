@@ -229,8 +229,9 @@ one owner, and a column added there reaches both suites with no edit here.
 A decision, not a gap. The Rails way to send something later is a job,
 `PushJob.set(wait: delay.seconds).perform_later(...)`, and neither app does
 that here: the trails action awaits a timer and the Rails action calls `sleep`.
-A PR preview runs with its worker scaled to 0 (`scripts/preview.sh`), so a job
-would never run there, and a preview is where this page is used. A job also
+A PR preview runs with its worker scaled to 0 (`scripts/preview.sh`), on
+purpose (docs/deploy.md, "What a preview may touch"), so a job would never
+run there, and a preview is where this page is used. A job also
 could not tell the page what the push service answered.
 
 The cost differs between the two. The trails action holds no thread while it

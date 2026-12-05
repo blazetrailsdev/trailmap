@@ -1107,6 +1107,16 @@ process enqueues into its own container-local queue), so no job, and so no
 mail, runs in a preview. `TRAILMAP_PREVIEW=<N>` puts a banner over every page
 naming the PR, in both apps, and turns the fleet controls off (below).
 
+**Decided: a preview runs no worker, for any job.** A worker restricted to
+"safe" queues would still run whatever the PR's code enqueues on them, against
+copied production data, and the guarantee above is by construction, never by
+trusting the PR's code. A queue configuration that drops `config/recurring.yml`
+and leaves mail unconfigured removes two known effects, not the unknown ones.
+So the push test page keeps waiting its `delay` inside the request
+(`rails/DEVIATIONS.md` has the cost), which also lets it report what the push
+service answered. A feature that must run in a job is tried in development, not
+on a preview.
+
 ### Previews read ringo through a GET-only proxy
 
 `/deploys`, `/sessions` and the fleet pages need ringo. A preview never joins
