@@ -1151,7 +1151,7 @@ configured by `config/ringo-readonly/default.conf`.
   `ringo-readonly.web` on each network the app joins, so the name resolves
   on `previews`, while `btwhooks.web` (on `fleet` only) never does.
 
-One-time setup, on the box, as the deploy user (in the `dokku` group; no
+One-time setup on dokku 0.38.34 (`storage:create` is recent), on the box, as the deploy user (in the `dokku` group; no
 `sudo`). Run in this order: the conf must exist before the first deploy, or
 Docker creates the mount point as a root-owned directory and nginx never
 starts.
@@ -1164,7 +1164,7 @@ cp config/ringo-readonly/default.conf /var/lib/dokku/data/storage/ringo-readonly
 # 2. The app. apps:create renders a public vhost AND creates
 #    ringo-readonly.deanoftech.com in Route53; undo both.
 dokku apps:create ringo-readonly
-echo y | dokku dns:records:delete ringo-readonly.deanoftech.com A   # it asks to confirm
+echo y | dokku dns:records:delete ringo-readonly.deanoftech.com A   # the box's zone; it asks to confirm
 dokku domains:disable ringo-readonly
 dokku proxy:disable ringo-readonly              # no host listener at all; reached by network alias only
 # 3. Mount the directory, not the file, so a missing file can never become a directory.
@@ -1181,6 +1181,22 @@ trunk". Checked end to end on a scratch app name (`rr-scratch`), which was then
 destroyed, along with its storage and its Route53 record.
 
 After changing the conf, `cp` it again and `dokku ps:restart ringo-readonly`.
+
+**Production predates this recipe** (as of trailmap#248): it mounts the file
+`/home/dokku/ringo-readonly/default.conf`, and its DNS record and proxy are
+still in place. Until it is migrated, a conf change is copied there instead
+(via a container, since the directory is dokku's). To migrate it once:
+
+```sh
+dokku storage:unmount ringo-readonly /home/dokku/ringo-readonly/default.conf:/etc/nginx/conf.d/default.conf:ro
+dokku storage:create ringo-readonly-conf --mode 0775
+cp config/ringo-readonly/default.conf /var/lib/dokku/data/storage/ringo-readonly-conf/default.conf
+dokku storage:mount ringo-readonly /var/lib/dokku/data/storage/ringo-readonly-conf:/etc/nginx/conf.d:ro
+echo y | dokku dns:records:delete ringo-readonly.deanoftech.com A
+dokku proxy:disable ringo-readonly
+dokku ps:rebuild ringo-readonly
+docker exec ringo-readonly.web.1 nginx -t
+```
 
 ### nginx: a preview must never take production down
 

@@ -12,6 +12,9 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1117">
   <%= csrfMetaTags() %>
   <%= await viteStylesheetTag("~/stylesheets/application.css") %>
   <script src="<%= await viteAssetPath("application.js") %>" type="module"></script>

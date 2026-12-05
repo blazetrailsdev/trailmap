@@ -68,7 +68,9 @@ INTENDED = [
 ].freeze
 
 def comparable(response)
-  return response.body unless response["Content-Type"].to_s.include?("html")
+  # Outside HTML the content type is part of the answer: a manifest served as
+  # text/plain on one side is a difference.
+  return "Content-Type: #{response["Content-Type"].to_s.split(";").first}\n#{response.body}" unless response["Content-Type"].to_s.include?("html")
   doc = Nokogiri::HTML(response.body)
   main = doc.at("main") || doc.at("body") || doc
   main.xpath(".//comment()").each(&:remove)

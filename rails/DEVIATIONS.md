@@ -73,6 +73,23 @@ would list them. The trails app spells them `_requireLoopback`,
 non-action helper (trails#9833). `before_action :require_loopback` is
 `beforeAction(":_requireLoopback")`.
 
+### trails: `.webmanifest` is served as `text/plain`
+
+Rails serves `public/manifest.webmanifest` as `application/manifest+json`
+(`Rack::Mime` through `ActionDispatch::Static`); trails' static file server has
+no entry for the extension and answers `text/plain`. Browsers ignore the type
+when they fetch a manifest, so install works on both. `script/tandem` compares
+the content type of non-HTML answers and reports this path as a difference
+until it is fixed. Story: `static-files-serve-rack-mime-content-types`.
+
+### trails: no `Rails::PwaController`, so the manifest is a static file
+
+Rails 8 serves the manifest and service worker from `Rails::PwaController`
+(`get "manifest" => "rails/pwa#manifest"`, views in `app/views/pwa/`). trails
+has none, so the trails app serves both from `public/`, and the Rails app does
+the same to keep one set of bytes (`rails/public/service-worker.js` came first).
+Story: `pwa-controller-serves-manifest-and-service-worker`.
+
 ## trails differs from Rails
 
 - **The health check.** trails names its framework namespace `Trails`
