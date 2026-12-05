@@ -1525,7 +1525,12 @@ export async function syncPackageSummaries(
         }
       }
       if (text === null) {
-        // An artifact from before trails#9743 carries no package summary.
+        // An artifact from before trails#9743 carries no package summary. A newer
+        // one without it means trails moved the file again, as trails#11028 did:
+        // add the new path above, since the commit is recorded and not retried.
+        console.warn(
+          `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${fs.readdirSync(dir).join(", ")}`,
+        );
         await recordMissingArtifact(sha);
         missing++;
         continue;

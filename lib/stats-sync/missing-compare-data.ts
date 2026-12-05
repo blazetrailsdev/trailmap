@@ -9,7 +9,7 @@ export interface MissingCompareData {
 }
 
 // The literal trails writes into a skipped package's description:
-// trails scripts/parity/package-summary.ts:354, `(Not in ${gate}: ${excluded})`.
+// trails packages/parity/lib/package-summary.ts:384, `(Not in ${gate}: ${excluded})`.
 const REASONS = { api: "Not in parity:api:", tests: "Not in parity:test:" } as const;
 
 /**
