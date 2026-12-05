@@ -1124,19 +1124,21 @@ on a preview.
 `ringo-readonly`: a stock nginx app on both `fleet` and a `previews` network,
 configured by `config/ringo-readonly/default.conf`.
 
-- **An allowlist, not every GET.** An audit of ringo's routes (btwebooks
-  `main.go` at `76509fd`) found handlers that act on any method, so "refuse
-  non-GET" would not make the proxy read-only. Only the paths trailmap reads
-  pass, and only as GET/HEAD (`limit_except GET`); everything else is a 403.
+- **An allowlist, not every GET.** Only the paths trailmap reads pass, and
+  only as GET/HEAD (`limit_except GET`); everything else is a 403, so reads
+  trailmap has no use for stay off the previews network.
   `test/config/ringo-readonly.test.ts` holds the list to `FLEET_READS` and to
   the relays that ask for the rest. `/events` has a location of its own, the
   only one with an hour's read timeout and no buffering.
-- **Every GET ringo serves is now side-effect free.** Re-read at btwebooks
-  `3c58fd3`: each handler `main.go` mounts that writes, spawns or sends
+- **Every GET ringo serves is side-effect free**, read at btwebooks main
+  `18c0fb6`: each handler `main.go` mounts that writes, spawns or sends
   (`/sessions/enroll`, `/sessions/backfill`, `/spawnloop/cost/rescan`,
-  `/spawn` among them) answers any method but POST with 405 before it acts,
-  and `webhook/methods_test.go` holds that per handler. The allowlist stays:
-  it also keeps reads trailmap has no use for off the previews network.
+  `/spawn` among them) answers GET, PUT and DELETE with 405 before it acts.
+  `webhook/methods_test.go` (`3c58fd3` and `954e63e` on branch `ringo-audits-and-methods`,
+  not yet on main) tests that for each `webhook` handler; the handlers
+  written inline in `main.go` (`/refresh-github`, `/refresh-usage`,
+  `/drain-one`, `/drain`, `/pause`, `/agent/setup`, `/link-pane`,
+  `/ci-fixer/resolve`, `/reload-messages`) were read, not tested.
 - **What was audited**, each handler read at btwebooks `76509fd` (and
   `7c1db20` for the two trust reads, not yet on main):
 
