@@ -238,5 +238,6 @@ waits. The Rails action holds one of Puma's threads for the delay (10 seconds
 at most) plus the push (5 to connect and 5 to read at most), so a signed-in
 person can occupy the Rails app's threads for that long by asking for several
 delayed pushes at once. The page is a test tool behind the app's sign-in, and
-that was judged acceptable for it. Anything that pushes for real belongs in a
+that was judged acceptable for it. Previews staying without a worker is itself a
+recorded decision (docs/deploy.md, "Preview apps"), so this entry stays. Anything that pushes for real belongs in a
 job.
