@@ -10,6 +10,8 @@
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="icon" href="/icon.png" type="image/png" sizes="512x512">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <%= csrfMetaTags() %>
   <%= await viteStylesheetTag("~/stylesheets/application.css") %>
   <script src="<%= await viteAssetPath("application.js") %>" type="module"></script>

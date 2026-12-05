@@ -1,0 +1,15 @@
+{
+  "name": "trailmap",
+  "short_name": "trailmap",
+  "description": "The trails task map: stories, audits, the fleet.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/mark.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
