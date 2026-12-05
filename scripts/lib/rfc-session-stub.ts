@@ -9,7 +9,7 @@ export interface StubAnswer {
 }
 
 export function rfcSessionStub() {
-  const sessions = new Map<string, { sessionId: string; pane: string | null; turns: unknown[] }>();
+  const sessions = new Map<string, { sessionId: string; pane: string | null; turns: unknown[]; lastScreen?: string }>();
   const asked: string[] = [];
   let panes = 60;
   const json = (value: unknown): StubAnswer => ({ status: 200, body: JSON.stringify(value) });
@@ -24,7 +24,11 @@ export function rfcSessionStub() {
     spawns: [] as Record<string, unknown>[],
     /** ringo closing every pane after five idle minutes. */
     park() {
-      for (const session of sessions.values()) session.pane = null;
+      // ringo captures the pane before it parks: the stub's screen is the last thing said.
+      for (const session of sessions.values()) {
+        if (session.pane !== null) session.lastScreen = `❯ ${JSON.stringify(session.turns.at(-1))}`.slice(0, 200);
+        session.pane = null;
+      }
     },
     /** ringo's answer, or null for a path that is not one of these. */
     answer(method: string, url: URL, body: string): StubAnswer | null {
@@ -35,7 +39,7 @@ export function rfcSessionStub() {
       if (url.pathname === "/rfc-session/status") {
         const session = sessions.get(slug);
         if (!session) return json({ state: "none", pane: "", sessionId: "", lastDialogAt: null });
-        return json({ state: session.pane ? "live" : "parked", pane: session.pane ?? "", sessionId: session.sessionId, lastDialogAt: "2026-12-01T10:00:00Z" });
+        return json({ state: session.pane ? "live" : "parked", pane: session.pane ?? "", sessionId: session.sessionId, lastDialogAt: "2026-12-01T10:00:00Z", ...(session.pane ? {} : { lastScreen: session.lastScreen }) });
       }
       if (url.pathname === "/rfc-session/transcript") {
         const session = sessions.get(slug);

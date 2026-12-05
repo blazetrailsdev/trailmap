@@ -46,7 +46,7 @@ describe("relayBody", () => {
 
 describe("the Session tab", () => {
   it("names each state, and takes text only for a session that is live or parked", () => {
-    expect(sessionLabel("parked")).toBe("parked — the next message reopens it");
+    expect(sessionLabel("parked")).toBe("paused — the next message reopens it");
     expect(sessionLabel("resuming")).toBe("resuming…");
     expect(["none", "starting", "live", "parked", "resuming"].filter(sessionTakesText)).toEqual(["live", "parked"]);
   });

@@ -142,7 +142,7 @@ export class RfcSession extends ApplicationRecord {
   /** Bring the row in step with ringo, and answer the transcript's turns. */
   async sync(): Promise<SessionTurn[]> {
     const query = `slug=${encodeURIComponent(this.rfc_id)}`;
-    const status = ((await askRingo(`rfc-session/status?${query}`)) ?? {}) as { state?: unknown; pane?: unknown; sessionId?: unknown };
+    const status = ((await askRingo(`rfc-session/status?${query}`)) ?? {}) as { state?: unknown; pane?: unknown; sessionId?: unknown; lastScreen?: unknown };
     let turns: SessionTurn[] | null = null;
     try {
       turns = sessionTurns(await askRingo(`rfc-session/transcript?${query}&sessionId=${this.session_id}`));
@@ -160,6 +160,7 @@ export class RfcSession extends ApplicationRecord {
       await RfcSession.where({ id: this.id, state: "starting", session_id: this.session_id }).updateAll({
         session_id: crypto.randomUUID(),
         pane: null,
+        last_screen: null,
         updated_at: new Date(),
       });
       await this.reload();
@@ -172,8 +173,13 @@ export class RfcSession extends ApplicationRecord {
     else if (this.state !== "starting") state = "parked";
     const pane = live ? (status.pane as string) : sending ? this.pane : null;
     // Written only over the state this was read in: a send that claimed the row meanwhile wins.
-    if (state !== this.state || pane !== this.pane) {
-      await RfcSession.where({ id: this.id, state: this.state }).updateAll({ state, pane, updated_at: new Date() });
+    // ringo's capture of the pane from just before it parked, kept here so a ringo restart does not lose it.
+    const ownScreen = status.sessionId === this.session_id && typeof status.lastScreen === "string" && status.lastScreen !== "";
+    const last_screen = !live && ownScreen ? (status.lastScreen as string) : this.last_screen;
+    if (state !== this.state || pane !== this.pane || last_screen !== this.last_screen) {
+      // A screen alone leaves updated_at, which the send and start timeouts measure from.
+      const moved = state !== this.state || pane !== this.pane;
+      await RfcSession.where({ id: this.id, state: this.state }).updateAll({ state, pane, last_screen, ...(moved ? { updated_at: new Date() } : {}) });
       await this.reload();
     }
     return turns ?? [];

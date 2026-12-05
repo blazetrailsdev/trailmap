@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_01_000015 }, async (ctx) => {
+await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_05_000016 }, async (ctx) => {
   await ctx.createTable("active_storage_attachments", { force: "cascade" }, (t) => {
     t.string("name", { null: false });
     t.string("record_type", { null: false });
@@ -122,6 +122,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_01_000015 }, async
     t.datetime("last_dialog_at");
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
+    t.text("last_screen");
     t.index(["rfc_id"], { name: "index_rfc_sessions_on_rfc_id", unique: true });
   });
 

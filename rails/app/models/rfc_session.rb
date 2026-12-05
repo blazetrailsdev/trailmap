@@ -127,7 +127,7 @@ class RfcSession < ApplicationRecord
     stalled = state == "starting" && pane && turns.nil? && Time.current - updated_at >= START_TIMEOUT
     if stalled
       self.class.where(id: id, state: "starting", session_id: session_id)
-        .update_all(session_id: SecureRandom.uuid, pane: nil, updated_at: Time.current)
+        .update_all(session_id: SecureRandom.uuid, pane: nil, last_screen: nil, updated_at: Time.current)
       reload
       return []
     end
@@ -139,8 +139,13 @@ class RfcSession < ApplicationRecord
     end
     at = live ? status["pane"] : (sending ? pane : nil)
     # Written only over the state this was read in: a send that claimed the row meanwhile wins.
-    if to != state || at != pane
-      self.class.where(id: id, state: state).update_all(state: to, pane: at, updated_at: Time.current)
+    # ringo's capture of the pane from just before it parked, kept here so a ringo restart does not lose it.
+    own_screen = status["sessionId"] == session_id && status["lastScreen"].is_a?(String) && !status["lastScreen"].empty?
+    screen = !live && own_screen ? status["lastScreen"] : last_screen
+    if to != state || at != pane || screen != last_screen
+      # A screen alone leaves updated_at, which the send and start timeouts measure from.
+      moved = to != state || at != pane
+      self.class.where(id: id, state: state).update_all(state: to, pane: at, last_screen: screen, **(moved ? { updated_at: Time.current } : {}))
       reload
     end
     turns || []
