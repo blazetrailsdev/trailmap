@@ -73,6 +73,17 @@ would list them. The trails app spells them `_requireLoopback`,
 non-action helper (trails#9833). `before_action :require_loopback` is
 `beforeAction(":_requireLoopback")`.
 
+### trails: no `Rails::PwaController`, so the manifest is a static file
+
+Rails 8 serves the manifest and service worker from `Rails::PwaController`
+(`get "manifest" => "rails/pwa#manifest"`, views in `app/views/pwa/`). trails
+has none, so the trails app serves both from `public/`, and the Rails app does
+the same to keep one set of bytes (`rails/public/service-worker.js` came first).
+Story: `pwa-controller-serves-manifest-and-service-worker`. As a static file the
+manifest is `text/plain` on both sides: Rack 3's `Rack::Mime` has no
+`.webmanifest` entry either, so `script/tandem` reports it SAME. Rails' own
+route would answer `application/json`.
+
 ## trails differs from Rails
 
 - **The health check.** trails names its framework namespace `Trails`

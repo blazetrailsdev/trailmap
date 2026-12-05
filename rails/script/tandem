@@ -30,7 +30,7 @@ DEFAULT_PATHS = %w[
   /stories?status=draft /stories/touching?path=packages/activerecord /index /events
   / /rfcs /rfcs?status=draft /rfcs?status=closed /backlog /backlog?filter=ready /backlog?filter=done&page=2
   /backlog?filter=icebox /search?q=serialize /search?q=has_many&page=2 /graphs/parity /audits /deploys
-  /dashboard /mail-test /push-test /panes/42 /sessions /sessions/blazetrailsdev/trails/1 /api/sessions
+  /dashboard /mail-test /push-test /manifest.webmanifest /panes/42 /sessions /sessions/blazetrailsdev/trails/1 /api/sessions
   /blazetrailsdev /blazetrailsdev/trails /blazetrailsdev/trails/issues /blazetrailsdev/trails/issues?state=closed
   /blazetrailsdev/trails/issues?page=2 /blazetrailsdev/trails/issues?page=2&state=closed
   /blazetrailsdev/trails/pulls /blazetrailsdev/trails/pulls?state=merged /blazetrailsdev/trails/projects
@@ -68,7 +68,9 @@ INTENDED = [
 ].freeze
 
 def comparable(response)
-  return response.body unless response["Content-Type"].to_s.include?("html")
+  # Outside HTML the content type is part of the answer: a manifest served as
+  # text/plain on one side is a difference.
+  return "Content-Type: #{response["Content-Type"].to_s.split(";").first}\n#{response.body}" unless response["Content-Type"].to_s.include?("html")
   doc = Nokogiri::HTML(response.body)
   main = doc.at("main") || doc.at("body") || doc
   main.xpath(".//comment()").each(&:remove)

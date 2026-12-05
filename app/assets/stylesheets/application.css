@@ -1277,9 +1277,8 @@ html:has(.term.term-max), html:has(.term.term-max) body { overflow: hidden; }
 .audit-item time { font-size: 12px; }
 /* An audit submitted more than once is one row, which opens its latest pass. */
 .audit-count { float: right; }
-/* The open audit's passes, oldest first. The right padding clears .audits-fs. */
-.audit-passes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin-bottom: 10px; padding-right: 120px; font-size: 12px; }
-.audits-viewer:has(.audit-passes) .audits-fs { top: 0; right: 0; }
+/* The open audit's passes, oldest first. */
+.audit-passes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin-bottom: 10px; font-size: 12px; }
 .audit-passes-label { color: var(--muted); font-weight: 600; }
 .audit-pass { min-width: 24px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; color: inherit; text-align: center; text-decoration: none; }
 .audit-pass:hover, .audit-pass.active { border-color: var(--accent); }
@@ -1289,19 +1288,19 @@ html:has(.term.term-max), html:has(.term.term-max) body { overflow: hidden; }
 .audits-doc { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .audits-doc pre, .audits-doc table { max-width: 100%; overflow-x: auto; }
 .audits-frame { flex: 1 1 auto; min-width: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.audits-frame iframe { display: block; width: 100%; height: calc(100vh - 186px); min-height: 480px; border: 0; }
-.audits-viewer { position: relative; flex: 1 1 auto; min-width: 0; }
+.audits-frame iframe { display: block; width: 100%; height: calc(100vh - 222px); min-height: 480px; border: 0; }
+.audits-viewer { flex: 1 1 auto; min-width: 0; }
 /* Fullscreen hands the viewport to the report (audits.js); Escape, f or the
    button puts it back. */
 .audits-viewer.full { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow-y: auto; padding: 28px max(16px, calc(50vw - 450px)); }
 .audits-viewer.full:has(.audits-frame) { padding: 0; }
 .audits-viewer.full .audits-frame { border: 0; border-radius: 0; }
-.audits-viewer.full .audits-frame iframe { height: 100vh; min-height: 0; }
+.audits-viewer.full .audits-frame iframe { height: calc(100vh - 44px); min-height: 0; }
 body.audit-reading { overflow: hidden; }
-/* Floats over the report's top-right corner and fades back once the pointer
-   leaves, so it never sits on the report's own content while you read. */
-.audits-fs { position: absolute; top: 8px; right: 8px; z-index: 1; opacity: 0.35; transition: opacity 0.12s; }
-.audits-fs:hover, .audits-viewer:hover .audits-fs, .audits-fs:focus-visible { opacity: 1; }
+/* Its own row above the report, so it never covers the report's first line. */
+.audits-fs { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.audits-fs:has(> [hidden]) { display: none; }
+.audits-viewer.full:has(.audits-frame) .audits-fs { margin: 0; padding: 8px; }
 @media (max-width: 800px) {
   .audits-layout { flex-direction: column; }
   .audits-side { flex-basis: auto; width: 100%; max-height: none; }
@@ -1310,7 +1309,7 @@ body.audit-reading { overflow: hidden; }
      not on 73 list entries above it. */
   .audits-viewer { order: -1; width: 100%; }
   .audits-frame iframe { height: 70vh; }
-  .audits-viewer.full .audits-frame iframe { height: 100vh; }
+  .audits-viewer.full .audits-frame iframe { height: calc(100vh - 44px); }
 }
 
 /* /deploys -- one row per run, ringo's statuses on the shared `.badge` */
