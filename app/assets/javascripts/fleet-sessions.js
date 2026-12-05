@@ -554,7 +554,7 @@ function paneActions(pane, key, id) {
  * The expanded card: tabs for the worker's pane, the reviewer's and the
  * session's events, and beside them the facts the collapsed row leaves out.
  * Each pane's tab carries its status; picking a live one shows its terminal,
- * with Open pane and End pane above it and a prompt docked over it. A dead
+ * with its notice, Open pane and End pane on the tab row and a prompt docked over it. A dead
  * one's tab carries the `+` that respawns it. A merged or failed session
  * keeps its tabs but opens on Events, and shows a pane it still has only when
  * that tab is picked (`detailTab`).
@@ -581,17 +581,19 @@ export function sessionDetail(s, ctx, lead) {
   // Every panel is drawn and the others hidden, so a draft in one prompt
   // survives a look at another tab: the morph keeps the node.
   const panel = (name, html) => '<div class="dtab-panel" data-panel="' + name + '"' + (tab === name ? "" : " hidden") + ">" + html + "</div>";
-  const terminal = (name, suffix) => {
+  // Each pane's prompt id; End pane reports on its `-status` line.
+  const promptId = (name) => "compose-" + key + (name === "reviewer" ? "-rev" : "");
+  const terminal = (name) => {
     const pane = live[name];
     if (!pane) return "";
-    const id = "compose-" + key + suffix;
+    const id = promptId(name);
     return panel(name, terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id }));
   };
   const shown = live[tab];
-  const bar = shown ? paneBar(shown, ctx.screens && ctx.screens.get(shown), key, "compose-" + key + (tab === "reviewer" ? "-rev" : "")) : "";
+  const bar = shown ? paneBar(shown, ctx.screens && ctx.screens.get(shown), key, promptId(tab)) : "";
   const main =
     '<div class="dtabs"><div class="dtab-list" role="group" aria-label="Session panes">' + strip + "</div>" + bar + "</div>" +
-    terminal("agent", "") + terminal("reviewer", "-rev") +
+    terminal("agent") + terminal("reviewer") +
     panel("events", '<div class="events">' + logHtml(s, ctx) + "</div>");
   return (
     '<div class="detail" id="' + key + '-detail">' +
