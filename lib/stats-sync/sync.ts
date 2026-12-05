@@ -1460,13 +1460,13 @@ async function recordMissingArtifact(sha: string): Promise<void> {
   await SyncLog.create({ synced_at: new Date().toISOString(), missing_artifact: sha });
 }
 
+/** trails#9743 added the package summary to the artifact. */
+const FIRST_SUMMARY_PR = 9743;
+
 /**
  * Where an artifact holds `package-summary.json`: trails#11028 moved it from
  * `scripts/parity/output/` into `packages/parity/lib/output/`.
  */
-/** trails#9743 added the package summary to the artifact. */
-const FIRST_SUMMARY_PR = 9743;
-
 const PACKAGE_SUMMARY_PATHS = [
   "packages/parity/lib/output/package-summary.json",
   "scripts/parity/output/package-summary.json",
