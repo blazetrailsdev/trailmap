@@ -935,6 +935,13 @@ textarea.ctl { height: auto; }
 .dtab-pick:disabled { cursor: default; opacity: 0.7; }
 .dtab .dash { color: var(--muted); opacity: 0.6; }
 .dtab .add-pane { margin-right: 6px; }
+/* A live pane tab's ×, which ends the pane. */
+.dtab-end {
+  border: 0; background: none; padding: 0 6px 0 0; margin-left: -4px; font-size: 14px; line-height: 1;
+  color: var(--ink-3); cursor: pointer;
+}
+.dtab-end:hover:not(:disabled) { color: var(--red); }
+.dtab-end:disabled { opacity: 0.6; cursor: default; }
 /* The selected pane's end of the tab row: the poll's notice, then Open pane and End pane, at the right. */
 .terminal-head { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; padding-bottom: 4px; }
 .detail-log .terminal { height: 420px; min-height: 0; margin: 6px 0 8px; }

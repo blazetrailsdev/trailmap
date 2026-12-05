@@ -193,6 +193,9 @@ export const paneOf = (s) => s.pane || "";
 export const paneStatusOf = (s) => (isPR(s) ? s.paneStatus : s.pane_status) || "";
 export const paneInputOf = (s) => (isPR(s) ? s.paneInput : s.pane_input) || "";
 
+/** The id of a session's prompt for a pane tab; End pane reports on its `-status` line. */
+export const promptId = (key, tab) => "compose-" + key + (tab === "reviewer" ? "-rev" : "");
+
 /**
  * One of an expanded session's tab buttons, which picks the panel below it.
  * `aria-pressed`, not the ARIA tab pattern: each sits beside its own `+`.
@@ -201,6 +204,15 @@ function tabButton(key, tab, selected, title, inner, disabled = false) {
   return (
     '<button type="button" class="dtab-pick" data-ui="tab" data-key="' + esc(key) + '" data-tab="' + tab + '" aria-pressed="' + selected + '"' +
     (disabled ? " disabled" : "") + (title ? ' title="' + title + '"' : "") + ">" + inner + "</button>"
+  );
+}
+
+/** A live pane tab's `×`: End pane, reporting on that pane's prompt's status line. */
+function endButton(pane, key, tab, role) {
+  return (
+    '<button type="button" class="dtab-end" data-action="pane-end" data-pane="' + esc(pane) + '" data-key="' + esc(key) +
+    '" data-says="' + esc(promptId(key, tab)) + '-status" title="End the ' + role + "'s pane " + esc(pane) +
+    '" aria-label="End the ' + role + "'s pane " + esc(pane) + '">&times;</button>'
   );
 }
 
@@ -213,7 +225,8 @@ export function eventsTab(key, selected) {
  * One pane's tab: its emoji, agent chip, id and status dot. A pane a terminal
  * can show (`paneHref`) is live, and its tab picks that terminal; any other
  * is dead -- disabled, a dash where its id was -- and carries `add` beside it,
- * the `+` that spawns or respawns whoever belongs there.
+ * the `+` that spawns or respawns whoever belongs there. A live one carries
+ * an `×` beside it instead, which ends the pane.
  */
 function paneTab(key, tab, selected, { emoji, role, pane, status, input, chip, add }) {
   const live = !!paneHref(pane);
@@ -222,7 +235,7 @@ function paneTab(key, tab, selected, { emoji, role, pane, status, input, chip, a
     (live ? "<code>" + esc(pane) + "</code>" + paneDot(status, input) : '<span class="dash">—</span>');
   return (
     '<span class="dtab' + (selected ? " selected" : "") + (live ? "" : " dead") + '">' +
-    tabButton(key, tab, selected, role, inner, !live) + (live ? "" : add || "") + "</span>"
+    tabButton(key, tab, selected, role, inner, !live) + (live ? endButton(pane, key, tab, role) : add || "") + "</span>"
   );
 }
 

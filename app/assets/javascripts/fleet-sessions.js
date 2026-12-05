@@ -24,6 +24,7 @@
 import {
   isGrooming,
   isPR,
+  promptId,
   paneOf,
   paneStatusOf,
   eventsTab,
@@ -526,16 +527,13 @@ export function sentLogEntry(box, text) {
   return { key: row.id, text: box.closest('[data-panel="reviewer"]') ? "to reviewer: " + text : text };
 }
 
-/**
- * The selected pane's end of the tab row: its poll's notice, then Open pane
- * and End pane. End pane reports on the pane's prompt's status line, `id`.
- */
-export function paneBar(pane, screen, key, id = "compose-" + key) {
+/** The selected pane's end of the tab row: its poll's notice, then Open pane. End pane is its tab's `×`. */
+export function paneBar(pane, screen) {
   const notice = screen ? screen.notice : "connecting…";
   return (
     '<span class="terminal-head">' +
     '<span class="pane-notice' + (screen && screen.bad ? " bad" : "") + '" data-terminal-notice="' + esc(pane) + '" role="status">' + esc(notice) + "</span>" +
-    paneActions(pane, key, id) +
+    '<a class="btn btn-sm" href="' + paneHref(pane) + '">Open pane ' + LINK_EXTERNAL + "</a>" +
     "</span>"
   );
 }
@@ -552,21 +550,15 @@ const storyLink = (story, cls) =>
 // GitHub's link-external octicon: the Open pane link leaves the dashboard.
 const LINK_EXTERNAL = OCTICON('<path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"></path>');
 
-/** Open pane and End pane, for the pane a tab shows; End pane reports on its prompt's status line. */
-function paneActions(pane, key, id) {
-  return (
-    '<a class="btn btn-sm" href="' + paneHref(pane) + '">Open pane ' + LINK_EXTERNAL + "</a>" +
-    '<button class="btn btn-sm" data-action="pane-end" data-pane="' + esc(pane) + '" data-key="' + esc(key) +
-    '" data-says="' + id + '-status">End pane</button>'
-  );
-}
+
 
 /**
  * The expanded card: tabs for the worker's pane, the reviewer's and the
  * session's events, and beside them the facts the collapsed row leaves out.
  * Each pane's tab carries its status; picking a live one shows its terminal
- * with a prompt docked over it, and puts its notice, Open pane and End pane
- * on the tab row. A dead one's tab carries the `+` that respawns it. A merged
+ * with a prompt docked over it, and puts its notice and Open pane on the tab
+ * row. A live pane's tab carries the `×` that ends it, a dead one's the `+`
+ * that respawns it. A merged
  * or failed session keeps its tabs but opens on Events, and shows a pane it
  * still has only when that tab is picked (`detailTab`).
  */
@@ -593,15 +585,14 @@ export function sessionDetail(s, ctx, lead) {
   // survives a look at another tab: the morph keeps the node.
   const panel = (name, html) => '<div class="dtab-panel" data-panel="' + name + '"' + (tab === name ? "" : " hidden") + ">" + html + "</div>";
   // Each pane's prompt id; End pane reports on its `-status` line.
-  const promptId = (name) => "compose-" + key + (name === "reviewer" ? "-rev" : "");
   const terminal = (name) => {
     const pane = live[name];
     if (!pane) return "";
-    const id = promptId(name);
+    const id = promptId(key, name);
     return panel(name, terminalHtml(pane, ctx.screens && ctx.screens.get(pane), key, { id }));
   };
   const shown = live[tab];
-  const bar = shown ? paneBar(shown, ctx.screens && ctx.screens.get(shown), key, promptId(tab)) : "";
+  const bar = shown ? paneBar(shown, ctx.screens && ctx.screens.get(shown)) : "";
   const main =
     '<div class="dtabs"><div class="dtab-list" role="group" aria-label="Session panes">' + strip + "</div>" + bar + "</div>" +
     terminal("agent") + terminal("reviewer") +
