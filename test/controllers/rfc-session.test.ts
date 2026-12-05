@@ -87,13 +87,14 @@ describe("RfcSessionsController", () => {
     const { status, json } = await call("show", "get");
 
     expect(status).toBe(200);
-    expect(json()).toEqual({ state: "none", pane: null, lastDialogAt: null, turns: [] });
+    expect(json()).toEqual({ state: "none", pane: null, sessionId: null, lastDialogAt: null, lastScreen: null, turns: [] });
     expect(ringo.asked).toEqual([]);
   });
 
   it("starts the session on a post with no text, then sends one with it", async () => {
     expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "%61" });
-    expect((await call("show", "get")).json()).toMatchObject({ state: "live", pane: "%61" });
+    const sessionId = (await RfcSession.findBy({ rfc_id: RFC }))!.session_id;
+    expect((await call("show", "get")).json()).toMatchObject({ state: "live", pane: "%61", sessionId });
 
     const sent = await call("create", "post", { text: "hello" });
 
@@ -139,6 +140,12 @@ describe("RfcSessionsController", () => {
 
     const parked = (await call("show", "get")).json();
     expect(parked).toMatchObject({ state: "parked", pane: null });
+    expect(parked.lastScreen).toMatch(/^❯ /);
+    // ringo's capture landing after the park: the screen is written, updated_at is left alone.
+    const at = new Date("2026-12-01T09:00:00Z");
+    await RfcSession.where({ rfc_id: RFC }).updateAll({ last_screen: null, updated_at: at });
+    expect((await call("show", "get")).json().lastScreen).toBe(parked.lastScreen);
+    expect((await RfcSession.findBy({ rfc_id: RFC }))!.updated_at.getTime()).toBe(at.getTime());
     expect(parked.turns).toHaveLength(3);
     const real = ringo.answer.bind(ringo);
     for (const [status, body, said] of [[503, "tmux is down", "tmux is down"], [200, "{}", "ringo answered without a pane"]] as const) {

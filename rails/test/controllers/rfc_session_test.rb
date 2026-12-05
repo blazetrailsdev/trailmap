@@ -26,7 +26,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
   def ringo(&block)
     get = lambda do |url, timeout:|
       code, body = case URI(url).path
-      when "/rfc-session/status" then [ 200, { state: @live ? "live" : (@session ? "parked" : "none"), pane: @live.to_s, sessionId: @session.to_s }.to_json ]
+      when "/rfc-session/status" then [ 200, { state: @live ? "live" : (@session ? "parked" : "none"), pane: @live.to_s, sessionId: @session.to_s, lastScreen: (@live ? nil : "❯ first") }.compact.to_json ]
       when "/rfc-session/transcript" then @turns.empty? ? [ 404, "no transcript for that session\n" ] : [ 200, @turns.to_json ]
       when "/api/rfc-spawns" then [ 200, @spawns.to_json ]
       else StandInRingo::PROXY_PAGE
@@ -102,7 +102,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
   test "reports no session before a start" do
     ringo { get "/rfc/#{RFC}/session/state" }
     assert_response :ok
-    assert_equal({ "state" => "none", "pane" => nil, "lastDialogAt" => nil, "turns" => [] }, state)
+    assert_equal({ "state" => "none", "pane" => nil, "sessionId" => nil, "lastDialogAt" => nil, "lastScreen" => nil, "turns" => [] }, state)
   end
 
   test "starts the session on a post with no text, then sends one with it" do
@@ -110,7 +110,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       say
       assert_equal %w[starting %61], state.values_at("state", "pane")
       get "/rfc/#{RFC}/session/state"
-      assert_equal "live", state["state"]
+      assert_equal [ "live", RfcSession.find_by!(rfc_id: RFC).session_id ], state.values_at("state", "sessionId")
       say "hello"
       assert_equal %w[live %61], state.values_at("state", "pane")
       get "/rfc/#{RFC}/session/state"
@@ -151,7 +151,12 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       say "first"
       @live = nil # ringo's five idle minutes
       get "/rfc/#{RFC}/session/state"
-      assert_equal [ "parked", nil, 3 ], [ state["state"], state["pane"], state["turns"].size ]
+      assert_equal [ "parked", nil, 3, "❯ first" ], [ state["state"], state["pane"], state["turns"].size, state["lastScreen"] ]
+      # ringo's capture landing after the park: the screen is written, updated_at is left alone.
+      at = Time.utc(2026, 12, 1, 9)
+      RfcSession.where(rfc_id: RFC).update_all(last_screen: nil, updated_at: at)
+      get "/rfc/#{RFC}/session/state"
+      assert_equal [ "❯ first", at ], [ state["lastScreen"], RfcSession.find_by!(rfc_id: RFC).updated_at ]
       [ [ 503, "tmux is down", 503, "tmux is down" ], [ 200, "{}", 502, "ringo answered without a pane" ] ].each do |code, body, status, said|
         @send = [ code, body ]
         say "lost"

@@ -92,9 +92,20 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   const screen = byId("rfcSessionScreen");
   const box = screen ? (mountTerm(screen, { id: "rfcSessionMessage", pane: "rfc", label: "Message to the session" }), byId("rfcSessionMessage")) : null;
 
+  // The screen this page last saw the session's pane show, for which session.
+  // A paused session shows the server's copy (ringo's capture before it
+  // parked); this one stands in until that arrives.
+  let seenScreen = null;
+  let seenFor = null;
+  function keepScreen(html) {
+    seenScreen = html;
+    seenFor = shown.sessionId ?? null;
+  }
+  const pausedScreen = (session) => session.lastScreen || (seenFor !== null && seenFor === session.sessionId ? seenScreen : null);
+
   const IDLE_SCREEN = {
     none: "No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.",
-    parked: "This session is parked: ringo closed its pane after five idle minutes. Your next message reopens it with the earlier turns intact.",
+    parked: "This session is paused: ringo closed its pane after five idle minutes. Your next message reopens it with the earlier turns intact.",
     starting: "Starting the session…",
     // A `starting` row without a pane: never started, or its start stalled and the server cleared it.
     unstarted: "The session did not come up. Your next message starts it again.",
@@ -110,6 +121,8 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
 
   function paintSession(session) {
     shown = session;
+    const lastScreen = session.pane ? null : pausedScreen(session);
+    const paused = (session.state === "parked" || session.state === "resuming") && lastScreen !== null;
     byId("rfcSessionState").textContent = sessionLabel(session.state);
     byId("rfcSessionState").className = "Label session-" + session.state;
     const link = byId("rfcSessionPane");
@@ -118,13 +131,16 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     if (!session.pane) {
       loops.get(screen)?.loop.stop();
       loops.delete(screen);
-      screen.textContent = session.state === "starting" ? IDLE_SCREEN.unstarted : IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
+      if (paused) paintScreen(screen, lastScreen, atBottom);
+      else screen.textContent = session.state === "starting" ? IDLE_SCREEN.unstarted : IDLE_SCREEN[session.state] || IDLE_SCREEN.none;
     }
-    screen.classList.toggle("term-idle", !session.pane);
+    screen.classList.toggle("term-idle", !session.pane && !paused);
+    screen.classList.toggle("term-paused", paused);
     if (session.pane) {
       link.textContent = "pane " + session.pane;
       link.href = paneHref(session.pane);
       follow(session.pane, screen, (html) => {
+        keepScreen(html);
         paintPrompt(box, html);
         // A start or resume ends on the screen first; the state follows it.
         if (!takesText(shown)) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
@@ -136,7 +152,12 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
     else if (held !== null && session.state === "starting" && session.pane) stateTimer ??= life.later(() => ((stateTimer = null), drawSession()), POLL_MS);
     // A start that ends anywhere else gives the message back, to edit or send again.
     else if (held !== null && !sending) releaseHeld(session);
-    for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) key.disabled = !session.pane;
+    // Enter sends what is typed, and a paused session takes a message, so it
+    // stays live with no pane; the other keys need a pane to press in.
+    const sends = !sending && held === null && takesText(session);
+    for (const key of document.querySelectorAll('button[data-term-pane="rfc"]')) {
+      key.disabled = !session.pane && !(key.dataset.termKey === "Enter" && sends);
+    }
   }
 
   // Bumped by each start and send: a read begun before one says nothing after it.
