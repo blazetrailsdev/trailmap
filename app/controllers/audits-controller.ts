@@ -4,6 +4,7 @@ import { Audit } from "../models/audit.ts";
 import { renderMarkdown, unreadableMessage, unreadableReport } from "../helpers/markdown-helper.ts";
 import { FileNotFoundError } from "@blazetrails/activestorage";
 import { stripFrontmatter } from "../models/concerns/document.ts";
+import { PAGE_GEARS, onPage, pageHolding, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 
 /**
  * `/audits` — the agent-written progress reports, newest first;
@@ -92,10 +93,20 @@ export class AuditsController extends ApplicationController {
         body = unreadableReport(selected.toParam());
       }
     }
+    // `passes` is the open audit's own group, the very array in `groups`.
+    const passes = groups.find((group) => group.some((a) => a.id === selected?.id)) ?? [];
+    // The side list is paged; with no `page=` it opens on the page holding
+    // the open audit, so following a link in it never moves the list.
+    const param = this.params.get("page");
+    const requested =
+      param === undefined || param === null
+        ? pageHolding(Math.max(0, groups.indexOf(passes)), PAGE_GEARS)
+        : requestedPage(param);
+    const path = selected === null || action === undefined ? this.auditsPath() : this.auditPath(selected);
+    const pager = pagerFor(groups.length, PAGE_GEARS, requested, (page) => `${path}?page=${page}`);
     await this.render({
       ...(action ? { action } : {}),
-      // `passes` is the open audit's own group, the very array in `groups`.
-      locals: { groups, selected, passes: groups.find((group) => group.some((a) => a.id === selected?.id)) ?? [], body },
+      locals: { groups: onPage(groups, pager), total: groups.length, pager, selected, passes, body },
     });
   }
 }

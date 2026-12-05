@@ -10,6 +10,10 @@ export class ApplicationController extends ActionController.Base {
   declare storyPath: RouteHelper;
   declare backlogPath: RouteHelper;
   declare searchPath: RouteHelper;
+  declare auditsPath: RouteHelper;
+  declare auditPath: RouteHelper;
+  declare deploysPath: RouteHelper;
+  declare sessionsPath: RouteHelper;
   declare sessionsTranscriptPath: RouteHelper;
   declare repoCodePath: RouteHelper;
   declare repoIssuesPath: RouteHelper;

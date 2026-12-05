@@ -1,3 +1,5 @@
+import { PortionAtOffset, Ratios } from "@blazetrails/geared-pagination";
+
 /**
  * Where one page sits in a list, for any list served a page at a time.
  *
@@ -27,20 +29,37 @@ export function requestedPage(param: unknown): number {
 }
 
 /**
- * The pager for `total` rows at `size` a page. A page past the end is the last
- * page, not an empty one: a bookmarked `page=9` should not go blank because
- * the list got shorter.
+ * The gears every paged list shares: geared pagination's ratios, page N
+ * holding `PAGE_GEARS[N-1]` rows and every page past the last gear the last
+ * gear's size. The first page is the one nearly every visit reads, so it is
+ * the smallest and the fastest to render; someone paging on is browsing, and
+ * gets more of the list per request. High throughout, because one reader
+ * scans these pages and a click is dearer than a row.
+ */
+export const PAGE_GEARS: readonly number[] = [50, 100, 250, 500];
+
+/**
+ * The pager for `total` rows, geared by `gears` (`GearedPagination::Ratios`
+ * semantics). The offset and size of a page are `PortionAtOffset`'s, the
+ * package's own arithmetic; the lists paged here are ranked or relayed in
+ * memory rather than relations, so the page count is `Recordset#page_count`'s
+ * loop over a known total. A page past the end is the last page, not an empty
+ * one: a bookmarked `page=9` should not go blank because the list got shorter.
  */
 export function pagerFor(
   total: number,
-  size: number,
+  gears: readonly number[],
   requested: number,
   hrefFor: (page: number) => string,
 ): Pager {
-  const pages = Math.max(1, Math.ceil(total / size));
+  const ratios = new Ratios([...gears]);
+  let pages = 0;
+  for (let residual = total; residual > 0; residual -= ratios.get(pages)) pages += 1;
+  pages = Math.max(1, pages);
   const page = Math.min(Math.max(requested, 1), pages);
-  const first = (page - 1) * size;
-  const to = Math.min(first + size, total);
+  const portion = new PortionAtOffset({ pageNumber: page, perPage: ratios });
+  const first = portion.offset();
+  const to = Math.min(first + portion.limit(), total);
   return {
     page,
     pages,
@@ -52,11 +71,27 @@ export function pagerFor(
   };
 }
 
+/** The 1-based page that holds the row at 0-based `index`, under `gears`. */
+export function pageHolding(index: number, gears: readonly number[]): number {
+  const ratios = new Ratios([...gears]);
+  let page = 1;
+  for (let end = ratios.get(1); index >= end; end += ratios.get(page)) page += 1;
+  return page;
+}
+
+/** The rows of `list` on `pager`'s page. */
+export function onPage<T>(list: readonly T[], pager: Pager): T[] {
+  return list.slice(pager.from === 0 ? 0 : pager.from - 1, pager.to);
+}
+
 /**
  * `Pager`, the constant Zeitwerk requires this file to define (RFC 0213): a Ruby
  * module of `module_function`s, bundling the named exports above.
  */
 export const Pager = {
+  PAGE_GEARS,
   pagerFor,
   requestedPage,
+  onPage,
+  pageHolding,
 };

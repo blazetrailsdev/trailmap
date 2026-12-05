@@ -53,7 +53,11 @@ class RfcPagesController < ApplicationController
                      href: rfcs_path(status: @filter, **(o.key == "priority" ? {} : { sort: o.key })))
     end
     shown = RfcProgress.sort_rfcs_for_index(rfcs.select { |r| r.status == @filter }, @sort, story_counts)
-    @rows = shown.map do |rfc|
+    # Sorted whole, then cut: only the page's rows are built.
+    @pager = Pager.for(shown.size, Pager.requested_page(params[:page])) do |page|
+      rfcs_path(status: @filter, **(@sort == "priority" ? {} : { sort: @sort }), page: page)
+    end
+    @rows = @pager.slice_of(shown).map do |rfc|
       own = by_rfc.fetch(rfc.id, [])
       bar_length = RfcProgress.bar_length(own.size, bar_scale)
       ticks = marks.fetch(rfc.id, []).select { |m| m.count.positive? }.map do |m|

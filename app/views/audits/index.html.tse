@@ -13,7 +13,8 @@
 <% } else { %>
   <div class="audits-layout">
     <div class="audits-side">
-      <div class="audits-group">Audits <span class="muted"><%= groups.length %></span></div>
+      <div class="audits-group">Audits <span class="muted"><%= total %></span></div>
+      <%= render({ partial: "shared/pager", locals: { pager } }) %>
       <% for (const group of groups) { %>
         <% const audit = group[0]; %>
         <a class="audit-item<%= group === passes ? " active" : "" %>" href="<%= auditPath(audit) %>">
@@ -22,6 +23,7 @@
           <% if (group.length > 1) { %><span class="Counter audit-count" title="Opens the latest of <%= group.length %> passes"><%= group.length %> passes</span><% } %>
         </a>
       <% } %>
+      <%= render({ partial: "shared/pager", locals: { pager } }) %>
     </div>
     <div class="audits-viewer" data-audit-viewer>
       <div class="audits-fs"><button type="button" class="btn btn-sm" data-audit-fullscreen hidden>Fullscreen</button></div>

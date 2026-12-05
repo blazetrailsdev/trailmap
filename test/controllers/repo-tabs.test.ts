@@ -20,10 +20,8 @@ import { RepositoryCollaborator } from "../../app/models/repository-collaborator
 import { ApplicationController } from "../../app/controllers/application-controller.ts";
 import { OwnersController } from "../../app/controllers/owners-controller.ts";
 import { RepoCodeController } from "../../app/controllers/repo-code-controller.ts";
-import {
-  ISSUES_PAGE_SIZE,
-  RepoIssuesController,
-} from "../../app/controllers/repo-issues-controller.ts";
+import { RepoIssuesController } from "../../app/controllers/repo-issues-controller.ts";
+import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
 import { RepoPullsController } from "../../app/controllers/repo-pulls-controller.ts";
 import { RepoActionsController } from "../../app/controllers/repo-actions-controller.ts";
 import { RepoProjectsController } from "../../app/controllers/repo-projects-controller.ts";
@@ -182,7 +180,7 @@ describe.skipIf(!hasHubTestDatabase())("the repo tabs", () => {
   it("pages the issues list, counting the whole tab rather than the page", async () => {
     // `trails` has 9,163 closed stories on the live database, and the first
     // draft of this page drew every one of them — seven megabytes of HTML.
-    const extra = ISSUES_PAGE_SIZE + 5;
+    const extra = PAGE_GEARS[0]! + 5;
     for (let n = 0; n < extra; n += 1) {
       await Story.create({
         id: `bulk-${String(n).padStart(3, "0")}`,
@@ -198,11 +196,11 @@ describe.skipIf(!hasHubTestDatabase())("the repo tabs", () => {
       // (one the `working` fixture) plus the bulk.
       expect(first.body).toContain(`Open <span class="Counter">${extra + 2}</span>`);
       expect(first.body).toContain("Bulk story 0");
-      expect(first.body).not.toContain("Bulk story 104");
+      expect(first.body).not.toContain(`Bulk story ${extra - 1}`);
       expect(first.body).toContain("page 1 of 2");
 
       const second = await get(RepoIssuesController, "index", { ...TRAILS, page: "2" });
-      expect(second.body).toContain("Bulk story 104");
+      expect(second.body).toContain(`Bulk story ${extra - 1}`);
       expect(second.body).not.toContain("Bulk story 0<");
 
       // A page past the end is the last page, not a blank one — a bookmarked

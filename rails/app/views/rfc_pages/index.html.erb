@@ -13,6 +13,8 @@
   <% end %>
 </div>
 
+<%= render "shared/pager", pager: @pager %>
+
 <div class="box rfc-list">
   <% if @rows.empty? %>
     <div class="empty">Nothing <%= @filter %>.</div>
@@ -47,5 +49,7 @@
     </div>
   <% end %>
 </div>
+
+<%= render "shared/pager", pager: @pager %>
 
 <script src="<%= javascript_path("rfc-sort") %>" type="module"></script>

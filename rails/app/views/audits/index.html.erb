@@ -13,7 +13,8 @@
 <% else %>
   <div class="audits-layout">
     <div class="audits-side">
-      <div class="audits-group">Audits <span class="muted"><%= @groups.size %></span></div>
+      <div class="audits-group">Audits <span class="muted"><%= @total %></span></div>
+      <%= render "shared/pager", pager: @pager %>
       <% @groups.each do |group| %>
         <% audit = group.first %>
         <% stamp = audit.when.utc.iso8601(3) %>
@@ -23,6 +24,7 @@
           <% if group.size > 1 %><span class="Counter audit-count" title="Opens the latest of <%= group.size %> passes"><%= group.size %> passes</span><% end %>
         </a>
       <% end %>
+      <%= render "shared/pager", pager: @pager %>
     </div>
     <div class="audits-viewer" data-audit-viewer>
       <div class="audits-fs"><button type="button" class="btn btn-sm" data-audit-fullscreen hidden>Fullscreen</button></div>

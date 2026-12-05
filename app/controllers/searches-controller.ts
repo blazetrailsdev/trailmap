@@ -7,10 +7,7 @@ import {
   searchPhrase,
   type SearchHit,
 } from "../models/concerns/search.ts";
-import { pagerFor, requestedPage } from "../models/concerns/pager.ts";
-
-/** Results to a page. Each carries a body snippet, so fewer than the backlog's hundred. */
-export const SEARCH_PAGE_SIZE = 50;
+import { PAGE_GEARS, onPage as pageOf, pagerFor, requestedPage } from "../models/concerns/pager.ts";
 
 /**
  * `/search?q=` — stories and RFCs by id, title and body
@@ -29,13 +26,13 @@ export class SearchesController extends ApplicationController {
 
     const pager = pagerFor(
       hits.length,
-      SEARCH_PAGE_SIZE,
+      PAGE_GEARS,
       requestedPage(this.params.get("page")),
       // Not `searchPath({ q, page })`: that sorts `page` first and writes a space `+`.
       (page) => `${this.searchPath()}?q=${encodeURIComponent(phrase ?? "")}&page=${page}`,
     );
     const onPage = await withSnippets(
-      hits.slice(pager.from === 0 ? 0 : pager.from - 1, pager.to),
+      pageOf(hits, pager),
       phrase ?? "",
     );
 

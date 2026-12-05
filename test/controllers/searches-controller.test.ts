@@ -3,10 +3,8 @@ import { getFs } from "@blazetrails/ruby-compat";
 import { setX } from "../support/config-x.ts";
 import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
-import {
-  SEARCH_PAGE_SIZE,
-  SearchesController,
-} from "../../app/controllers/searches-controller.ts";
+import { SearchesController } from "../../app/controllers/searches-controller.ts";
+import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
 import {
   compareHits,
   search,
@@ -205,7 +203,7 @@ describe("SearchesController", () => {
   });
 
   it("pages with the shared pager, keeping the phrase in its links", async () => {
-    for (let i = 0; i <= SEARCH_PAGE_SIZE; i++) {
+    for (let i = 0; i <= PAGE_GEARS[0]!; i++) {
       await Story.create({
         id: `paged-${String(i).padStart(2, "0")}`,
         rfc_id: "0042-serialize",

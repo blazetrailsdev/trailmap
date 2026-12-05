@@ -17,7 +17,7 @@
   <div class="card">
     <div class="card-head">
       <span class="card-title">Archives</span>
-      <span class="muted"><%= archives.length %> recorded — open panes first, then most recently closed</span>
+      <span class="muted"><%= total %> recorded — open panes first, then most recently closed</span>
     </div>
     <% if (archives.length === 0) { %>
       <div class="field-note">Nothing archived yet. A pane is enrolled when it is linked to a PR.</div>
@@ -43,6 +43,7 @@
           <% } %>
         </tbody>
       </table></div>
+      <%= render({ partial: "shared/pager", locals: { pager } }) %>
     <% } %>
   </div>
   <% if (status.unclaimed_pane_logs > 0) { %>

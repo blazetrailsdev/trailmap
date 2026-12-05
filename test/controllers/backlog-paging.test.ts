@@ -8,13 +8,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
-import {
-  BACKLOG_PAGE_SIZE,
-  StoryPagesController,
-} from "../../app/controllers/story-pages-controller.ts";
+import { StoryPagesController } from "../../app/controllers/story-pages-controller.ts";
+import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
-const READY = 2 * BACKLOG_PAGE_SIZE + 5;
+// Geared: the first page is the smallest, the second larger.
+const [FIRST, SECOND] = PAGE_GEARS as [number, number];
+const READY = FIRST + SECOND + 5;
 
 async function index(params: Record<string, string> = {}): Promise<string> {
   const tc = await controllerTestCase(StoryPagesController);
@@ -38,8 +38,8 @@ describe("StoryPagesController#index, paged", () => {
   it("serves one page of rows and says where it is in the tab", async () => {
     const body = await index({ filter: "ready" });
 
-    expect(rowIds(body)).toHaveLength(BACKLOG_PAGE_SIZE);
-    expect(body).toContain(`1&ndash;${BACKLOG_PAGE_SIZE} of ${READY} &middot; page 1 of 3`);
+    expect(rowIds(body)).toHaveLength(FIRST);
+    expect(body).toContain(`1&ndash;${FIRST} of ${READY} &middot; page 1 of 3`);
     expect(body).toContain('rel="next" href="/backlog?filter=ready&amp;page=2"');
     expect(body).not.toContain('rel="prev"');
   });
@@ -51,7 +51,7 @@ describe("StoryPagesController#index, paged", () => {
       rowIds(await index({ filter: "ready", page: "3" })),
     ];
 
-    expect(pages.map((ids) => ids.length)).toEqual([BACKLOG_PAGE_SIZE, BACKLOG_PAGE_SIZE, 5]);
+    expect(pages.map((ids) => ids.length)).toEqual([FIRST, SECOND, 5]);
     const all = pages.flat();
     expect(new Set(all).size).toBe(READY);
     expect(all).toEqual((await Story.claimable()).map((story) => story.id));
@@ -61,8 +61,8 @@ describe("StoryPagesController#index, paged", () => {
     const body = await index({ filter: "ready", page: "2" });
 
     expect(body).not.toContain('class="tag next"');
-    expect(body).toContain(`#${BACKLOG_PAGE_SIZE + 1} in queue`);
-    expect(body).toContain(`#${2 * BACKLOG_PAGE_SIZE} in queue`);
+    expect(body).toContain(`#${FIRST + 1} in queue`);
+    expect(body).toContain(`#${FIRST + SECOND} in queue`);
   });
 
   it("keeps every tab's count a count of the whole tab", async () => {

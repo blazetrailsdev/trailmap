@@ -18,6 +18,7 @@ import {
 } from "../models/concerns/rfc-progress.ts";
 import { renderMarkdown, unreadableReport } from "../helpers/markdown-helper.ts";
 import { FileNotFoundError } from "@blazetrails/activestorage";
+import { PAGE_GEARS, onPage, pagerFor, requestedPage, type Pager } from "../models/concerns/pager.ts";
 import { rfcListRow, rfcStoryRow, type RfcRow, type RfcStoryRow } from "../helpers/rfc-pages-helper.ts";
 
 /**
@@ -54,6 +55,7 @@ export class RfcPagesController extends ApplicationController {
   declare total: number;
   declare tabs: { key: string; label: string; count: number; href: string; active: boolean }[];
   declare rows: RfcRow[];
+  declare pager: Pager;
   declare sort: string;
   declare sorts: { key: string; label: string; title: string; href: string; active: boolean }[];
 
@@ -186,7 +188,11 @@ export class RfcPagesController extends ApplicationController {
       href: this.rfcsPath({ status, ...sortParam }),
       active: status === filter,
     }));
-    this.rows = shown.map((rfc) =>
+    // Sorted whole, then cut: only the page's rows are built.
+    this.pager = pagerFor(shown.length, PAGE_GEARS, requestedPage(this.params.get("page")), (page) =>
+      this.rfcsPath({ status: filter, ...sortParam, page }),
+    );
+    this.rows = onPage(shown, this.pager).map((rfc) =>
       rfcListRow(rfc, byRfc.get(rfc.id) ?? [], heldByRfc.get(rfc.id), marks.get(rfc.id) ?? [], barScale),
     );
   }

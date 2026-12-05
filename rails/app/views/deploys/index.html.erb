@@ -5,7 +5,7 @@
   </div>
 </div>
 
-<% if @runs.any? { |run| run["status"] == "running" } %>
+<% if @refreshing %>
   <!-- A deploy is running: deploys.js re-reads the page. Config as an
        element rather than an inline script, as on the pane page. -->
   <div id="deploysConfig" hidden data-refresh-ms="5000"></div>
@@ -19,6 +19,7 @@
 <% elsif @runs.empty? %>
   <div class="card"><div class="field-note">No deploys yet.</div></div>
 <% else %>
+  <%= render "shared/pager", pager: @pager %>
   <div class="card deploys">
     <% @runs.each do |run| %>
       <div class="deploy-row">
@@ -38,6 +39,7 @@
       </div>
     <% end %>
   </div>
+  <%= render "shared/pager", pager: @pager %>
 <% end %>
 
 <script src="<%= javascript_path("deploys") %>" type="module"></script>

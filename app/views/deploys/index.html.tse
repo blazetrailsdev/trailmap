@@ -19,6 +19,7 @@
 <% } else if (runs.length === 0) { %>
   <div class="card"><div class="field-note">No deploys yet.</div></div>
 <% } else { %>
+  <%= render({ partial: "shared/pager", locals: { pager } }) %>
   <div class="card deploys">
     <% for (const run of runs) { %>
       <div class="deploy-row">
@@ -40,6 +41,7 @@
       </div>
     <% } %>
   </div>
+  <%= render({ partial: "shared/pager", locals: { pager } }) %>
 <% } %>
 
 <script src="<%= await viteAssetPath("deploys.js") %>" type="module"></script>
