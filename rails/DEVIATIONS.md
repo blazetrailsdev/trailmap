@@ -208,18 +208,6 @@ each language spells it; the rest of that report's list was converged.
   `trails-tsc-views` then types every view fed by instance assigns as `never`.
   Story `tsc-views-strict-mode-misses-instance-assigns`. Rails has no such step.
 
-## `PushTestsController#deliver` renders each answer inline and reads params one by one
-
-- **trails**: the Rails action answers through `answer(ok, message, status)`
-  and reads `%i[endpoint p256dh auth].map { |name| params[name] }`. The trails
-  action is written the long way: five `render({ json, status: <literal> })`
-  calls and three `this.params.get("<literal>")` reads. `trails-tsc-views
-  openapi` documents a status and a param only where each is a literal at the
-  call, so with the helper the document listed `200` alone and no request
-  body. A workaround, taken on purpose so `tmp/openapi.json` is complete;
-  story `openapi-status-and-params-through-a-private-helper` (RFC 0264)
-  removes it. The answers themselves are the same on both sides.
-
 ## Solid Queue runs on both sides; the stats sync is trails-only
 
 Both apps run Solid Queue against one queue database, and `TandemProbeJob`

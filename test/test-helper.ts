@@ -78,23 +78,3 @@ afterAll(async () => {
   const { Base } = await import("@blazetrails/activerecord");
   await Base.connectionHandler.clearAllConnectionsBang("all");
 });
-
-// config/environments/test.ts turns on the OpenAPI drift check, which only
-// logs, through `logger.warn` with an `OpenAPI drift:` prefix
-// (@blazetrails/trailties rack/openapi-drift-check). Fail the file instead,
-// so a response that no longer matches tmp/openapi.json cannot pass silently.
-// Goes when the check can raise. Story: openapi-drift-check-can-raise.
-const { TopLevel } = await import("@blazetrails/ruby-compat");
-const logger = TopLevel.Trails!.logger!;
-const warn = logger.warn.bind(logger);
-const drift: string[] = [];
-logger.warn = (...args: Parameters<typeof warn>) => {
-  const [message] = args;
-  if (typeof message === "string" && message.startsWith("OpenAPI drift:")) {
-    drift.push(message);
-  }
-  return warn(...args);
-};
-afterAll(() => {
-  if (drift.length > 0) throw new Error(`OpenAPI drift:\n${drift.join("\n")}`);
-});
