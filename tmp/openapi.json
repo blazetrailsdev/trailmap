@@ -1766,7 +1766,6 @@
                       "type": "string"
                     },
                     "ok": {
-                      "const": true,
                       "type": "boolean"
                     }
                   },
@@ -1789,7 +1788,6 @@
                       "type": "string"
                     },
                     "ok": {
-                      "const": false,
                       "type": "boolean"
                     }
                   },
@@ -1807,56 +1805,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "properties": {
-                        "message": {
-                          "type": "string"
-                        },
-                        "ok": {
-                          "const": false,
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "ok",
-                        "message"
-                      ],
-                      "type": "object"
+                  "properties": {
+                    "message": {
+                      "type": "string"
                     },
-                    {
-                      "properties": {
-                        "message": {
-                          "type": "string"
-                        },
-                        "ok": {
-                          "const": false,
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "ok",
-                        "message"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "message": {
-                          "type": "string"
-                        },
-                        "ok": {
-                          "const": false,
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "ok",
-                        "message"
-                      ],
-                      "type": "object"
+                    "ok": {
+                      "type": "boolean"
                     }
-                  ]
+                  },
+                  "required": [
+                    "ok",
+                    "message"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -1871,7 +1832,6 @@
                       "type": "string"
                     },
                     "ok": {
-                      "const": false,
                       "type": "boolean"
                     }
                   },
@@ -1894,7 +1854,6 @@
                       "type": "string"
                     },
                     "ok": {
-                      "const": false,
                       "type": "boolean"
                     }
                   },

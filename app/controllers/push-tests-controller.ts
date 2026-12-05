@@ -42,39 +42,23 @@ export class PushTestsController extends ApplicationController {
     await this.render({ locals: { publicKey: vapid()?.publicKey ?? null } });
   }
 
-  /**
-   * `POST /push-test`: push one notification to the subscription in the body.
-   * `{ ok, message }`. Each answer is rendered where it is decided, with its
-   * status as a literal, and each param is read by its literal name: a
-   * workaround for the OpenAPI generator, which documents neither through a
-   * helper (rails/DEVIATIONS.md; trails story
-   * `openapi-status-and-params-through-a-private-helper`).
-   */
+  /** `POST /push-test`: push one notification to the subscription in the body. `{ ok, message }`. */
   async deliver(): Promise<void> {
-    this.noStore();
     const keys = vapid();
     if (keys === null) {
-      const message = "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not set, so nothing can be pushed.";
-      await this.render({ json: { ok: false, message }, status: 503 });
-      return;
+      return this._answer(false, "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not set, so nothing can be pushed.", 503);
     }
     const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
-    const endpoint = text(this.params.get("endpoint"));
-    const p256dh = text(this.params.get("p256dh"));
-    const auth = text(this.params.get("auth"));
+    const [endpoint, p256dh, auth] = ["endpoint", "p256dh", "auth"].map((name) => text(this.params.get(name)));
     if (!endpoint || !p256dh || !auth) {
-      await this.render({ json: { ok: false, message: "Give a subscription: endpoint, p256dh and auth." }, status: 422 });
-      return;
+      return this._answer(false, "Give a subscription: endpoint, p256dh and auth.", 422);
     }
     const problem = pushEndpointProblem(endpoint) ?? pushKeysProblem(p256dh, auth);
-    if (problem !== null) {
-      await this.render({ json: { ok: false, message: problem }, status: 422 });
-      return;
-    }
+    if (problem !== null) return this._answer(false, problem, 422);
+
     const delay = text(this.params.get("delay"));
     if (delay && !(/^\d{1,2}$/.test(delay) && Number(delay) <= MAX_DELAY)) {
-      await this.render({ json: { ok: false, message: `delay is a whole number of seconds, ${MAX_DELAY} at most.` }, status: 422 });
-      return;
+      return this._answer(false, `delay is a whole number of seconds, ${MAX_DELAY} at most.`, 422);
     }
     if (Number(delay) > 0) await PushTestsController.pause(Number(delay));
     const host = pushEndpointHost(endpoint)!;
@@ -103,15 +87,16 @@ export class PushTestsController extends ApplicationController {
       });
     } catch (error) {
       if (error instanceof ExpiredSubscription || error instanceof InvalidSubscription) {
-        const message = `${host} says this subscription is gone. Unsubscribe, then enable notifications again.`;
-        await this.render({ json: { ok: false, message }, status: 410 });
-        return;
+        return this._answer(false, `${host} says this subscription is gone. Unsubscribe, then enable notifications again.`, 410);
       }
       const cause = (error instanceof Error ? error.message : String(error)).split("\n")[0];
-      await this.render({ json: { ok: false, message: `The push to ${host} failed: ${cause}` }, status: 502 });
-      return;
+      return this._answer(false, `The push to ${host} failed: ${cause}`, 502);
     }
-    const message = `${host} accepted the push. The notification should appear within a few seconds.`;
-    await this.render({ json: { ok: true, message }, status: 200 });
+    await this._answer(true, `${host} accepted the push. The notification should appear within a few seconds.`, 200);
+  }
+
+  private async _answer(ok: boolean, message: string, status: number): Promise<void> {
+    this.noStore();
+    await this.render({ json: { ok, message }, status });
   }
 }
