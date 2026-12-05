@@ -1134,11 +1134,13 @@ configured by `config/ringo-readonly/default.conf`.
   `18c0fb6`: each handler `main.go` mounts that writes, spawns or sends
   (`/sessions/enroll`, `/sessions/backfill`, `/spawnloop/cost/rescan`,
   `/spawn` among them) answers GET, PUT and DELETE with 405 before it acts.
-  `webhook/methods_test.go` (`3c58fd3` and `954e63e` on branch `ringo-audits-and-methods`,
+  `webhook/methods_test.go` (`3c58fd3`, `954e63e` and `46f9b48` on branch `ringo-audits-and-methods`,
   not yet on main) tests that for each `webhook` handler; the handlers
   written inline in `main.go` (`/refresh-github`, `/refresh-usage`,
   `/drain-one`, `/drain`, `/pause`, `/agent/setup`, `/link-pane`,
-  `/ci-fixer/resolve`, `/reload-messages`) were read, not tested.
+  `/ci-fixer/resolve`, `/reload-messages`) were read, not tested; with no
+  usage gate configured, `/refresh-usage`, `/drain-one`, `/drain` and `/pause`
+  answer 503 before the method check, which acts on nothing either.
 - **What was audited**, each handler read at btwebooks `76509fd` (and
   `7c1db20` for the two trust reads, not yet on main):
 
