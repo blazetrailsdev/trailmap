@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { relayBody, relayed, rfcEventMark, runText, sessionLabel, sessionTakesText } from "../../app/assets/javascripts/rfc-format.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readScreens, relayBody, relayed, rfcEventMark, runText, sessionLabel, sessionTakesText, tailLines, writeScreens } from "../../app/assets/javascripts/rfc-format.js";
 
 describe("relayed", () => {
   it("names the story and pane of a story spawn", () => {
@@ -65,5 +65,37 @@ describe("the Session tab", () => {
   it("says what a run is doing and where", () => {
     expect(runText({ mode: "refine", state: "running", pane: "%42" })).toBe("refine running in %42");
     expect(runText({ mode: "sunset", state: "done", pane: "%40" })).toBe("sunset finished in %40");
+  });
+});
+
+describe("stored session screens", () => {
+  const store = new Map();
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal("window", { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the last 200 lines of a screen", () => {
+    const html = Array.from({ length: 250 }, (_, i) => "line " + i).join("\n");
+    expect(tailLines(html).split("\n")).toHaveLength(200);
+    expect(tailLines(html).startsWith("line 50\n")).toBe(true);
+  });
+
+  it("keeps the five newest RFCs under one key, and removes the key when none is left", () => {
+    const screens = Object.fromEntries(Array.from({ length: 7 }, (_, i) => ["r" + i, { sessionId: "s", html: "x", at: i }]));
+    writeScreens(screens);
+    expect(Object.keys(readScreens()).sort()).toEqual(["r2", "r3", "r4", "r5", "r6"]);
+    writeScreens({ r6: undefined });
+    expect(store.has("rfc-session-screens")).toBe(false);
+  });
+
+  it("reads nothing from a corrupt value, and survives a full store", () => {
+    store.set("rfc-session-screens", "{not json");
+    expect(readScreens()).toEqual({});
+    window.localStorage.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    expect(() => writeScreens({ a: { html: "x", at: 1 } })).not.toThrow();
   });
 });

@@ -87,7 +87,7 @@ describe("RfcSessionsController", () => {
     const { status, json } = await call("show", "get");
 
     expect(status).toBe(200);
-    expect(json()).toEqual({ state: "none", pane: null, lastDialogAt: null, turns: [] });
+    expect(json()).toEqual({ state: "none", pane: null, sessionId: null, lastDialogAt: null, turns: [] });
     expect(ringo.asked).toEqual([]);
   });
 

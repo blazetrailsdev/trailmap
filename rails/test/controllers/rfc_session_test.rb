@@ -102,7 +102,7 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
   test "reports no session before a start" do
     ringo { get "/rfc/#{RFC}/session/state" }
     assert_response :ok
-    assert_equal({ "state" => "none", "pane" => nil, "lastDialogAt" => nil, "turns" => [] }, state)
+    assert_equal({ "state" => "none", "pane" => nil, "sessionId" => nil, "lastDialogAt" => nil, "turns" => [] }, state)
   end
 
   test "starts the session on a post with no text, then sends one with it" do

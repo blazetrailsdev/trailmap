@@ -47,3 +47,34 @@ export function rfcEventMark(envelope, slug) {
 export function runText(run) {
   return `${run.mode} ${run.state === "done" ? "finished" : "running"} in ${run.pane}`;
 }
+
+const SCREENS_KEY = "rfc-session-screens";
+const SCREENS_KEPT = 5;
+const SCREEN_LINES = 200;
+
+/** The last `SCREEN_LINES` lines of a screen: what a paused session shows, and all that is stored. */
+export const tailLines = (html) => html.split("\n").slice(-SCREEN_LINES).join("\n");
+
+/** The stored screens, by RFC slug; `{}` when storage is off or holds nothing readable. */
+export function readScreens() {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(SCREENS_KEY) || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Store `screens`, dropping empty entries and keeping only the `SCREENS_KEPT` newest. */
+export function writeScreens(screens) {
+  const kept = Object.entries(screens)
+    .filter(([, entry]) => entry && typeof entry.html === "string")
+    .sort(([, a], [, b]) => (b.at || 0) - (a.at || 0))
+    .slice(0, SCREENS_KEPT);
+  try {
+    if (kept.length) window.localStorage.setItem(SCREENS_KEY, JSON.stringify(Object.fromEntries(kept)));
+    else window.localStorage.removeItem(SCREENS_KEY);
+  } catch {
+    // Storage full or off: the screen is still kept in memory for this page.
+  }
+}

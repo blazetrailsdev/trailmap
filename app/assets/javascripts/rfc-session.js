@@ -10,7 +10,7 @@ import { createPaneLoop, linkStories, paintScreen } from "./pane-loop.js";
 import { pageLife } from "./page-life.js";
 import { fitPrompt, listenPrompts, mountTerm, paintPrompt, paneRelay, postJson } from "./term-input.js";
 import { storyBook } from "./term-links.js";
-import { rfcEventMark, runText, sessionLabel, sessionTakesText } from "./rfc-format.js";
+import { rfcEventMark, readScreens, runText, sessionLabel, sessionTakesText, tailLines, writeScreens } from "./rfc-format.js";
 
 const root = document.getElementById("rfcLive");
 if (root) live(root.dataset, pageLife());
@@ -92,23 +92,37 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   const screen = byId("rfcSessionScreen");
   const box = screen ? (mountTerm(screen, { id: "rfcSessionMessage", pane: "rfc", label: "Message to the session" }), byId("rfcSessionMessage")) : null;
 
-  // The session's last screen, kept across a park (and a reload): a parked
-  // session shows what it last said, under a "paused" pill, not a blank.
-  const screenKey = "rfc-session-screen:" + slug;
+  // The session's last screen, kept across a park (and a reload): a paused
+  // session shows what it last said, not a blank. Polls update it in memory;
+  // storage is written only when the pane goes away or the page is hidden,
+  // under one key holding the latest few RFCs, each tied to its session id.
   let lastScreen = null;
-  try {
-    lastScreen = window.localStorage.getItem(screenKey);
-  } catch {}
+  const stored = readScreens()[slug];
+  let lastScreenFor = stored ? stored.sessionId : null;
+  if (stored) lastScreen = stored.html;
+  let unsaved = false;
   function keepScreen(html) {
     lastScreen = html;
-    try {
-      window.localStorage.setItem(screenKey, html);
-    } catch {}
+    lastScreenFor = shown.sessionId ?? null;
+    unsaved = true;
   }
+  function saveScreen() {
+    if (!unsaved) return;
+    unsaved = false;
+    writeScreens({ ...readScreens(), [slug]: lastScreen === null ? undefined : { sessionId: lastScreenFor, html: tailLines(lastScreen), at: Date.now() } });
+  }
+  function forgetScreen() {
+    if (lastScreen === null && !readScreens()[slug]) return;
+    lastScreen = lastScreenFor = null;
+    unsaved = true;
+    saveScreen();
+  }
+  life.listen(window, "pagehide", saveScreen);
+  life.listen(document, "visibilitychange", () => document.hidden && saveScreen());
 
   const IDLE_SCREEN = {
     none: "No discussion yet. Type below to start one and talk this RFC’s stories and edits over with an agent.",
-    parked: "This session is parked: ringo closed its pane after five idle minutes. Your next message reopens it with the earlier turns intact.",
+    parked: "This session is paused: ringo closed its pane after five idle minutes. Your next message reopens it with the earlier turns intact.",
     starting: "Starting the session…",
     // A `starting` row without a pane: never started, or its start stalled and the server cleared it.
     unstarted: "The session did not come up. Your next message starts it again.",
@@ -123,7 +137,11 @@ function live({ slug, spawnsPath, statePath, messagesPath, storiesPath }, life) 
   const takesText = (session) => unstarted(session) || sessionTakesText(session.state);
 
   function paintSession(session) {
+    const lostPane = shown.pane && !session.pane;
     shown = session;
+    // A screen from another session, or from before this one started, is not its screen.
+    if (unstarted(session) || (lastScreen !== null && session.sessionId && lastScreenFor !== session.sessionId)) forgetScreen();
+    else if (lostPane) saveScreen();
     const paused = !session.pane && (session.state === "parked" || session.state === "resuming") && lastScreen !== null;
     byId("rfcSessionState").textContent = sessionLabel(session.state);
     byId("rfcSessionState").className = "Label session-" + session.state;
