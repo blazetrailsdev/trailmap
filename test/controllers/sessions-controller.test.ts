@@ -3,6 +3,7 @@
  * and columns, one PR's archives, the JSON relayed in ringo's shape, and the
  * relay's failures.
  */
+import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getHttpAsync, setEnv, type HttpServer } from "@blazetrails/ruby-compat";
 import { SessionsController } from "../../app/controllers/sessions-controller.ts";
@@ -57,7 +58,10 @@ beforeAll(async () => {
     } else if (req.url === "/api/sessions/timeline?owner=blazetrailsdev&repo=trails&pr=9001") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(timelineAnswer));
-    } else if (req.url === "/api/sessions/status") {
+    } else if (req.url === "/many/api/sessions") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(Array.from({ length: PAGE_GEARS[0]! + 2 }, (_, n) => ({ ...ARCHIVES[0]!, pr: 5000 + n }))));
+    } else if (req.url === "/api/sessions/status" || req.url === "/many/api/sessions/status") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(PILOT_STATUS));
     } else if (req.url === "/empty/api/sessions/status") {
@@ -259,5 +263,20 @@ describe("SessionsController#api", () => {
 
     expect(response.status).toBe(502);
     expect(response.body).toBe("ringo answered 502");
+  });
+});
+
+describe("SessionsController#index, geared", () => {
+  it("draws the first gear of archives, counts them all, and links page 2", async () => {
+    setEnv("RINGO_BASE", `${ringoBaseUrl}/many`);
+    const first = (await get("index")).body;
+    expect(first).toContain(`${PAGE_GEARS[0]! + 2} recorded`);
+    expect(first).toContain("trails#5000<");
+    expect(first).not.toContain(`trails#${5000 + PAGE_GEARS[0]!}<`);
+    expect(first).toContain('rel="next" href="/sessions?page=2"');
+
+    const second = (await get("index", { page: "2" })).body;
+    expect(second).toContain(`trails#${5000 + PAGE_GEARS[0]! + 1}<`);
+    expect(second).not.toContain("trails#5000<");
   });
 });

@@ -2,6 +2,7 @@
  * `DeploysController` against a stand-in ringo: the history in ringo's order,
  * one run's log relayed verbatim, and the relay's failures.
  */
+import { PAGE_GEARS } from "../../app/models/concerns/pager.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { renderPaneLog } from "../../lib/ringo-core.ts";
 import { PANE_VIEW_MAX_BYTES } from "../../app/controllers/sessions-controller.ts";
@@ -56,6 +57,12 @@ beforeAll(async () => {
     if (url.pathname === "/api/deploys") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(RUNS));
+    } else if (url.pathname === "/many/api/deploys") {
+      // Longer than the first gear: the running run is the LAST, on page 2.
+      res.writeHead(200, { "content-type": "application/json" });
+      const many = Array.from({ length: PAGE_GEARS[0]! + 3 }, (_, n) => ({ ...RUNS[1]!, id: `run-${n}` }));
+      many[many.length - 1] = { ...RUNS[0]!, id: "run-last" };
+      res.end(JSON.stringify(many));
     } else if (url.pathname === "/finished/api/deploys") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(RUNS.slice(1)));
@@ -293,5 +300,21 @@ describe("DeploysController#screen", () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toBe("unknown deploy");
+  });
+});
+
+describe("DeploysController#index, geared", () => {
+  it("serves the first gear of runs, the rest on page 2, and refreshes for a running run on any page", async () => {
+    setEnv("RINGO_BASE", `${ringoBaseUrl}/many`);
+    const first = (await get("index")).body;
+    expect(first.match(/class="deploy-row"/g)).toHaveLength(PAGE_GEARS[0]!);
+    expect(first).toContain(`1&ndash;${PAGE_GEARS[0]} of ${PAGE_GEARS[0]! + 3}`);
+    expect(first).toContain('rel="next" href="/deploys?page=2"');
+    expect(first).not.toContain('data-run="run-last"');
+    expect(first).toContain('id="deploysConfig"');
+
+    const second = (await get("index", { page: "2" })).body;
+    expect(second.match(/class="deploy-row"/g)).toHaveLength(3);
+    expect(second).toContain('data-run="run-last"');
   });
 });
