@@ -49,7 +49,7 @@ class RfcSessionsController < ApplicationController
   end
 
   def state(rfc_session, turns)
-    return { state: "none", pane: nil, sessionId: nil, lastDialogAt: nil, turns: turns } if rfc_session.nil?
-    { state: rfc_session.state, pane: rfc_session.pane, sessionId: rfc_session.session_id, lastDialogAt: rfc_session.last_dialog_at&.utc&.iso8601, turns: turns }
+    return { state: "none", pane: nil, sessionId: nil, lastDialogAt: nil, lastScreen: nil, turns: turns } if rfc_session.nil?
+    { state: rfc_session.state, pane: rfc_session.pane, sessionId: rfc_session.session_id, lastDialogAt: rfc_session.last_dialog_at&.utc&.iso8601, lastScreen: (rfc_session.last_screen if rfc_session.pane.nil?), turns: turns }
   end
 end

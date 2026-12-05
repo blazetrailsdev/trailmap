@@ -2,18 +2,23 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * A live session (`rfc-session.js`) writes its screen to storage only when its
- * pane goes away, not on each poll; resuming keeps the paused screen.
+ * A session (`rfc-session.js`) that parks while the page watches it shows the
+ * screen the page last saw until the server has ringo's copy, then that copy;
+ * resuming keeps it. Nothing is written to the browser's storage.
  */
-const stored = new Map<string, string>();
-const setItem = vi.fn((k: string, v: string) => void stored.set(k, v));
-let state: { state: string; pane: string | null; sessionId: string } = { state: "live", pane: "%7", sessionId: "s-1" };
+const setItem = vi.fn();
+let state: { state: string; pane: string | null; sessionId: string; lastScreen?: string } = { state: "live", pane: "%7", sessionId: "s-1" };
 let screen = "❯ first";
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+function send(text: string): void {
+  const box = byId("rfcSessionMessage") as HTMLTextAreaElement;
+  box.value = text;
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+}
 const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 beforeAll(async () => {
-  vi.stubGlobal("localStorage", { getItem: (k: string) => stored.get(k) ?? null, setItem, removeItem: (k: string) => stored.delete(k) });
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem, removeItem: setItem });
   document.body.innerHTML =
     '<div id="rfcLive" data-slug="0001-x" data-spawns-path="/rfc/0001-x/spawns" data-stories-path="/fleet/stories" data-state-path="/rfc/0001-x/session/state" data-messages-path="/rfc/0001-x/session/messages">' +
     '<div class="session-head"><span class="Label" id="rfcSessionState"></span><a id="rfcSessionPane" hidden></a><span id="rfcSessionResult"></span></div>' +
@@ -37,32 +42,36 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a live RFC session's screen", () => {
-  it("is not written to storage while it streams", async () => {
+describe("a parking RFC session's screen", () => {
+  it("keeps the screen the page last saw when the pane goes away", async () => {
     expect(byId("rfcSessionScreen").textContent).toContain("first");
     screen = "❯ second";
     await settle(2600);
     expect(byId("rfcSessionScreen").textContent).toContain("second");
+
+    state = { state: "parked", pane: null, sessionId: "s-1" };
+    send("and then?");
+    await settle(50);
+    expect(byId("rfcSessionScreen").classList.contains("term-paused")).toBe(true);
+    expect(byId("rfcSessionScreen").textContent).toContain("second");
+  });
+
+  it("shows the server's copy once it has one, and keeps it while resuming", async () => {
+    state = { state: "parked", pane: null, sessionId: "s-1", lastScreen: "❯ ringo's capture" };
+    send("still there?");
+    expect(byId("rfcSessionState").textContent).toContain("resuming");
+    expect(byId("rfcSessionScreen").classList.contains("term-paused")).toBe(true);
+    await settle(50);
+    expect(byId("rfcSessionState").textContent).toContain("paused");
+    expect(byId("rfcSessionScreen").textContent).toContain("ringo's capture");
     expect(setItem).not.toHaveBeenCalled();
   });
 
-  it("is written once, under the session's id, when the session parks; resuming keeps it", async () => {
-    state = { state: "parked", pane: null, sessionId: "s-1" };
-    const box = byId("rfcSessionMessage") as HTMLTextAreaElement;
-    box.value = "and then?";
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  it("never shows another session's screen", async () => {
+    state = { state: "parked", pane: null, sessionId: "s-2" };
+    send("new one?");
     await settle(50);
-    expect(setItem).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(stored.get("rfc-session-screens") as string)["0001-x"]).toMatchObject({ sessionId: "s-1", html: "❯ second" });
-    expect(byId("rfcSessionScreen").classList.contains("term-paused")).toBe(true);
-    expect(byId("rfcSessionScreen").textContent).toContain("second");
-
-    state = { state: "resuming", pane: null, sessionId: "s-1" };
-    box.value = "still there?";
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    await settle(50);
-    expect(byId("rfcSessionState").textContent).toContain("resuming");
-    expect(byId("rfcSessionScreen").classList.contains("term-paused")).toBe(true);
-    expect(byId("rfcSessionScreen").textContent).toContain("second");
+    expect(byId("rfcSessionScreen").classList.contains("term-paused")).toBe(false);
+    expect(byId("rfcSessionScreen").textContent).toContain("This session is paused");
   });
 });

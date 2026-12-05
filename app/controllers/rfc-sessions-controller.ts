@@ -10,7 +10,7 @@ import { RfcSession, RingoRefusal, askRingo } from "../models/rfc-session.ts";
  * for the RFC. JSON for `rfc-session.js`; the page is `RfcPagesController#discussion`.
  */
 export class RfcSessionsController extends ApplicationController {
-  /** `GET /rfc/<id>/session/state` — `{ state, pane, sessionId, lastDialogAt, turns }`; `none` before a start. */
+  /** `GET /rfc/<id>/session/state` — `{ state, pane, sessionId, lastDialogAt, lastScreen, turns }`; `none` before a start. */
   async show(): Promise<void> {
     await this._answering(async (id) => {
       const session = await RfcSession.findBy({ rfc_id: id });
@@ -77,12 +77,14 @@ export class RfcSessionsController extends ApplicationController {
   }
 
   private _state(session: RfcSession | null, turns: unknown[]): Record<string, unknown> {
-    if (session === null) return { state: "none", pane: null, sessionId: null, lastDialogAt: null, turns };
+    if (session === null) return { state: "none", pane: null, sessionId: null, lastDialogAt: null, lastScreen: null, turns };
     return {
       state: session.state,
       pane: session.pane,
       sessionId: session.session_id,
       lastDialogAt: session.last_dialog_at?.utc().iso8601() ?? null,
+      // A parked session's last screen; a session with a pane shows the pane itself.
+      lastScreen: session.pane === null ? (session.last_screen ?? null) : null,
       turns,
     };
   }
