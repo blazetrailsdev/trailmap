@@ -177,7 +177,9 @@ export class RfcSession extends ApplicationRecord {
     const ownScreen = status.sessionId === this.session_id && typeof status.lastScreen === "string" && status.lastScreen !== "";
     const last_screen = !live && ownScreen ? (status.lastScreen as string) : this.last_screen;
     if (state !== this.state || pane !== this.pane || last_screen !== this.last_screen) {
-      await RfcSession.where({ id: this.id, state: this.state }).updateAll({ state, pane, last_screen, updated_at: new Date() });
+      // A screen alone leaves updated_at, which the send and start timeouts measure from.
+      const moved = state !== this.state || pane !== this.pane;
+      await RfcSession.where({ id: this.id, state: this.state }).updateAll({ state, pane, last_screen, ...(moved ? { updated_at: new Date() } : {}) });
       await this.reload();
     }
     return turns ?? [];

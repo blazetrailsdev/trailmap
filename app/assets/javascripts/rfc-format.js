@@ -47,4 +47,3 @@ export function rfcEventMark(envelope, slug) {
 export function runText(run) {
   return `${run.mode} ${run.state === "done" ? "finished" : "running"} in ${run.pane}`;
 }
-

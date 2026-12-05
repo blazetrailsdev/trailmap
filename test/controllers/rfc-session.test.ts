@@ -141,6 +141,11 @@ describe("RfcSessionsController", () => {
     const parked = (await call("show", "get")).json();
     expect(parked).toMatchObject({ state: "parked", pane: null });
     expect(parked.lastScreen).toMatch(/^❯ /);
+    // ringo's capture landing after the park: the screen is written, updated_at is left alone.
+    const at = new Date("2026-12-01T09:00:00Z");
+    await RfcSession.where({ rfc_id: RFC }).updateAll({ last_screen: null, updated_at: at });
+    expect((await call("show", "get")).json().lastScreen).toBe(parked.lastScreen);
+    expect((await RfcSession.findBy({ rfc_id: RFC }))!.updated_at.getTime()).toBe(at.getTime());
     expect(parked.turns).toHaveLength(3);
     const real = ringo.answer.bind(ringo);
     for (const [status, body, said] of [[503, "tmux is down", "tmux is down"], [200, "{}", "ringo answered without a pane"]] as const) {

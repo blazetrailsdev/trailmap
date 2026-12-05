@@ -67,4 +67,3 @@ describe("the Session tab", () => {
     expect(runText({ mode: "sunset", state: "done", pane: "%40" })).toBe("sunset finished in %40");
   });
 });
-

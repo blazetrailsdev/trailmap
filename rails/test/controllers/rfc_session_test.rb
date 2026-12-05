@@ -152,6 +152,11 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
       @live = nil # ringo's five idle minutes
       get "/rfc/#{RFC}/session/state"
       assert_equal [ "parked", nil, 3, "❯ first" ], [ state["state"], state["pane"], state["turns"].size, state["lastScreen"] ]
+      # ringo's capture landing after the park: the screen is written, updated_at is left alone.
+      at = Time.utc(2026, 12, 1, 9)
+      RfcSession.where(rfc_id: RFC).update_all(last_screen: nil, updated_at: at)
+      get "/rfc/#{RFC}/session/state"
+      assert_equal [ "❯ first", at ], [ state["lastScreen"], RfcSession.find_by!(rfc_id: RFC).updated_at ]
       [ [ 503, "tmux is down", 503, "tmux is down" ], [ 200, "{}", 502, "ringo answered without a pane" ] ].each do |code, body, status, said|
         @send = [ code, body ]
         say "lost"

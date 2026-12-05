@@ -143,7 +143,9 @@ class RfcSession < ApplicationRecord
     own_screen = status["sessionId"] == session_id && status["lastScreen"].is_a?(String) && !status["lastScreen"].empty?
     screen = !live && own_screen ? status["lastScreen"] : last_screen
     if to != state || at != pane || screen != last_screen
-      self.class.where(id: id, state: state).update_all(state: to, pane: at, last_screen: screen, updated_at: Time.current)
+      # A screen alone leaves updated_at, which the send and start timeouts measure from.
+      moved = to != state || at != pane
+      self.class.where(id: id, state: state).update_all(state: to, pane: at, last_screen: screen, **(moved ? { updated_at: Time.current } : {}))
       reload
     end
     turns || []
