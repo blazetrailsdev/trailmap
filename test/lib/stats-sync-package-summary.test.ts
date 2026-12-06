@@ -18,7 +18,7 @@ const BARE = getPath().resolve("test/fixtures/stats-sync/package-summary-bare.js
 // `run download <run> ... --name parity-outputs-<sha> --dir <dir>`: run 1 has
 // the artifact, run 2's has expired, runs 3 and 5 carry FIXTURE, run 4 BARE
 // (no tag sites, no ratios, no skips) at the post-trails#11028 path, and run 6
-// an artifact with no summary.
+// and 7 an artifact with no summary.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >> "$(dirname "$0")/calls"
 case "$*" in
@@ -30,7 +30,9 @@ case "$*" in
     for last; do :; done
     mkdir -p "$last/packages/parity/lib/output"
     cp "${BARE}" "$last/packages/parity/lib/output/package-summary.json" ;;
-  "run download 6 "*) ;;
+  "run download 6 "*|"run download 7 "*)
+    for last; do :; done
+    mkdir -p "$last/coverage" && touch "$last/api-compare.json" ;;
   "run download 2 "*) echo "no valid artifacts found to download" >&2; exit 1 ;;
   *) echo '[]' ;;
 esac
@@ -56,6 +58,10 @@ describe("syncPackageSummaries", () => {
       } finally {
         await Base.establishConnection();
       }
+      const { ApplicationMailer } = await import("../../app/mailers/application-mailer.ts");
+      ApplicationMailer.deliveryMethod = "test";
+      ApplicationMailer.deliveries.length = 0;
+      writable["EMAIL"] = "ops@example.com";
       const adapter = await StatsSyncRecord.leaseConnection();
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES (1, 'abc', 7, 'push', 'success', 'CI'), (2, 'def', 6, 'push', 'success', 'CI'),
@@ -176,6 +182,19 @@ describe("syncPackageSummaries", () => {
         { missing_artifact: "def" },
         { missing_artifact: "bare" },
       ]);
+      // An expired artifact (run 2) and a summary-less one older than trails#9743 (run 6) mail nothing.
+      expect(ApplicationMailer.deliveries).toHaveLength(0);
+
+      // A summary-less artifact from trails#9743 on is mailed, once for the run.
+      await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
+        VALUES (7, 'moved', 9800, 'push', 'success', 'CI')`);
+      expect(await syncPackageSummaries("latest")).toBe(0);
+      expect(ApplicationMailer.deliveries).toHaveLength(1);
+      const mail = ApplicationMailer.deliveries[0]!;
+      expect([...(mail.to() as string[])]).toEqual(["ops@example.com"]);
+      expect(String(mail.subject())).toBe("[stats-sync] 1 parity-outputs artifact has no package summary");
+      expect(String(mail.body())).toContain("PR #9800 (moved): api-compare.json, coverage");
+      delete writable["EMAIL"];
       // A failure mid-store rolls the whole commit back, so it is retried.
       const { storePackageSummary } = await import("../../lib/stats-sync/package-summary.ts");
       const { PackageTagSite } = await import("../../app/models/stats-sync/package-tag-site.ts");

@@ -1460,6 +1460,12 @@ async function recordMissingArtifact(sha: string): Promise<void> {
   await SyncLog.create({ synced_at: new Date().toISOString(), missing_artifact: sha });
 }
 
+export interface SummarylessArtifact {
+  sha: string;
+  prNumber: number;
+  entries: string[];
+}
+
 /** trails#9743 added the package summary to the artifact. */
 const FIRST_SUMMARY_PR = 9743;
 
@@ -1509,6 +1515,7 @@ export async function syncPackageSummaries(
   const path = getPath();
   let stored = 0;
   let missing = 0;
+  const summaryless: SummarylessArtifact[] = [];
 
   for (const commit of commits) {
     const sha = commit.merge_commit_sha as string;
@@ -1532,9 +1539,11 @@ export async function syncPackageSummaries(
         // one without it means trails moved the file again, as trails#11028 did:
         // add the new path above, since the commit is recorded and not retried.
         if (prNumber != null && prNumber >= FIRST_SUMMARY_PR) {
+          const entries = (await fs.readdir!(dir)).sort();
           console.warn(
-            `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${(await fs.readdir!(dir)).join(", ")}`,
+            `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${entries.join(", ")}`,
           );
+          summaryless.push({ sha, prNumber, entries });
         }
         await recordMissingArtifact(sha);
         missing++;
@@ -1561,7 +1570,24 @@ export async function syncPackageSummaries(
   console.log(`  Stored ${stored} package summaries`);
   if (missing > 0)
     console.log(`  ${missing} commit(s) had no parity-outputs artifact — will not be retried`);
+  await reportSummarylessArtifacts(summaryless);
   return stored;
+}
+
+/**
+ * Mail `EMAIL` once per run about downloaded artifacts with no summary at any
+ * `PACKAGE_SUMMARY_PATHS` entry: those commits are never retried, so a moved
+ * file must be found now, not from the job log.
+ */
+async function reportSummarylessArtifacts(artifacts: SummarylessArtifact[]): Promise<void> {
+  const to = env.EMAIL;
+  if (artifacts.length === 0 || !to) return;
+  const { StatsSyncMailer } = await import("../../app/mailers/stats-sync-mailer.ts");
+  try {
+    await StatsSyncMailer.summarylessArtifacts({ to, artifacts }).deliverNow();
+  } catch (error) {
+    console.warn(`  Summary-less artifact email to ${to} could not be sent: ${error instanceof Error ? error.message : error}`);
+  }
 }
 
 async function printSummary() {
