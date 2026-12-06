@@ -1460,6 +1460,25 @@ async function recordMissingArtifact(sha: string): Promise<void> {
   await SyncLog.create({ synced_at: new Date().toISOString(), missing_artifact: sha });
 }
 
+export interface SummarylessArtifact {
+  sha: string;
+  prNumber: number;
+  entries: string[];
+}
+
+// Pushed the moment a commit is recorded as missing, so a run that throws later
+// still hands them to StatsSyncJob, which mails them.
+const summaryless: SummarylessArtifact[] = [];
+
+/**
+ * The downloaded artifacts from trails#9743 on with no summary at any
+ * `PACKAGE_SUMMARY_PATHS` entry since the last call. Those commits are never
+ * retried, so StatsSyncJob reports them whether or not the run finished.
+ */
+export function takeSummarylessArtifacts(): SummarylessArtifact[] {
+  return summaryless.splice(0);
+}
+
 /** trails#9743 added the package summary to the artifact. */
 const FIRST_SUMMARY_PR = 9743;
 
@@ -1532,9 +1551,11 @@ export async function syncPackageSummaries(
         // one without it means trails moved the file again, as trails#11028 did:
         // add the new path above, since the commit is recorded and not retried.
         if (prNumber != null && prNumber >= FIRST_SUMMARY_PR) {
+          const entries = (await fs.readdir!(dir)).sort();
           console.warn(
-            `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${(await fs.readdir!(dir)).join(", ")}`,
+            `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${entries.join(", ")}`,
           );
+          summaryless.push({ sha, prNumber, entries });
         }
         await recordMissingArtifact(sha);
         missing++;

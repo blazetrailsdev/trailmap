@@ -2,6 +2,7 @@ import { Duration } from "@blazetrails/activesupport";
 import { env, getFs, getPath } from "@blazetrails/ruby-compat";
 import { isTransientGhError } from "../../lib/stats-sync/gh-transient-error.ts";
 import { StatsSyncMailer } from "../mailers/stats-sync-mailer.ts";
+import type { SummarylessArtifact } from "../../lib/stats-sync/sync.ts";
 import { ApplicationJob } from "./application-job.ts";
 
 const STALE_HOURS = 3;
@@ -110,7 +111,9 @@ export class StatsSyncJob extends ApplicationJob {
   async perform(): Promise<void> {
     const log = requiredEnv("STATS_SYNC_LOG");
     requiredEnv("STATS_SYNC_DB");
-    const { currentStage, SyncDeadlineExceededError, syncLatest } = await import("../../lib/stats-sync/sync.ts");
+    const { currentStage, SyncDeadlineExceededError, syncLatest, takeSummarylessArtifacts } = await import(
+      "../../lib/stats-sync/sync.ts"
+    );
     getFs().mkdirSync(getPath().dirname(log), { recursive: true });
     try {
       await trimLog(log);
@@ -141,9 +144,31 @@ export class StatsSyncJob extends ApplicationJob {
       getFs().appendFileSync(log, `${message}\n[cron-wrapper] ${verdict}\n`);
       this.failedStage = currentStage();
       throw retried ? new retried(message) : error;
+    } finally {
+      await this.reportSummarylessArtifacts(log, takeSummarylessArtifacts());
     }
     getFs().appendFileSync(log, "[cron-wrapper] ok\n");
     await this.reportMissingCompareData(log);
+  }
+
+  /**
+   * Mail `EMAIL` the artifacts recorded as missing for want of a package
+   * summary: they are never retried, so a moved file must be found now.
+   */
+  private async reportSummarylessArtifacts(log: string, artifacts: SummarylessArtifact[]): Promise<void> {
+    if (artifacts.length === 0) return;
+    getFs().appendFileSync(
+      log,
+      `[cron-wrapper] no package summary: ${artifacts.map((a) => `PR #${a.prNumber} (${a.sha})`).join(", ")}\n`,
+    );
+    const to = env.EMAIL;
+    if (!to) return;
+    try {
+      await StatsSyncMailer.summarylessArtifacts({ to, artifacts }).deliverNow();
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      getFs().appendFileSync(log, `[cron-wrapper] summary-less artifact email to ${to} could not be sent: ${cause}\n`);
+    }
   }
 
   /**

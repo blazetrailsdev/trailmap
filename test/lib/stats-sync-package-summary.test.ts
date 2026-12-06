@@ -18,7 +18,7 @@ const BARE = getPath().resolve("test/fixtures/stats-sync/package-summary-bare.js
 // `run download <run> ... --name parity-outputs-<sha> --dir <dir>`: run 1 has
 // the artifact, run 2's has expired, runs 3 and 5 carry FIXTURE, run 4 BARE
 // (no tag sites, no ratios, no skips) at the post-trails#11028 path, and run 6
-// an artifact with no summary.
+// and 7 an artifact with no summary.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >> "$(dirname "$0")/calls"
 case "$*" in
@@ -30,7 +30,9 @@ case "$*" in
     for last; do :; done
     mkdir -p "$last/packages/parity/lib/output"
     cp "${BARE}" "$last/packages/parity/lib/output/package-summary.json" ;;
-  "run download 6 "*) ;;
+  "run download 6 "*|"run download 7 "*|"run download 8 "*)
+    for last; do :; done
+    mkdir -p "$last/coverage" && touch "$last/api-compare.json" ;;
   "run download 2 "*) echo "no valid artifacts found to download" >&2; exit 1 ;;
   *) echo '[]' ;;
 esac
@@ -47,7 +49,7 @@ describe("syncPackageSummaries", () => {
     writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
 
     try {
-      const { syncPackageSummaries } = await import("../../lib/stats-sync/sync.ts");
+      const { syncPackageSummaries, takeSummarylessArtifacts } = await import("../../lib/stats-sync/sync.ts");
       const { StatsSyncRecord } = await import("../../app/models/stats-sync/stats-sync-record.ts");
       await StatsSyncRecord.establishConnection(statsSyncDatabaseConfig());
       await Base.establishConnection(statsSyncDatabaseConfig());
@@ -176,6 +178,30 @@ describe("syncPackageSummaries", () => {
         { missing_artifact: "def" },
         { missing_artifact: "bare" },
       ]);
+      // An expired artifact (run 2) and a summary-less one older than trails#9743 (run 6) are not reported.
+      expect(takeSummarylessArtifacts()).toEqual([]);
+
+      // A summary-less artifact from trails#9743 on is kept for the job to mail, even when
+      // a later commit stops the run.
+      await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
+        VALUES (7, 'moved', 9800, 'push', 'success', 'CI'), (8, 'stop', 9700, 'push', 'success', 'CI')`);
+      const { RateLimitExhaustedError } = await import("../../lib/stats-sync/sync.ts");
+      const { SyncLog } = await import("../../app/models/stats-sync/sync-log.ts");
+      const create = SyncLog.create.bind(SyncLog);
+      const record = vi
+        .spyOn(SyncLog, "create")
+        .mockImplementationOnce(create as never)
+        .mockRejectedValueOnce(new RateLimitExhaustedError(0));
+      try {
+        await expect(syncPackageSummaries("latest")).rejects.toThrow(RateLimitExhaustedError);
+      } finally {
+        record.mockRestore();
+      }
+      expect(takeSummarylessArtifacts()).toEqual([
+        { sha: "moved", prNumber: 9800, entries: ["api-compare.json", "coverage"] },
+      ]);
+      expect(takeSummarylessArtifacts()).toEqual([]);
+      await adapter.execute("DELETE FROM workflow_runs WHERE id = 8");
       // A failure mid-store rolls the whole commit back, so it is retried.
       const { storePackageSummary } = await import("../../lib/stats-sync/package-summary.ts");
       const { PackageTagSite } = await import("../../app/models/stats-sync/package-tag-site.ts");

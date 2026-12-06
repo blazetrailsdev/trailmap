@@ -2,9 +2,11 @@ import { getFs, getOs, getPath } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const syncLatest = vi.hoisted(() => vi.fn());
+const takeSummarylessArtifacts = vi.hoisted(() => vi.fn());
 const SyncDeadlineExceededError = vi.hoisted(() => class SyncDeadlineExceededError extends Error {});
 vi.mock("../../lib/stats-sync/sync.ts", () => ({
   syncLatest,
+  takeSummarylessArtifacts,
   SyncDeadlineExceededError,
   currentStage: () => "Syncing job logs",
 }));
@@ -33,6 +35,7 @@ describe("StatsSyncJob", () => {
     writable["STATS_SYNC_LOG"] = log;
     writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
     syncLatest.mockReset();
+    takeSummarylessArtifacts.mockReset().mockReturnValue([]);
     packagesMissingCompareData.mockReset().mockResolvedValue([]);
   });
 
@@ -60,6 +63,29 @@ describe("StatsSyncJob", () => {
     const mail = ApplicationMailer.deliveries[0]!;
     expect(String(mail.subject())).toBe("[stats-sync] 1 package has no compare data");
     expect(String(mail.body())).toContain("rack-test: no api rows");
+  });
+
+  it("mails EMAIL the summary-less artifacts a run recorded, even when the run fails", async () => {
+    writable["EMAIL"] = "ops@example.com";
+    ApplicationMailer.deliveryMethod = "test";
+    ApplicationMailer.deliveries.length = 0;
+    takeSummarylessArtifacts.mockReturnValue([{ sha: "abc", prNumber: 11029, entries: ["coverage", "packages"] }]);
+    syncLatest.mockRejectedValue(new Error("no such table: x"));
+    await expect(new StatsSyncJob().perform()).rejects.toThrow("no such table");
+    expect(read()).toContain("[cron-wrapper] no package summary: PR #11029 (abc)\n");
+    expect(ApplicationMailer.deliveries).toHaveLength(1);
+    const mail = ApplicationMailer.deliveries[0]!;
+    expect(String(mail.subject())).toBe("[stats-sync] 1 parity-outputs artifact has no package summary");
+    expect(String(mail.body())).toContain("PR #11029 (abc): coverage, packages");
+  });
+
+  it("sends no summary-less artifact mail when a run recorded none", async () => {
+    writable["EMAIL"] = "ops@example.com";
+    ApplicationMailer.deliveryMethod = "test";
+    ApplicationMailer.deliveries.length = 0;
+    await new StatsSyncJob().perform();
+    expect(takeSummarylessArtifacts).toHaveBeenCalledOnce();
+    expect(ApplicationMailer.deliveries).toHaveLength(0);
   });
 
   it("logs a failed missing-data check without failing a good run", async () => {

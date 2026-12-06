@@ -149,7 +149,14 @@ git push dokku-rails HEAD:trunk   # this box deploys from `trunk`
 
 `scripts/deploy.sh` does this after every `trailmap` deploy, force-pushing
 the same `origin/main` sha trailmap shipped (`ps:rebuild` when the twin is
-already at it), and fails when the twin's container was not replaced.
+already at it), and fails when the twin's container was not replaced or its
+`GIT_REV` is not that sha.
+
+ringo's merge deploy runs `scripts/deploy.sh` from a detached worktree of the
+merged sha whenever the repo ships one. Until it did, it ran a bare
+`git push dokku`, which never reached the twin step: on 2026-12-03 the twin
+was nine days behind. `scripts/bench-rails-vs-trails.mjs` refuses to compare
+two containers on different `GIT_REV`s (`--allow-mixed-sha` overrides).
 
 ## Checks
 

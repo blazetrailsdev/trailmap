@@ -7,6 +7,12 @@
 //
 //   node scripts/bench-rails-vs-trails.mjs [--samples 30] [--concurrency 8]
 //        [--seconds 10] [--json out.json] [--only /backlog,/rfcs]
+//        [--allow-mixed-sha]
+//
+// It refuses to run when the two containers' GIT_REV differ or cannot be read: a comparison of
+// trails main against a stale twin measures the drift, not the frameworks
+// (trails-audits-page-is-5x-slower-than-rails was that). --allow-mixed-sha
+// runs anyway and records both shas in the output.
 //
 // Listeners come from `dokku network:report <app>`; override with
 // TRAILS_URL / RAILS_URL. Memory comes from `docker stats` when it can run.
@@ -136,8 +142,29 @@ async function underLoad(base, path, container) {
   return { ...summarize(ms), rps: ms.length / SECONDS, errors, peakMiB: peak || null };
 }
 
+// The commit each container was released from, as dokku set it in its env.
+function gitRev(container) {
+  try {
+    const env = execFileSync("docker", ["inspect", container, "--format", "{{range .Config.Env}}{{println .}}{{end}}"], { encoding: "utf8" });
+    return env.match(/^GIT_REV=(\S+)$/m)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+const shas = { trails: gitRev(APPS.trails.container), rails: gitRev(APPS.rails.container) };
+const mixed = !shas.trails || !shas.rails
+  ? `cannot read both apps' GIT_REV (trails ${shas.trails ?? "?"}, rails ${shas.rails ?? "?"}), so they may be on different commits.`
+  : shas.trails !== shas.rails
+    ? `trailmap runs ${shas.trails} but trailmap-rails runs ${shas.rails}: redeploy the twin (scripts/deploy.sh) before comparing them.`
+    : null;
+if (mixed && !args["allow-mixed-sha"]) {
+  console.error(`refusing: ${mixed} --allow-mixed-sha runs anyway.`);
+  process.exit(1);
+}
+if (mixed) console.warn(`warning: ${mixed}`);
+
 const fmt = (n) => (n == null ? "—" : n >= 100 ? n.toFixed(0) : n.toFixed(1));
-const results = { at: new Date().toISOString(), samples: SAMPLES, concurrency: CONCURRENCY, seconds: SECONDS, apps: {}, pages: {} };
+const results = { at: new Date().toISOString(), samples: SAMPLES, concurrency: CONCURRENCY, seconds: SECONDS, shas, apps: {}, pages: {} };
 for (const [name, a] of Object.entries(APPS)) results.apps[name] = { url: a.url, idleMiB: await memMiB(a.container) };
 
 for (const path of pages) {

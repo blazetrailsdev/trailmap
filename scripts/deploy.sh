@@ -224,5 +224,9 @@ if [ "$deployRails" = 1 ]; then
   [ -z "$railsLatest" ] || [ "$railsLatest" = "$railsImage" ] ||
     fail "$RAILS_APP.web.1 runs $railsImage but dokku/$RAILS_APP:latest is
   $railsLatest: the twin is serving a STALE image."
+  railsRev="$(docker inspect "$RAILS_APP.web.1" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^GIT_REV=//p')"
+  [ "$railsRev" = "$sha" ] ||
+    fail "$RAILS_APP.web.1 was released from ${railsRev:-<no GIT_REV>}, not $sha:
+  the twin and trailmap are on different commits."
   echo "==> $RAILS_APP redeployed at $sha: $railsBefore -> $railsAfter"
 fi
