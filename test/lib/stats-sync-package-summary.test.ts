@@ -30,7 +30,7 @@ case "$*" in
     for last; do :; done
     mkdir -p "$last/packages/parity/lib/output"
     cp "${BARE}" "$last/packages/parity/lib/output/package-summary.json" ;;
-  "run download 6 "*|"run download 7 "*)
+  "run download 6 "*|"run download 7 "*|"run download 8 "*)
     for last; do :; done
     mkdir -p "$last/coverage" && touch "$last/api-compare.json" ;;
   "run download 2 "*) echo "no valid artifacts found to download" >&2; exit 1 ;;
@@ -49,7 +49,7 @@ describe("syncPackageSummaries", () => {
     writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
 
     try {
-      const { syncPackageSummaries } = await import("../../lib/stats-sync/sync.ts");
+      const { syncPackageSummaries, takeSummarylessArtifacts } = await import("../../lib/stats-sync/sync.ts");
       const { StatsSyncRecord } = await import("../../app/models/stats-sync/stats-sync-record.ts");
       await StatsSyncRecord.establishConnection(statsSyncDatabaseConfig());
       await Base.establishConnection(statsSyncDatabaseConfig());
@@ -58,10 +58,6 @@ describe("syncPackageSummaries", () => {
       } finally {
         await Base.establishConnection();
       }
-      const { ApplicationMailer } = await import("../../app/mailers/application-mailer.ts");
-      ApplicationMailer.deliveryMethod = "test";
-      ApplicationMailer.deliveries.length = 0;
-      writable["EMAIL"] = "ops@example.com";
       const adapter = await StatsSyncRecord.leaseConnection();
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES (1, 'abc', 7, 'push', 'success', 'CI'), (2, 'def', 6, 'push', 'success', 'CI'),
@@ -182,19 +178,30 @@ describe("syncPackageSummaries", () => {
         { missing_artifact: "def" },
         { missing_artifact: "bare" },
       ]);
-      // An expired artifact (run 2) and a summary-less one older than trails#9743 (run 6) mail nothing.
-      expect(ApplicationMailer.deliveries).toHaveLength(0);
+      // An expired artifact (run 2) and a summary-less one older than trails#9743 (run 6) are not reported.
+      expect(takeSummarylessArtifacts()).toEqual([]);
 
-      // A summary-less artifact from trails#9743 on is mailed, once for the run.
+      // A summary-less artifact from trails#9743 on is kept for the job to mail, even when
+      // a later commit stops the run.
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
-        VALUES (7, 'moved', 9800, 'push', 'success', 'CI')`);
-      expect(await syncPackageSummaries("latest")).toBe(0);
-      expect(ApplicationMailer.deliveries).toHaveLength(1);
-      const mail = ApplicationMailer.deliveries[0]!;
-      expect([...(mail.to() as string[])]).toEqual(["ops@example.com"]);
-      expect(String(mail.subject())).toBe("[stats-sync] 1 parity-outputs artifact has no package summary");
-      expect(String(mail.body())).toContain("PR #9800 (moved): api-compare.json, coverage");
-      delete writable["EMAIL"];
+        VALUES (7, 'moved', 9800, 'push', 'success', 'CI'), (8, 'stop', 9700, 'push', 'success', 'CI')`);
+      const { RateLimitExhaustedError } = await import("../../lib/stats-sync/sync.ts");
+      const { SyncLog } = await import("../../app/models/stats-sync/sync-log.ts");
+      const create = SyncLog.create.bind(SyncLog);
+      const record = vi
+        .spyOn(SyncLog, "create")
+        .mockImplementationOnce(create as never)
+        .mockRejectedValueOnce(new RateLimitExhaustedError(0));
+      try {
+        await expect(syncPackageSummaries("latest")).rejects.toThrow(RateLimitExhaustedError);
+      } finally {
+        record.mockRestore();
+      }
+      expect(takeSummarylessArtifacts()).toEqual([
+        { sha: "moved", prNumber: 9800, entries: ["api-compare.json", "coverage"] },
+      ]);
+      expect(takeSummarylessArtifacts()).toEqual([]);
+      await adapter.execute("DELETE FROM workflow_runs WHERE id = 8");
       // A failure mid-store rolls the whole commit back, so it is retried.
       const { storePackageSummary } = await import("../../lib/stats-sync/package-summary.ts");
       const { PackageTagSite } = await import("../../app/models/stats-sync/package-tag-site.ts");

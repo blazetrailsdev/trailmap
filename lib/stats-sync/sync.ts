@@ -1466,6 +1466,19 @@ export interface SummarylessArtifact {
   entries: string[];
 }
 
+// Pushed the moment a commit is recorded as missing, so a run that throws later
+// still hands them to StatsSyncJob, which mails them.
+const summaryless: SummarylessArtifact[] = [];
+
+/**
+ * The downloaded artifacts from trails#9743 on with no summary at any
+ * `PACKAGE_SUMMARY_PATHS` entry since the last call. Those commits are never
+ * retried, so StatsSyncJob reports them whether or not the run finished.
+ */
+export function takeSummarylessArtifacts(): SummarylessArtifact[] {
+  return summaryless.splice(0);
+}
+
 /** trails#9743 added the package summary to the artifact. */
 const FIRST_SUMMARY_PR = 9743;
 
@@ -1515,7 +1528,6 @@ export async function syncPackageSummaries(
   const path = getPath();
   let stored = 0;
   let missing = 0;
-  const summaryless: SummarylessArtifact[] = [];
 
   for (const commit of commits) {
     const sha = commit.merge_commit_sha as string;
@@ -1570,24 +1582,7 @@ export async function syncPackageSummaries(
   console.log(`  Stored ${stored} package summaries`);
   if (missing > 0)
     console.log(`  ${missing} commit(s) had no parity-outputs artifact — will not be retried`);
-  await reportSummarylessArtifacts(summaryless);
   return stored;
-}
-
-/**
- * Mail `EMAIL` once per run about downloaded artifacts with no summary at any
- * `PACKAGE_SUMMARY_PATHS` entry: those commits are never retried, so a moved
- * file must be found now, not from the job log.
- */
-async function reportSummarylessArtifacts(artifacts: SummarylessArtifact[]): Promise<void> {
-  const to = env.EMAIL;
-  if (artifacts.length === 0 || !to) return;
-  const { StatsSyncMailer } = await import("../../app/mailers/stats-sync-mailer.ts");
-  try {
-    await StatsSyncMailer.summarylessArtifacts({ to, artifacts }).deliverNow();
-  } catch (error) {
-    console.warn(`  Summary-less artifact email to ${to} could not be sent: ${error instanceof Error ? error.message : error}`);
-  }
 }
 
 async function printSummary() {
