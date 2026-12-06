@@ -108,9 +108,10 @@ export class RfcSession extends ApplicationRecord {
    */
   static async start(rfcId: string): Promise<RfcSession> {
     const mint = (row: RfcSession) => void (row.session_id = crypto.randomUUID());
-    const session = ((await this.findBy({ rfc_id: rfcId })) ?? (await this.createOrFindByBang({ rfc_id: rfcId }, mint)))!;
-    // Claude refuses a second `--session-id` for an id it has a transcript of: read ringo's word first.
-    if (session.state === "starting" && session.pane === null) await session.sync();
+    const existing = await this.findBy({ rfc_id: rfcId });
+    const session = (existing ?? (await this.createOrFindByBang({ rfc_id: rfcId }, mint)))!;
+    // Claude refuses a second `--session-id` for an id it has a transcript of: an existing row reads ringo's word first.
+    if (existing !== null && session.state === "starting" && session.pane === null) await session.sync();
     if (session.state === "starting" && session.pane === null) {
       const pane = paneIn(await askRingo("rfc-session/start", session.ids()));
       await session.update({ pane, last_dialog_at: new Date() });

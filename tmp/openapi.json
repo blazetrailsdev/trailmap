@@ -2218,6 +2218,9 @@
                 "properties": {
                   "priority": {
                     "type": "string"
+                  },
+                  "tab": {
+                    "type": "string"
                   }
                 },
                 "type": "object"
@@ -2253,6 +2256,21 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "tab": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "303": {
             "description": "303",
@@ -2421,6 +2439,9 @@
                     "type": "string"
                   },
                   "status": {
+                    "type": "string"
+                  },
+                  "tab": {
                     "type": "string"
                   }
                 },

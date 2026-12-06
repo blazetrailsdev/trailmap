@@ -152,7 +152,8 @@ class RfcPagesController < ApplicationController
   end
 
   def render_show(id, refusal, status)
-    # A refusal renders in place; only the Stories tab needs nothing beyond the show data.
+    # A refusal renders in place, with its message. The Stories tab renders from the show data alone; Refinements
+    # and Session need their own loads, so a refusal from them shows on the README, as before this change.
     @tab ||= posted_tab == "stories" ? "stories" : "readme"
     @refines = []
     @refine_count = nil

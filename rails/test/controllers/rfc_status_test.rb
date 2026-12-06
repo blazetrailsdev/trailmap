@@ -86,6 +86,13 @@ class RfcStatusTest < ActionDispatch::IntegrationTest
     assert_match %r{/rfc/0003-postponed/stories\z}, response.location
   end
 
+  test "renders a refusal posted from the Stories tab on the Stories tab" do
+    with_env(IDENT) { post "/rfc/0006-closed/status", params: { status: "active", tab: "stories" } }
+    assert_response :conflict
+    assert_match(/name="tab"[^>]*value="stories"/, response.body)
+    assert_match(%r{class="tab active" href="[^"]*/stories" aria-current="page"}, response.body)
+  end
+
   test "moves an active RFC back to draft" do
     expect_moved("0002-active", "active", "draft")
   end
