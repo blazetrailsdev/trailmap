@@ -95,6 +95,16 @@ describe("RfcPagesController lifecycle", () => {
     await expectMoved("0001-draft", "draft", "active");
   });
 
+  it("lands a move back on the tab it was posted from", async () => {
+    const page = await controllerTestCase(RfcPagesController);
+    await page.get("storyList", { params: { id: "0004-open" } });
+    expect(page.response.body).toContain('name="tab" value="stories"');
+
+    const { status, location } = await post("move", { id: "0003-postponed", status: "active", tab: "stories" });
+    expect(status).toBe(303);
+    expect(location).toMatch(/\/rfc\/0003-postponed\/stories$/);
+  });
+
   it("moves an active RFC back to draft", async () => {
     await expectMoved("0002-active", "active", "draft");
   });

@@ -51,6 +51,9 @@ export function rfcSessionStub() {
       const request = JSON.parse(body) as { slug: string; sessionId: string; text?: string };
       if (!/^[0-9a-fA-F-]{36}$/.test(request.sessionId)) return { status: 400, body: "sessionId must be a UUID\n" };
       if (url.pathname === "/rfc-session/start") {
+        // ringo hands back the live pane of a session it is already running.
+        const running = sessions.get(request.slug);
+        if (running?.sessionId === request.sessionId && running.pane !== null) return json({ pane: running.pane });
         const session = { sessionId: request.sessionId, pane: `%${++panes}`, turns: [] as unknown[] };
         sessions.set(request.slug, session);
         // Claude reads the RFC, then says it is ready: the transcript exists.

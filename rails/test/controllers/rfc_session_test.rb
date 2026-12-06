@@ -119,6 +119,20 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     assert_equal %w[/rfc-session/start /rfc-session/send], @posts
   end
 
+  test "parks a start that was never seen live, and never starts its session id a second time" do
+    ringo do
+      say
+      @live = nil
+      get "/rfc/#{RFC}/session/state"
+      assert_equal [ "parked", nil ], state.values_at("state", "pane")
+      say
+      assert_equal [ "parked", nil ], state.values_at("state", "pane")
+      assert_equal [ "/rfc-session/start" ], @posts
+      say "back?"
+      assert_equal "live", state["state"]
+    end
+  end
+
   test "starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout" do
     ringo do
       say

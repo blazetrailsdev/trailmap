@@ -109,6 +109,8 @@ export class RfcSession extends ApplicationRecord {
   static async start(rfcId: string): Promise<RfcSession> {
     const mint = (row: RfcSession) => void (row.session_id = crypto.randomUUID());
     const session = ((await this.findBy({ rfc_id: rfcId })) ?? (await this.createOrFindByBang({ rfc_id: rfcId }, mint)))!;
+    // Claude refuses a second `--session-id` for an id it has a transcript of: read ringo's word first.
+    if (session.state === "starting" && session.pane === null) await session.sync();
     if (session.state === "starting" && session.pane === null) {
       const pane = paneIn(await askRingo("rfc-session/start", session.ids()));
       await session.update({ pane, last_dialog_at: new Date() });
@@ -170,7 +172,8 @@ export class RfcSession extends ApplicationRecord {
     if (sending) state = "resuming";
     // A pane with no transcript is not a session yet: a start stays `starting` on it.
     else if (live) state = turns === null && this.state === "starting" ? "starting" : "live";
-    else if (this.state !== "starting") state = "parked";
+    // A transcript means Claude came up: a start nobody saw live is parked, so the next message resumes it.
+    else if (this.state !== "starting" || turns !== null) state = "parked";
     const pane = live ? (status.pane as string) : sending ? this.pane : null;
     // Written only over the state this was read in: a send that claimed the row meanwhile wins.
     // ringo's capture of the pane from just before it parked, kept here so a ringo restart does not lose it.
