@@ -8,7 +8,7 @@ import { ClaudeMdSection } from "../../app/models/stats-sync/claude-md-section.t
 
 type Ratio = { matched: number; total: number } | null;
 
-/** The shape of trails' `scripts/parity/output/package-summary.json` (`Summary`). */
+/** The shape of trails' `packages/parity/lib/output/package-summary.json` (`Summary`). */
 export interface PackageSummaryJson {
   packages: {
     name: string;
