@@ -80,7 +80,10 @@ class RfcSession < ApplicationRecord
   # The RFC's session, started. The row, with its UUID, is saved BEFORE ringo
   # is asked: a start that fails is retried under the same id.
   def self.start(rfc_id)
-    session = find_by(rfc_id: rfc_id) || create_or_find_by!(rfc_id: rfc_id) { |row| row.session_id = SecureRandom.uuid }
+    existing = find_by(rfc_id: rfc_id)
+    session = existing || create_or_find_by!(rfc_id: rfc_id) { |row| row.session_id = SecureRandom.uuid }
+    # Claude refuses a second `--session-id` for an id it has a transcript of: an existing row reads ringo's word first.
+    session.sync if existing && session.state == "starting" && session.pane.nil?
     if session.state == "starting" && session.pane.nil?
       pane = pane_in(ask_ringo("rfc-session/start", session.ids))
       session.update!(pane: pane, last_dialog_at: Time.current)
@@ -134,7 +137,8 @@ class RfcSession < ApplicationRecord
     to = if sending then "resuming"
     # A pane with no transcript is not a session yet: a start stays `starting` on it.
     elsif live then turns.nil? && state == "starting" ? "starting" : "live"
-    elsif state != "starting" then "parked"
+    # A transcript means Claude came up: a start nobody saw live is parked, so the next message resumes it.
+    elsif state != "starting" || !turns.nil? then "parked"
     else state
     end
     at = live ? status["pane"] : (sending ? pane : nil)

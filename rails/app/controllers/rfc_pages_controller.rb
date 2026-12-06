@@ -136,13 +136,25 @@ class RfcPagesController < ApplicationController
 
   def mutate(id)
     yield
-    redirect_to rfc_path(id), status: :see_other
+    redirect_to tab_path(id), status: :see_other
   rescue VerbExit => e
     render_show(id, e.message, e.code == 1 ? :unprocessable_entity : :conflict)
   end
 
+  # The tab a form was posted from (its `tab` field): a move lands back on it.
+  def posted_tab
+    params[:tab].to_s.presence_in(%w[stories refinements session]) || "readme"
+  end
+
+  def tab_path(id)
+    { "readme" => :rfc_path, "stories" => :rfc_stories_path, "refinements" => :rfc_refinements_path, "session" => :rfc_session_path }
+      .fetch(posted_tab).then { |helper| public_send(helper, id) }
+  end
+
   def render_show(id, refusal, status)
-    @tab ||= "readme"
+    # A refusal renders in place, with its message. The Stories tab renders from the show data alone; Refinements
+    # and Session need their own loads, so a refusal from them shows on the README, as before this change.
+    @tab ||= posted_tab == "stories" ? "stories" : "readme"
     @refines = []
     @refine_count = nil
     @id = id

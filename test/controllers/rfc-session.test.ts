@@ -103,6 +103,26 @@ describe("RfcSessionsController", () => {
     expect((await call("show", "get")).json().turns.at(-1)).toEqual({ role: "assistant", text: "You said: hello" });
   });
 
+  it("parks a start that was never seen live, and never starts its session id a second time", async () => {
+    await call("create", "post");
+    ringo.park();
+
+    expect((await call("show", "get")).json()).toMatchObject({ state: "parked", pane: null });
+    expect((await call("create", "post")).json()).toMatchObject({ state: "parked", pane: null });
+    expect(ringo.asked.filter((line) => line.startsWith("POST"))).toEqual(["POST /rfc-session/start"]);
+    expect((await call("create", "post", { text: "back?" })).json()).toMatchObject({ state: "live" });
+  });
+
+  it("reads ringo before it starts an existing starting row with no pane, and parks one Claude already wrote a transcript for", async () => {
+    await call("create", "post");
+    ringo.park();
+    await RfcSession.where({ rfc_id: RFC }).updateAll({ pane: null });
+    ringo.asked.length = 0;
+
+    expect((await call("create", "post")).json()).toMatchObject({ state: "parked", pane: null });
+    expect(ringo.asked.filter((line) => line.startsWith("POST"))).toEqual([]);
+  });
+
   it("starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout", async () => {
     const real = ringo.answer.bind(ringo);
     ringo.answer = (method, url, sent) =>
@@ -184,7 +204,9 @@ describe("RfcSessionsController", () => {
   });
 
   it("takes any non-empty pane ringo answers with, a blank one included", async () => {
-    ringo.answer = () => ({ status: 200, body: JSON.stringify({ pane: "  " }) });
+    const real = ringo.answer.bind(ringo);
+    ringo.answer = (method, url, sent) =>
+      url.pathname === "/rfc-session/start" ? { status: 200, body: JSON.stringify({ pane: "  " }) } : real(method, url, sent);
     expect((await call("create", "post")).json()).toMatchObject({ state: "starting", pane: "  " });
   });
 

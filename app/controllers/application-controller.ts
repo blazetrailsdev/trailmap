@@ -7,6 +7,8 @@ export class ApplicationController extends ActionController.Base {
   declare rfcsPath: RouteHelper;
   declare rfcPath: RouteHelper;
   declare rfcRefinementsPath: RouteHelper;
+  declare rfcStoriesPath: RouteHelper;
+  declare rfcSessionPath: RouteHelper;
   declare storyPath: RouteHelper;
   declare backlogPath: RouteHelper;
   declare searchPath: RouteHelper;

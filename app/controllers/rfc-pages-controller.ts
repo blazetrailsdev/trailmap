@@ -298,12 +298,26 @@ export class RfcPagesController extends ApplicationController {
       if (!(error instanceof VerbExit)) throw error;
       return this._renderShow(id, error.message, error.code === 1 ? 422 : 409);
     }
-    await this.redirectTo(this.rfcPath(id), { status: 303 });
+    await this.redirectTo(this._tabPath(id), { status: 303 });
+  }
+
+  /** The tab a form was posted from (its `tab` field): a move lands back on it. */
+  private _postedTab(): RfcPagesController["tab"] {
+    const tab = String(this.params.get("tab") ?? "");
+    return tab === "stories" || tab === "refinements" || tab === "session" ? tab : "readme";
+  }
+
+  private _tabPath(id: string): string {
+    const paths = { readme: this.rfcPath, stories: this.rfcStoriesPath, refinements: this.rfcRefinementsPath, session: this.rfcSessionPath };
+    return paths[this._postedTab()].call(this, id);
   }
 
   /** `/rfc/<id>` again, carrying a refusal or a not-found. */
   private async _renderShow(id: string, refusal: string | null, code: number): Promise<void> {
     this.refusal = refusal;
+    // A refusal renders in place, with its message. The Stories tab renders from `_loadShow` alone; Refinements
+    // and Session need their own loads, so a refusal from them shows on the README, as before this change.
+    if (this._postedTab() === "stories") this.tab = "stories";
     await this._loadShow(id);
     await this.render({ action: "show", status: this.rfc === null ? 404 : code });
   }
