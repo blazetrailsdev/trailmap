@@ -133,6 +133,18 @@ class RfcSessionTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "reads ringo before it starts an existing starting row with no pane, and parks one Claude already wrote a transcript for" do
+    ringo do
+      say
+      @live = nil
+      RfcSession.where(rfc_id: RFC).update_all(pane: nil)
+      @posts.clear
+      say
+      assert_equal [ "parked", nil ], state.values_at("state", "pane")
+      assert_equal [], @posts
+    end
+  end
+
   test "starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout" do
     ringo do
       say

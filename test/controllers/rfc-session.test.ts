@@ -113,6 +113,16 @@ describe("RfcSessionsController", () => {
     expect((await call("create", "post", { text: "back?" })).json()).toMatchObject({ state: "live" });
   });
 
+  it("reads ringo before it starts an existing starting row with no pane, and parks one Claude already wrote a transcript for", async () => {
+    await call("create", "post");
+    ringo.park();
+    await RfcSession.where({ rfc_id: RFC }).updateAll({ pane: null });
+    ringo.asked.length = 0;
+
+    expect((await call("create", "post")).json()).toMatchObject({ state: "parked", pane: null });
+    expect(ringo.asked.filter((line) => line.startsWith("POST"))).toEqual([]);
+  });
+
   it("starts again, under a new session id, a start Claude never wrote a transcript for once it outlives the start timeout", async () => {
     const real = ringo.answer.bind(ringo);
     ringo.answer = (method, url, sent) =>
