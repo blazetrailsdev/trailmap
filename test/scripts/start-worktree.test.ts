@@ -176,11 +176,15 @@ describe("start-worktree.sh --branch", () => {
     git("push", "-q", "origin", "HEAD:main");
     git("fetch", "-q", "origin");
     const main = git("rev-parse", "origin/main");
-    git("branch", "-q", "tasks-local-only");
-    git("checkout", "-q", "tasks-local-only");
-    git("commit", "-q", "--allow-empty", "-m", "stranded");
-    const stranded = git("rev-parse", "HEAD");
-    git("checkout", "-q", "--detach", main);
+    const staleWt = join(root, "tasks-wt", "local-only");
+    git("worktree", "add", "-q", "-b", "tasks-local-only", staleWt, "origin/main");
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "stranded"],
+      { cwd: staleWt },
+    );
+    const stranded = git("rev-parse", "tasks-local-only");
+    rmSync(staleWt, { recursive: true, force: true });
 
     const r = runWith(
       root,
