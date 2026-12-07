@@ -1,0 +1,17 @@
+{
+  "packages": [
+    {
+      "name": "arel",
+      "railsCounterpart": "activerecord/lib/arel",
+      "description": "SQL AST",
+      "claudeMd": null,
+      "tags": { "noRailsEquivalent": { "PERMANENT": 3, "CONVERGEABLE": 0, "none": 0 } },
+      "marks": { "sends": 2 },
+      "params": null,
+      "predicates": null,
+      "permanentSkips": {}
+    }
+  ],
+  "tagSites": [],
+  "claudeSections": []
+}

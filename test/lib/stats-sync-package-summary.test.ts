@@ -15,6 +15,8 @@ withoutFixtures(TestCase);
 
 const FIXTURE = getPath().resolve("test/fixtures/stats-sync/package-summary.json");
 const BARE = getPath().resolve("test/fixtures/stats-sync/package-summary-bare.json");
+// trails#9743–#9751 shipped the summary before it carried `files`.
+const EARLY = getPath().resolve("test/fixtures/stats-sync/package-summary-early.json");
 // `run download <run> ... --name parity-outputs-<sha> --dir <dir>`: run 1 has
 // the artifact, run 2's has expired, runs 3 and 5 carry FIXTURE, run 4 BARE
 // (no tag sites, no ratios, no skips) at the post-trails#11028 path, and run 6
@@ -218,6 +220,15 @@ describe("syncPackageSummaries", () => {
       expect(await q("SELECT DISTINCT merge_commit_sha FROM claude_md_sections")).toEqual([
         { merge_commit_sha: "new" },
       ]);
+      // An early summary with no `files` still lands its per-package rows, so the commit is settled.
+      const early = JSON.parse(getFs().readFileSync(EARLY, "utf-8"));
+      await storePackageSummary(early, "early", 9743, false);
+      expect(
+        await q("SELECT package FROM package_meta WHERE merge_commit_sha = 'early'"),
+      ).toEqual([{ package: "arel" }]);
+      expect(
+        await q("SELECT COUNT(*) AS n FROM package_file_stats WHERE merge_commit_sha = 'early'"),
+      ).toEqual([{ n: 0 }]);
       // A run that fills the 50-row cap says so in STATS_SYNC_LOG.
       const values = Array.from({ length: 50 }, (_, i) => `(${100 + i}, 'cap${i}', ${100 + i}, 'push', 'success', 'CI')`);
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
