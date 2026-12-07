@@ -15,6 +15,7 @@ const LIVE_VARIABLES = [
   "STATS_DB",
   "STATS_SYNC_DB",
   "STATS_SYNC_LOG",
+  "NPM_REGISTRY",
   "TRAILMAP_INGEST_TOKEN",
 ] as const;
 

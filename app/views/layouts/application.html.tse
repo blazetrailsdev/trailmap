@@ -21,8 +21,8 @@
   <%= yield("head") %>
 </head>
 <body>
-  <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Parity", parityGraphPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()], ["Search", searchPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
-  <% const ringoBacked = new Set(["Audits", "Deploys", "Sessions"]); %>
+  <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Parity", parityGraphPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Releases", releasesPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()], ["Search", searchPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
+  <% const ringoBacked = new Set(["Audits", "Releases", "Deploys", "Sessions"]); %>
   <% const navCurrent = navItems.find(([, , mark]) => mark)?.[0] ?? ""; %>
   <% const pr = previewPr(); if (pr !== null) { %>
     <div class="preview-banner" role="status">Preview of <a href="https://github.com/blazetrailsdev/trailmap/pull/<%= pr %>">trailmap#<%= pr %></a>, built from its head. The data is a copy of production; changes made here are not kept. ringo is read through a GET-only proxy, so the fleet controls are off.</div>

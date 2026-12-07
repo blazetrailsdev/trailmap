@@ -31,6 +31,7 @@ export const RESERVED_OWNER_NAMES = [
   "index",
   "packages",
   "panes",
+  "releases",
   "rfc",
   "rfcs",
   "sessions",

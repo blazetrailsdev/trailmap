@@ -1,0 +1,21 @@
+$ cd ~/release-worktrees/v0.1.0-alpha0.9 && git checkout --detach origin/main
+HEAD is now at a41c9e2 fix(activerecord): ...
+::release-step preflight start
+$ pnpm release:bootstrap --dry-run
+Checking which public packages are on npm...
+Not on npm: @blazetrails/kredis @blazetrails/solid-cable
+Each is published at 0.1.0-alpha0.8, the last release tag (v0.1.0-alpha0.8).
+::release-step preflight ok
+::release-step bootstrap start
+$ pnpm release:bootstrap
+Checking which public packages are on npm...
+Not on npm: @blazetrails/kredis @blazetrails/solid-cable
+Checking npm login...
+Installing and building the workspace (several minutes)...
+Scope: all 78 workspace projects
+Done in 3m 31s
+Publishing @blazetrails/kredis@0.1.0-alpha0.8 (npm asks for 2FA: a code, or a browser link for a passkey).
+npm notice Publishing to https://registry.npmjs.org/ with tag alpha and public access
+Authenticate your account at:
+https://www.npmjs.com/auth/cli/3b9e1c52-7d0a-4f1e-9a8e-2c6f0d1e5b77
+Press ENTER to open in the browser...

@@ -92,6 +92,13 @@ Trails.application!.routes().draw(function () {
   this.get("deploys/log", { to: "deploys#log", as: "deploys_log" });
   this.get("deploys/screen", { to: "deploys#screen", as: "deploys_screen" });
 
+  // Every trails release, and one release's run on ringo (ReleasesController).
+  // A run is started through `fleet/control/release/start`.
+  this.get("releases", { to: "releases#index", as: "releases" });
+  this.get("releases/log", { to: "releases#log", as: "releases_log" });
+  this.get("releases/screen", { to: "releases#screen", as: "releases_screen" });
+  this.get("releases/:version", { to: "releases#show", constraints: { version: /[0-9A-Za-z.-]+/ }, as: "release" });
+
   // The session archive, relayed read-only from ringo (SessionsController):
   // the index, one PR's archives at ringo's own path, and ringo's JSON.
   this.get("sessions", { to: "sessions#index", as: "sessions" });

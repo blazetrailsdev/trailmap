@@ -21,6 +21,7 @@ import { MailTestsController } from "../../app/controllers/mail-tests-controller
 import { PushTestsController } from "../../app/controllers/push-tests-controller.ts";
 import { AuditsController } from "../../app/controllers/audits-controller.ts";
 import { DeploysController } from "../../app/controllers/deploys-controller.ts";
+import { ReleasesController } from "../../app/controllers/releases-controller.ts";
 import { SearchesController } from "../../app/controllers/searches-controller.ts";
 import { SessionsController } from "../../app/controllers/sessions-controller.ts";
 
@@ -46,6 +47,7 @@ import { SessionsController } from "../../app/controllers/sessions-controller.ts
 const PAGE_CONTROLLERS = [
   AuditsController,
   DeploysController,
+  ReleasesController,
   SearchesController,
   SessionsController,
   DashboardController,

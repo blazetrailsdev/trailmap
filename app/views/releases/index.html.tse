@@ -1,0 +1,73 @@
+<div class="page-header releases-head">
+  <div>
+    <h1 class="page-title">Releases</h1>
+    <div class="page-subhead">
+      <span class="muted">Every lockstep npm release of trails, newest first. A new release runs on ringo, in a tmux window, as a deploy does.</span>
+    </div>
+  </div>
+  <% if (active === null) { %>
+    <button type="button" class="btn btn-primary" id="newRelease" data-version="<%= proposed %>"<% if (runsProblem !== null) { %> disabled title="<%= runsProblem %>"<% } %>>New release</button>
+  <% } %>
+</div>
+
+<% if (active !== null) { %>
+  <div class="card release-active">
+    <div class="card-head">
+      <span class="badge s-deploy-running">running</span>
+      <a class="card-title" href="<%= releasePagePath(active.version) %>">v<%= active.version %> in progress</a>
+      <span class="muted">started <%= active.started.slice(0, 16).replace("T", " ") %> UTC</span>
+    </div>
+  </div>
+<% } %>
+<% if (runsProblem !== null) { %>
+  <div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div>
+<% } %>
+
+<dialog id="newReleaseDialog" class="release-dialog">
+  <form method="dialog" id="newReleaseForm">
+    <h2>New release</h2>
+    <p class="muted">ringo runs <code>release:bootstrap</code>, opens the release PR, and follows it through CI, your merge, the tag and the npm publish.</p>
+    <label for="releaseVersion">Version</label>
+    <input class="ctl" id="releaseVersion" name="version" required pattern="\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?" value="<%= proposed %>">
+    <p class="field-note" id="newReleaseStatus" hidden></p>
+    <div class="release-dialog-actions">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn btn-primary" value="start" id="startRelease">Start release</button>
+    </div>
+  </form>
+</dialog>
+
+<% if (statsProblem !== null) { %>
+  <div class="card"><div class="field-note">No PRs or commits: <%= statsProblem %></div></div>
+<% } %>
+<% if (problem !== null) { %>
+  <div class="card ci-fixer"><div class="card-head"><span class="card-title">No release history</span></div><div class="field-note"><%= problem %></div></div>
+<% } else if (releases.length === 0) { %>
+  <div class="card"><div class="field-note">No releases yet.</div></div>
+<% } else { %>
+  <div class="card releases">
+    <table>
+      <thead><tr><th>Version</th><th>Commit</th><th>Published</th><th>PR</th><th>Packages</th></tr></thead>
+      <tbody>
+        <% for (const release of releases) { %>
+          <tr>
+            <td><a href="<%= releasePagePath(release.version) %>"><b>v<%= release.version %></b></a></td>
+            <td><% if (release.sha) { %><a href="<%= trailsCommitUrl(release.sha) %>"><code><%= release.sha.slice(0, 10) %></code></a><% } else { %><span class="muted">—</span><% } %></td>
+            <td><% if (release.publishedAt) { %><time datetime="<%= release.publishedAt %>"><%= release.publishedAt.slice(0, 16).replace("T", " ") %> UTC</time><% } %></td>
+            <td><% if (release.pr !== null) { %><a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } else { %><span class="muted">—</span><% } %></td>
+            <td>
+              <details class="release-packages">
+                <summary><%= release.packages.length %> packages<% if (release.added.length > 0) { %> <span class="badge s-deploy-success">+<%= release.added.length %> new</span><% } %></summary>
+                <div class="release-chips">
+                  <% for (const name of release.packages) { %><span class="badge<% if (release.added.includes(name)) { %> s-deploy-success<% } %>"><%= name %></span><% } %>
+                </div>
+              </details>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+
+<script src="<%= await viteAssetPath("releases.js") %>" type="module"></script>

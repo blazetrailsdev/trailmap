@@ -241,3 +241,12 @@ person can occupy the Rails app's threads for that long by asking for several
 delayed pushes at once. The page is a test tool behind the app's sign-in, and
 that was judged acceptable for it. Anything that pushes for real belongs in a
 job.
+
+## `/releases` is trails-only
+
+`ReleasesController` (`/releases`, `/releases/:version`) has no Rails twin. It
+is an operator's page: it reads npm and ringo, and its one write starts a trails
+release on ringo through the fleet control relay. Neither of those is part of
+the task domain the twin exists to compare, and a second "New release" button
+would be a second way to publish every `@blazetrails/*` package. A decision on
+purpose, the operator's, for trailmap#<this PR>.
