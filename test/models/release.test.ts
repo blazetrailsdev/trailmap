@@ -95,3 +95,14 @@ describe("loginLinks", () => {
     expect(loginLinks("see https://evil.example/auth/cli/x")).toEqual([]);
   });
 });
+
+describe("npmRegistry", () => {
+  it("defaults to the public registry and drops a trailing slash", async () => {
+    const { npmRegistry } = await import("../../app/models/release.ts");
+    const { setEnv } = await import("@blazetrails/ruby-compat");
+    expect(npmRegistry()).toBe("https://registry.npmjs.org");
+    setEnv("NPM_REGISTRY", "http://mirror.test/npm/");
+    expect(npmRegistry()).toBe("http://mirror.test/npm");
+    setEnv("NPM_REGISTRY", undefined);
+  });
+});

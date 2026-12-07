@@ -184,3 +184,21 @@ describe("ReleasesController#log", () => {
     expect((await get("log", { id: "../../etc/passwd" })).status).toBe(404);
   });
 });
+
+describe("ReleasesController#screen", () => {
+  it("draws a listed run's log through the terminal emulator, escaped, and refuses any other id", async () => {
+    setEnv("RINGO_BASE", `${base}/ringo`);
+
+    const response = await get("screen", { id: "release-9" });
+    expect(response.status).toBe(200);
+    expect(response.body).toContain("::release-step preflight ok");
+    expect(response.body).not.toContain("<script>alert(1)</script>");
+    expect((await get("screen", { id: "release-1" })).status).toBe(404);
+  });
+
+  it("answers 404 when ringo cannot list the run", async () => {
+    setEnv("RINGO_BASE", await closedRingoBase());
+
+    expect((await get("screen", { id: "release-9" })).status).toBe(404);
+  });
+});
