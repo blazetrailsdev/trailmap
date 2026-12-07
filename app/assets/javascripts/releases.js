@@ -133,7 +133,11 @@ async function refresh(ms) {
   live.replaceWith(fresh);
   wireTag(fresh);
   await loadLog(fresh.querySelector("pre.release-log[data-src]"));
-  if (fresh.dataset.runStatus === "running") again();
+  if (fresh.dataset.runStatus === "running") return again();
+  // The run ended: the header's badge and duration, and a published
+  // release's line and packages, sit outside the swapped element, so the
+  // finished page is read whole, once.
+  location.reload();
 }
 
 wireNewRelease();

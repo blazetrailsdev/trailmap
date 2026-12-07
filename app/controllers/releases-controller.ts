@@ -9,6 +9,7 @@ import {
   loginLinks,
   nextVersion,
   npmCatalog,
+  clearNpmCache,
   releasePullRequests,
   releasesFrom,
   runSteps,
@@ -65,16 +66,21 @@ export class ReleasesController extends ApplicationController {
       await this.render({ plain: "Not a release version", status: 404 });
       return;
     }
+    const { runs, problem: runsProblem, status: runsStatus } = await this._runs();
+    const run = runs.find((r) => r.version === version) ?? null;
+    // A run that just succeeded published this version, which a cached npm
+    // read from before it does not have yet.
+    if (run?.status === "success") clearNpmCache();
     const { releases, problem } = await this._history();
     const release: Release | null = releases.find((r) => r.version === version) ?? null;
-    const { runs, problem: runsProblem } = await this._runs();
-    const run = runs.find((r) => r.version === version) ?? null;
-    // npm read, and neither it nor ringo has the version: there is no such
-    // release. A ringo that could not be asked is named, so a run page that
-    // briefly 404s says why, and its poll (releases.js) keeps asking.
     if (release === null && run === null && problem === null) {
+      // ringo answered and has no such run, or has no runner at all: no such
+      // release. A ringo that could not be asked may well have it (every
+      // in-flight run is a version npm lacks), so that is ringo's failure,
+      // answered with its status, and releases.js's poll keeps asking.
+      const known = runsProblem === null || runsStatus === 404 || runsStatus === 503;
       const why = runsProblem === null ? "" : ` (release runs unavailable: ${runsProblem})`;
-      await this.render({ plain: `No such release${why}`, status: 404 });
+      await this.render(known ? { plain: `No such release${why}`, status: 404 } : { plain: runsProblem!, status: runsStatus });
       return;
     }
     let log = "";
@@ -84,7 +90,9 @@ export class ReleasesController extends ApplicationController {
       if ("problem" in read) logProblem = read.problem;
       else log = new TextDecoder().decode(read.bytes);
     }
-    const steps = run === null ? [] : runSteps(log, run.status);
+    // An unread log is not a log of pending steps: draw none, and the run
+    // page's poll treats this answer as no news (releases.js).
+    const steps = run === null || logProblem !== null ? [] : runSteps(log, run.status);
     // Only the step running now can be waiting on a login: a URL an earlier
     // step printed was answered, or that step would not have ended.
     const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;

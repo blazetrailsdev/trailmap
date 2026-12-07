@@ -22,8 +22,8 @@
   <div id="releaseConfig" hidden data-refresh-ms="<%= refreshMs %>"></div>
 <% } %>
 
-<%# data-run-status tells releases.js's poll whether this answer has the run at all. %>
-<div class="release-live"<% if (run !== null) { %> data-run-status="<%= run.status %>"<% } %>>
+<%# data-run-status tells releases.js's poll this answer has the run and its log; without it the poll asks again. %>
+<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= run.status %>"<% } %>>
 <% if (run === null) { %>
   <% if (runsProblem !== null) { %><div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div><% } %>
   <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>

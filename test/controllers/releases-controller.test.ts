@@ -64,6 +64,7 @@ beforeAll(async () => {
       );
     }
     if (url.pathname === "/ringo-two/api/releases") return json([RUNS[0]]);
+    if (url.pathname === "/ringo-nolog/api/releases") return json([RUNS[0]]);
     if (url.pathname === "/ringo-two/releases/output") {
       res.writeHead(200, { "content-type": "text/plain" });
       return res.end("::release-step bootstrap start\nhttps://www.npmjs.com/auth/cli/a-1\nhttps://www.npmjs.com/auth/cli/b-2\n");
@@ -195,6 +196,26 @@ describe("ReleasesController#show", () => {
     expect(body).not.toContain("<script>alert(1)</script>");
     expect(body).toContain("trails#11180");
     expect(body).toContain('<div class="release-live" data-run-status="running">');
+  });
+
+  it("draws no timeline from a log it could not read, and leaves the poll asking", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/ringo-nolog`);
+
+    const body = (await get("show", { version: "0.1.0-alpha0.9" })).body;
+    expect(body).toContain("Log unreadable: ringo answered 404");
+    expect(body).toContain('<div class="release-live">');
+    expect(body).not.toContain("data-run-status");
+    expect(body).not.toContain('class="rs-wait"');
+  });
+
+  it("answers ringo's failure, not 404, for a version only ringo could know", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", await closedRingoBase());
+
+    const response = await get("show", { version: "0.1.0-alpha0.9" });
+    expect(response.status).toBe(502);
+    expect(response.body).toContain("ringo is unreachable");
   });
 
   it("asks for a login only while the step that printed it is running", async () => {
