@@ -203,6 +203,7 @@ describe("npmCatalog", () => {
 
 describe("npmCatalog(wanted)", () => {
   it("re-reads a fresh cache that lacks a just-published version, and keeps the old read if npm is down", async () => {
+    let onCleanup = () => {};
     const { getHttpAsync } = await import("@blazetrails/ruby-compat");
     let versions = ["0.1.0-alpha0.8"];
     let down = false;
@@ -235,15 +236,30 @@ describe("npmCatalog(wanted)", () => {
       expect(stale.versions.get("trails")).toEqual(["0.1.0-alpha0.8"]);
       expect(stale.staleSince).not.toBeNull();
 
-      // npm back, with the version: read once more, and it is there.
+      // The failed re-read used up this cache life's one: npm is not asked again until it expires.
       down = false;
       versions = ["0.1.0-alpha0.8", "0.1.0-alpha0.9"];
+      expect((await npmCatalog("0.1.0-alpha0.9")).versions.get("trails")).toEqual(["0.1.0-alpha0.8"]);
+      expect(reads).toBe(1);
+
+      // Past the cache's life, npm back with the version: read once more, and it is there.
+      const now = Date.now;
+      Date.now = () => now() + 10 * 60_000;
+      onCleanup = () => (Date.now = now);
       const fresh = await npmCatalog("0.1.0-alpha0.9");
       expect(fresh.versions.get("trails")).toContain("0.1.0-alpha0.9");
       expect(reads).toBe(2);
       await npmCatalog("0.1.0-alpha0.9");
       expect(reads).toBe(2);
+
+      // A version npm still lacks after its re-read (registry lag) is re-read for
+      // once per cache life, not on every view.
+      await npmCatalog("0.1.0-alpha0.10");
+      await npmCatalog("0.1.0-alpha0.10");
+      await npmCatalog("0.1.0-alpha0.10");
+      expect(reads).toBe(3);
     } finally {
+      onCleanup();
       clearNpmCache();
       setEnv("NPM_REGISTRY", undefined);
       await new Promise<void>((resolve) => server.close(() => resolve()));

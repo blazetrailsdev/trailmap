@@ -84,7 +84,8 @@ interface Catalog {
   staleSince: string | null;
 }
 
-let cached: { registry: string; at: number; catalog: Catalog } | null = null;
+/** The last good read, and the versions it was already re-read for (`npmCatalog`'s `wanted`). */
+let cached: { registry: string; at: number; catalog: Catalog; soughtFor: Set<string> } | null = null;
 
 /** Forget the cached npm read, so the next one asks the registry (tests). */
 export function clearNpmCache(): void {
@@ -106,23 +107,31 @@ async function getJson(url: string, accept?: string): Promise<unknown> {
  * left out and named in `unread`, not allowed to blank the history; when the
  * org list or the anchor cannot be read, the last good read is served, marked
  * stale, and only with none does this throw. `wanted` re-reads a fresh cache
- * that lacks that version.
+ * that lacks that version, at most once per cache life.
  */
 export async function npmCatalog(wanted?: string): Promise<Catalog> {
   const registry = npmRegistry();
   const kept = cached && cached.registry === registry ? cached : null;
   // `wanted` is a version a run says it just published: a fresh read that
-  // lacks it is from before the publish, so it is read again, once; the read
-  // it replaces stays the fallback if npm is down.
+  // lacks it may be from before the publish, so it is read again. Once per
+  // cache life: a read made for that version and still without it (registry
+  // lag, the anchor unread) is kept until it expires like any other, so a
+  // page polled every few seconds does not re-read npm on every view.
   const anchor = RELEASE_ANCHOR.slice(RELEASE_SCOPE.length + 1);
-  const hasWanted = wanted === undefined || (kept?.catalog.versions.get(anchor) ?? []).includes(wanted);
-  if (kept && hasWanted && Date.now() - kept.at < NPM_CACHE_MS) return kept.catalog;
+  const satisfied =
+    wanted === undefined ||
+    (kept?.catalog.versions.get(anchor) ?? []).includes(wanted) ||
+    kept?.soughtFor.has(wanted) === true;
+  if (kept && satisfied && Date.now() - kept.at < NPM_CACHE_MS) return kept.catalog;
   try {
     const catalog = await readCatalog(registry);
-    cached = { registry, at: Date.now(), catalog };
+    cached = { registry, at: Date.now(), catalog, soughtFor: new Set(wanted === undefined ? [] : [wanted]) };
     return catalog;
   } catch (error) {
     if (kept === null) throw error;
+    // A failed re-read counts as the one this cache life allows, or a down npm
+    // would cost every view a full timeout.
+    if (wanted !== undefined) kept.soughtFor.add(wanted);
     return { ...kept.catalog, staleSince: new Date(kept.at).toISOString() };
   }
 }
