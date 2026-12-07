@@ -162,4 +162,37 @@ describe("start-worktree.sh --branch", () => {
     );
     expect(ref.status).toBe(0);
   });
+
+  it("reuses a surviving tasks-<name> branch ahead of origin/main", () => {
+    const tasks = join(root, "tasks");
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        cwd: tasks,
+        encoding: "utf8",
+      }).trim();
+    execFileSync("git", ["init", "-q", "--bare", join(root, "tasks.git")]);
+    execFileSync("git", ["clone", "-q", join(root, "tasks.git"), tasks]);
+    git("commit", "-q", "--allow-empty", "-m", "tasks init");
+    git("push", "-q", "origin", "HEAD:main");
+    git("fetch", "-q", "origin");
+    const main = git("rev-parse", "origin/main");
+    git("branch", "-q", "tasks-local-only");
+    git("checkout", "-q", "tasks-local-only");
+    git("commit", "-q", "--allow-empty", "-m", "stranded");
+    const stranded = git("rev-parse", "HEAD");
+    git("checkout", "-q", "--detach", main);
+
+    const r = runWith(
+      root,
+      { TASKS_CANONICAL: tasks, TASKS_WORKTREES_ROOT: join(root, "tasks-wt") },
+      "--branch",
+      "local-only",
+    );
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain(
+      `reusing existing branch tasks-local-only (was ${stranded}), reset to origin/main`,
+    );
+    expect(git("rev-parse", "tasks-local-only")).toBe(main);
+    expect(existsSync(join(root, "wt", "local-only", "tasks"))).toBe(true);
+  });
 });
