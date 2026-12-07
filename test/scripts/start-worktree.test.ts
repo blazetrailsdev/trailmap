@@ -166,7 +166,19 @@ describe("start-worktree.sh --branch", () => {
   it("reuses a surviving tasks-<name> branch ahead of origin/main", () => {
     const tasks = join(root, "tasks");
     const git = (...args: string[]) =>
-      git("-C", staleWt, "commit", "-q", "--allow-empty", "-m", "stranded");
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        cwd: tasks,
+        encoding: "utf8",
+      }).trim();
+    execFileSync("git", ["init", "-q", "--bare", join(root, "tasks.git")]);
+    execFileSync("git", ["clone", "-q", join(root, "tasks.git"), tasks]);
+    git("commit", "-q", "--allow-empty", "-m", "tasks init");
+    git("push", "-q", "origin", "HEAD:main");
+    git("fetch", "-q", "origin");
+    const main = git("rev-parse", "origin/main");
+    const staleWt = join(root, "tasks-wt", "local-only");
+    git("worktree", "add", "-q", "-b", "tasks-local-only", staleWt, "origin/main");
+    git("-C", staleWt, "commit", "-q", "--allow-empty", "-m", "stranded");
     const stranded = git("rev-parse", "tasks-local-only");
     rmSync(staleWt, { recursive: true, force: true });
 
