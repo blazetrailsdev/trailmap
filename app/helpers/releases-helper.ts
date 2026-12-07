@@ -26,6 +26,16 @@ export const ReleasesHelper = {
     return `https://github.com/blazetrailsdev/trails/pull/${pr}`;
   },
 
+  /** The release's `v<version>` tag on GitHub. */
+  trailsTagUrl(version: string): string {
+    return `https://github.com/blazetrailsdev/trails/tree/v${encodeURIComponent(version)}`;
+  },
+
+  /** release.yml's runs on the release's tag, which is what release-tag.yml dispatches it on. */
+  releaseWorkflowUrl(version: string): string {
+    return `https://github.com/blazetrailsdev/trails/actions/workflows/release.yml?query=${encodeURIComponent(`branch:v${version}`)}`;
+  },
+
   /** A trails commit's URL. */
   trailsCommitUrl(sha: string): string {
     return `https://github.com/blazetrailsdev/trails/commit/${encodeURIComponent(sha)}`;

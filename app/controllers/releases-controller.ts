@@ -2,6 +2,7 @@ import { htmlSafe } from "@blazetrails/activesupport";
 import { ApplicationController } from "./application-controller.ts";
 import { ringoFailure } from "../../lib/ringo-failure.ts";
 import { Setting } from "../models/setting.ts";
+import { hasStatsDatabase } from "../../config/database.ts";
 import { PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES } from "./sessions-controller.ts";
 import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally } from "../models/deploy-log.ts";
 import {
@@ -36,18 +37,23 @@ export const RELEASES_REFRESH_MS = 3_000;
 export class ReleasesController extends ApplicationController {
   async index(): Promise<void> {
     this.noStore();
-    const { releases, problem, statsProblem } = await this._history();
+    const { releases, problem, statsProblem, npmNote } = await this._history();
     const { runs, problem: runsProblem } = await this._runs();
     const active = runs.find((run) => run.status === "running") ?? null;
+    // Without npm's history there is no "next" version to propose, and a
+    // guess from nothing (`0.1.0-alpha0.1`) is a version already published.
+    const startProblem = problem !== null ? "the release history is unreadable, so no version can be proposed" : runsProblem;
     await this.render({
       locals: {
         releases,
         problem,
         statsProblem,
+        npmNote,
         runs,
         runsProblem,
+        startProblem,
         active,
-        proposed: nextVersion(releases[0]?.version ?? null),
+        proposed: problem === null ? nextVersion(releases[0]?.version ?? null) : "",
       },
     });
   }
@@ -63,8 +69,12 @@ export class ReleasesController extends ApplicationController {
     const release: Release | null = releases.find((r) => r.version === version) ?? null;
     const { runs, problem: runsProblem } = await this._runs();
     const run = runs.find((r) => r.version === version) ?? null;
-    if (release === null && run === null && problem === null && runsProblem === null) {
-      await this.render({ plain: "No such release", status: 404 });
+    // npm read, and neither it nor ringo has the version: there is no such
+    // release. A ringo that could not be asked is named, so a run page that
+    // briefly 404s says why, and its poll (releases.js) keeps asking.
+    if (release === null && run === null && problem === null) {
+      const why = runsProblem === null ? "" : ` (release runs unavailable: ${runsProblem})`;
+      await this.render({ plain: `No such release${why}`, status: 404 });
       return;
     }
     let log = "";
@@ -74,6 +84,10 @@ export class ReleasesController extends ApplicationController {
       if ("problem" in read) logProblem = read.problem;
       else log = new TextDecoder().decode(read.bytes);
     }
+    const steps = run === null ? [] : runSteps(log, run.status);
+    // Only the step running now can be waiting on a login: a URL an earlier
+    // step printed was answered, or that step would not have ended.
+    const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
     await this.render({
       locals: {
         version,
@@ -81,8 +95,8 @@ export class ReleasesController extends ApplicationController {
         problem,
         runsProblem,
         run,
-        steps: run === null ? [] : runSteps(log, run.status),
-        links: run?.status === "running" ? loginLinks(log) : [],
+        steps,
+        links: waiting ? loginLinks(waiting.tail) : [],
         logProblem,
         refreshMs: run?.status === "running" ? RELEASES_REFRESH_MS : null,
       },
@@ -122,37 +136,75 @@ export class ReleasesController extends ApplicationController {
    * history; the stats database only annotates it, so a failure there costs
    * the PR and sha columns and says why, never the history.
    */
-  private async _history(): Promise<{ releases: Release[]; problem: string | null; statsProblem: string | null }> {
+  private async _history(): Promise<{
+    releases: Release[];
+    problem: string | null;
+    statsProblem: string | null;
+    npmNote: string | null;
+  }> {
     const [catalog, prs] = await Promise.allSettled([npmCatalog(), releasePullRequests()]);
-    const statsProblem = prs.status === "rejected" ? `the stats database is unreadable: ${(prs.reason as Error).message}` : null;
+    const statsProblem = !hasStatsDatabase()
+      ? "STATS_DB is not set"
+      : prs.status === "rejected"
+        ? `the stats database is unreadable: ${(prs.reason as Error).message}`
+        : null;
     if (catalog.status === "rejected") {
-      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem };
+      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null };
     }
-    return { releases: releasesFrom(catalog.value, prs.status === "fulfilled" ? prs.value : new Map()), problem: null, statsProblem };
+    const { unread, staleSince } = catalog.value;
+    const notes = [
+      staleSince === null ? null : `npm is unreadable now; this is its read of ${staleSince.slice(0, 16).replace("T", " ")} UTC`,
+      unread.length === 0 ? null : `npm did not give ${unread.join(", ")}, so the package counts leave them out`,
+    ].filter((note) => note !== null);
+    return {
+      releases: releasesFrom(catalog.value, prs.status === "fulfilled" ? prs.value : new Map()),
+      problem: null,
+      statsProblem,
+      npmNote: notes.length === 0 ? null : notes.join("; "),
+    };
   }
 
-  private async _runs(): Promise<{ runs: ReleaseRun[]; problem: string | null }> {
+  /**
+   * ringo's release runs, or why there are none, with the status a relay of
+   * them answers: 503 unconfigured, ringo's own failure statuses
+   * (`ringoFailure`) unreachable or slow, 502 for an answer that is not one.
+   */
+  private async _runs(): Promise<{ runs: ReleaseRun[]; problem: string | null; status: number }> {
     const base = await Setting.ringoBase();
-    if (base === null) return { runs: [], problem: "no ringo origin is configured" };
+    if (base === null) return { runs: [], problem: "no ringo origin is configured", status: 503 };
     let response: Response;
     try {
       response = await fetch(`${base}/api/releases`, { signal: AbortSignal.timeout(RELEASES_TIMEOUT_MS) });
     } catch (error) {
-      return { runs: [], problem: ringoFailure(error, RELEASES_TIMEOUT_MS).plain };
+      const failure = ringoFailure(error, RELEASES_TIMEOUT_MS);
+      return { runs: [], problem: failure.plain, status: failure.status };
     }
     // ringo without the release runner answers its dashboard's 404.
-    if (response.status === 404) return { runs: [], problem: "ringo has no release runner yet" };
-    if (!response.ok) return { runs: [], problem: `ringo answered ${response.status}` };
+    if (response.status === 404) return { runs: [], problem: "ringo has no release runner yet", status: 404 };
+    if (!response.ok) return { runs: [], problem: `ringo answered ${response.status}`, status: 502 };
     try {
-      return { runs: (await response.json()) as ReleaseRun[], problem: null };
+      return { runs: (await response.json()) as ReleaseRun[], problem: null, status: 200 };
     } catch {
-      return { runs: [], problem: "ringo answered, but not with its release runs as JSON" };
+      return { runs: [], problem: "ringo answered, but not with its release runs as JSON", status: 502 };
     }
   }
 
-  /** The run `id` names, or `null` once a 404 is rendered. */
+  /**
+   * The run `id` names, or `null` once a refusal is rendered: 404 for an id
+   * ringo does not list, and ringo's own failure when it could not be asked,
+   * as `DeploysController` answers one.
+   */
   private async _runFor(id: string): Promise<ReleaseRun | null> {
-    const run = id === "" ? undefined : (await this._runs()).runs.find((r) => r.id === id);
+    if (id === "") {
+      await this.render({ plain: "unknown release run", status: 404 });
+      return null;
+    }
+    const { runs, problem, status } = await this._runs();
+    if (problem !== null) {
+      await this.render({ plain: problem, status });
+      return null;
+    }
+    const run = runs.find((r) => r.id === id);
     if (run === undefined) {
       await this.render({ plain: "unknown release run", status: 404 });
       return null;

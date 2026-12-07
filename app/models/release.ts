@@ -78,11 +78,15 @@ interface Catalog {
   times: Record<string, string>;
   /** Package (scope dropped) → its versions in publish order. */
   versions: Map<string, string[]>;
+  /** Packages whose versions npm did not give on this read: they are missing from every count. */
+  unread: string[];
+  /** Set when npm could not be read and this is an older read, kept: when that read was taken. */
+  staleSince: string | null;
 }
 
 let cached: { registry: string; at: number; catalog: Catalog } | null = null;
 
-/** Forget the cached npm read (tests, and a page asked to re-read). */
+/** Forget the cached npm read, so the next one asks the registry (tests). */
 export function clearNpmCache(): void {
   cached = null;
 }
@@ -96,14 +100,32 @@ async function getJson(url: string, accept?: string): Promise<unknown> {
   return response.json();
 }
 
-/** Every package in the scope and its versions, read from npm and kept for `NPM_CACHE_MS`. */
+/**
+ * Every package in the scope and its versions, read from npm and kept for
+ * `NPM_CACHE_MS`. One package npm will not give (a 404, a 429, a timeout) is
+ * left out and named in `unread`, not allowed to blank the history; when the
+ * org list or the anchor cannot be read, the last good read is served, marked
+ * stale, and only with none does this throw.
+ */
 export async function npmCatalog(): Promise<Catalog> {
   const registry = npmRegistry();
-  if (cached && cached.registry === registry && Date.now() - cached.at < NPM_CACHE_MS) return cached.catalog;
+  const kept = cached && cached.registry === registry ? cached : null;
+  if (kept && Date.now() - kept.at < NPM_CACHE_MS) return kept.catalog;
+  try {
+    const catalog = await readCatalog(registry);
+    cached = { registry, at: Date.now(), catalog };
+    return catalog;
+  } catch (error) {
+    if (kept === null) throw error;
+    return { ...kept.catalog, staleSince: new Date(kept.at).toISOString() };
+  }
+}
+
+async function readCatalog(registry: string): Promise<Catalog> {
   const org = (await getJson(`${registry}/-/org/${RELEASE_SCOPE.slice(1)}/package`)) as Record<string, string>;
   const names = Object.keys(org).filter((name) => name.startsWith(`${RELEASE_SCOPE}/`));
   const anchor = (await getJson(`${registry}/${encodeURIComponent(RELEASE_ANCHOR)}`)) as { time?: Record<string, string> };
-  const docs = await Promise.all(
+  const docs = await Promise.allSettled(
     names.map(async (name) => {
       const doc = (await getJson(
         `${registry}/${encodeURIComponent(name)}`,
@@ -115,12 +137,16 @@ export async function npmCatalog(): Promise<Catalog> {
   const times = { ...(anchor.time ?? {}) };
   delete times.created;
   delete times.modified;
-  const catalog = { times, versions: new Map(docs) };
-  cached = { registry, at: Date.now(), catalog };
-  return catalog;
+  const versions = new Map<string, string[]>();
+  const unread: string[] = [];
+  docs.forEach((doc, i) => {
+    if (doc.status === "fulfilled") versions.set(doc.value[0], doc.value[1]);
+    else unread.push(names[i]!.slice(RELEASE_SCOPE.length + 1));
+  });
+  return { times, versions, unread: unread.sort(), staleSince: null };
 }
 
-/** Release PRs from the stats database, by version; empty without one. */
+/** Release PRs from the stats database, by version; empty without one (`hasStatsDatabase`). */
 export async function releasePullRequests(): Promise<Map<string, { pr: number; sha: string | null }>> {
   const byVersion = new Map<string, { pr: number; sha: string | null }>();
   if (!hasStatsDatabase()) return byVersion;
@@ -133,7 +159,7 @@ export async function releasePullRequests(): Promise<Map<string, { pr: number; s
 }
 
 /** Every release npm has, newest first, with its PR and sha where the stats database knows them. */
-export function releasesFrom(catalog: Catalog, prs: Map<string, { pr: number; sha: string | null }>): Release[] {
+export function releasesFrom(catalog: Pick<Catalog, "times" | "versions">, prs: Map<string, { pr: number; sha: string | null }>): Release[] {
   const anchorName = RELEASE_ANCHOR.slice(RELEASE_SCOPE.length + 1);
   const anchorVersions = (catalog.versions.get(anchorName) ?? Object.keys(catalog.times)).filter((v) =>
     VERSION_RE.test(v) && !v.startsWith("0.0.0"),
@@ -177,13 +203,20 @@ export interface RunStep {
 const STEP_TAIL = 30;
 const MARKER = /^::release-step (\w+) (start|ok|fail|skip)\b/;
 const STATE: Record<string, StepState> = { start: "running", ok: "ok", fail: "failed", skip: "skipped" };
-const ANSI = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r/g;
+// An OSC sequence ends at BEL or ST (ESC \\) and never runs past its line, so
+// an unterminated one cannot swallow the markers after it.
+const ANSI = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)?|\r/g;
 
 /**
  * The timeline of a run from its log. ringo's script prints
  * `::release-step <step> <start|ok|fail|skip>` around each step; the lines
  * between a step's start and the next marker are that step's. A run that is
  * no longer running cannot have a step still running: it ended there.
+ *
+ * One pass over the log, keeping at most `STEP_TAIL` lines a step, so the
+ * work is linear in the log and the memory bounded however long it grows. The
+ * log is not cut to its last bytes first, as the screen is: that would drop
+ * the markers of the early steps, and with them their states.
  */
 export function runSteps(log: string, runStatus: string): RunStep[] {
   const states = new Map<string, StepState>();
@@ -196,18 +229,22 @@ export function runSteps(log: string, runStatus: string): RunStep[] {
       current = marker[2] === "start" ? marker[1]! : null;
       continue;
     }
-    if (current !== null) lines.set(current, [...(lines.get(current) ?? []), raw]);
+    if (current === null) continue;
+    let tail = lines.get(current);
+    if (tail === undefined) lines.set(current, (tail = []));
+    tail.push(raw);
+    if (tail.length > STEP_TAIL) tail.shift();
   }
   return RELEASE_STEPS.map(([key, label, note]) => {
     let state = states.get(key) ?? "pending";
     if (state === "running" && runStatus !== "running") state = "failed";
-    return { key, label, note, state, tail: (lines.get(key) ?? []).slice(-STEP_TAIL).join("\n").trim() };
+    return { key, label, note, state, tail: (lines.get(key) ?? []).join("\n").trim() };
   });
 }
 
 const LOGIN_URL = /https:\/\/www\.npmjs\.com\/(?:auth|login)\/[A-Za-z0-9/_?=&.%-]+/g;
 
-/** Every npm login URL the log printed, first to last, each once. */
+/** Every npm login URL in `log`, first to last, each once. Given a step's tail, the ones it is waiting on. */
 export function loginLinks(log: string): string[] {
   return [...new Set(log.replace(ANSI, "").match(LOGIN_URL) ?? [])];
 }

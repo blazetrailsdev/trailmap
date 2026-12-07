@@ -41,13 +41,15 @@ function wireNewRelease() {
   const input = document.getElementById("releaseVersion");
   const status = document.getElementById("newReleaseStatus");
   const start = document.getElementById("startRelease");
+  // Cancel is type="button", so the form's default button, the one Enter in
+  // the version box presses, is Start.
+  document.getElementById("cancelRelease")?.addEventListener("click", () => dialog.close());
   button.addEventListener("click", () => {
     show(status, "", false);
     dialog.showModal();
     input.focus();
   });
   form.addEventListener("submit", async (event) => {
-    if (event.submitter?.value !== "start") return;
     event.preventDefault();
     if (!input.reportValidity()) return;
     const version = input.value.trim();
@@ -63,20 +65,27 @@ function wireNewRelease() {
   });
 }
 
-async function loadLog(root) {
-  const pre = root.querySelector("pre.release-log[data-src]");
+/**
+ * Fill the full log. It follows the tail only while the reader is at the
+ * bottom: one who scrolled back to read stays where they are.
+ */
+async function loadLog(pre) {
   if (!pre) return;
+  const following = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
   try {
     const response = await life.fetch(pre.dataset.src, { cache: "no-store" });
     const text = await response.text();
     if (!response.ok) throw new Error(response.status + " " + text.trim());
+    const top = pre.scrollTop;
     // ringo-core's HTML: it escapes the capture and adds only its own spans.
     pre.innerHTML = text;
-    pre.scrollTop = pre.scrollHeight;
+    pre.scrollTop = following ? pre.scrollHeight : top;
   } catch (error) {
     pre.textContent = "(log unreadable: " + error.message + ")";
   }
 }
+
+const stepName = (details) => details.closest("li")?.querySelector("b")?.textContent;
 
 function wireTag(root) {
   for (const button of root.querySelectorAll("[data-release-tag]")) {
@@ -99,6 +108,8 @@ async function refresh(ms) {
   let next;
   try {
     const response = await life.fetch(location.href, { cache: "no-store" });
+    // A 404 or a 5xx while ringo is slow or restarting says nothing about
+    // whether the run finished: keep asking, as deploys.js does.
     if (!response.ok) return again();
     next = new DOMParser().parseFromString(await response.text(), "text/html");
   } catch {
@@ -106,18 +117,27 @@ async function refresh(ms) {
   }
   const live = document.querySelector(".release-live");
   const fresh = next.querySelector(".release-live");
-  if (!live || !fresh) return again();
-  const open = new Set([...live.querySelectorAll("li details[open]")].map((d) => d.closest("li")?.querySelector("b")?.textContent));
-  for (const d of fresh.querySelectorAll("li details")) if (open.has(d.closest("li")?.querySelector("b")?.textContent)) d.open = true;
+  // An answer without the run (ringo unreachable for a moment) is not the end
+  // of it: only an answer that has the run, finished, stops the poll.
+  if (!live || !fresh || !fresh.dataset.runStatus) return again();
+  // Each step's log stays as the reader left it, open or closed; a step not
+  // on the page before opens as the server drew it.
+  const seen = new Map([...live.querySelectorAll("li details")].map((d) => [stepName(d), d.open]));
+  for (const d of fresh.querySelectorAll("li details")) {
+    if (seen.has(stepName(d))) d.open = seen.get(stepName(d));
+  }
+  // The full log is carried over, not redrawn empty, so it keeps its scroll.
+  const oldLog = live.querySelector("pre.release-log");
+  const newLog = fresh.querySelector("pre.release-log");
+  if (oldLog && newLog) newLog.replaceWith(oldLog);
   live.replaceWith(fresh);
   wireTag(fresh);
-  await loadLog(fresh);
-  if (next.getElementById("releaseConfig")) again();
-  else location.reload();
+  await loadLog(fresh.querySelector("pre.release-log[data-src]"));
+  if (fresh.dataset.runStatus === "running") again();
 }
 
 wireNewRelease();
 wireTag(document);
-loadLog(document);
+loadLog(document.querySelector("pre.release-log[data-src]"));
 const config = document.getElementById("releaseConfig");
 if (config) life.later(() => refresh(Number(config.dataset.refreshMs)), Number(config.dataset.refreshMs));

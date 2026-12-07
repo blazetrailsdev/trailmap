@@ -1,6 +1,9 @@
 /** The pure half of `app/models/release.ts`: versions, titles, the timeline and login links. */
 import { describe, expect, it } from "vitest";
-import { loginLinks, nextVersion, releasesFrom, releaseTitleVersion, runSteps } from "../../app/models/release.ts";
+import { setEnv } from "@blazetrails/ruby-compat";
+import { Stats } from "../../app/models/stats.ts";
+import { createScratchStatsDatabase } from "./stats-schema.ts";
+import { clearNpmCache, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runSteps } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -99,10 +102,101 @@ describe("loginLinks", () => {
 describe("npmRegistry", () => {
   it("defaults to the public registry and drops a trailing slash", async () => {
     const { npmRegistry } = await import("../../app/models/release.ts");
-    const { setEnv } = await import("@blazetrails/ruby-compat");
     expect(npmRegistry()).toBe("https://registry.npmjs.org");
     setEnv("NPM_REGISTRY", "http://mirror.test/npm/");
     expect(npmRegistry()).toBe("http://mirror.test/npm");
     setEnv("NPM_REGISTRY", undefined);
+  });
+});
+
+describe("runSteps on a long log", () => {
+  it("keeps the last lines of each step and stays linear", () => {
+    const body = Array.from({ length: 200_000 }, (_, i) => `build line ${i}`).join("\n");
+    const started = performance.now();
+    const steps = runSteps(`::release-step bootstrap start\n${body}`, "running");
+    expect(performance.now() - started).toBeLessThan(2_000);
+    const tail = steps[1]!.tail.split("\n");
+    expect(tail).toHaveLength(30);
+    expect(tail.at(-1)).toBe("build line 199999");
+  });
+
+  it("does not let an unterminated OSC sequence swallow the markers after it", () => {
+    const log = "::release-step preflight start\n\x1b]0;title\n::release-step preflight ok\n::release-step pr start\nbell\x07\n";
+    const steps = runSteps(log, "running");
+    expect(steps[0]!.state).toBe("ok");
+    expect(steps[2]!.state).toBe("running");
+  });
+});
+
+describe("releasePullRequests", () => {
+  it("reads merged release PRs, by version, with their merge commits", async () => {
+    await createScratchStatsDatabase();
+    setEnv("STATS_DB", ":memory:");
+    try {
+      const adapter = await Stats.connectionPool().leaseConnection();
+      await adapter.execute(
+        `INSERT INTO pull_requests (number, title, merge_commit_sha, merged_at) VALUES
+           (11126, 'chore(release): v0.1.0-alpha0.8', '87f7f0e', '2026-12-05T01:07:16Z'),
+           (11127, 'chore(release): v0.1.0-alpha0.9', 'abc', ''),
+           (11128, 'fix(arel): chore(release): v1', 'def', '2026-12-05T02:00:00Z')`,
+      );
+      const prs = await releasePullRequests();
+      expect([...prs]).toEqual([["0.1.0-alpha0.8", { pr: 11126, sha: "87f7f0e" }]]);
+    } finally {
+      setEnv("STATS_DB", undefined);
+    }
+  });
+});
+
+describe("npmCatalog", () => {
+  it("leaves out a package npm will not give, and serves the last read when npm is down", async () => {
+    const { getHttpAsync } = await import("@blazetrails/ruby-compat");
+    let down = false;
+    const http = await getHttpAsync();
+    const server = http.createServer((req, res) => {
+      const name = decodeURIComponent((req.url ?? "").slice(1));
+      const json = (body: unknown) => {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+      };
+      if (down) {
+        res.writeHead(503);
+        return res.end();
+      }
+      if (name === "-/org/blazetrails/package") return json({ "@blazetrails/trails": "write", "@blazetrails/arel": "write" });
+      if (name === "@blazetrails/trails") return json({ versions: { "0.1.0-alpha0.1": {} }, time: { "0.1.0-alpha0.1": "2026-11-27T00:00:00Z" } });
+      res.writeHead(429);
+      res.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    setEnv("NPM_REGISTRY", `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}`);
+    try {
+      clearNpmCache();
+      const fresh = await npmCatalog();
+      expect([...fresh.versions.keys()]).toEqual(["trails"]);
+      expect(fresh.unread).toEqual(["arel"]);
+      expect(fresh.staleSince).toBeNull();
+
+      // Past the cache's life, with npm down: the last read, marked stale.
+      down = true;
+      const now = Date.now;
+      Date.now = () => now() + 10 * 60_000;
+      try {
+        const stale = await npmCatalog();
+        expect([...stale.versions.keys()]).toEqual(["trails"]);
+        expect(stale.staleSince).not.toBeNull();
+      } finally {
+        Date.now = now;
+      }
+
+      // With no read to fall back on, the failure is the caller's.
+      clearNpmCache();
+      await expect(npmCatalog()).rejects.toThrow(/npm answered 503/);
+    } finally {
+      clearNpmCache();
+      setEnv("NPM_REGISTRY", undefined);
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

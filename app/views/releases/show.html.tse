@@ -10,6 +10,7 @@
       <% if (release !== null) { %>
         published <%= (release.publishedAt ?? "").slice(0, 10) %>
         <% if (release.sha) { %> · <a href="<%= trailsCommitUrl(release.sha) %>"><code><%= release.sha.slice(0, 10) %></code></a><% } %>
+        · <a href="<%= trailsTagUrl(version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(version) %>">release.yml run</a>
         <% if (release.pr !== null && run === null) { %> · <a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } %>
       <% } %>
     </div>
@@ -21,7 +22,8 @@
   <div id="releaseConfig" hidden data-refresh-ms="<%= refreshMs %>"></div>
 <% } %>
 
-<div class="release-live">
+<%# data-run-status tells releases.js's poll whether this answer has the run at all. %>
+<div class="release-live"<% if (run !== null) { %> data-run-status="<%= run.status %>"<% } %>>
 <% if (run === null) { %>
   <% if (runsProblem !== null) { %><div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div><% } %>
   <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>
@@ -30,7 +32,9 @@
     <div class="release-auth" role="status">
       <span class="badge s-deploy-running">waiting on you</span>
       <p><b>npm wants you to log in or approve with your passkey.</b> The run carries on once you have.</p>
-      <a class="btn btn-primary" href="<%= links[links.length - 1] %>" target="_blank" rel="noopener">Open npm login ↗</a>
+      <% links.forEach((link, i) => { %>
+        <a class="btn<% if (i === links.length - 1) { %> btn-primary<% } %>" href="<%= link %>" target="_blank" rel="noopener">Open npm login<% if (links.length > 1) { %> <%= i + 1 %><% } %> ↗</a>
+      <% }) %>
     </div>
   <% } %>
   <% if (run.error) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>

@@ -16,6 +16,13 @@ describe("ReleasesHelper", () => {
     ]);
   });
 
+  it("links a release's tag and its release.yml runs", () => {
+    expect(h.trailsTagUrl("0.1.0-alpha0.8")).toBe("https://github.com/blazetrailsdev/trails/tree/v0.1.0-alpha0.8");
+    expect(h.releaseWorkflowUrl("0.1.0-alpha0.8")).toBe(
+      "https://github.com/blazetrailsdev/trails/actions/workflows/release.yml?query=branch%3Av0.1.0-alpha0.8",
+    );
+  });
+
   it("links trails PRs and commits on GitHub", () => {
     expect(h.trailsPrUrl(11126)).toBe("https://github.com/blazetrailsdev/trails/pull/11126");
     expect(h.trailsCommitUrl("87f7f0e")).toBe("https://github.com/blazetrailsdev/trails/commit/87f7f0e");

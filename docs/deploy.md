@@ -1151,6 +1151,7 @@ configured by `config/ringo-readonly/default.conf`.
   | `/api/sessions`, `/status`, `/timeline` | `SessionStore.HandleSessions*API` | read the archive index |
   | `/sessions/file` | `SessionStore.HandleSessionFile` | opens one archive file read-only |
   | `/api/deploys`, `/deploys/output` | `DeployStore.HandleDeploysAPI`, `HandleDeployLog` | read the run list and a log |
+  | `/api/releases`, `/releases/output` | ringo's release runner (story `ringo-release-runner`, whose acceptance requires both to be side-effect-free GETs) | read the run list and a log |
   | `/reviewer/list` | `Handler.HandleReviewerList` | GET only; reads the store |
   | `/usage-status`, `/codex-usage-status` | inline in `main.go` | read the gate |
   | `/ask/list` | `AskRelay.HandleList` | reads pending asks |

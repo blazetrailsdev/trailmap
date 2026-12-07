@@ -6,7 +6,7 @@
     </div>
   </div>
   <% if (active === null) { %>
-    <button type="button" class="btn btn-primary" id="newRelease" data-version="<%= proposed %>"<% if (runsProblem !== null) { %> disabled title="<%= runsProblem %>"<% } %>>New release</button>
+    <button type="button" class="btn btn-primary" id="newRelease"<% if (startProblem !== null) { %> disabled title="<%= startProblem %>"<% } %>>New release</button>
   <% } %>
 </div>
 
@@ -31,12 +31,15 @@
     <input class="ctl" id="releaseVersion" name="version" required pattern="\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?" value="<%= proposed %>">
     <p class="field-note" id="newReleaseStatus" hidden></p>
     <div class="release-dialog-actions">
-      <button class="btn" value="cancel" formnovalidate>Cancel</button>
-      <button class="btn btn-primary" value="start" id="startRelease">Start release</button>
+      <button type="button" class="btn" id="cancelRelease">Cancel</button>
+      <button class="btn btn-primary" id="startRelease">Start release</button>
     </div>
   </form>
 </dialog>
 
+<% if (npmNote !== null) { %>
+  <div class="card"><div class="field-note"><%= npmNote %></div></div>
+<% } %>
 <% if (statsProblem !== null) { %>
   <div class="card"><div class="field-note">No PRs or commits: <%= statsProblem %></div></div>
 <% } %>
@@ -47,11 +50,12 @@
 <% } else { %>
   <div class="card releases">
     <table>
-      <thead><tr><th>Version</th><th>Commit</th><th>Published</th><th>PR</th><th>Packages</th></tr></thead>
+      <thead><tr><th>Version</th><th>Tag</th><th>Commit</th><th>Published</th><th>PR</th><th>Packages</th></tr></thead>
       <tbody>
         <% for (const release of releases) { %>
           <tr>
             <td><a href="<%= releasePagePath(release.version) %>"><b>v<%= release.version %></b></a></td>
+            <td><a href="<%= trailsTagUrl(release.version) %>">v<%= release.version %></a> · <a href="<%= releaseWorkflowUrl(release.version) %>">release.yml</a></td>
             <td><% if (release.sha) { %><a href="<%= trailsCommitUrl(release.sha) %>"><code><%= release.sha.slice(0, 10) %></code></a><% } else { %><span class="muted">—</span><% } %></td>
             <td><% if (release.publishedAt) { %><time datetime="<%= release.publishedAt %>"><%= release.publishedAt.slice(0, 16).replace("T", " ") %> UTC</time><% } %></td>
             <td><% if (release.pr !== null) { %><a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } else { %><span class="muted">—</span><% } %></td>

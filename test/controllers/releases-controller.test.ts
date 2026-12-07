@@ -19,6 +19,7 @@ const PACKUMENTS: Record<string, string[]> = {
 const RUNS: ReleaseRun[] = [
   { id: "release-9", version: "0.1.0-alpha0.9", status: "running", started: "2026-12-07T14:02:00Z", seconds: 260, pr: 11180 },
   { id: "release-8", version: "0.1.0-alpha0.8", status: "success", started: "2026-12-04T23:00:00Z", seconds: 9000 },
+  { id: "release-10", version: "0.1.0-alpha0.10", status: "running", started: "2026-12-08T10:00:00Z", seconds: 4000, pr: 11200 },
 ];
 
 const RUN_LOG = [
@@ -55,6 +56,18 @@ beforeAll(async () => {
       return json({ name, versions, time });
     }
     if (url.pathname === "/ringo/api/releases") return json(RUNS);
+    // A run past bootstrap: its login was answered hours ago, and CI is running.
+    if (url.pathname === "/ringo/releases/output" && url.searchParams.get("id") === "release-10") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end(
+        "::release-step bootstrap start\nhttps://www.npmjs.com/auth/cli/old-1\n::release-step bootstrap ok\n::release-step ci start\nwaiting on checks\n",
+      );
+    }
+    if (url.pathname === "/ringo-two/api/releases") return json([RUNS[0]]);
+    if (url.pathname === "/ringo-two/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end("::release-step bootstrap start\nhttps://www.npmjs.com/auth/cli/a-1\nhttps://www.npmjs.com/auth/cli/b-2\n");
+    }
     if (url.pathname === "/ringo/releases/output" && url.searchParams.get("id") === "release-9") {
       res.writeHead(200, { "content-type": "text/plain" });
       return res.end(RUN_LOG);
@@ -97,6 +110,8 @@ describe("ReleasesController#index", () => {
     expect(body.indexOf("v0.1.0-alpha0.8")).toBeLessThan(body.indexOf("v0.1.0-alpha0.7"));
     expect(body).not.toContain("0.0.0-stage");
     expect(body).toContain(">3 packages</a>");
+    expect(body).toContain('href="https://github.com/blazetrailsdev/trails/tree/v0.1.0-alpha0.8"');
+    expect(body).toContain("release.yml?query=branch%3Av0.1.0-alpha0.8");
     expect(body).toContain('new: </span><span class="release-pkg">kredis</span>');
     expect(body).toContain('href="/releases/0.1.0-alpha0.8"');
     // A run is in flight, so it is linked and no second one is offered.
@@ -109,7 +124,6 @@ describe("ReleasesController#index", () => {
     setEnv("RINGO_BASE", `${base}/nowhere`);
 
     const body = (await get("index")).body;
-    expect(body).toContain('id="newRelease" data-version="0.1.0-alpha0.9"');
     expect(body).toContain('value="0.1.0-alpha0.9"');
     // A ringo without the runner answers 404: the button stays, disabled, saying why.
     expect(body).toContain("ringo has no release runner yet");
@@ -127,12 +141,38 @@ describe("ReleasesController#index", () => {
     expect(body).not.toContain("npm is unreadable");
   });
 
-  it("says npm is unreadable rather than showing an empty history", async () => {
+  it("says npm is unreadable rather than showing an empty history, and proposes no version", async () => {
     setEnv("NPM_REGISTRY", await closedRingoBase());
+    setEnv("RINGO_BASE", `${base}/nowhere`);
 
     const body = (await get("index")).body;
     expect(body).toContain("npm is unreadable");
-    expect(body).toContain("no ringo origin is configured");
+    expect(body).toMatch(/id="newRelease"[^>]* disabled title="the release history is unreadable/);
+    expect(body).toContain('id="releaseVersion" name="version" required pattern');
+    expect(body).toContain('value=""');
+  });
+
+  it("says STATS_DB is not set rather than showing bare dashes", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+
+    expect((await get("index")).body).toContain("No PRs or commits: STATS_DB is not set");
+  });
+
+  it("makes Start the dialog's default button, so Enter starts and does not cancel", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/nowhere`);
+
+    const body = (await get("index")).body;
+    expect(body).toContain('<button type="button" class="btn" id="cancelRelease">Cancel</button>');
+    expect(body).toContain('<button class="btn btn-primary" id="startRelease">Start release</button>');
+  });
+
+  it("names ringo's failure when ringo cannot be reached", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", await closedRingoBase());
+
+    const body = (await get("index")).body;
+    expect(body).toContain("ringo is unreachable");
   });
 });
 
@@ -154,6 +194,25 @@ describe("ReleasesController#show", () => {
     expect(body).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(body).not.toContain("<script>alert(1)</script>");
     expect(body).toContain("trails#11180");
+    expect(body).toContain('<div class="release-live" data-run-status="running">');
+  });
+
+  it("asks for a login only while the step that printed it is running", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/ringo`);
+
+    const body = (await get("show", { version: "0.1.0-alpha0.10" })).body;
+    expect(body).not.toContain("release-auth");
+    expect(body).not.toContain('href="https://www.npmjs.com/auth/cli/old-1"');
+  });
+
+  it("offers every login URL the running step is waiting on, the newest as the primary button", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/ringo-two`);
+
+    const body = (await get("show", { version: "0.1.0-alpha0.9" })).body;
+    expect(body).toContain('<a class="btn" href="https://www.npmjs.com/auth/cli/a-1"');
+    expect(body).toContain('<a class="btn btn-primary" href="https://www.npmjs.com/auth/cli/b-2"');
   });
 
   it("shows a published release's packages, each linking npm at that version", async () => {
@@ -170,6 +229,11 @@ describe("ReleasesController#show", () => {
     setEnv("RINGO_BASE", `${base}/ringo`);
 
     expect((await get("show", { version: "9.9.9" })).status).toBe(404);
+    // ...with no release runner on ringo too, which is production today.
+    setEnv("RINGO_BASE", `${base}/nowhere`);
+    const missing = await get("show", { version: "9.9.9" });
+    expect(missing.status).toBe(404);
+    expect(missing.body).toContain("ringo has no release runner yet");
     expect((await get("show", { version: "1.2" })).status).toBe(404);
   });
 });
@@ -196,9 +260,11 @@ describe("ReleasesController#screen", () => {
     expect((await get("screen", { id: "release-1" })).status).toBe(404);
   });
 
-  it("answers 404 when ringo cannot list the run", async () => {
+  it("answers ringo's failure, not a 404, when ringo cannot list the run", async () => {
     setEnv("RINGO_BASE", await closedRingoBase());
 
-    expect((await get("screen", { id: "release-9" })).status).toBe(404);
+    const response = await get("screen", { id: "release-9" });
+    expect(response.status).toBe(502);
+    expect(response.body).toContain("ringo is unreachable");
   });
 });
