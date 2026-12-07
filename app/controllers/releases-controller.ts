@@ -9,7 +9,6 @@ import {
   loginLinks,
   nextVersion,
   npmCatalog,
-  clearNpmCache,
   releasePullRequests,
   releasesFrom,
   runSteps,
@@ -68,10 +67,9 @@ export class ReleasesController extends ApplicationController {
     }
     const { runs, problem: runsProblem, status: runsStatus } = await this._runs();
     const run = runs.find((r) => r.version === version) ?? null;
-    // A run that just succeeded published this version, which a cached npm
-    // read from before it does not have yet.
-    if (run?.status === "success") clearNpmCache();
-    const { releases, problem } = await this._history();
+    // A run that succeeded published this version, which a cached npm read
+    // from before it lacks; npmCatalog re-reads only in that case.
+    const { releases, problem } = await this._history(run?.status === "success" ? run.version : undefined);
     const release: Release | null = releases.find((r) => r.version === version) ?? null;
     if (release === null && run === null && problem === null) {
       // ringo answered and has no such run, or has no runner at all: no such
@@ -144,13 +142,13 @@ export class ReleasesController extends ApplicationController {
    * history; the stats database only annotates it, so a failure there costs
    * the PR and sha columns and says why, never the history.
    */
-  private async _history(): Promise<{
+  private async _history(wanted?: string): Promise<{
     releases: Release[];
     problem: string | null;
     statsProblem: string | null;
     npmNote: string | null;
   }> {
-    const [catalog, prs] = await Promise.allSettled([npmCatalog(), releasePullRequests()]);
+    const [catalog, prs] = await Promise.allSettled([npmCatalog(wanted), releasePullRequests()]);
     const statsProblem = !hasStatsDatabase()
       ? "STATS_DB is not set"
       : prs.status === "rejected"
@@ -220,10 +218,26 @@ export class ReleasesController extends ApplicationController {
     return run;
   }
 
+  /**
+   * The run's log bytes, or why there are none. A capture that is not there
+   * comes back from ringo, and from `readDeployLogBytes`, as a 200 whose text
+   * is ringo's `(pane log unreadable: …)`: that is a problem here, not a log,
+   * or the timeline would draw it as a run with every step pending. A local
+   * miss falls back to asking ringo, which may still have the file.
+   */
   private async _readLog(run: ReleaseRun): Promise<{ bytes: Uint8Array } | { problem: string; status: number }> {
     if (deployLogsDir() !== "" && run.logFile && readsDeployLogLocally(run.logFile)) {
-      return { bytes: await readDeployLogBytes(run.logFile) };
+      const bytes = await readDeployLogBytes(run.logFile);
+      if (!isUnreadableNotice(bytes)) return { bytes };
     }
+    const relayed = await this._relayLog(run);
+    if ("bytes" in relayed && isUnreadableNotice(relayed.bytes)) {
+      return { problem: new TextDecoder().decode(relayed.bytes).trim(), status: 404 };
+    }
+    return relayed;
+  }
+
+  private async _relayLog(run: ReleaseRun): Promise<{ bytes: Uint8Array } | { problem: string; status: number }> {
     const base = await Setting.ringoBase();
     if (base === null) return { problem: "no ringo origin is configured", status: 503 };
     try {
@@ -238,4 +252,11 @@ export class ReleasesController extends ApplicationController {
       return { problem: failure.plain, status: failure.status };
     }
   }
+}
+
+const UNREADABLE = new TextEncoder().encode("(pane log unreadable:");
+
+/** Whether `bytes` is ringo's notice that a capture is missing, rather than a capture. */
+function isUnreadableNotice(bytes: Uint8Array): boolean {
+  return bytes.length >= UNREADABLE.length && UNREADABLE.every((byte, i) => bytes[i] === byte);
 }

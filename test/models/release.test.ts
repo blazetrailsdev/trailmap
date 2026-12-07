@@ -200,3 +200,53 @@ describe("npmCatalog", () => {
     }
   });
 });
+
+describe("npmCatalog(wanted)", () => {
+  it("re-reads a fresh cache that lacks a just-published version, and keeps the old read if npm is down", async () => {
+    const { getHttpAsync } = await import("@blazetrails/ruby-compat");
+    let versions = ["0.1.0-alpha0.8"];
+    let down = false;
+    let reads = 0;
+    const server = (await getHttpAsync()).createServer((req, res) => {
+      const name = decodeURIComponent((req.url ?? "").slice(1));
+      if (down) {
+        res.writeHead(503);
+        return res.end();
+      }
+      if (name === "-/org/blazetrails/package") reads++;
+      res.writeHead(200, { "content-type": "application/json" });
+      if (name === "-/org/blazetrails/package") return res.end(JSON.stringify({ "@blazetrails/trails": "write" }));
+      res.end(JSON.stringify({ versions: Object.fromEntries(versions.map((v) => [v, {}])), time: {} }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    setEnv("NPM_REGISTRY", `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}`);
+    try {
+      clearNpmCache();
+      await npmCatalog();
+      // A version the cache has, or none asked for, costs no read.
+      await npmCatalog("0.1.0-alpha0.8");
+      await npmCatalog();
+      expect(reads).toBe(1);
+
+      // npm down when a run says it published alpha0.9: the old read, marked stale, not a blank history.
+      down = true;
+      const stale = await npmCatalog("0.1.0-alpha0.9");
+      expect(stale.versions.get("trails")).toEqual(["0.1.0-alpha0.8"]);
+      expect(stale.staleSince).not.toBeNull();
+
+      // npm back, with the version: read once more, and it is there.
+      down = false;
+      versions = ["0.1.0-alpha0.8", "0.1.0-alpha0.9"];
+      const fresh = await npmCatalog("0.1.0-alpha0.9");
+      expect(fresh.versions.get("trails")).toContain("0.1.0-alpha0.9");
+      expect(reads).toBe(2);
+      await npmCatalog("0.1.0-alpha0.9");
+      expect(reads).toBe(2);
+    } finally {
+      clearNpmCache();
+      setEnv("NPM_REGISTRY", undefined);
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});

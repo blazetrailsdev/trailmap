@@ -65,6 +65,12 @@ beforeAll(async () => {
     }
     if (url.pathname === "/ringo-two/api/releases") return json([RUNS[0]]);
     if (url.pathname === "/ringo-nolog/api/releases") return json([RUNS[0]]);
+    // ringo's answer for a capture that is gone: 200, with the reason as the text.
+    if (url.pathname === "/ringo-gone/api/releases") return json([{ ...RUNS[0], logFile: "/panes/release-gone.log" }]);
+    if (url.pathname === "/ringo-gone/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end("(pane log unreadable: /panes/release-gone.log: no such file or directory)");
+    }
     if (url.pathname === "/ringo-two/releases/output") {
       res.writeHead(200, { "content-type": "text/plain" });
       return res.end("::release-step bootstrap start\nhttps://www.npmjs.com/auth/cli/a-1\nhttps://www.npmjs.com/auth/cli/b-2\n");
@@ -207,6 +213,34 @@ describe("ReleasesController#show", () => {
     expect(body).toContain('<div class="release-live">');
     expect(body).not.toContain("data-run-status");
     expect(body).not.toContain('class="rs-wait"');
+  });
+
+  it("treats a missing capture as unreadable, locally and from ringo, not as a run with every step pending", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/ringo-gone`);
+    const { Trails } = await import("@blazetrails/trailties");
+    const { getFs } = await import("@blazetrails/ruby-compat");
+    const dir = await getFs().mkdtemp!("/tmp/releases-logs-");
+    Trails.application!.config.x.deploys.logsDir = dir;
+    try {
+      const body = (await get("show", { version: "0.1.0-alpha0.9" })).body;
+      expect(body).toContain("Log unreadable: (pane log unreadable:");
+      expect(body).not.toContain("data-run-status");
+      expect(body).not.toContain('class="rs-wait"');
+      // The local miss fell back to asking ringo.
+      expect(asked).toContain("/ringo-gone/releases/output?id=release-9");
+    } finally {
+      Trails.application!.config.x.deploys.logsDir = undefined;
+    }
+  });
+
+  it("links the tag and release.yml runs of a run npm does not have", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/ringo`);
+
+    const body = (await get("show", { version: "0.1.0-alpha0.9" })).body;
+    expect(body).toContain('href="https://github.com/blazetrailsdev/trails/tree/v0.1.0-alpha0.9"');
+    expect(body).toContain("release.yml?query=branch%3Av0.1.0-alpha0.9");
   });
 
   it("answers ringo's failure, not 404, for a version only ringo could know", async () => {

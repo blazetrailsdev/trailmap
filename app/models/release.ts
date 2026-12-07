@@ -105,12 +105,18 @@ async function getJson(url: string, accept?: string): Promise<unknown> {
  * `NPM_CACHE_MS`. One package npm will not give (a 404, a 429, a timeout) is
  * left out and named in `unread`, not allowed to blank the history; when the
  * org list or the anchor cannot be read, the last good read is served, marked
- * stale, and only with none does this throw.
+ * stale, and only with none does this throw. `wanted` re-reads a fresh cache
+ * that lacks that version.
  */
-export async function npmCatalog(): Promise<Catalog> {
+export async function npmCatalog(wanted?: string): Promise<Catalog> {
   const registry = npmRegistry();
   const kept = cached && cached.registry === registry ? cached : null;
-  if (kept && Date.now() - kept.at < NPM_CACHE_MS) return kept.catalog;
+  // `wanted` is a version a run says it just published: a fresh read that
+  // lacks it is from before the publish, so it is read again, once; the read
+  // it replaces stays the fallback if npm is down.
+  const anchor = RELEASE_ANCHOR.slice(RELEASE_SCOPE.length + 1);
+  const hasWanted = wanted === undefined || (kept?.catalog.versions.get(anchor) ?? []).includes(wanted);
+  if (kept && hasWanted && Date.now() - kept.at < NPM_CACHE_MS) return kept.catalog;
   try {
     const catalog = await readCatalog(registry);
     cached = { registry, at: Date.now(), catalog };

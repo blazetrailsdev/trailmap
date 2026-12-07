@@ -6,6 +6,7 @@
         <span class="badge s-deploy-<%= run.status %>"><%= run.status %></span>
         started <%= run.started.slice(0, 16).replace("T", " ") %> UTC · <%= deployDuration(run.seconds) %>
         <% if (run.pr) { %> · <a href="<%= trailsPrUrl(run.pr) %>">trails#<%= run.pr %></a><% } %>
+        <% if (release === null) { %> · <a href="<%= trailsTagUrl(version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(version) %>">release.yml run</a><% } %>
       <% } %>
       <% if (release !== null) { %>
         published <%= (release.publishedAt ?? "").slice(0, 10) %>
