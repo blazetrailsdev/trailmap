@@ -27,6 +27,8 @@ const RELAYED: Record<string, string> = {
   "sessions/file": "app/controllers/sessions-controller.ts",
   "api/deploys": "app/controllers/deploys-controller.ts",
   "deploys/output": "app/controllers/deploys-controller.ts",
+  "api/releases": "app/controllers/releases-controller.ts",
+  "releases/output": "app/controllers/releases-controller.ts",
   "reviewer/list": "app/controllers/fleet-controller.ts",
 };
 

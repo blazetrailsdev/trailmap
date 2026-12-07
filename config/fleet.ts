@@ -221,4 +221,8 @@ export const FLEET_CONTROLS: readonly string[] = [
   // Its "Trust this PR", and "Forward to agent" on an external review.
   "api/pr-trust",
   "external-review/forward",
+  // /releases' "New release", and a run's "Tag & push by hand" when
+  // release-tag.yml failed (ReleasesController).
+  "release/start",
+  "release/tag",
 ];

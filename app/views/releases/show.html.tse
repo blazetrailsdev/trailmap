@@ -1,0 +1,84 @@
+<div class="page-header releases-head">
+  <div>
+    <h1 class="page-title">Release v<%= version %></h1>
+    <div class="page-subhead muted">
+      <% if (run !== null) { %>
+        <span class="badge s-deploy-<%= run.status %>"><%= run.status %></span>
+        started <%= run.started.slice(0, 16).replace("T", " ") %> UTC · <%= deployDuration(run.seconds) %>
+        <% if (run.pr) { %> · <a href="<%= trailsPrUrl(run.pr) %>">trails#<%= run.pr %></a><% } %>
+        <% if (release === null) { %> · <a href="<%= trailsTagUrl(version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(version) %>">release.yml run</a><% } %>
+      <% } %>
+      <% if (release !== null) { %>
+        published <%= (release.publishedAt ?? "").slice(0, 10) %>
+        <% if (release.sha) { %> · <a href="<%= trailsCommitUrl(release.sha) %>"><code><%= release.sha.slice(0, 10) %></code></a><% } %>
+        · <a href="<%= trailsTagUrl(version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(version) %>">release.yml run</a>
+        <% if (release.pr !== null && run === null) { %> · <a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } %>
+      <% } %>
+    </div>
+  </div>
+  <a class="btn" href="<%= releasesPath() %>">All releases</a>
+</div>
+
+<% if (refreshMs !== null) { %>
+  <div id="releaseConfig" hidden data-refresh-ms="<%= refreshMs %>"></div>
+<% } %>
+
+<%# data-run-status tells releases.js's poll this answer has the run and its log; without it the poll asks again. %>
+<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= run.status %>"<% } %>>
+<% if (run === null) { %>
+  <% if (runsProblem !== null) { %><div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div><% } %>
+  <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>
+<% } else { %>
+  <% if (links.length > 0) { %>
+    <div class="release-auth" role="status">
+      <span class="badge s-deploy-running">waiting on you</span>
+      <p><b>npm wants you to log in or approve with your passkey.</b> The run carries on once you have.</p>
+      <% links.forEach((link, i) => { %>
+        <a class="btn<% if (i === links.length - 1) { %> btn-primary<% } %>" href="<%= link %>" target="_blank" rel="noopener">Open npm login<% if (links.length > 1) { %> <%= i + 1 %><% } %> ↗</a>
+      <% }) %>
+    </div>
+  <% } %>
+  <% if (run.error) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
+
+  <div class="card">
+    <div class="card-head"><span class="card-title">Progress</span></div>
+    <ol class="release-timeline">
+      <% for (const step of steps) { %>
+        <li class="<%= releaseStepClass(step.state) %>">
+          <span class="rs-dot" aria-hidden="true"></span>
+          <div>
+            <b><%= step.label %></b> <span class="muted">· <%= step.note %> · <%= step.state %></span>
+            <% if (step.key === "tag" && step.state === "failed") { %>
+              <button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button>
+            <% } %>
+            <% if (step.tail !== "") { %>
+              <details class="rs-log"<% if (step.state === "running" || step.state === "failed") { %> open<% } %>><summary>log</summary><pre class="terminal"><%= step.tail %></pre></details>
+            <% } %>
+          </div>
+        </li>
+      <% } %>
+    </ol>
+    <p class="field-note" id="releaseTagStatus" hidden></p>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="card-title">Log</span><span class="muted">ringo pane</span><a class="btn btn-sm" href="<%= releaseLogPath(run) %>">raw</a></div>
+    <% if (logProblem !== null) { %>
+      <div class="field-note">Log unreadable: <%= logProblem %></div>
+    <% } else { %>
+      <pre class="terminal release-log" data-src="<%= releaseScreenPath(run) %>"></pre>
+    <% } %>
+  </div>
+<% } %>
+</div>
+
+<% if (release !== null) { %>
+  <div class="card">
+    <div class="card-head"><span class="card-title"><%= release.packages.length %> packages</span><% if (release.added.length > 0) { %><span class="badge s-deploy-success">+<%= release.added.length %> new</span><% } %></div>
+    <div class="release-chips pad">
+      <% for (const name of release.packages) { %><a class="badge<% if (release.added.includes(name)) { %> s-deploy-success<% } %>" href="https://www.npmjs.com/package/@blazetrails/<%= name %>/v/<%= version %>"><%= name %></a><% } %>
+    </div>
+  </div>
+<% } %>
+
+<script src="<%= await viteAssetPath("releases.js") %>" type="module"></script>

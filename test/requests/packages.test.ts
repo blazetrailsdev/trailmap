@@ -29,7 +29,7 @@ describe("GET /packages and each package's pages", () => {
   it("opts the nav's ringo-backed links out of Turbo's hover prefetch, and only those", async () => {
     const nav = (await get("/packages")).body.match(/<nav class="nav-links">([\s\S]*?)<\/nav>/)![1];
     const optedOut = [...nav.matchAll(/<a [^>]*data-turbo-prefetch="false"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
-    expect(optedOut).toEqual(["Audits", "Deploys", "Sessions"]);
+    expect(optedOut).toEqual(["Audits", "Releases", "Deploys", "Sessions"]);
   });
 
   it("names the current section beside the brand, for a phone", async () => {

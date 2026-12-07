@@ -1,0 +1,4 @@
+[
+  { "id": "release-0.1.0-alpha0.9-1", "version": "0.1.0-alpha0.9", "status": "running", "started": "2026-12-07T14:02:00Z", "seconds": 412, "logFile": "/home/dean/.btwhooks/panes/release-9.log" },
+  { "id": "release-0.1.0-alpha0.8-1", "version": "0.1.0-alpha0.8", "status": "success", "started": "2026-12-04T23:10:00Z", "seconds": 8460, "pr": 11126 }
+]

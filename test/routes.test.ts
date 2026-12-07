@@ -31,6 +31,13 @@ function unrecognized(path: string, method = "GET"): () => void {
 }
 
 describe("config/routes", () => {
+  it("routes the releases index, a release by its version, and the log routes", () => {
+    recognizes({ controller: "releases", action: "index" }, "/releases");
+    recognizes({ controller: "releases", action: "show", version: "0.1.0-alpha0.8" }, "/releases/0.1.0-alpha0.8");
+    recognizes({ controller: "releases", action: "screen" }, "/releases/screen");
+    recognizes({ controller: "releases", action: "log" }, "/releases/log");
+  });
+
   it("routes the dashboard root to home#index", () => {
     recognizes({ controller: "home", action: "index" }, "/");
   });

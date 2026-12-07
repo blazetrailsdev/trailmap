@@ -1898,6 +1898,76 @@
         }
       }
     },
+    "/releases": {
+      "get": {
+        "operationId": "releases#index",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/releases/log": {
+      "get": {
+        "operationId": "releases#log",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/releases/screen": {
+      "get": {
+        "operationId": "releases#screen",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/releases/{version}": {
+      "get": {
+        "operationId": "releases#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
     "/rfc-refines": {
       "get": {
         "operationId": "rfc_refines#index",

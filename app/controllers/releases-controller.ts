@@ -1,0 +1,262 @@
+import { htmlSafe } from "@blazetrails/activesupport";
+import { ApplicationController } from "./application-controller.ts";
+import { ringoFailure } from "../../lib/ringo-failure.ts";
+import { Setting } from "../models/setting.ts";
+import { hasStatsDatabase } from "../../config/database.ts";
+import { PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES } from "./sessions-controller.ts";
+import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally } from "../models/deploy-log.ts";
+import {
+  loginLinks,
+  nextVersion,
+  npmCatalog,
+  releasePullRequests,
+  releasesFrom,
+  runSteps,
+  VERSION_RE,
+  type Release,
+  type ReleaseRun,
+} from "../models/release.ts";
+
+/** How long ringo has to answer for its release runs or one run's log. */
+export const RELEASES_TIMEOUT_MS = 5_000;
+/** How often a page showing a running release re-reads itself. */
+export const RELEASES_REFRESH_MS = 3_000;
+
+/**
+ * `/releases` and `/releases/:version`: every trails release, and one
+ * release's run.
+ *
+ * The history is npm's (`npmCatalog`), with each release's PR and sha from the
+ * stats database where it has them. A run is ringo's: "New release" posts
+ * ringo's `release/start` through the fleet control relay, ringo opens a tmux
+ * window and runs the release in it, as it runs a deploy, and keeps the run in
+ * `/api/releases`. The run page reads that window's pane log the way
+ * `/deploys` does: from ringo's pane-log directory when it is mounted, else
+ * relayed from ringo, and only ever the file ringo's row names.
+ */
+export class ReleasesController extends ApplicationController {
+  async index(): Promise<void> {
+    this.noStore();
+    const { releases, problem, statsProblem, npmNote } = await this._history();
+    const { runs, problem: runsProblem } = await this._runs();
+    const active = runs.find((run) => run.status === "running") ?? null;
+    // Without npm's history there is no "next" version to propose, and a
+    // guess from nothing (`0.1.0-alpha0.1`) is a version already published.
+    const startProblem = problem !== null ? "the release history is unreadable, so no version can be proposed" : runsProblem;
+    await this.render({
+      locals: {
+        releases,
+        problem,
+        statsProblem,
+        npmNote,
+        runs,
+        runsProblem,
+        startProblem,
+        active,
+        proposed: problem === null ? nextVersion(releases[0]?.version ?? null) : "",
+      },
+    });
+  }
+
+  async show(): Promise<void> {
+    this.noStore();
+    const version = String(this.params.get("version") ?? "");
+    if (!VERSION_RE.test(version)) {
+      await this.render({ plain: "Not a release version", status: 404 });
+      return;
+    }
+    const { runs, problem: runsProblem, status: runsStatus } = await this._runs();
+    const run = runs.find((r) => r.version === version) ?? null;
+    // A run that succeeded published this version, which a cached npm read
+    // from before it lacks; npmCatalog re-reads only in that case.
+    const { releases, problem } = await this._history(run?.status === "success" ? run.version : undefined);
+    const release: Release | null = releases.find((r) => r.version === version) ?? null;
+    if (release === null && run === null && problem === null) {
+      // ringo answered and has no such run, or has no runner at all: no such
+      // release. A ringo that could not be asked may well have it (every
+      // in-flight run is a version npm lacks), so that is ringo's failure,
+      // answered with its status, and releases.js's poll keeps asking.
+      const known = runsProblem === null || runsStatus === 404 || runsStatus === 503;
+      const why = runsProblem === null ? "" : ` (release runs unavailable: ${runsProblem})`;
+      await this.render(known ? { plain: `No such release${why}`, status: 404 } : { plain: runsProblem!, status: runsStatus });
+      return;
+    }
+    let log = "";
+    let logProblem: string | null = null;
+    if (run !== null) {
+      const read = await this._readLog(run);
+      if ("problem" in read) logProblem = read.problem;
+      else log = new TextDecoder().decode(read.bytes);
+    }
+    // An unread log is not a log of pending steps: draw none, and the run
+    // page's poll treats this answer as no news (releases.js).
+    const steps = run === null || logProblem !== null ? [] : runSteps(log, run.status);
+    // Only the step running now can be waiting on a login: a URL an earlier
+    // step printed was answered, or that step would not have ended.
+    const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
+    await this.render({
+      locals: {
+        version,
+        release,
+        problem,
+        runsProblem,
+        run,
+        steps,
+        links: waiting ? loginLinks(waiting.tail) : [],
+        logProblem,
+        refreshMs: run?.status === "running" ? RELEASES_REFRESH_MS : null,
+      },
+    });
+  }
+
+  /** One run's log as plain text: the capture verbatim. */
+  async log(): Promise<void> {
+    this.noStore();
+    const run = await this._runFor(String(this.params.get("id") ?? ""));
+    if (run === null) return;
+    const read = await this._readLog(run);
+    if ("problem" in read) await this.render({ plain: read.problem, status: read.status });
+    else await this.render({ plain: new TextDecoder().decode(read.bytes), status: 200 });
+  }
+
+  /** One run's log through ringo's terminal emulator, as `/deploys/screen` draws a deploy's. */
+  async screen(): Promise<void> {
+    this.noStore();
+    const run = await this._runFor(String(this.params.get("id") ?? ""));
+    if (run === null) return;
+    const read = await this._readLog(run);
+    if ("problem" in read) {
+      await this.render({ plain: read.problem, status: read.status });
+      return;
+    }
+    const screen = await deployScreen(read.bytes, PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES);
+    if ("problem" in screen) {
+      await this.render({ plain: screen.problem, status: 500 });
+      return;
+    }
+    await this.render({ html: htmlSafe(screen.html), status: 200 });
+  }
+
+  /**
+   * npm's releases, with the stats database's PRs and shas. npm is the
+   * history; the stats database only annotates it, so a failure there costs
+   * the PR and sha columns and says why, never the history.
+   */
+  private async _history(wanted?: string): Promise<{
+    releases: Release[];
+    problem: string | null;
+    statsProblem: string | null;
+    npmNote: string | null;
+  }> {
+    const [catalog, prs] = await Promise.allSettled([npmCatalog(wanted), releasePullRequests()]);
+    const statsProblem = !hasStatsDatabase()
+      ? "STATS_DB is not set"
+      : prs.status === "rejected"
+        ? `the stats database is unreadable: ${(prs.reason as Error).message}`
+        : null;
+    if (catalog.status === "rejected") {
+      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null };
+    }
+    const { unread, staleSince } = catalog.value;
+    const notes = [
+      staleSince === null ? null : `npm is unreadable now; this is its read of ${staleSince.slice(0, 16).replace("T", " ")} UTC`,
+      unread.length === 0 ? null : `npm did not give ${unread.join(", ")}, so the package counts leave them out`,
+    ].filter((note) => note !== null);
+    return {
+      releases: releasesFrom(catalog.value, prs.status === "fulfilled" ? prs.value : new Map()),
+      problem: null,
+      statsProblem,
+      npmNote: notes.length === 0 ? null : notes.join("; "),
+    };
+  }
+
+  /**
+   * ringo's release runs, or why there are none, with the status a relay of
+   * them answers: 503 unconfigured, ringo's own failure statuses
+   * (`ringoFailure`) unreachable or slow, 502 for an answer that is not one.
+   */
+  private async _runs(): Promise<{ runs: ReleaseRun[]; problem: string | null; status: number }> {
+    const base = await Setting.ringoBase();
+    if (base === null) return { runs: [], problem: "no ringo origin is configured", status: 503 };
+    let response: Response;
+    try {
+      response = await fetch(`${base}/api/releases`, { signal: AbortSignal.timeout(RELEASES_TIMEOUT_MS) });
+    } catch (error) {
+      const failure = ringoFailure(error, RELEASES_TIMEOUT_MS);
+      return { runs: [], problem: failure.plain, status: failure.status };
+    }
+    // ringo without the release runner answers its dashboard's 404.
+    if (response.status === 404) return { runs: [], problem: "ringo has no release runner yet", status: 404 };
+    if (!response.ok) return { runs: [], problem: `ringo answered ${response.status}`, status: 502 };
+    try {
+      return { runs: (await response.json()) as ReleaseRun[], problem: null, status: 200 };
+    } catch {
+      return { runs: [], problem: "ringo answered, but not with its release runs as JSON", status: 502 };
+    }
+  }
+
+  /**
+   * The run `id` names, or `null` once a refusal is rendered: 404 for an id
+   * ringo does not list, and ringo's own failure when it could not be asked,
+   * as `DeploysController` answers one.
+   */
+  private async _runFor(id: string): Promise<ReleaseRun | null> {
+    if (id === "") {
+      await this.render({ plain: "unknown release run", status: 404 });
+      return null;
+    }
+    const { runs, problem, status } = await this._runs();
+    if (problem !== null) {
+      await this.render({ plain: problem, status });
+      return null;
+    }
+    const run = runs.find((r) => r.id === id);
+    if (run === undefined) {
+      await this.render({ plain: "unknown release run", status: 404 });
+      return null;
+    }
+    return run;
+  }
+
+  /**
+   * The run's log bytes, or why there are none. A capture that is not there
+   * comes back from ringo, and from `readDeployLogBytes`, as a 200 whose text
+   * is ringo's `(pane log unreadable: …)`: that is a problem here, not a log,
+   * or the timeline would draw it as a run with every step pending. A local
+   * miss falls back to asking ringo, which may still have the file.
+   */
+  private async _readLog(run: ReleaseRun): Promise<{ bytes: Uint8Array } | { problem: string; status: number }> {
+    if (deployLogsDir() !== "" && run.logFile && readsDeployLogLocally(run.logFile)) {
+      const bytes = await readDeployLogBytes(run.logFile);
+      if (!isUnreadableNotice(bytes)) return { bytes };
+    }
+    const relayed = await this._relayLog(run);
+    if ("bytes" in relayed && isUnreadableNotice(relayed.bytes)) {
+      return { problem: new TextDecoder().decode(relayed.bytes).trim(), status: 404 };
+    }
+    return relayed;
+  }
+
+  private async _relayLog(run: ReleaseRun): Promise<{ bytes: Uint8Array } | { problem: string; status: number }> {
+    const base = await Setting.ringoBase();
+    if (base === null) return { problem: "no ringo origin is configured", status: 503 };
+    try {
+      const response = await fetch(`${base}/releases/output?id=${encodeURIComponent(run.id)}`, {
+        signal: AbortSignal.timeout(RELEASES_TIMEOUT_MS),
+      });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!response.ok) return { problem: `ringo answered ${response.status}`, status: response.status };
+      return { bytes };
+    } catch (error) {
+      const failure = ringoFailure(error, RELEASES_TIMEOUT_MS);
+      return { problem: failure.plain, status: failure.status };
+    }
+  }
+}
+
+const UNREADABLE = new TextEncoder().encode("(pane log unreadable:");
+
+/** Whether `bytes` is ringo's notice that a capture is missing, rather than a capture. */
+function isUnreadableNotice(bytes: Uint8Array): boolean {
+  return bytes.length >= UNREADABLE.length && UNREADABLE.every((byte, i) => bytes[i] === byte);
+}

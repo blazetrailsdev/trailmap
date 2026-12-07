@@ -1556,3 +1556,46 @@ body.audit-reading { overflow: hidden; }
 .read-only-preview .loop-row { pointer-events: none; opacity: 0.6; }
 /* A parked session's last screen: kept, but plainly not live. */
 .terminal.term-paused { opacity: 0.7; }
+
+/* /releases (ReleasesController). */
+.releases-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.releases table { width: 100%; border-collapse: collapse; }
+.releases th, .releases td { text-align: left; padding: 8px 16px; border-top: 1px solid var(--line); vertical-align: top; }
+.releases th { font-size: 12px; color: var(--ink-2); border-top: 0; }
+.releases td:not(:last-child) { white-space: nowrap; }
+.release-pkg { white-space: nowrap; }
+.release-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.release-chips.pad { padding: 4px 0 8px; }
+.release-auth {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 16px; margin-bottom: 16px;
+  background: var(--yellow-bg); border: 1px solid color-mix(in srgb, var(--yellow-ink) 40%, transparent); border-radius: 6px;
+}
+.release-auth p { margin: 0; flex: 1 1 280px; }
+.release-timeline { list-style: none; margin: 0; padding: 0 0 0 8px; }
+.release-timeline li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; padding: 8px 0 8px 0; border-left: 2px solid var(--line); }
+.release-timeline li:last-child { border-left-color: transparent; }
+.release-timeline .rs-dot { width: 10px; height: 10px; border-radius: 50%; margin: 6px 0 0 -6px; background: var(--c, var(--line)); }
+.release-timeline .rs-ok { --c: var(--green); }
+.release-timeline .rs-run { --c: var(--yellow-ink); }
+.release-timeline .rs-fail { --c: var(--red); }
+.release-timeline .rs-skip, .release-timeline .rs-wait { --c: var(--line); }
+.release-timeline .rs-run .rs-dot { animation: release-pulse 1.2s ease-in-out infinite; }
+@keyframes release-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .release-timeline .rs-run .rs-dot { animation: none; } }
+.release-timeline .rs-log pre { max-height: 220px; overflow: auto; margin: 4px 0 0; }
+.release-timeline .rs-log summary { font-size: 12px; color: var(--muted); cursor: pointer; }
+.release-log { max-height: 480px; overflow: auto; margin: 0; }
+.release-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; border: 1px solid var(--line); border-radius: 12px; padding: 20px; max-width: min(520px, 94vw); background: var(--surface); color: var(--ink); }
+.release-dialog::backdrop { background: rgba(1, 4, 9, .5); }
+.release-dialog h2 { margin: 0 0 4px; font-size: 16px; }
+.release-dialog label { display: block; font-weight: 600; margin: 12px 0 4px; }
+.release-dialog .ctl { width: 100%; font-family: var(--font-mono); font-size: 16px; }
+.release-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+/* A phone: each release is a block, its cells on wrapping lines, no header row. */
+@media (max-width: 600px) {
+  .releases thead { display: none; }
+  .releases tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+  .releases tbody tr:first-child { border-top: 0; }
+  .releases td { display: block; padding: 0; border: 0; }
+  .releases td:last-child { flex-basis: 100%; }
+}
