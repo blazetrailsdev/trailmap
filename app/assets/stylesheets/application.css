@@ -1563,7 +1563,7 @@ body.audit-reading { overflow: hidden; }
 .releases th, .releases td { text-align: left; padding: 8px 16px; border-top: 1px solid var(--line); vertical-align: top; }
 .releases th { font-size: 12px; color: var(--ink-2); border-top: 0; }
 .releases td:not(:last-child) { white-space: nowrap; }
-.releases td:last-child { width: 100%; }
+.release-pkg { white-space: nowrap; }
 .release-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .release-chips.pad { padding: 4px 0 8px; }
 .release-auth {

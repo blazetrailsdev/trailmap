@@ -96,8 +96,8 @@ describe("ReleasesController#index", () => {
     const body = response.body;
     expect(body.indexOf("v0.1.0-alpha0.8")).toBeLessThan(body.indexOf("v0.1.0-alpha0.7"));
     expect(body).not.toContain("0.0.0-stage");
-    expect(body).toContain("3 packages");
-    expect(body).toContain("+1 new");
+    expect(body).toContain(">3 packages</a>");
+    expect(body).toContain('new: </span><span class="release-pkg">kredis</span>');
     expect(body).toContain('href="/releases/0.1.0-alpha0.8"');
     // A run is in flight, so it is linked and no second one is offered.
     expect(body).toContain("v0.1.0-alpha0.9 in progress");
