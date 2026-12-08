@@ -1605,3 +1605,4 @@ body.audit-reading { overflow: hidden; }
 .release-logcard[open] > summary .card-title::before { content: "▾ "; }
 .release-logcard .release-log { margin-top: 8px; }
 #releasePane { height: 420px; min-height: 240px; }
+.release-run-list { list-style: none; margin: 0; padding: 4px 0 8px; display: grid; gap: 6px; }

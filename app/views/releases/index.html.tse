@@ -22,11 +22,23 @@
 <% if (runsProblem !== null) { %>
   <div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div>
 <% } %>
+<%# Every recent run links back to its page, whatever became of it, so a run is never lost by leaving its page. %>
+<% const recent = runs.filter((run) => run !== active).slice(0, 5); %>
+<% if (recent.length > 0) { %>
+  <div class="card release-runs">
+    <div class="card-head"><span class="card-title">Recent runs</span></div>
+    <ul class="release-run-list">
+      <% for (const run of recent) { %>
+        <li><span class="badge s-deploy-<%= run.status %>"><%= run.status %></span> <a href="<%= releasePagePath(run.version) %>">v<%= run.version %></a> <span class="muted">started <%= run.started.slice(0, 16).replace("T", " ") %> UTC</span></li>
+      <% } %>
+    </ul>
+  </div>
+<% } %>
 
 <dialog id="newReleaseDialog" class="release-dialog">
   <form method="dialog" id="newReleaseForm">
     <h2>New release</h2>
-    <p class="muted">ringo runs <code>release:bootstrap</code>, opens the release PR, and follows it through CI, your merge, the tag and the npm publish.</p>
+    <p class="muted">ringo opens the release PR, follows it through CI (starting an agent if it goes red) and your merge, then runs <code>release:bootstrap</code> on the merge commit and follows the tag and the npm publish.</p>
     <label for="releaseVersion">Version</label>
     <input class="ctl" id="releaseVersion" name="version" required pattern="\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?" value="<%= proposed %>">
     <p class="field-note" id="newReleaseStatus" hidden></p>

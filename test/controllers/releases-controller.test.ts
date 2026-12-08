@@ -133,6 +133,9 @@ describe("ReleasesController#index", () => {
     // A run is in flight, so it is linked and no second one is offered.
     expect(body).toContain("v0.1.0-alpha0.9 in progress");
     expect(body).not.toContain('id="newRelease"');
+    // Every other recent run links back to its page.
+    expect(body).toContain('<span class="card-title">Recent runs</span>');
+    expect(body).toContain('<a href="/releases/0.1.0-alpha0.10">v0.1.0-alpha0.10</a>');
   });
 
   it("offers a new release at the next alpha when nothing runs", async () => {
