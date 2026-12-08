@@ -149,6 +149,7 @@ describe("PackagesController", () => {
     const show = String(tc.response.body);
     expect(show).toContain('<span class="tag">trails-only</span>');
     expect(show).toMatch(/Tests<\/div>\s*<div class="pkg-stat-value">87\.5%/);
+    expect(show).toContain("trails-only: no Rails files to compare.");
 
     const files = await controllerTestCase(PackagesController);
     await files.get("files", { params: { name: "ruby-compat" } });

@@ -60,7 +60,9 @@
 <div class="pkg-columns">
   <div>
     <h2 class="section-title">Missing most <a class="muted" href="<%= package_files_path(@name) %>?sort=missing">all files</a></h2>
-    <% if @hotspots.empty? %>
+    <% if @meta.rails_counterpart.nil? %>
+      <div class="empty">trails-only: no Rails files to compare.</div>
+    <% elsif @hotspots.empty? %>
       <div class="empty">No Rails file is missing a method.</div>
     <% else %>
       <div class="card">

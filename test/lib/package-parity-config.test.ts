@@ -31,7 +31,7 @@ describe("trailsCheckoutDir", () => {
 describe("packageParityConfig", () => {
   it("imports the package's config and reads it again once the file changes", async () => {
     const dir = checkout(`[{ name: "arel", tsRoot: "a" }]`);
-    expect(await packageParityConfig("arel")).toEqual({ config: { units: [{ name: "arel", tsRoot: "a" }] }, path: `${dir}/packages/arel/parity.config.ts` });
+    expect(await packageParityConfig("arel")).toEqual({ config: { units: [{ name: "arel", tsRoot: "a" }], unportedFiles: [], conventions: {} }, path: `${dir}/packages/arel/parity.config.ts` });
     getFs().writeFileSync(`${dir}/packages/arel/parity.config.ts`, `export default { units: [{ name: "arel", tsRoot: "b" }] };\n`);
     getFs().utimesSync!(`${dir}/packages/arel/parity.config.ts`, new Date(), new Date(Date.now() + 5000));
     expect(await packageParityConfig("arel")).toMatchObject({ config: { units: [{ tsRoot: "b" }] } });
@@ -52,5 +52,13 @@ describe("packageParityConfig", () => {
     getFs().writeFileSync(file, "export default {;\n");
     getFs().utimesSync!(file, new Date(), new Date(Date.now() + 10000));
     expect(await packageParityConfig("arel")).toMatchObject({ path: file, error: expect.any(String) });
+  });
+
+  it("drops a non-array unportedFiles or convention table", async () => {
+    const dir = checkout("[]");
+    const file = `${dir}/packages/arel/parity.config.ts`;
+    getFs().writeFileSync(file, "export default { units: [], unportedFiles: 'x', conventions: { a: null, b: [1] } };\n");
+    getFs().utimesSync!(file, new Date(), new Date(Date.now() + 5000));
+    expect(await packageParityConfig("arel")).toEqual({ config: { units: [], unportedFiles: [], conventions: { b: [1] } }, path: file });
   });
 });

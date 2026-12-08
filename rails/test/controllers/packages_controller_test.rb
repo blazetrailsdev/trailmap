@@ -80,6 +80,7 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     get "/packages/ruby-compat"
     assert_includes response.body, '<span class="tag">trails-only</span>'
     assert_match %r{Tests</div>\s*<div class="pkg-stat-value">87\.5%}, response.body
+    assert_includes response.body, "trails-only: no Rails files to compare."
 
     get "/packages/ruby-compat/files"
     assert_includes response.body, "trails-only: no Rails counterpart"

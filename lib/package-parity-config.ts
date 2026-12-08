@@ -45,7 +45,8 @@ export type ParityConfigRead = { config: ParityConfig; path: string } | { error:
  * again instead of served from the module cache. Null when there is no
  * checkout or the package has no config. A file that does not import (a
  * checkout mid-merge) or whose export has no `units` array is an `error`, so
- * the page says so instead of failing.
+ * the page says so instead of failing. A non-array `unportedFiles` or
+ * convention table is dropped, so the view only ever iterates arrays.
  */
 export async function packageParityConfig(name: string): Promise<ParityConfigRead | null> {
   const dir = trailsCheckoutDir();
@@ -64,5 +65,15 @@ export async function packageParityConfig(name: string): Promise<ParityConfigRea
   if (typeof config !== "object" || config === null || !Array.isArray((config as ParityConfig).units)) {
     return { error: "its default export has no units array", path };
   }
-  return { config: config as ParityConfig, path };
+  const { units, unportedFiles, conventions } = config as Record<string, unknown>;
+  return {
+    config: {
+      units: units as ParityUnit[],
+      unportedFiles: Array.isArray(unportedFiles) ? (unportedFiles as UnportedEntry[]) : [],
+      conventions: Object.fromEntries(
+        Object.entries(typeof conventions === "object" && conventions !== null ? conventions : {}).filter(([, rows]) => Array.isArray(rows)),
+      ) as Record<string, unknown[]>,
+    },
+    path,
+  };
 }
