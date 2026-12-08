@@ -19,6 +19,17 @@ export function toBottom(details) {
 }
 
 /**
+ * A step head's markup without the page's own state on its buttons: a "Tag &
+ * push by hand" disabled while its request runs is the same head, not a
+ * change to redraw (and re-enable).
+ */
+function headHtml(head) {
+  const copy = head.cloneNode(true);
+  for (const button of copy.querySelectorAll("button")) button.removeAttribute("disabled");
+  return copy.innerHTML;
+}
+
+/**
  * Bring one step up to date in place: its dot, its line, its log. The log
  * opens or closes only when the step's state changes, so a reader who opened
  * a finished step's log keeps it open until the step moves again.
@@ -30,7 +41,7 @@ export function patchStep(li, fresh) {
   li.dataset.state = state;
   const head = li.querySelector(".rs-head");
   const freshHead = fresh.querySelector(".rs-head");
-  if (head && freshHead && head.innerHTML !== freshHead.innerHTML) head.innerHTML = freshHead.innerHTML;
+  if (head && freshHead && headHtml(head) !== headHtml(freshHead)) head.innerHTML = freshHead.innerHTML;
   const details = li.querySelector("details.rs-log");
   const freshDetails = fresh.querySelector("details.rs-log");
   if (!details || !freshDetails) return;

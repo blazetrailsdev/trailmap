@@ -133,6 +133,7 @@ describe("ReleasesController#index", () => {
     expect(body).toContain('href="/releases/0.1.0-alpha0.8"');
     // A run is in flight, so it is linked and no second one is offered.
     expect(body).toContain("v0.1.0-alpha0.9 in progress");
+    expect(body).toContain('href="/releases/0.1.0-alpha0.9?run=release-9"');
     expect(body).not.toContain('id="newRelease"');
     // Every other recent run links back to its page.
     expect(body).toContain('<span class="card-title">Recent runs</span>');

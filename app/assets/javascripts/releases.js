@@ -72,17 +72,20 @@ function wireNewRelease() {
  * Replay a finished run's log into the Terminal card, once it is opened: while
  * a run is going the card holds its live pane instead.
  */
-async function loadLog(pre) {
-  if (!pre || !pre.closest("details")?.open || pre.dataset.loaded) return;
-  pre.dataset.loaded = "1";
+async function loadLog(pre, again = false) {
+  if (!pre || !pre.closest("details")?.open || (pre.dataset.loaded && !again)) return;
   try {
     const response = await life.fetch(pre.dataset.src, { cache: "no-store" });
     const text = await response.text();
     if (!response.ok) throw new Error(response.status + " " + text.trim());
     // ringo-core's HTML: it escapes the capture and adds only its own spans.
+    const following = !pre.dataset.loaded || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
     pre.innerHTML = text;
-    pre.scrollTop = pre.scrollHeight;
+    pre.dataset.loaded = "1";
+    if (following) pre.scrollTop = pre.scrollHeight;
   } catch (error) {
+    // Not loaded: closing and opening the card asks again.
+    delete pre.dataset.loaded;
     pre.textContent = "(log unreadable: " + error.message + ")";
   }
 }
@@ -156,6 +159,8 @@ async function refresh(ms) {
   if (action === "patch") {
     patchLive(live, next.querySelector(".release-live"));
     wireTag(live);
+    // A running run without its pane yet shows its log, which grows: read it again.
+    await loadLog(live.querySelector("pre.release-log[data-src]"), true);
   }
   again();
 }

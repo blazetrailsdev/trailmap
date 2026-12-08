@@ -66,9 +66,14 @@ describe("patchStep", () => {
   it("keeps the tag step's head when nothing in it changed", () => {
     const tagged = `<li class="rs-fail" data-step="tag" data-state="failed"><div><div class="rs-head"><b>tag</b> <button data-release-tag="1.0.0">Tag</button></div></div></li>`;
     const li = html(tagged);
-    const button = li.querySelector("button");
+    const button = li.querySelector("button")!;
     patchStep(li, html(tagged));
     expect(li.querySelector("button")).toBe(button);
+    // Disabled while its request runs, it is still the same head: not redrawn enabled.
+    button.disabled = true;
+    patchStep(li, html(tagged));
+    expect(li.querySelector("button")).toBe(button);
+    expect(button.disabled).toBe(true);
   });
 });
 

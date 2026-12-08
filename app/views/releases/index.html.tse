@@ -14,7 +14,7 @@
   <div class="card release-active">
     <div class="card-head">
       <span class="badge s-deploy-running">running</span>
-      <a class="card-title" href="<%= releasePagePath(active.version) %>">v<%= active.version %> in progress</a>
+      <a class="card-title" href="<%= releaseRunPath(active) %>">v<%= active.version %> in progress</a>
       <span class="muted">started <%= active.started.slice(0, 16).replace("T", " ") %> UTC</span>
     </div>
   </div>
