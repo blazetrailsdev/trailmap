@@ -60,16 +60,16 @@
 <div class="pkg-columns">
   <div>
     <h2 class="section-title">Missing most <a class="muted" href="<%= package_files_path(@name) %>?sort=missing">all files</a></h2>
-    <% if @meta.rails_counterpart.nil? %>
-      <div class="empty">trails-only: no Rails files to compare.</div>
-    <% elsif @hotspots.empty? %>
-      <div class="empty">No Rails file is missing a method.</div>
-    <% else %>
+    <% if @hotspots.any? %>
       <div class="card">
         <ul class="pkg-list">
           <% @hotspots.each do |file| %><li><code><%= file.rails_file %></code> <span class="muted"><%= file.methods_missing %> missing</span></li><% end %>
         </ul>
       </div>
+    <% elsif @meta.rails_counterpart.nil? %>
+      <div class="empty">trails-only: no Rails files to compare.</div>
+    <% else %>
+      <div class="empty">No Rails file is missing a method.</div>
     <% end %>
   </div>
   <div>

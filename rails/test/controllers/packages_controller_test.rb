@@ -82,6 +82,12 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     assert_match %r{Tests</div>\s*<div class="pkg-stat-value">87\.5%}, response.body
     assert_includes response.body, "trails-only: no Rails files to compare."
 
+    PackageFileStat.create!(merge_commit_sha: "sha2", pr_number: 2, package: "ruby-compat", rails_file: "racc/parser.rb",
+                            methods_matched: 3, methods_missing: 2, tests_matched: 0, tests_total: 0)
+    get "/packages/ruby-compat"
+    assert_includes response.body, '<code>racc/parser.rb</code> <span class="muted">2 missing</span>'
+    assert_not_includes response.body, "no Rails files to compare"
+
     get "/packages/ruby-compat/files"
     assert_includes response.body, "trails-only: no Rails counterpart"
   end

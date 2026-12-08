@@ -151,6 +151,16 @@ describe("PackagesController", () => {
     expect(show).toMatch(/Tests<\/div>\s*<div class="pkg-stat-value">87\.5%/);
     expect(show).toContain("trails-only: no Rails files to compare.");
 
+    await stats(
+      `INSERT INTO package_file_stats (merge_commit_sha, pr_number, package, rails_file, ts_file, methods_matched, methods_missing, tests_matched, tests_total)
+       VALUES ('sha2', 2, 'ruby-compat', 'racc/parser.rb', NULL, 3, 2, 0, 0)`,
+    );
+    const withRacc = await controllerTestCase(PackagesController);
+    await withRacc.get("show", { params: { name: "ruby-compat" } });
+    const racc = String(withRacc.response.body);
+    expect(racc).toContain('<code>racc/parser.rb</code> <span class="muted">2 missing</span>');
+    expect(racc).not.toContain("no Rails files to compare");
+
     const files = await controllerTestCase(PackagesController);
     await files.get("files", { params: { name: "ruby-compat" } });
     expect(String(files.response.body)).toContain("trails-only: no Rails counterpart");
