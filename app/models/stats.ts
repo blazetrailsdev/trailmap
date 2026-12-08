@@ -30,5 +30,13 @@ export class Stats extends ApplicationRecord {
     // inherited, and every subclass then reads `abstractClass === true` and
     // raises "X is an abstract class and cannot be instantiated" on create.
     this.abstractClass = true;
+    // TEMPORARY, as in app/models/hub.ts, tracked by the same trails story
+    // (`connects-to-in-a-model-body-races-configurations`). Rails declares
+    // this pool in the class body (`connects_to`, rails/app/models/stats.rb),
+    // so a development reload's fresh `Stats` still carries it. The
+    // initializer's `establishConnection` names the pool "Stats" once, on the
+    // boot-time class; without this the reloaded class and its subclasses
+    // resolve through `ActiveRecord::Base` and read the task database.
+    this.connectionSpecificationName = "Stats";
   }
 }
