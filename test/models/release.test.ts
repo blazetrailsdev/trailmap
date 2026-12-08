@@ -67,28 +67,28 @@ describe("runSteps", () => {
     const steps = runSteps(LOG, "running");
 
     expect(steps.map((s) => [s.key, s.state])).toEqual([
-      ["preflight", "ok"],
-      ["bootstrap", "running"],
       ["pr", "pending"],
       ["ci", "pending"],
       ["merge", "pending"],
+      ["preflight", "ok"],
+      ["bootstrap", "running"],
       ["tag", "pending"],
       ["publish", "pending"],
     ]);
-    expect(steps[0]!.tail).toBe("Not on npm: @blazetrails/kredis");
-    expect(steps[1]!.tail).toContain("https://www.npmjs.com/auth/cli/3b9e-77");
-    expect(steps[1]!.tail).not.toContain("\x1b");
+    expect(steps[3]!.tail).toBe("Not on npm: @blazetrails/kredis");
+    expect(steps[4]!.tail).toContain("https://www.npmjs.com/auth/cli/3b9e-77");
+    expect(steps[4]!.tail).not.toContain("\x1b");
   });
 
   it("marks the step a finished run stopped in as failed, not running", () => {
-    expect(runSteps(LOG, "failed")[1]!.state).toBe("failed");
+    expect(runSteps(LOG, "failed")[4]!.state).toBe("failed");
   });
 
   it("reads skip and fail markers", () => {
     const steps = runSteps("::release-step bootstrap skip\n::release-step pr start\nboom\n::release-step pr fail\n", "failed");
-    expect(steps[1]!.state).toBe("skipped");
-    expect(steps[2]!.state).toBe("failed");
-    expect(steps[2]!.tail).toBe("boom");
+    expect(steps[4]!.state).toBe("skipped");
+    expect(steps[0]!.state).toBe("failed");
+    expect(steps[0]!.tail).toBe("boom");
   });
 });
 
@@ -115,7 +115,7 @@ describe("runSteps on a long log", () => {
     const started = performance.now();
     const steps = runSteps(`::release-step bootstrap start\n${body}`, "running");
     expect(performance.now() - started).toBeLessThan(2_000);
-    const tail = steps[1]!.tail.split("\n");
+    const tail = steps[4]!.tail.split("\n");
     expect(tail).toHaveLength(30);
     expect(tail.at(-1)).toBe("build line 199999");
   });
@@ -123,8 +123,8 @@ describe("runSteps on a long log", () => {
   it("does not let an unterminated OSC sequence swallow the markers after it", () => {
     const log = "::release-step preflight start\n\x1b]0;title\n::release-step preflight ok\n::release-step pr start\nbell\x07\n";
     const steps = runSteps(log, "running");
-    expect(steps[0]!.state).toBe("ok");
-    expect(steps[2]!.state).toBe("running");
+    expect(steps[3]!.state).toBe("ok");
+    expect(steps[0]!.state).toBe("running");
   });
 });
 

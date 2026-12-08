@@ -32,3 +32,16 @@ declare module "*/app/assets/javascripts/page-life.js" {
 
 // rfc-session.js too: the Session tab's page code, imported only to boot it.
 declare module "*/app/assets/javascripts/rfc-session.js" {}
+
+// release-live.js: the release run page's live parts, tested apart from releases.js.
+declare module "*/app/assets/javascripts/release-live.js" {
+  export const opens: (state: string) => boolean;
+  export function toBottom(details: Element): void;
+  export function patchStep(li: Element, fresh: Element): void;
+  export function pollAction(live: Element | null, fresh: Element | null): "keep" | "reload" | "patch";
+  export function patchLive(live: Element, fresh: Element): void;
+  export function mountReleasePane(
+    screen: HTMLElement,
+    options: { life: unknown; card: HTMLDetailsElement; notice: HTMLElement | null; storiesPath?: string },
+  ): unknown;
+}

@@ -5,12 +5,15 @@
  * ringo's `release/start` through trailmap's fleet control relay, then opens
  * the run's page.
  *
- * Run page: fills the log from the terminal-emulator route, and while the run
- * is running (`#releaseConfig` is rendered only then) re-reads the page and
- * swaps `.release-live` in, as deploys.js does the deploy history. "Tag & push
- * by hand" posts ringo's `release/tag`.
+ * Run page: while the run is running (`#releaseConfig` is rendered only
+ * then) re-reads the page every few seconds and patches each step in place
+ * (release-live.js), reloading only when the page's shape changes. The
+ * Terminal card, closed by default, holds the run's live pane with the prompt
+ * and key pad of every other pane page, or a finished run's replayed log.
+ * "Tag & push by hand" posts ringo's `release/tag`.
  */
 import { pageLife } from "./page-life.js";
+import { mountReleasePane, patchLive, pollAction, toBottom } from "./release-live.js";
 
 const life = pageLife();
 
@@ -65,30 +68,62 @@ function wireNewRelease() {
   });
 }
 
+/** Each log pre and the text last drawn into it. */
+const shown = new WeakMap();
+
 /**
- * Fill the full log. It follows the tail only while the reader is at the
- * bottom: one who scrolled back to read stays where they are.
+ * Replay a finished run's log into the Terminal card, once it is opened: while
+ * a run is going the card holds its live pane instead.
  */
-async function loadLog(pre) {
-  if (!pre) return;
-  const following = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
+async function loadLog(pre, again = false) {
+  if (!pre || !pre.closest("details")?.open || (shown.has(pre) && !again)) return;
   try {
     const response = await life.fetch(pre.dataset.src, { cache: "no-store" });
     const text = await response.text();
     if (!response.ok) throw new Error(response.status + " " + text.trim());
-    const top = pre.scrollTop;
+    // Unchanged: left alone, so a selection in it survives the poll.
+    if (shown.get(pre) === text) return;
+    const following = !shown.has(pre) || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
     // ringo-core's HTML: it escapes the capture and adds only its own spans.
     pre.innerHTML = text;
-    pre.scrollTop = following ? pre.scrollHeight : top;
+    shown.set(pre, text);
+    if (following) pre.scrollTop = pre.scrollHeight;
   } catch (error) {
-    pre.textContent = "(log unreadable: " + error.message + ")";
+    // A re-read that fails keeps the log already shown; only a first read
+    // says it failed, and reopening the card asks again.
+    if (!shown.has(pre)) pre.textContent = "(log unreadable: " + error.message + ")";
   }
 }
 
-const stepName = (details) => details.closest("li")?.querySelector("b")?.textContent;
+const OPEN_KEY = "release-terminal-open:" + location.pathname + location.search;
+
+/** The Terminal card: closed by default, and kept as the reader left it across the page's own reloads. */
+function wireTerminal() {
+  const card = document.getElementById("releaseTerminal");
+  if (!card) return null;
+  try {
+    if (sessionStorage.getItem(OPEN_KEY) === "1") card.open = true;
+  } catch {
+    // Storage is a convenience: without it the card starts closed.
+  }
+  life.listen(card, "toggle", () => {
+    try {
+      sessionStorage.setItem(OPEN_KEY, card.open ? "1" : "0");
+    } catch {
+      // As above.
+    }
+    loadLog(card.querySelector("pre.release-log[data-src]"));
+  });
+  loadLog(card.querySelector("pre.release-log[data-src]"));
+  return card;
+}
+
+const wired = new WeakSet();
 
 function wireTag(root) {
   for (const button of root.querySelectorAll("[data-release-tag]")) {
+    if (wired.has(button)) continue;
+    wired.add(button);
     button.addEventListener("click", async () => {
       const status = document.getElementById("releaseTagStatus");
       button.disabled = true;
@@ -100,6 +135,14 @@ function wireTag(root) {
         button.disabled = false;
       }
     });
+  }
+}
+
+/** Each step log shows its newest lines when drawn and whenever it is opened. */
+function wireStepLogs(root) {
+  for (const details of root.querySelectorAll("details.rs-log")) {
+    toBottom(details);
+    life.listen(details, "toggle", () => toBottom(details));
   }
 }
 
@@ -116,32 +159,24 @@ async function refresh(ms) {
     return again();
   }
   const live = document.querySelector(".release-live");
-  const fresh = next.querySelector(".release-live");
-  // An answer without the run (ringo unreachable for a moment) is not the end
-  // of it: only an answer that has the run, finished, stops the poll.
-  if (!live || !fresh || !fresh.dataset.runStatus) return again();
-  // Each step's log stays as the reader left it, open or closed; a step not
-  // on the page before opens as the server drew it.
-  const seen = new Map([...live.querySelectorAll("li details")].map((d) => [stepName(d), d.open]));
-  for (const d of fresh.querySelectorAll("li details")) {
-    if (seen.has(stepName(d))) d.open = seen.get(stepName(d));
+  const action = pollAction(live, next.querySelector(".release-live"));
+  if (action === "reload") return location.reload();
+  if (action === "patch") {
+    patchLive(live, next.querySelector(".release-live"));
+    wireTag(live);
+    // A running run without its pane yet shows its log, which grows: read it again.
+    await loadLog(live.querySelector("pre.release-log[data-src]"), true);
   }
-  // The full log is carried over, not redrawn empty, so it keeps its scroll.
-  const oldLog = live.querySelector("pre.release-log");
-  const newLog = fresh.querySelector("pre.release-log");
-  if (oldLog && newLog) newLog.replaceWith(oldLog);
-  live.replaceWith(fresh);
-  wireTag(fresh);
-  await loadLog(fresh.querySelector("pre.release-log[data-src]"));
-  if (fresh.dataset.runStatus === "running") return again();
-  // The run ended: the header's badge and duration, and a published
-  // release's line and packages, sit outside the swapped element, so the
-  // finished page is read whole, once.
-  location.reload();
+  again();
 }
 
 wireNewRelease();
 wireTag(document);
-loadLog(document.querySelector("pre.release-log[data-src]"));
+wireStepLogs(document);
+const card = wireTerminal();
+const screen = document.getElementById("releasePane");
 const config = document.getElementById("releaseConfig");
+if (card && screen) {
+  mountReleasePane(screen, { life, card, notice: document.getElementById("releasePaneNotice"), storiesPath: config?.dataset.storiesPath });
+}
 if (config) life.later(() => refresh(Number(config.dataset.refreshMs)), Number(config.dataset.refreshMs));

@@ -17,8 +17,18 @@ const PACKUMENTS: Record<string, string[]> = {
 };
 
 const RUNS: ReleaseRun[] = [
-  { id: "release-9", version: "0.1.0-alpha0.9", status: "running", started: "2026-12-07T14:02:00Z", seconds: 260, pr: 11180 },
+  {
+    id: "release-9",
+    version: "0.1.0-alpha0.9",
+    status: "running",
+    started: "2026-12-07T14:02:00Z",
+    seconds: 260,
+    pr: "https://github.com/blazetrailsdev/trails/pull/11180",
+    pane: "%41",
+    fixes: [{ sha: "a".repeat(40), pane: "%77", at: "2026-12-07T15:00:00Z" }],
+  },
   { id: "release-8", version: "0.1.0-alpha0.8", status: "success", started: "2026-12-04T23:00:00Z", seconds: 9000 },
+  { id: "tag-9", kind: "tag", version: "0.1.0-alpha0.9", status: "failed", started: "2026-12-07T13:00:00Z", seconds: 5 },
   { id: "release-10", version: "0.1.0-alpha0.10", status: "running", started: "2026-12-08T10:00:00Z", seconds: 4000, pr: 11200 },
 ];
 
@@ -123,7 +133,11 @@ describe("ReleasesController#index", () => {
     expect(body).toContain('href="/releases/0.1.0-alpha0.8"');
     // A run is in flight, so it is linked and no second one is offered.
     expect(body).toContain("v0.1.0-alpha0.9 in progress");
+    expect(body).toContain('href="/releases/0.1.0-alpha0.9?run=release-9"');
     expect(body).not.toContain('id="newRelease"');
+    // Every other recent run links back to its page.
+    expect(body).toContain('<span class="card-title">Recent runs</span>');
+    expect(body).toContain('<a href="/releases/0.1.0-alpha0.10?run=release-10">v0.1.0-alpha0.10</a>');
   });
 
   it("offers a new release at the next alpha when nothing runs", async () => {
@@ -192,16 +206,25 @@ describe("ReleasesController#show", () => {
 
     expect(response.status).toBe(200);
     const body = response.body;
-    expect(body).toContain('<li class="rs-ok">');
-    expect(body).toContain('<li class="rs-run">');
+    expect(body).toContain('<li class="rs-ok" data-step="preflight" data-state="ok">');
+    expect(body).toContain('<li class="rs-run" data-step="bootstrap" data-state="running">');
     expect(body).toContain('href="https://www.npmjs.com/auth/cli/3b9e-77"');
     expect(body).toContain("Open npm login");
-    expect(body).toContain('data-src="/releases/screen?id=release-9"');
-    expect(body).toContain('<div id="releaseConfig" hidden data-refresh-ms="3000"></div>');
+    // A running run's log is its live pane; the replay is drawn once it has ended.
+    expect(body).not.toContain('data-src="/releases/screen?id=release-9"');
+    expect(body).toContain('<div id="releaseConfig" hidden data-refresh-ms="5000"');
     expect(body).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(body).not.toContain("<script>alert(1)</script>");
     expect(body).toContain("trails#11180");
-    expect(body).toContain('<div class="release-live" data-run-status="running">');
+    expect(body).toContain('<div class="release-live" data-run-status="running" data-shape=');
+    // The run's own pane is a live terminal; a red head's agent is linked.
+    expect(body).toContain('data-pane="%41" data-screen-path="/fleet/pane/41/screen"');
+    expect(body).toContain('<a href="/panes/77">pane %77</a>');
+    // The terminal is the log, in one card, closed by default.
+    expect(body).toContain('<details class="card release-termcard" id="releaseTerminal">');
+    expect(body).not.toContain("release-logcard");
+    // What a poll cannot patch in, which makes it reload when it changes.
+    expect(body).toContain('data-shape="pr,ci,merge,preflight,bootstrap,tag,publish|%41|log|11180"');
   });
 
   it("draws no timeline from a log it could not read, and leaves the poll asking", async () => {
@@ -210,7 +233,7 @@ describe("ReleasesController#show", () => {
 
     const body = (await get("show", { version: "0.1.0-alpha0.9" })).body;
     expect(body).toContain("Log unreadable: ringo answered 404");
-    expect(body).toContain('<div class="release-live">');
+    expect(body).toContain('<div class="release-live" data-shape=');
     expect(body).not.toContain("data-run-status");
     expect(body).not.toContain('class="rs-wait"');
   });
@@ -321,5 +344,28 @@ describe("ReleasesController#screen", () => {
     const response = await get("screen", { id: "release-9" });
     expect(response.status).toBe(502);
     expect(response.body).toContain("ringo is unreachable");
+  });
+});
+
+describe("ReleasesController#show ?run=", () => {
+  it("shows the run it names, not the newest of the version", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/ringo`);
+
+    const named = (await get("show", { version: "0.1.0-alpha0.9", run: "tag-9" })).body;
+    expect(named).toContain('href="/releases/log?id=tag-9"');
+    const newest = (await get("show", { version: "0.1.0-alpha0.9", run: "nope" })).body;
+    expect(newest).toContain('href="/releases/log?id=release-9"');
+  });
+});
+
+describe("withPrNumber", () => {
+  it("reads the PR number from ringo's PR URL, and drops a pr that is not one", async () => {
+    const { withPrNumber } = await import("../../app/controllers/releases-controller.ts");
+    const run = { id: "r", version: "1.0.0", status: "running", started: "", seconds: 0 };
+    expect(withPrNumber({ ...run, pr: "https://github.com/blazetrailsdev/trails/pull/11290" }).pr).toBe(11290);
+    expect(withPrNumber({ ...run, pr: 12 }).pr).toBe(12);
+    expect("pr" in withPrNumber({ ...run, pr: '$pr"' })).toBe(false);
+    expect("pr" in withPrNumber(run)).toBe(false);
   });
 });
