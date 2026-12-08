@@ -56,10 +56,10 @@
 
 <h2 class="section-title">Parity config</h2>
 <% if (config === null) { %>
-  <div class="empty">This commit's package summary carries no <code>parity.config.ts</code>.</div>
+  <div class="empty">No <code>packages/<%= name %>/parity.config.ts</code> in the local trails checkout.</div>
 <% } else { %>
   <div class="card">
-    <div class="card-head"><span class="card-title">Units</span><a class="muted" href="<%= blob %>/packages/<%= name %>/parity.config.ts"><code>packages/<%= name %>/parity.config.ts</code></a></div>
+    <div class="card-head"><span class="card-title">Units</span><a class="muted" href="https://github.com/blazetrailsdev/trails/blob/main/packages/<%= name %>/parity.config.ts"><code>packages/<%= name %>/parity.config.ts</code></a> <span class="muted">from the local trails checkout</span></div>
     <div class="pkg-table-wrap">
       <table class="pkg-table">
         <thead><tr><th>unit</th><th>TS root</th><th>tests</th><th>privates</th></tr></thead>
@@ -84,7 +84,7 @@
     <% if (config.unportedFiles && config.unportedFiles.length > 0) { %>
       <div class="card-head pkg-sub-head"><span class="card-title">Unported files</span><span class="muted"><%= config.unportedFiles.length %></span></div>
       <ul class="pkg-list">
-        <% for (const file of config.unportedFiles) { %><li><code><%= file.testFile ?? file.pattern %></code><div class="muted"><%= file.reason %></div></li><% } %>
+        <% for (const file of config.unportedFiles) { %><li><code><%= file.testFile ?? String(file.pattern) %></code><div class="muted"><%= file.reason %></div></li><% } %>
       </ul>
     <% } %>
     <% if (config.conventions && Object.keys(config.conventions).length > 0) { %>

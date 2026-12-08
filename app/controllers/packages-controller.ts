@@ -19,6 +19,7 @@ import { effectiveStoryStatus } from "../models/concerns/effective-status.ts";
 import { OPEN_STORY_STATUSES } from "../models/concerns/ranking.ts";
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { lineChart } from "../../lib/package-chart.ts";
+import { packageParityConfig } from "../../lib/package-parity-config.ts";
 
 /** A comparison's latest result: matched of total, and CI's percent. */
 export interface Ratio {
@@ -314,7 +315,7 @@ export class PackagesController extends ApplicationController {
         unmeasured: gates.filter((gate) => gate.latest === null).map((gate) => gate.label),
         percentChart,
         surfaceCharts,
-        config: meta.parityConfig(),
+        config: await packageParityConfig(name),
         counts,
         rfcs,
         ready,

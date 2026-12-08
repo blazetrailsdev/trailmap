@@ -8,15 +8,13 @@ import { ClaudeMdSection } from "../../app/models/stats-sync/claude-md-section.t
 
 type Ratio = { matched: number; total: number } | null;
 
-/** The shape of trails' `packages/parity/lib/output/package-summary.json` (`Summary`). */
+/** The shape of trails' `scripts/parity/output/package-summary.json` (`Summary`). */
 export interface PackageSummaryJson {
   packages: {
     name: string;
     railsCounterpart: string | null;
     /** Absent from artifacts built before trails emitted it. */
     compareKeys?: string[];
-    /** The package's `parity.config.ts` default export; absent before trails emitted it. */
-    parityConfig?: unknown;
     description: string | null;
     claudeMd: string | null;
     tags: Record<string, Record<string, number>>;
@@ -34,8 +32,7 @@ export interface PackageSummaryJson {
     declaration: string | null;
     citedSection: string | null;
   }[];
-  /** Absent from the first artifacts, trails#9743 to #9751. */
-  files?: {
+  files: {
     package: string;
     rubyFile: string;
     tsFile: string | null;
@@ -76,7 +73,6 @@ export async function storePackageSummary(
       description: pkg.description,
       claude_md: pkg.claudeMd,
       compare_keys: pkg.compareKeys?.join(",") ?? null,
-      parity_config: pkg.parityConfig == null ? null : JSON.stringify(pkg.parityConfig),
     });
     for (const [tag, receipts] of Object.entries(pkg.tags)) {
       for (const [receipt, count] of Object.entries(receipts)) {
@@ -130,7 +126,7 @@ export async function storePackageSummary(
       }
     }
   }
-  const files = (summary.files ?? []).map((f) => ({
+  const files = summary.files.map((f) => ({
     ...key,
     package: f.package,
     rails_file: f.rubyFile,

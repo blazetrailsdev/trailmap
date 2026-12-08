@@ -13,7 +13,6 @@ export class PackageMeta extends StatsSyncRecord {
   declare rails_counterpart: string | null;
   declare description: string | null;
   declare compare_keys: string | null;
-  declare parity_config: string | null;
   /** The api:compare and test:compare keys this package's rows are written under. */
   declare compareKeys: typeof compareKeys;
 }

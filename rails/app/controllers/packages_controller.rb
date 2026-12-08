@@ -104,7 +104,6 @@ class PackagesController < ApplicationController
       )
       { label: gate.label, chart: chart }
     end.select { |panel| panel[:chart].series.any? }
-    @config = @meta.parity_config_parsed
 
     stories = Story.touching_package(@name)
     statuses = effective_statuses(stories)

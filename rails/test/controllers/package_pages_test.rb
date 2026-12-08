@@ -164,19 +164,8 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
     assert_includes body, 'style="stroke: var(--s1)"'
   end
 
-  test "says when the synced commit carries no parity config, and lists it when it does" do
-    assert_includes page("/packages/arel"), "carries no <code>parity.config.ts</code>"
-    PackageMeta.find_by!(merge_commit_sha: "sha2", package: "arel").update!(parity_config: {
-      units: [ { name: "arel", tsRoot: "packages/arel/src", testRoot: "packages/arel/test/", privates: true } ],
-      unportedFiles: [ { testFile: "nodes/x_test.rb", reason: "needs a live server" } ],
-      exempt: { namingShape: "CONVERGEABLE arel-naming" },
-      conventions: { scopedSkipGroups: [ {}, {} ] }
-    }.to_json)
-    body = page("/packages/arel")
-    assert_includes body, "<td><code>packages/arel/src</code></td>"
-    assert_includes body, '<code>nodes/x_test.rb</code><div class="muted">needs a live server</div>'
-    assert_includes body, '<code>namingShape</code> <span class="muted">CONVERGEABLE arel-naming</span>'
-    assert_includes body, "<code>scopedSkipGroups</code> <strong>2</strong>"
+  test "says the parity config is read by the trails app only" do
+    assert_includes page("/packages/arel"), "<code>parity.config.ts</code> is TypeScript; the Rails app does not read it."
   end
 
   test "counts stories by status and lists the RFCs touching the package" do

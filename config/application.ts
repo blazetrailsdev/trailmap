@@ -37,6 +37,7 @@ export class Trailmap extends Application {
     // here: config/database.ts owns it, and is its only reader.
     this.config.x.fleet.repoPaths = env.FLEET_REPO_PATHS;
     this.config.x.tasks.dir = env.TASKS_DIR;
+    this.config.x.trails.dir = env.TRAILS_DIR;
     this.config.x.deploys.logsDir = env.DEPLOY_LOGS_DIR;
     this.config.x.preview.pr = env.TRAILMAP_PREVIEW;
     this.config.x.webPush.publicKey = env.VAPID_PUBLIC_KEY;

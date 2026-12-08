@@ -8,10 +8,4 @@ class PackageMeta < Stats
   def compare_keys
     self[:compare_keys].presence&.split(",") || [ package ]
   end
-
-  # The package's `parity.config.ts` default export, parsed; nil on a commit
-  # synced before trails emitted it.
-  def parity_config_parsed
-    self[:parity_config].presence && JSON.parse(self[:parity_config])
-  end
 end

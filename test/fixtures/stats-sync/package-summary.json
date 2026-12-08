@@ -4,7 +4,6 @@
       "name": "arel",
       "railsCounterpart": "activerecord/lib/arel",
       "compareKeys": ["arel"],
-      "parityConfig": { "units": [{ "name": "arel", "tsRoot": "packages/arel/src", "testRoot": "packages/arel/test/" }] },
       "description": "SQL AST",
       "claudeMd": "packages/arel/CLAUDE.md",
       "tags": {

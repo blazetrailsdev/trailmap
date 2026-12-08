@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { setEnv } from "@blazetrails/ruby-compat";
+import { getFs, getOs, getPath, setEnv } from "@blazetrails/ruby-compat";
+import { Trails } from "@blazetrails/trailties";
 import { createScratchStatsDatabase } from "../models/stats-schema.ts";
 import { Stats } from "../../app/models/stats.ts";
 import { Rfc } from "../../app/models/rfc.ts";
@@ -197,19 +198,32 @@ describe("PackagesController#show", () => {
     expect(body).not.toContain("metricChips");
   });
 
-  it("says when the synced commit carries no parity config, and lists it when it does", async () => {
-    expect(await page("show", { name: "arel" })).toContain("carries no <code>parity.config.ts</code>");
-    await stats(`UPDATE package_meta SET parity_config = '${JSON.stringify({
-      units: [{ name: "arel", tsRoot: "packages/arel/src", testRoot: "packages/arel/test/", privates: true }],
-      unportedFiles: [{ testFile: "nodes/x_test.rb", reason: "needs a live server" }],
-      exempt: { namingShape: "CONVERGEABLE arel-naming" },
-      conventions: { scopedSkipGroups: [{}, {}] },
-    })}' WHERE merge_commit_sha = 'sha2' AND package = 'arel'`);
-    const body = await page("show", { name: "arel" });
-    expect(body).toContain("<td><code>packages/arel/src</code></td>");
-    expect(body).toContain("<code>nodes/x_test.rb</code><div class=\"muted\">needs a live server</div>");
-    expect(body).toContain("<code>namingShape</code> <span class=\"muted\">CONVERGEABLE arel-naming</span>");
-    expect(body).toContain("<code>scopedSkipGroups</code> <strong>2</strong>");
+  it("reads the package's parity.config.ts from the local trails checkout", async () => {
+    const dir = getFs().mkdtempSync!(getPath().join(getOs().tmpdir!(), "trails-checkout-"));
+    Trails.application!.config.x.trails.dir = dir;
+    try {
+      expect(await page("show", { name: "arel" })).toContain("No <code>packages/arel/parity.config.ts</code> in the local trails checkout.");
+      getFs().mkdirSync(`${dir}/packages/arel`, { recursive: true });
+      getFs().writeFileSync(
+        `${dir}/packages/arel/parity.config.ts`,
+        `import type { PackageParityConfig } from "../parity/lib/config.js";
+export default {
+  units: [{ name: "arel", tsRoot: "packages/arel/src", testRoot: "packages/arel/test/", privates: true }],
+  unportedFiles: [{ testFile: "nodes/x_test.rb", reason: "needs a live server" }],
+  exempt: { namingShape: "CONVERGEABLE arel-naming" },
+  conventions: { scopedSkipGroups: [{}, {}] },
+} satisfies PackageParityConfig;
+`,
+      );
+      const body = await page("show", { name: "arel" });
+      expect(body).toContain("<td><code>packages/arel/src</code></td>");
+      expect(body).toContain("<code>nodes/x_test.rb</code><div class=\"muted\">needs a live server</div>");
+      expect(body).toContain("<code>namingShape</code> <span class=\"muted\">CONVERGEABLE arel-naming</span>");
+      expect(body).toContain("<code>scopedSkipGroups</code> <strong>2</strong>");
+    } finally {
+      Trails.application!.config.x.trails.dir = undefined;
+      getFs().rmSync!(dir, { recursive: true, force: true });
+    }
   });
 
   it("counts stories by status and lists the RFCs touching the package", async () => {
