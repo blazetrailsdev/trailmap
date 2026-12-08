@@ -55,16 +55,19 @@
 <% } %>
 
 <h2 class="section-title">Parity config</h2>
-<% if (config === null) { %>
+<% if (parity === null) { %>
   <div class="empty">No <code>packages/<%= name %>/parity.config.ts</code> in the local trails checkout.</div>
+<% } else if ("error" in parity) { %>
+  <div class="empty">Couldn't read <code><%= parity.path %></code>: <%= parity.error %></div>
 <% } else { %>
   <div class="card">
-    <div class="card-head"><span class="card-title">Units</span><a class="muted" href="https://github.com/blazetrailsdev/trails/blob/main/packages/<%= name %>/parity.config.ts"><code>packages/<%= name %>/parity.config.ts</code></a> <span class="muted">from the local trails checkout</span></div>
+    <div class="card-head"><span class="card-title">Units</span><code class="muted"><%= parity.path %></code></div>
+    <div class="field-note">Read from the local trails checkout's working tree, which may be ahead of the PR in the header.</div>
     <div class="pkg-table-wrap">
       <table class="pkg-table">
         <thead><tr><th>unit</th><th>TS root</th><th>tests</th><th>privates</th></tr></thead>
         <tbody>
-          <% for (const unit of config.units) { %>
+          <% for (const unit of parity.config.units) { %>
             <tr>
               <td><code><%= unit.name %></code></td>
               <td><code><%= unit.tsRoot %></code><% if (unit.rubyRoot) { %><div class="muted">ruby <code><%= unit.rubyRoot %></code></div><% } %></td>
@@ -75,22 +78,23 @@
         </tbody>
       </table>
     </div>
-    <% if (config.exempt && Object.keys(config.exempt).length > 0) { %>
-      <div class="card-head pkg-sub-head"><span class="card-title">Gate exemptions</span></div>
+    <% const unported = parity.config.unportedFiles ?? []; %>
+    <% if (unported.length > 0) { %>
+      <div class="card-head pkg-sub-head"><span class="card-title">Unported</span><% const wholeFiles = unported.filter((e) => !e.tests).length; const singleTests = unported.reduce((n, e) => n + (e.tests?.length ?? 0), 0); %><span class="muted"><%= wholeFiles %> whole file<%= wholeFiles === 1 ? "" : "s" %>, <%= singleTests %> single test<%= singleTests === 1 ? "" : "s" %></span></div>
       <ul class="pkg-list">
-        <% for (const [gate, receipt] of Object.entries(config.exempt)) { %><li><code><%= gate %></code> <span class="muted"><%= receipt %></span></li><% } %>
+        <% for (const entry of unported) { %>
+          <li>
+            <% if (entry.pattern) { %>source <code><%= entry.pattern %></code> <% } %><% if (entry.testFile) { %>test <code><%= entry.testFile %></code><% } %><% if (entry.className) { %> <span class="muted">class</span> <code><%= entry.className %></code><% } %>
+            <% if (entry.tests) { %><div class="muted"><%= entry.tests.length %> test<%= entry.tests.length === 1 ? "" : "s" %>: <%= entry.tests.join(", ") %></div><% } %>
+            <div class="muted"><%= entry.reason %></div>
+          </li>
+        <% } %>
       </ul>
     <% } %>
-    <% if (config.unportedFiles && config.unportedFiles.length > 0) { %>
-      <div class="card-head pkg-sub-head"><span class="card-title">Unported files</span><span class="muted"><%= config.unportedFiles.length %></span></div>
-      <ul class="pkg-list">
-        <% for (const file of config.unportedFiles) { %><li><code><%= file.testFile ?? String(file.pattern) %></code><div class="muted"><%= file.reason %></div></li><% } %>
-      </ul>
-    <% } %>
-    <% if (config.conventions && Object.keys(config.conventions).length > 0) { %>
+    <% if (parity.config.conventions && Object.keys(parity.config.conventions).length > 0) { %>
       <div class="card-head pkg-sub-head"><span class="card-title">Conventions</span></div>
       <div class="pkg-facts">
-        <% for (const [table, rows] of Object.entries(config.conventions)) { %><span class="tag"><code><%= table %></code> <strong><%= rows.length %></strong></span><% } %>
+        <% for (const [table, rows] of Object.entries(parity.config.conventions)) { %><span class="tag"><code><%= table %></code> <strong><%= rows.length %></strong></span><% } %>
       </div>
     <% } %>
   </div>

@@ -8,7 +8,7 @@ import { ClaudeMdSection } from "../../app/models/stats-sync/claude-md-section.t
 
 type Ratio = { matched: number; total: number } | null;
 
-/** The shape of trails' `scripts/parity/output/package-summary.json` (`Summary`). */
+/** The shape of trails' `packages/parity/lib/output/package-summary.json` (`Summary`). */
 export interface PackageSummaryJson {
   packages: {
     name: string;
@@ -32,7 +32,8 @@ export interface PackageSummaryJson {
     declaration: string | null;
     citedSection: string | null;
   }[];
-  files: {
+  /** Absent from the first artifacts, trails#9743 to #9751. */
+  files?: {
     package: string;
     rubyFile: string;
     tsFile: string | null;
@@ -126,7 +127,7 @@ export async function storePackageSummary(
       }
     }
   }
-  const files = summary.files.map((f) => ({
+  const files = (summary.files ?? []).map((f) => ({
     ...key,
     package: f.package,
     rails_file: f.rubyFile,

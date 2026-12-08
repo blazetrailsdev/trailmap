@@ -209,17 +209,25 @@ describe("PackagesController#show", () => {
         `import type { PackageParityConfig } from "../parity/lib/config.js";
 export default {
   units: [{ name: "arel", tsRoot: "packages/arel/src", testRoot: "packages/arel/test/", privates: true }],
-  unportedFiles: [{ testFile: "nodes/x_test.rb", reason: "needs a live server" }],
-  exempt: { namingShape: "CONVERGEABLE arel-naming" },
+  unportedFiles: [
+    { pattern: "nodes/x.rb", testFile: "nodes/x_test.rb", reason: "needs a live server" },
+    { testFile: "nodes/y_test.rb", className: "YTest", tests: ["test_forks", "test_threads"], reason: "GVL" },
+  ],
   conventions: { scopedSkipGroups: [{}, {}] },
 } satisfies PackageParityConfig;
 `,
       );
       const body = await page("show", { name: "arel" });
       expect(body).toContain("<td><code>packages/arel/src</code></td>");
-      expect(body).toContain("<code>nodes/x_test.rb</code><div class=\"muted\">needs a live server</div>");
-      expect(body).toContain("<code>namingShape</code> <span class=\"muted\">CONVERGEABLE arel-naming</span>");
+      expect(body).toContain("1 whole file, 2 single tests");
+      expect(body).toContain("source <code>nodes/x.rb</code> test <code>nodes/x_test.rb</code>");
+      expect(body).toContain('test <code>nodes/y_test.rb</code> <span class="muted">class</span> <code>YTest</code>');
+      expect(body).toContain("2 tests: test_forks, test_threads");
+      expect(body).toContain(`<code class="muted">${dir}/packages/arel/parity.config.ts</code>`);
       expect(body).toContain("<code>scopedSkipGroups</code> <strong>2</strong>");
+      getFs().writeFileSync(`${dir}/packages/arel/parity.config.ts`, "export default {;\n");
+      getFs().utimesSync!(`${dir}/packages/arel/parity.config.ts`, new Date(), new Date(Date.now() + 5000));
+      expect(await page("show", { name: "arel" })).toContain(`Couldn't read <code>${dir}/packages/arel/parity.config.ts</code>:`);
     } finally {
       Trails.application!.config.x.trails.dir = undefined;
       getFs().rmSync!(dir, { recursive: true, force: true });

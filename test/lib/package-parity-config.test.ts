@@ -31,15 +31,26 @@ describe("trailsCheckoutDir", () => {
 describe("packageParityConfig", () => {
   it("imports the package's config and reads it again once the file changes", async () => {
     const dir = checkout(`[{ name: "arel", tsRoot: "a" }]`);
-    expect((await packageParityConfig("arel"))?.units[0].tsRoot).toBe("a");
+    expect(await packageParityConfig("arel")).toEqual({ config: { units: [{ name: "arel", tsRoot: "a" }] }, path: `${dir}/packages/arel/parity.config.ts` });
     getFs().writeFileSync(`${dir}/packages/arel/parity.config.ts`, `export default { units: [{ name: "arel", tsRoot: "b" }] };\n`);
     getFs().utimesSync!(`${dir}/packages/arel/parity.config.ts`, new Date(), new Date(Date.now() + 5000));
-    expect((await packageParityConfig("arel"))?.units[0].tsRoot).toBe("b");
+    expect(await packageParityConfig("arel")).toMatchObject({ config: { units: [{ tsRoot: "b" }] } });
   });
 
   it("has none for a package without a config or a name that is not a package directory", async () => {
     checkout("[]");
     expect(await packageParityConfig("nope")).toBeNull();
     expect(await packageParityConfig("../arel")).toBeNull();
+  });
+
+  it("reports a config that does not import, or has no units array, instead of throwing", async () => {
+    const dir = checkout("[]");
+    const file = `${dir}/packages/arel/parity.config.ts`;
+    getFs().writeFileSync(file, "export default { units: 'none' };\n");
+    getFs().utimesSync!(file, new Date(), new Date(Date.now() + 5000));
+    expect(await packageParityConfig("arel")).toEqual({ error: "its default export has no units array", path: file });
+    getFs().writeFileSync(file, "export default {;\n");
+    getFs().utimesSync!(file, new Date(), new Date(Date.now() + 10000));
+    expect(await packageParityConfig("arel")).toMatchObject({ path: file, error: expect.any(String) });
   });
 });

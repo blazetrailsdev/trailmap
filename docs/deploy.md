@@ -355,6 +355,31 @@ writable.
 package, because the no-stats answer is `{"error": …}`, which satisfies a looser
 "is an object" check and let the page be dark in production unnoticed.
 
+## The trails checkout
+
+`/packages/:name` shows the package's `packages/<pkg>/parity.config.ts`, read
+from a local trails checkout (`lib/package-parity-config.ts`). `TRAILS_DIR`
+names it. Unset, it is `trails/` beside the tasks checkout, which is
+`/home/dean/github/blazetrailsdev/trails` on the box, inside the parent-directory
+mount from "First-time setup". So production needs no new mount and no variable.
+
+What this accepts, on purpose (trailmap#263):
+
+- **The web process runs that file.** The config is TypeScript and only usable
+  by importing it. Every package config imports only types, so nothing else
+  from trails loads. But a GET imports whatever the checkout's working tree
+  holds, on any branch, uncommitted edits included, inside the process that
+  holds trailmap's secrets and database handles. The checkout is the
+  operator's own and is kept on `main`. Do not point `TRAILS_DIR` at a
+  checkout anyone else can write.
+- **It is the working tree, not the synced commit.** The page header's
+  "as of #N" names the stats sync's commit. The config card names the file's
+  local path and says it may be ahead of that commit.
+- **A file that does not import shows an error on the page.** For example, a
+  checkout mid-merge, or a config with no `units`. The page still renders.
+
+The Rails twin has no Node and does not read the file (`rails/DEVIATIONS.md`).
+
 ## Error reporting
 
 Errors go to Bugsink (`https://bugsink.deanoftech.com`, behind SSO), which

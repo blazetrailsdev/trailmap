@@ -315,7 +315,7 @@ export class PackagesController extends ApplicationController {
         unmeasured: gates.filter((gate) => gate.latest === null).map((gate) => gate.label),
         percentChart,
         surfaceCharts,
-        config: await packageParityConfig(name),
+        parity: await packageParityConfig(name),
         counts,
         rfcs,
         ready,
