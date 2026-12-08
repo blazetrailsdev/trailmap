@@ -31,7 +31,7 @@
 <% } %>
 <% if (unmeasured.length > 0) { %><div class="field-note">Not measured for this package: <%= unmeasured.join(", ") %>.</div><% } %>
 
-<% if (percentChart !== null) { %>
+<% if (percentChart.series.length > 0) { %>
   <div class="card pkg-chart-card">
     <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged trails PR</span></div>
     <div class="pkg-legend">

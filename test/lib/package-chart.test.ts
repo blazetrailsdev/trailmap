@@ -15,7 +15,7 @@ describe("package chart", () => {
   });
 
   it("lays percent lines on a 0–100 scale across the PR range", () => {
-    const chart = lineChart([{ label: "API", slot: 1, points: pts([[10, 0], [20, 100]]) }], true, (v) => `${v}%`)!;
+    const chart = lineChart([{ label: "API", slot: 1, points: pts([[10, 0], [20, 100]]) }], true, (v) => `${v}%`);
     expect(chart.series[0].path).toBe("M52.0 212.0 L564.0 12.0");
     expect(chart.series[0].endText).toBe("API 100%");
     expect(chart.yTicks.map((t) => t.label)).toEqual(["0%", "25%", "50%", "75%", "100%"]);
@@ -23,7 +23,7 @@ describe("package chart", () => {
   });
 
   it("draws nothing for a series with one point", () => {
-    expect(lineChart([{ label: "API", slot: 1, points: pts([[1, 5]]) }], true, String)).toBeNull();
+    expect(lineChart([{ label: "API", slot: 1, points: pts([[1, 5]]) }], true, String).series).toEqual([]);
   });
 
   it("nudges colliding end labels apart", () => {
@@ -31,7 +31,7 @@ describe("package chart", () => {
       [{ label: "a", slot: 1, points: pts([[1, 0], [2, 100]]) }, { label: "b", slot: 2, points: pts([[1, 0], [2, 99]]) }],
       true,
       String,
-    )!;
+    );
     expect(Number(chart.series[1].endY) - Number(chart.series[0].endY)).toBeCloseTo(14, 0);
   });
 });

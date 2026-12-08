@@ -35,12 +35,13 @@ module PackageChart
   # `inputs`: [{ label:, slot:, dashed:, points: [{ pr:, value:, title: }] }].
   def line_chart(inputs, percent:, format:)
     used = inputs.select { |s| s[:points].size >= 2 }.map { |s| s.merge(points: thin(s[:points])) }
-    return nil if used.empty?
+    left, right, top, bottom = PAD[:l], WIDTH - PAD[:r], PAD[:t], HEIGHT - PAD[:b]
+    plot = { left: left, right: right, top: top, bottom: bottom }
+    return Chart.new(series: [], y_ticks: [], x_ticks: [], plot: plot) if used.empty?
     prs = used.flat_map { |s| s[:points].map { |p| p[:pr] } }
     x0 = prs.min
     x1 = prs.max == x0 ? x0 + 1 : prs.max
     y_max = percent ? 100 : nice_max(used.flat_map { |s| s[:points].map { |p| p[:value] } }.max)
-    left, right, top, bottom = PAD[:l], WIDTH - PAD[:r], PAD[:t], HEIGHT - PAD[:b]
     x = ->(pr) { left + (pr - x0).to_f / (x1 - x0) * (right - left) }
     y = ->(v) { bottom - v.to_f / y_max * (bottom - top) }
 
@@ -65,6 +66,6 @@ module PackageChart
       pr = (x0 + (x1 - x0) * i / 4.0).round
       { x: f(x.(pr)), label: "##{pr}" }
     end
-    Chart.new(series: series, y_ticks: y_ticks, x_ticks: x_ticks, plot: { left: left, right: right, top: top, bottom: bottom })
+    Chart.new(series: series, y_ticks: y_ticks, x_ticks: x_ticks, plot: plot)
   end
 end

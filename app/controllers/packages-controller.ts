@@ -283,9 +283,9 @@ export class PackagesController extends ApplicationController {
           false,
           (v) => v.toLocaleString("en-US"),
         );
-        return chart && { label: gate.label, chart };
+        return { label: gate.label, chart };
       })
-      .filter((c) => c !== null);
+      .filter((panel) => panel.chart.series.length > 0);
 
     const stories = await Story.touchingPackage(name);
     const statuses = await effectiveStatuses(stories);

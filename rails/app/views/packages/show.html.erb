@@ -31,7 +31,7 @@
 <% end %>
 <% if @unmeasured.any? %><div class="field-note">Not measured for this package: <%= @unmeasured.join(", ") %>.</div><% end %>
 
-<% if @percent_chart %>
+<% if @percent_chart.series.any? %>
   <div class="card pkg-chart-card">
     <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged trails PR</span></div>
     <div class="pkg-legend">

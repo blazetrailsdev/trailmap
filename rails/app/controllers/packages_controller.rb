@@ -93,7 +93,7 @@ class PackagesController < ApplicationController
       end,
       percent: true, format: ->(v) { "#{format("%.1f", v)}%" }
     )
-    @surface_charts = %w[api tests].filter_map do |key|
+    @surface_charts = %w[api tests].map do |key|
       gate = by_key[key]
       chart = PackageChart.line_chart(
         [
@@ -102,8 +102,8 @@ class PackagesController < ApplicationController
         ],
         percent: false, format: ->(v) { v.to_fs(:delimited) }
       )
-      chart && { label: gate.label, chart: chart }
-    end
+      { label: gate.label, chart: chart }
+    end.select { |panel| panel[:chart].series.any? }
     @config = @meta.parity_config_parsed
 
     stories = Story.touching_package(@name)

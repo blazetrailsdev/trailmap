@@ -68,11 +68,11 @@ export function niceMax(max: number): number {
 /**
  * Lay out `inputs` on one shared y scale: 0–100 when `percent`, else 0 up to
  * the nice ceiling of the largest value. A series with fewer than two points
- * draws no line and is dropped.
+ * draws no line and is dropped; with none left the chart has no series.
  */
-export function lineChart(inputs: ChartSeriesInput[], percent: boolean, format: (v: number) => string): Chart | null {
+export function lineChart(inputs: ChartSeriesInput[], percent: boolean, format: (v: number) => string): Chart {
   const used = inputs.filter((s) => s.points.length >= 2).map((s) => ({ ...s, points: thin(s.points) }));
-  if (used.length === 0) return null;
+  if (used.length === 0) return { series: [], yTicks: [], xTicks: [], plot: { left: PAD.l, right: WIDTH - PAD.r, top: PAD.t, bottom: HEIGHT - PAD.b } };
   const prs = used.flatMap((s) => s.points.map((p) => p.pr));
   const x0 = Math.min(...prs);
   const x1 = Math.max(...prs) === x0 ? x0 + 1 : Math.max(...prs);
