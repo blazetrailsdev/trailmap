@@ -1,0 +1,29 @@
+<div class="pkg-chart-wrap">
+  <svg class="pkg-chart" viewBox="0 0 720 240" role="img">
+    <% chart.y_ticks.each do |tick| %>
+      <line class="grid" x1="<%= chart.plot[:left] %>" x2="<%= chart.plot[:right] %>" y1="<%= tick[:y] %>" y2="<%= tick[:y] %>"/>
+      <text class="tick" x="<%= chart.plot[:left] - 6 %>" y="<%= tick[:y] %>" dy="4" text-anchor="end"><%= tick[:label] %></text>
+    <% end %>
+    <% chart.x_ticks.each do |tick| %>
+      <text class="tick" x="<%= tick[:x] %>" y="<%= chart.plot[:bottom] + 18 %>" text-anchor="middle"><%= tick[:label] %></text>
+    <% end %>
+    <% chart.series.each do |s| %>
+      <path class="line<%= s.dashed ? " dashed" : "" %>" d="<%= s.path %>" style="stroke: var(--s<%= s.slot %>)"/>
+      <text class="endlab" x="<%= s.end_x %>" y="<%= s.end_y %>"><%= s.end_text %></text>
+    <% end %>
+    <% chart.series.each do |s| %>
+      <% s.dots.each do |dot| %><circle class="hit" cx="<%= dot[:x] %>" cy="<%= dot[:y] %>" r="5"><title><%= dot[:title] %></title></circle><% end %>
+    <% end %>
+  </svg>
+</div>
+<details class="pkg-chart-table">
+  <summary>Table</summary>
+  <div class="pkg-table-wrap">
+    <table class="pkg-table">
+      <thead><tr><th>series</th><th>point</th></tr></thead>
+      <tbody>
+        <% chart.series.each do |s| %><% s.dots.each do |dot| %><tr><td><%= s.label %></td><td><%= dot[:title] %></td></tr><% end %><% end %>
+      </tbody>
+    </table>
+  </div>
+</details>

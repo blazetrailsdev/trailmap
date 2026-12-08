@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { setEnv } from "@blazetrails/ruby-compat";
+import { getFs, getOs, getPath, setEnv } from "@blazetrails/ruby-compat";
+import { Trails } from "@blazetrails/trailties";
 import { createScratchStatsDatabase } from "../models/stats-schema.ts";
 import { Stats } from "../../app/models/stats.ts";
 import { Rfc } from "../../app/models/rfc.ts";
@@ -176,16 +177,61 @@ describe("PackagesController#files", () => {
 });
 
 describe("PackagesController#show", () => {
-  it("shows counterpart, description and a tile per gate, no data where a gate has none", async () => {
+  it("shows counterpart, description and a stat per measured gate", async () => {
     const body = await page("show", { name: "arel" });
     expect(body).toContain("port of <code>arel</code>");
     expect(body).toContain("SQL AST");
-    expect(body).toMatch(/<span class="card-title">api<\/span><\/div>\s*<div><strong>50\.0%<\/strong> <span class="muted">50 \/ 100<\/span>/);
-    expect(body).toContain('points="0,16 80,0"');
-    expect(body).toContain("<strong>90.0%</strong> <span class=\"muted\">9 / 10</span>");
-    expect(body).toContain("<strong>75.0%</strong> <span class=\"muted\">15 / 20</span>");
-    expect(body).toContain("<strong>0.0%</strong> <span class=\"muted\">0 / 0</span>");
-    expect(body.split("no data")).toHaveLength(4);
+    expect(body).toMatch(/API surface<\/div>\s*<div class="pkg-stat-value">50\.0%<\/div>/);
+    expect(body).toContain('<div class="pkg-stat-sub muted">50 / 100</div>');
+    expect(body).toMatch(/Param names<\/div>\s*<div class="pkg-stat-value">90\.0%/);
+    expect(body).toMatch(/Assertion counts<\/div>\s*<div class="pkg-stat-value">75\.0%/);
+    expect(body).toContain("Not measured for this package: Privates.");
+    expect(body).not.toContain("call args");
+  });
+
+  it("charts each gate's history for this package alone, by PR", async () => {
+    const body = await page("show", { name: "arel" });
+    expect(body).toContain("Parity over time");
+    expect(body).toContain("<title>API surface · #1 · 40.0% (40 / 100)</title>");
+    expect(body).toContain("<title>API surface · #2 · 50.0% (50 / 100)</title>");
+    expect(body).toContain('style="stroke: var(--s1)"');
+    expect(body).not.toContain("metricChips");
+  });
+
+  it("reads the package's parity.config.ts from the local trails checkout", async () => {
+    const dir = getFs().mkdtempSync!(getPath().join(getOs().tmpdir!(), "trails-checkout-"));
+    Trails.application!.config.x.trails.dir = dir;
+    try {
+      expect(await page("show", { name: "arel" })).toContain("No <code>packages/arel/parity.config.ts</code> in the local trails checkout.");
+      getFs().mkdirSync(`${dir}/packages/arel`, { recursive: true });
+      getFs().writeFileSync(
+        `${dir}/packages/arel/parity.config.ts`,
+        `import type { PackageParityConfig } from "../parity/lib/config.js";
+export default {
+  units: [{ name: "arel", tsRoot: "packages/arel/src", testRoot: "packages/arel/test/", privates: true }],
+  unportedFiles: [
+    { pattern: "nodes/x.rb", testFile: "nodes/x_test.rb", reason: "needs a live server" },
+    { testFile: "nodes/y_test.rb", className: "YTest", tests: ["test_forks", "test_threads"], reason: "GVL" },
+  ],
+  conventions: { scopedSkipGroups: [{}, {}] },
+} satisfies PackageParityConfig;
+`,
+      );
+      const body = await page("show", { name: "arel" });
+      expect(body).toContain("<td><code>packages/arel/src</code></td>");
+      expect(body).toContain("1 whole file, 2 single tests");
+      expect(body).toContain("source <code>nodes/x.rb</code> test <code>nodes/x_test.rb</code>");
+      expect(body).toContain('test <code>nodes/y_test.rb</code> <span class="muted">class</span> <code>YTest</code>');
+      expect(body).toContain("2 tests: test_forks, test_threads");
+      expect(body).toContain(`<code class="muted">${dir}/packages/arel/parity.config.ts</code>`);
+      expect(body).toContain("<code>scopedSkipGroups</code> <strong>2</strong>");
+      getFs().writeFileSync(`${dir}/packages/arel/parity.config.ts`, "export default {;\n");
+      getFs().utimesSync!(`${dir}/packages/arel/parity.config.ts`, new Date(), new Date(Date.now() + 5000));
+      expect(await page("show", { name: "arel" })).toContain(`Couldn't read <code>${dir}/packages/arel/parity.config.ts</code>:`);
+    } finally {
+      Trails.application!.config.x.trails.dir = undefined;
+      getFs().rmSync!(dir, { recursive: true, force: true });
+    }
   });
 
   it("counts stories by status and lists the RFCs touching the package", async () => {
@@ -199,12 +245,13 @@ describe("PackagesController#show", () => {
     expect(body).not.toContain('href="/rfc/0124-arel-surfaced-deviations"');
   });
 
-  it("starts with three ready stories, the CLAUDE.md and the file missing most", async () => {
+  it("lists ready stories, the CLAUDE.md and the files missing most", async () => {
     const body = await page("show", { name: "arel" });
-    const start = body.slice(body.indexOf("Start here"));
-    expect(start.split('<li><a href="/story/')).toHaveLength(4);
-    expect(start).toContain('href="https://github.com/blazetrailsdev/trails/blob/sha2/packages/arel/CLAUDE.md"');
-    expect(start).toContain("<code>arel/nodes/binary.rb</code> <span class=\"muted\">7 missing</span>");
+    expect(body).toContain('href="https://github.com/blazetrailsdev/trails/blob/sha2/packages/arel/CLAUDE.md"');
+    const files = body.slice(body.indexOf("Missing most"));
+    expect(files.indexOf("arel/nodes/binary.rb")).toBeLessThan(files.indexOf("arel/nodes/node.rb"));
+    expect(files).toContain("<code>arel/nodes/binary.rb</code> <span class=\"muted\">7 missing</span>");
+    expect(files).not.toContain("arel/table.rb");
   });
 
   it("answers 404 for an unknown package", async () => {

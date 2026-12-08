@@ -258,3 +258,14 @@ What differs between the twins because of it:
 - The trails layout's nav has a "Releases" link; `application.html.erb` does not.
 - Both reserve `releases` as an owner name (`config/owner-names.ts`,
   `Owner::RESERVED_NAMES`), so the URL space stays the same in both.
+
+## The package page's parity config is trails-only
+
+`/packages/:name` shows the package's `parity.config.ts`, which the trails app
+imports from the local trails checkout (`TRAILS_DIR`, else `trails/` beside the
+tasks checkout; `lib/package-parity-config.ts`). The file is TypeScript
+and is only usable by running it. Node runs it with its types stripped; the
+Rails image has no Node. So the Rails page says it does not read the file, and
+the two pages differ in that one section. If trails publishes the config as
+JSON (in `package-summary.json`, or a `parity.config.json` beside each `.ts`),
+the Rails side can read that, and this entry goes away.

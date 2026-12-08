@@ -115,14 +115,16 @@ await step(
 );
 
 // The pages whose scripts own sockets and timers, by the nav's links, and back
-// (/graphs/parity is ringo's vendored chart, in a module, seeded with one row):
+// (/graphs/parity is ringo's vendored chart, in a module, seeded with one row;
+// the nav no longer links it, so it is reached by `Turbo.visit`, still a Drive visit):
 // each script runs again on arrival and is ended on the way out (page-life.js).
 // Each visit starts its page once: one rekeyed module load, even on the second
 // /dashboard, whose cached preview renders first and is not rekeyed.
 const runs = `performance.getEntriesByType("resource").filter((entry) => entry.name.includes("?turbo=")).length`;
 for (const path of ["/dashboard", "/deploys", "/audits", "/dashboard", "/graphs/parity", "/rfcs"]) {
   const before = Number(await evaluate(runs));
-  await step(`the nav's ${path} is a Drive visit`, `document.querySelector('nav a[href="${path}"], header a[href="${path}"], a[href="${path}"]').click()`, at(path));
+  const go = path === "/graphs/parity" ? `Turbo.visit("${path}")` : `document.querySelector('nav a[href="${path}"], header a[href="${path}"], a[href="${path}"]').click()`;
+  await step(`the nav's ${path} is a Drive visit`, go, at(path));
   await new Promise((resolve) => setTimeout(resolve, 500));
   const started = Number(await evaluate(runs)) - before;
   // /audits carries its script only beside an open report, and this run has none.

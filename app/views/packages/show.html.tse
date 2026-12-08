@@ -1,40 +1,131 @@
 <div class="page-header">
-  <h1 class="page-title"><a href="<%= packagesPath() %>">packages</a> &middot; <%= name %></h1>
-  <div class="page-subhead"><span class="muted"><% if (meta.rails_counterpart !== null) { %>port of <code><%= meta.rails_counterpart %></code><% } else { %>trails-only<% } %> &middot; <a href="<%= packageFilesPath(name) %>">files</a> &middot; <a href="<%= packageDeviationsPath(name) %>">deviations</a> &middot; <a href="<%= packageWorkPath(name) %>">work</a></span></div>
-  <% if (meta.description !== null) { %><div class="field-note"><%= meta.description %></div><% } %>
+  <h1 class="page-title"><a href="<%= packagesPath() %>">packages</a> / <%= name %></h1>
+  <% if (meta.description !== null) { %><div class="pkg-lede"><%= meta.description %></div><% } %>
+  <div class="pkg-facts">
+    <% if (meta.rails_counterpart !== null) { %><span class="tag">port of <code><%= meta.rails_counterpart %></code></span><% } else { %><span class="tag">trails-only</span><% } %>
+    <% if (meta.claude_md !== null) { %><a class="tag" href="<%= blob %>/<%= meta.claude_md %>"><code>CLAUDE.md</code></a><% } %>
+    <span class="muted">as of <a href="https://github.com/blazetrailsdev/trails/pull/<%= meta.pr_number %>">#<%= meta.pr_number %></a> <code><%= sha.slice(0, 7) %></code></span>
+  </div>
 </div>
 
-<h2 class="section-title">Parity</h2>
-<% if (trailsOnly) { %><div class="empty">trails-only: no Rails counterpart</div><% } %>
-<div class="pkg-grid">
-  <% for (const tile of tiles) { %>
-    <div class="pkg-tile">
-      <div class="card-head"><span class="card-title"><%= tile.label %></span></div>
-      <% if (tile.latest === null) { %>
-        <div class="muted">no data</div>
-      <% } else { %>
-        <div><strong><%= tile.latest.percent.toFixed(1) %>%</strong> <span class="muted"><%= tile.latest.matched %> / <%= tile.latest.total %></span></div>
-        <svg class="sparkline" width="80" height="16" viewBox="0 0 80 16"><polyline fill="none" stroke="currentColor" points="<%= tile.points %>"/></svg>
-      <% } %>
+<div class="tabs">
+  <a class="tab active" href="<%= packagePath(name) %>">Overview</a>
+  <a class="tab" href="<%= packageFilesPath(name) %>">Files</a>
+  <a class="tab" href="<%= packageDeviationsPath(name) %>">Deviations</a>
+  <a class="tab" href="<%= packageWorkPath(name) %>">Work</a>
+</div>
+
+<% if (measured.length === 0) { %>
+  <div class="empty">No comparison measures this package.</div>
+<% } else { %>
+  <div class="pkg-stats-row">
+    <% for (const gate of measured) { %>
+      <div class="pkg-stat">
+        <div class="pkg-stat-label"><%= gate.label %></div>
+        <div class="pkg-stat-value"><%= gate.latest.percent.toFixed(1) %>%</div>
+        <div class="pkg-track"><span class="pkg-fill <%= gate.tone %>" style="width: <%= Math.min(100, gate.latest.percent) %>%"></span></div>
+        <div class="pkg-stat-sub muted"><%= gate.latest.matched.toLocaleString("en-US") %> / <%= gate.latest.total.toLocaleString("en-US") %></div>
+      </div>
+    <% } %>
+  </div>
+<% } %>
+<% if (unmeasured.length > 0) { %><div class="field-note">Not measured for this package: <%= unmeasured.join(", ") %>.</div><% } %>
+
+<% if (percentChart.series.length > 0) { %>
+  <div class="card pkg-chart-card">
+    <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged trails PR</span></div>
+    <div class="pkg-legend">
+      <% for (const s of percentChart.series) { %><span><i class="key" style="background: var(--s<%= s.slot %>)"></i><%= s.label %></span><% } %>
     </div>
-  <% } %>
-</div>
+    <%= render({ partial: "packages/chart", locals: { chart: percentChart } }) %>
+  </div>
+<% } %>
 
-<h2 class="section-title">Stories</h2>
-<div class="pkg-counts">
-  <% for (const row of counts) { %><span class="tag"><%= row.status %> <strong><%= row.count %></strong></span> <% } %>
-</div>
-<% if (rfcs.length === 0) { %><div class="empty">No open RFCs touch this package.</div><% } %>
-<ul>
-  <% for (const rfc of rfcs) { %><li><a href="/rfc/<%= rfc %>"><%= rfc %></a></li><% } %>
-</ul>
+<% if (surfaceCharts.length > 0) { %>
+  <h2 class="section-title">Matched vs total</h2>
+  <div class="field-note">Absolute counts: the surface growing, not just the ratio. Dashed is the total.</div>
+  <div class="pkg-multiples">
+    <% for (const panel of surfaceCharts) { %>
+      <div class="card pkg-chart-card">
+        <div class="card-head"><span class="card-title"><%= panel.label %></span></div>
+        <%= render({ partial: "packages/chart", locals: { chart: panel.chart } }) %>
+      </div>
+    <% } %>
+  </div>
+<% } %>
 
-<h2 class="section-title">Start here</h2>
-<div class="card">
-  <% if (ready.length === 0) { %><div class="empty">No ready stories.</div><% } %>
-  <ol>
-    <% for (const story of ready) { %><li><a href="/story/<%= story.id %>"><%= story.id %></a> <span class="muted"><%= story.title %></span></li><% } %>
-  </ol>
-  <% if (meta.claude_md !== null) { %><div>Read <a href="<%= blob %>/<%= meta.claude_md %>"><code><%= meta.claude_md %></code></a> first.</div><% } %>
-  <% if (topFile !== null) { %><div>Most missing methods: <code><%= topFile.rails_file %></code> <span class="muted"><%= topFile.methods_missing %> missing</span></div><% } %>
+<h2 class="section-title">Parity config</h2>
+<% if (parity === null) { %>
+  <div class="empty">No <code>packages/<%= name %>/parity.config.ts</code> in the local trails checkout.</div>
+<% } else if ("error" in parity) { %>
+  <div class="empty">Couldn't read <code><%= parity.path %></code>: <%= parity.error %></div>
+<% } else { %>
+  <div class="card">
+    <div class="card-head"><span class="card-title">Units</span><code class="muted"><%= parity.path %></code></div>
+    <div class="field-note">Read from the local trails checkout's working tree, which may be ahead of the PR in the header.</div>
+    <div class="pkg-table-wrap">
+      <table class="pkg-table">
+        <thead><tr><th>unit</th><th>TS root</th><th>tests</th><th>privates</th></tr></thead>
+        <tbody>
+          <% for (const unit of parity.config.units) { %>
+            <tr>
+              <td><code><%= unit.name %></code></td>
+              <td><code><%= unit.tsRoot %></code><% if (unit.rubyRoot) { %><div class="muted">ruby <code><%= unit.rubyRoot %></code></div><% } %></td>
+              <td><% if (unit.testRoot) { %><code><%= unit.testRoot %></code><% } else { %><span class="muted">not test-compared</span><% } %><% if (unit.testGlobs && unit.testGlobs.length > 0) { %><div class="muted"><%= unit.testGlobs.length %> glob<%= unit.testGlobs.length === 1 ? "" : "s" %></div><% } %></td>
+              <td><%= unit.privates ? "yes" : "—" %></td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% const unported = parity.config.unportedFiles ?? []; %>
+    <% if (unported.length > 0) { %>
+      <div class="card-head pkg-sub-head"><span class="card-title">Unported</span><% const wholeFiles = unported.filter((e) => !e.tests).length; const singleTests = unported.reduce((n, e) => n + (e.tests?.length ?? 0), 0); %><span class="muted"><%= wholeFiles %> whole file<%= wholeFiles === 1 ? "" : "s" %>, <%= singleTests %> single test<%= singleTests === 1 ? "" : "s" %></span></div>
+      <ul class="pkg-list">
+        <% for (const entry of unported) { %>
+          <li>
+            <% if (entry.pattern) { %>source <code><%= entry.pattern %></code> <% } %><% if (entry.testFile) { %>test <code><%= entry.testFile %></code><% } %><% if (entry.className) { %> <span class="muted">class</span> <code><%= entry.className %></code><% } %>
+            <% if (entry.tests) { %><div class="muted"><%= entry.tests.length %> test<%= entry.tests.length === 1 ? "" : "s" %>: <%= entry.tests.join(", ") %></div><% } %>
+            <div class="muted"><%= entry.reason %></div>
+          </li>
+        <% } %>
+      </ul>
+    <% } %>
+    <% if (parity.config.conventions && Object.keys(parity.config.conventions).length > 0) { %>
+      <div class="card-head pkg-sub-head"><span class="card-title">Conventions</span></div>
+      <div class="pkg-facts">
+        <% for (const [table, rows] of Object.entries(parity.config.conventions)) { %><span class="tag"><code><%= table %></code> <strong><%= rows.length %></strong></span><% } %>
+      </div>
+    <% } %>
+  </div>
+<% } %>
+
+<div class="pkg-columns">
+  <div>
+    <h2 class="section-title">Missing most <a class="muted" href="<%= packageFilesPath(name) %>?sort=missing">all files</a></h2>
+    <% if (hotspots.length > 0) { %>
+      <div class="card">
+        <ul class="pkg-list">
+          <% for (const file of hotspots) { %><li><code><%= file.rails_file %></code> <span class="muted"><%= file.methods_missing %> missing</span></li><% } %>
+        </ul>
+      </div>
+    <% } else if (meta.rails_counterpart === null) { %>
+      <div class="empty">trails-only: no Rails files to compare.</div>
+    <% } else { %>
+      <div class="empty">No Rails file is missing a method.</div>
+    <% } %>
+  </div>
+  <div>
+    <h2 class="section-title">Work <a class="muted" href="<%= packageWorkPath(name) %>">all stories</a></h2>
+    <div class="pkg-facts">
+      <% for (const row of counts) { %><span class="tag"><%= row.status %> <strong><%= row.count %></strong></span><% } %>
+    </div>
+    <div class="card">
+      <% if (ready.length === 0) { %><div class="empty">No ready stories.</div><% } %>
+      <ol class="pkg-list">
+        <% for (const story of ready) { %><li><a href="/story/<%= story.id %>"><%= story.id %></a> <span class="muted"><%= story.title %></span></li><% } %>
+      </ol>
+      <% if (rfcs.length > 0) { %><div class="field-note">Open RFCs: <% for (const [i, rfc] of rfcs.entries()) { %><%= i > 0 ? ", " : "" %><a href="/rfc/<%= rfc %>"><%= rfc %></a><% } %></div><% } %>
+    </div>
+  </div>
 </div>

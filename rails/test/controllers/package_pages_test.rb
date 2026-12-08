@@ -144,16 +144,28 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
     assert_operator by_tests.index("<h2", by_tests.index("node.rb")), :>, by_tests.index("binary.rb")
   end
 
-  test "shows counterpart, description and a tile per gate, no data where a gate has none" do
+  test "shows counterpart, description and a stat per measured gate" do
     body = page("/packages/arel")
     assert_includes body, "port of <code>arel</code>"
     assert_includes body, "SQL AST"
-    assert_match %r{<span class="card-title">api</span></div>\s*<div><strong>50\.0%</strong> <span class="muted">50 / 100</span>}, body
-    assert_includes body, 'points="0,16 80,0"'
-    assert_includes body, '<strong>90.0%</strong> <span class="muted">9 / 10</span>'
-    assert_includes body, '<strong>75.0%</strong> <span class="muted">15 / 20</span>'
-    assert_includes body, '<strong>0.0%</strong> <span class="muted">0 / 0</span>'
-    assert_equal 3, body.scan("no data").size
+    assert_match %r{API surface</div>\s*<div class="pkg-stat-value">50\.0%</div>}, body
+    assert_includes body, '<div class="pkg-stat-sub muted">50 / 100</div>'
+    assert_match %r{Param names</div>\s*<div class="pkg-stat-value">90\.0%}, body
+    assert_match %r{Assertion counts</div>\s*<div class="pkg-stat-value">75\.0%}, body
+    assert_includes body, "Not measured for this package: Privates."
+    assert_not_includes body, "call args"
+  end
+
+  test "charts each gate's history for this package alone, by PR" do
+    body = page("/packages/arel")
+    assert_includes body, "Parity over time"
+    assert_includes body, "<title>API surface · #1 · 40.0% (40 / 100)</title>"
+    assert_includes body, "<title>API surface · #2 · 50.0% (50 / 100)</title>"
+    assert_includes body, 'style="stroke: var(--s1)"'
+  end
+
+  test "says the parity config is read by the trails app only" do
+    assert_includes page("/packages/arel"), "<code>parity.config.ts</code> is TypeScript; the Rails app does not read it."
   end
 
   test "counts stories by status and lists the RFCs touching the package" do
@@ -167,11 +179,13 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes body, 'href="/rfc/0124-arel-surfaced-deviations"'
   end
 
-  test "starts with three ready stories, the CLAUDE.md and the file missing most" do
-    start = page("/packages/arel").then { |body| body[body.index("Start here")..] }
-    assert_equal 3, start.scan('<li><a href="/story/').size
-    assert_includes start, 'href="https://github.com/blazetrailsdev/trails/blob/sha2/packages/arel/CLAUDE.md"'
-    assert_includes start, '<code>arel/nodes/binary.rb</code> <span class="muted">7 missing</span>'
+  test "lists ready stories, the CLAUDE.md and the files missing most" do
+    body = page("/packages/arel")
+    assert_includes body, 'href="https://github.com/blazetrailsdev/trails/blob/sha2/packages/arel/CLAUDE.md"'
+    files = body[body.index("Missing most")..]
+    assert_operator files.index("arel/nodes/binary.rb"), :<, files.index("arel/nodes/node.rb")
+    assert_includes files, '<code>arel/nodes/binary.rb</code> <span class="muted">7 missing</span>'
+    assert_not_includes files, "arel/table.rb"
   end
 
   test "answers 404 for an unknown package on the overview" do

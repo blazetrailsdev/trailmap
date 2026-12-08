@@ -66,7 +66,7 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes card, '<strong>50%</strong> <span class="muted">2 / 4</span>'
 
     get "/packages/actionpack"
-    assert_includes response.body, '<strong>80.0%</strong> <span class="muted">8 / 10</span>'
+    assert_match %r{API surface</div>\s*<div class="pkg-stat-value">80\.0%.*?8 / 10}m, response.body
   end
 
   test "says a trails-only package has no Rails counterpart, and keeps its test match" do
@@ -78,9 +78,15 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes card, "no data"
 
     get "/packages/ruby-compat"
-    assert_includes response.body, "trails-only: no Rails counterpart"
-    assert_includes response.body, '<span class="card-title">tests</span>'
-    assert_not_includes response.body, "no data"
+    assert_includes response.body, '<span class="tag">trails-only</span>'
+    assert_match %r{Tests</div>\s*<div class="pkg-stat-value">87\.5%}, response.body
+    assert_includes response.body, "trails-only: no Rails files to compare."
+
+    PackageFileStat.create!(merge_commit_sha: "sha2", pr_number: 2, package: "ruby-compat", rails_file: "racc/parser.rb",
+                            methods_matched: 3, methods_missing: 2, tests_matched: 0, tests_total: 0)
+    get "/packages/ruby-compat"
+    assert_includes response.body, '<code>racc/parser.rb</code> <span class="muted">2 missing</span>'
+    assert_not_includes response.body, "no Rails files to compare"
 
     get "/packages/ruby-compat/files"
     assert_includes response.body, "trails-only: no Rails counterpart"
