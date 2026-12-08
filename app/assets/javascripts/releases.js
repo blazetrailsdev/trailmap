@@ -68,12 +68,13 @@ function wireNewRelease() {
   });
 }
 
+/** Each log pre and the text last drawn into it. */
+const shown = new WeakMap();
+
 /**
  * Replay a finished run's log into the Terminal card, once it is opened: while
  * a run is going the card holds its live pane instead.
  */
-const shown = new WeakMap();
-
 async function loadLog(pre, again = false) {
   if (!pre || !pre.closest("details")?.open || (shown.has(pre) && !again)) return;
   try {
