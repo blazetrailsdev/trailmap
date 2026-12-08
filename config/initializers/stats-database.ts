@@ -1,7 +1,9 @@
+import { constantize } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { hasStatsDatabase, statsDatabaseConfig } from "../database.ts";
-import { Stats } from "../../app/models/stats.ts";
+import type { Stats } from "../../app/models/stats.ts";
 import { loadStatsSchemas } from "../../lib/model-schemas.ts";
+import { rethrow } from "../../lib/rethrow.ts";
 
 /**
  * Connect the trails comparison stats to the stats database, read-only.
@@ -36,14 +38,38 @@ import { loadStatsSchemas } from "../../lib/model-schemas.ts";
  */
 export async function connectToStatsDatabase(): Promise<void> {
   if (!hasStatsDatabase()) return;
-  await Stats.establishConnection(statsDatabaseConfig());
+  await (constantize("Stats") as typeof Stats).establishConnection(statsDatabaseConfig());
   await loadStatsSchemas();
 }
 
-// Registration, for every path that loads initializers without serving
-// (`trails db`, the console, the suite): Rails' own initializer
-// `establish_connection` is only this. The server block establishes again
-// from the environment as it stands when the server starts, which is what
-// lets it be called alone (boot-probe, and tests that repoint the variable).
-if (hasStatsDatabase()) await Stats.establishConnection(statsDatabaseConfig());
+/**
+ * Rails' `to_prepare` answer to a development reload: the reloader seats a
+ * fresh `Stats` that never had a connection, so this establishes again on
+ * whichever class the autoloader holds now, and warms the reloaded models'
+ * schemas, which `connectToStatsDatabase` warmed only on the boot-time ones.
+ * Without it the reloaded class and its subclasses resolve through
+ * `ActiveRecord::Base` and read the task database.
+ * `config/initializers/stats-sync-database.ts` does the same.
+ *
+ * Its first run, at boot, only registers the connection, for every path that
+ * loads initializers without serving (`trails db`, the console, `pnpm views`):
+ * `establishConnection` opens no file, and warming schemas would. The server
+ * block warms them before the first request.
+ */
+export async function prepareStatsConnection(
+  resolve: (name: string) => unknown = constantize,
+  config: Record<string, unknown> | null = hasStatsDatabase() ? statsDatabaseConfig() : null,
+  warmSchemas = true,
+): Promise<void> {
+  if (!config) return;
+  await (resolve("Stats") as typeof Stats).establishConnection(config);
+  if (warmSchemas) await loadStatsSchemas((model) => resolve(model.name) as typeof model);
+}
+
+let booted = false;
+Trails.application.config.toPrepare(() => {
+  // Unawaitable here, so a failure is rethrown where it would have surfaced unhandled.
+  prepareStatsConnection(constantize, undefined, booted).catch(rethrow);
+  booted = true;
+});
 Trails.application.server(connectToStatsDatabase);

@@ -128,8 +128,10 @@ export async function loadHubSchemas(): Promise<void> {
  * a missed `await` here would not raise — it would come up with an empty run
  * picker, no chart, and nothing in the log.
  */
-export async function loadStatsSchemas(): Promise<void> {
-  await Promise.all(STATS_MODELS.map((model) => model.loadSchema()));
+export async function loadStatsSchemas(
+  resolve: (model: (typeof STATS_MODELS)[number]) => { loadSchema(): Promise<unknown> } = (model) => model,
+): Promise<void> {
+  await Promise.all(STATS_MODELS.map((model) => resolve(model).loadSchema()));
 }
 
 /**
