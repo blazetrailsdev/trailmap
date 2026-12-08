@@ -24,8 +24,8 @@
 <% } %>
 
 <%# data-run-status tells releases.js's poll this answer has the run and its log; without it the poll asks again. %>
-<%# data-shape names what a patch cannot add (the steps, the pane, a readable log): a poll whose answer differs reloads. %>
-<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= run.status %>"<% } %> data-shape="<%= steps.map((s) => s.key).join(",") %>|<%= run?.pane ?? "" %>|<%= logProblem === null ? "log" : "nolog" %>">
+<%# data-shape names what a patch cannot add (the steps, the pane, a readable log, the header's PR link): a poll whose answer differs reloads. %>
+<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= run.status %>"<% } %> data-shape="<%= steps.map((s) => s.key).join(",") %>|<%= run?.pane ?? "" %>|<%= logProblem === null ? "log" : "nolog" %>|<%= run?.pr ?? "" %>">
 <% if (run === null) { %>
   <% if (runsProblem !== null) { %><div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div><% } %>
   <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>

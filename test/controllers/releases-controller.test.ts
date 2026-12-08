@@ -224,7 +224,7 @@ describe("ReleasesController#show", () => {
     expect(body).toContain('<details class="card release-termcard" id="releaseTerminal">');
     expect(body).not.toContain("release-logcard");
     // What a poll cannot patch in, which makes it reload when it changes.
-    expect(body).toContain('data-shape="pr,ci,merge,preflight,bootstrap,tag,publish|%41|log"');
+    expect(body).toContain('data-shape="pr,ci,merge,preflight,bootstrap,tag,publish|%41|log|11180"');
   });
 
   it("draws no timeline from a log it could not read, and leaves the poll asking", async () => {
