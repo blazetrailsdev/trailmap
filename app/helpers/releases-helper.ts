@@ -1,9 +1,15 @@
 import type { ReleaseRun, StepState } from "../models/release.ts";
+import { isPaneId } from "../../config/fleet.ts";
 
 export const ReleasesHelper = {
   /** One release's page. */
   releasePagePath(version: string): string {
     return `/releases/${encodeURIComponent(version)}`;
+  },
+
+  /** One run's page: its version's page, naming the run, since a version can have several (a retry, a tag run). */
+  releaseRunPath(run: Pick<ReleaseRun, "id" | "version">): string {
+    return `/releases/${encodeURIComponent(run.version)}?run=${encodeURIComponent(run.id)}`;
   },
 
   /** A run's log replayed through the terminal emulator; the controller finds the file from the run. */
@@ -23,7 +29,7 @@ export const ReleasesHelper = {
 
   /** The live pane page for tmux pane `%n`. */
   paneLink(pane: string): string {
-    return /^%\d{1,10}$/.test(pane) ? `/panes/${pane.slice(1)}` : "#";
+    return pane.startsWith("%") && isPaneId(pane.slice(1)) ? `/panes/${pane.slice(1)}` : "#";
   },
 
   /** trailmap's relay of ringo's screen for tmux pane `%n`. */

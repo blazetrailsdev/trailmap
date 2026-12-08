@@ -34,6 +34,8 @@ export interface Release {
 /** One row of ringo's `/api/releases`, as `/api/deploys` is one of a deploy. */
 export interface ReleaseRun {
   id: string;
+  /** `release`, or `tag` for a "Tag & push by hand" run. */
+  kind?: string;
   version: string;
   status: string;
   started: string;

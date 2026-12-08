@@ -29,7 +29,7 @@
     <div class="card-head"><span class="card-title">Recent runs</span></div>
     <ul class="release-run-list">
       <% for (const run of recent) { %>
-        <li><span class="badge s-deploy-<%= run.status %>"><%= run.status %></span> <a href="<%= releasePagePath(run.version) %>">v<%= run.version %></a> <span class="muted">started <%= run.started.slice(0, 16).replace("T", " ") %> UTC</span></li>
+        <li><span class="badge s-deploy-<%= run.status %>"><%= run.status %></span> <a href="<%= releaseRunPath(run) %>">v<%= run.version %><% if (run.kind === "tag") { %> tag<% } %></a> <span class="muted">started <%= run.started.slice(0, 16).replace("T", " ") %> UTC</span></li>
       <% } %>
     </ul>
   </div>

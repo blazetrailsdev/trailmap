@@ -27,6 +27,7 @@ describe("ReleasesHelper", () => {
     expect(h.paneLink("%77")).toBe("/panes/77");
     expect(h.paneLink("%7/../x")).toBe("#");
     expect(h.paneScreenPath("%41")).toBe("/fleet/pane/41/screen");
+    expect(h.releaseRunPath({ id: "tag v1", version: "0.1.0-alpha0.9" })).toBe("/releases/0.1.0-alpha0.9?run=tag%20v1");
   });
 
   it("links trails PRs and commits on GitHub", () => {
