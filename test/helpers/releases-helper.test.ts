@@ -23,6 +23,12 @@ describe("ReleasesHelper", () => {
     );
   });
 
+  it("links a tmux pane's page and its screen relay, and no other pane", () => {
+    expect(h.paneLink("%77")).toBe("/panes/77");
+    expect(h.paneLink("%7/../x")).toBe("#");
+    expect(h.paneScreenPath("%41")).toBe("/fleet/pane/41/screen");
+  });
+
   it("links trails PRs and commits on GitHub", () => {
     expect(h.trailsPrUrl(11126)).toBe("https://github.com/blazetrailsdev/trails/pull/11126");
     expect(h.trailsCommitUrl("87f7f0e")).toBe("https://github.com/blazetrailsdev/trails/commit/87f7f0e");

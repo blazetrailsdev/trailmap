@@ -194,7 +194,7 @@ export class ReleasesController extends ApplicationController {
     if (response.status === 404) return { runs: [], problem: "ringo has no release runner yet", status: 404 };
     if (!response.ok) return { runs: [], problem: `ringo answered ${response.status}`, status: 502 };
     try {
-      return { runs: (await response.json()) as ReleaseRun[], problem: null, status: 200 };
+      return { runs: ((await response.json()) as ReleaseRun[]).map(withPrNumber), problem: null, status: 200 };
     } catch {
       return { runs: [], problem: "ringo answered, but not with its release runs as JSON", status: 502 };
     }
@@ -257,6 +257,17 @@ export class ReleasesController extends ApplicationController {
       return { problem: failure.plain, status: failure.status };
     }
   }
+}
+
+/**
+ * The run with `pr` as the PR's number: ringo sends the PR's URL. A `pr` that
+ * names no trails PR is left off.
+ */
+export function withPrNumber(run: ReleaseRun): ReleaseRun {
+  const { pr, ...rest } = run;
+  if (typeof pr === "number") return run;
+  const m = /^https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)$/.exec(pr ?? "");
+  return m ? { ...rest, pr: Number(m[1]) } : rest;
 }
 
 const UNREADABLE = new TextEncoder().encode("(pane log unreadable:");

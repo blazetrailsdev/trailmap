@@ -39,7 +39,7 @@ export interface ReleaseRun {
   started: string;
   seconds: number;
   logFile?: string;
-  /** ringo sends the PR's URL. */
+  /** ringo sends the PR's URL; `withPrNumber` makes it the number. */
   pr?: string | number;
   error?: string;
   /** The run's tmux pane while it runs, which the page drives as a terminal. */

@@ -337,3 +337,14 @@ describe("ReleasesController#screen", () => {
     expect(response.body).toContain("ringo is unreachable");
   });
 });
+
+describe("withPrNumber", () => {
+  it("reads the PR number from ringo's PR URL, and drops a pr that is not one", async () => {
+    const { withPrNumber } = await import("../../app/controllers/releases-controller.ts");
+    const run = { id: "r", version: "1.0.0", status: "running", started: "", seconds: 0 };
+    expect(withPrNumber({ ...run, pr: "https://github.com/blazetrailsdev/trails/pull/11290" }).pr).toBe(11290);
+    expect(withPrNumber({ ...run, pr: 12 }).pr).toBe(12);
+    expect("pr" in withPrNumber({ ...run, pr: '$pr"' })).toBe(false);
+    expect("pr" in withPrNumber(run)).toBe(false);
+  });
+});
