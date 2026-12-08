@@ -21,6 +21,23 @@ export const ReleasesHelper = {
     return { ok: "rs-ok", running: "rs-run", failed: "rs-fail", skipped: "rs-skip", pending: "rs-wait" }[state];
   },
 
+  /** The PR number of a run's `pr`: ringo sends the PR's URL. */
+  releasePrNumber(pr: string | number | undefined | null): number | null {
+    if (typeof pr === "number") return pr;
+    const m = /\/pull\/(\d+)$/.exec(pr ?? "");
+    return m ? Number(m[1]) : null;
+  },
+
+  /** The live pane page for tmux pane `%n`. */
+  paneLink(pane: string): string {
+    return /^%\d{1,10}$/.test(pane) ? `/panes/${pane.slice(1)}` : "#";
+  },
+
+  /** trailmap's relay of ringo's screen for tmux pane `%n`. */
+  paneScreenPath(pane: string): string {
+    return `/fleet/pane/${pane.replace(/^%/, "")}/screen`;
+  },
+
   /** A trails PR's URL. */
   trailsPrUrl(pr: number): string {
     return `https://github.com/blazetrailsdev/trails/pull/${pr}`;

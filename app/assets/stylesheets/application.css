@@ -1599,3 +1599,9 @@ body.audit-reading { overflow: hidden; }
   .releases td { display: block; padding: 0; border: 0; }
   .releases td:last-child { flex-basis: 100%; }
 }
+.release-logcard > summary { cursor: pointer; list-style: none; }
+.release-logcard > summary::-webkit-details-marker { display: none; }
+.release-logcard > summary .card-title::before { content: "▸ "; color: var(--muted); }
+.release-logcard[open] > summary .card-title::before { content: "▾ "; }
+.release-logcard .release-log { margin-top: 8px; }
+#releasePane { height: 420px; min-height: 240px; }

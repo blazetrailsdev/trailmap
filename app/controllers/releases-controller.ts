@@ -19,8 +19,11 @@ import {
 
 /** How long ringo has to answer for its release runs or one run's log. */
 export const RELEASES_TIMEOUT_MS = 5_000;
-/** How often a page showing a running release re-reads itself. */
-export const RELEASES_REFRESH_MS = 3_000;
+/**
+ * How often a page showing a running release re-reads its steps. The poll
+ * patches them in place; the live terminal polls its own screen.
+ */
+export const RELEASES_REFRESH_MS = 5_000;
 
 /**
  * `/releases` and `/releases/:version`: every trails release, and one
@@ -67,6 +70,8 @@ export class ReleasesController extends ApplicationController {
     }
     const { runs, problem: runsProblem, status: runsStatus } = await this._runs();
     const run = runs.find((r) => r.version === version) ?? null;
+    // The pane goes into the relay's URL: only a tmux pane id is one.
+    if (run !== null && !/^%\d{1,10}$/.test(run.pane ?? "")) run.pane = undefined;
     // A run that succeeded published this version, which a cached npm read
     // from before it lacks; npmCatalog re-reads only in that case.
     const { releases, problem } = await this._history(run?.status === "success" ? run.version : undefined);

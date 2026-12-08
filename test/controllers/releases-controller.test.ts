@@ -17,7 +17,16 @@ const PACKUMENTS: Record<string, string[]> = {
 };
 
 const RUNS: ReleaseRun[] = [
-  { id: "release-9", version: "0.1.0-alpha0.9", status: "running", started: "2026-12-07T14:02:00Z", seconds: 260, pr: 11180 },
+  {
+    id: "release-9",
+    version: "0.1.0-alpha0.9",
+    status: "running",
+    started: "2026-12-07T14:02:00Z",
+    seconds: 260,
+    pr: "https://github.com/blazetrailsdev/trails/pull/11180",
+    pane: "%41",
+    fixes: [{ sha: "a".repeat(40), pane: "%77", at: "2026-12-07T15:00:00Z" }],
+  },
   { id: "release-8", version: "0.1.0-alpha0.8", status: "success", started: "2026-12-04T23:00:00Z", seconds: 9000 },
   { id: "release-10", version: "0.1.0-alpha0.10", status: "running", started: "2026-12-08T10:00:00Z", seconds: 4000, pr: 11200 },
 ];
@@ -192,16 +201,21 @@ describe("ReleasesController#show", () => {
 
     expect(response.status).toBe(200);
     const body = response.body;
-    expect(body).toContain('<li class="rs-ok">');
-    expect(body).toContain('<li class="rs-run">');
+    expect(body).toContain('<li class="rs-ok" data-step="preflight" data-state="ok">');
+    expect(body).toContain('<li class="rs-run" data-step="bootstrap" data-state="running">');
     expect(body).toContain('href="https://www.npmjs.com/auth/cli/3b9e-77"');
     expect(body).toContain("Open npm login");
     expect(body).toContain('data-src="/releases/screen?id=release-9"');
-    expect(body).toContain('<div id="releaseConfig" hidden data-refresh-ms="3000"></div>');
+    expect(body).toContain('<div id="releaseConfig" hidden data-refresh-ms="5000"');
     expect(body).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(body).not.toContain("<script>alert(1)</script>");
     expect(body).toContain("trails#11180");
     expect(body).toContain('<div class="release-live" data-run-status="running">');
+    // The run's own pane is a live terminal; a red head's agent is linked.
+    expect(body).toContain('data-pane="%41" data-screen-path="/fleet/pane/41/screen"');
+    expect(body).toContain('<a href="/panes/77">pane %77</a>');
+    // The whole log is a closed card.
+    expect(body).toContain('<details class="card release-logcard" id="releaseLog">');
   });
 
   it("draws no timeline from a log it could not read, and leaves the poll asking", async () => {
