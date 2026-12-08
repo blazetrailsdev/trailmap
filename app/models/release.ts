@@ -34,13 +34,20 @@ export interface Release {
 /** One row of ringo's `/api/releases`, as `/api/deploys` is one of a deploy. */
 export interface ReleaseRun {
   id: string;
+  /** `release`, or `tag` for a "Tag & push by hand" run. */
+  kind?: string;
   version: string;
   status: string;
   started: string;
   seconds: number;
   logFile?: string;
-  pr?: number;
+  /** ringo sends the PR's URL; `withPrNumber` makes it the number. */
+  pr?: string | number;
   error?: string;
+  /** The run's tmux pane while it runs, which the page drives as a terminal. */
+  pane?: string;
+  /** The agents ringo started on the PR, one per red head. */
+  fixes?: { sha: string; pane?: string; error?: string; at: string }[];
 }
 
 export const RELEASE_SCOPE = "@blazetrails";
@@ -195,11 +202,11 @@ export function releasesFrom(catalog: Pick<Catalog, "times" | "versions">, prs: 
 
 /** The steps a run passes through, in order, as ringo's script names them in its markers. */
 export const RELEASE_STEPS = [
-  ["preflight", "Pre-flight", "release:bootstrap --dry-run"],
-  ["bootstrap", "Bootstrap", "publish packages npm does not have yet"],
   ["pr", "Release PR", "release:version and gh pr create"],
-  ["ci", "CI", "the release PR's checks"],
+  ["ci", "CI", "the release PR's checks; red starts an agent on the PR"],
   ["merge", "Merge", "you merge the PR on GitHub"],
+  ["preflight", "Pre-flight", "release:bootstrap --dry-run on the merge commit"],
+  ["bootstrap", "Bootstrap", "publish packages npm does not have yet"],
   ["tag", "Tag", "release-tag.yml tags the merge commit"],
   ["publish", "Publish", "release.yml publishes to npm"],
 ] as const;

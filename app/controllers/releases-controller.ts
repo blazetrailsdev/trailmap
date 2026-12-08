@@ -2,6 +2,7 @@ import { htmlSafe } from "@blazetrails/activesupport";
 import { ApplicationController } from "./application-controller.ts";
 import { ringoFailure } from "../../lib/ringo-failure.ts";
 import { Setting } from "../models/setting.ts";
+import { isPaneId } from "../../config/fleet.ts";
 import { hasStatsDatabase } from "../../config/database.ts";
 import { PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES } from "./sessions-controller.ts";
 import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally } from "../models/deploy-log.ts";
@@ -19,8 +20,11 @@ import {
 
 /** How long ringo has to answer for its release runs or one run's log. */
 export const RELEASES_TIMEOUT_MS = 5_000;
-/** How often a page showing a running release re-reads itself. */
-export const RELEASES_REFRESH_MS = 3_000;
+/**
+ * How often a page showing a running release re-reads its steps. The poll
+ * patches them in place; the live terminal polls its own screen.
+ */
+export const RELEASES_REFRESH_MS = 5_000;
 
 /**
  * `/releases` and `/releases/:version`: every trails release, and one
@@ -66,7 +70,12 @@ export class ReleasesController extends ApplicationController {
       return;
     }
     const { runs, problem: runsProblem, status: runsStatus } = await this._runs();
-    const run = runs.find((r) => r.version === version) ?? null;
+    // `?run=` names one run of the version (a retry, a tag run); without it, its newest.
+    const named = String(this.params.get("run") ?? "");
+    const ofVersion = runs.filter((r) => r.version === version);
+    const run = ofVersion.find((r) => r.id === named) ?? ofVersion[0] ?? null;
+    // The pane goes into the relay's URL: only a tmux pane id is one.
+    if (run !== null && !(run.pane?.startsWith("%") && isPaneId(run.pane.slice(1)))) run.pane = undefined;
     // A run that succeeded published this version, which a cached npm read
     // from before it lacks; npmCatalog re-reads only in that case.
     const { releases, problem } = await this._history(run?.status === "success" ? run.version : undefined);
@@ -189,7 +198,7 @@ export class ReleasesController extends ApplicationController {
     if (response.status === 404) return { runs: [], problem: "ringo has no release runner yet", status: 404 };
     if (!response.ok) return { runs: [], problem: `ringo answered ${response.status}`, status: 502 };
     try {
-      return { runs: (await response.json()) as ReleaseRun[], problem: null, status: 200 };
+      return { runs: ((await response.json()) as ReleaseRun[]).map(withPrNumber), problem: null, status: 200 };
     } catch {
       return { runs: [], problem: "ringo answered, but not with its release runs as JSON", status: 502 };
     }
@@ -252,6 +261,17 @@ export class ReleasesController extends ApplicationController {
       return { problem: failure.plain, status: failure.status };
     }
   }
+}
+
+/**
+ * The run with `pr` as the PR's number: ringo sends the PR's URL. A `pr` that
+ * names no trails PR is left off.
+ */
+export function withPrNumber(run: ReleaseRun): ReleaseRun {
+  const { pr, ...rest } = run;
+  if (typeof pr === "number") return run;
+  const m = /^https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)$/.exec(pr ?? "");
+  return m ? { ...rest, pr: Number(m[1]) } : rest;
 }
 
 const UNREADABLE = new TextEncoder().encode("(pane log unreadable:");

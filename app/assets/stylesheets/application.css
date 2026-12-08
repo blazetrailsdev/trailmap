@@ -1635,3 +1635,10 @@ body.audit-reading { overflow: hidden; }
 .pkg-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px; }
 .pkg-columns > div { min-width: 0; }
 .section-title a.muted { font-size: 12px; font-weight: 400; margin-left: 8px; }
+.release-termcard > summary { cursor: pointer; list-style: none; }
+.release-termcard > summary::-webkit-details-marker { display: none; }
+.release-termcard > summary .card-title::before { content: "▸ "; color: var(--muted); }
+.release-termcard[open] > summary .card-title::before { content: "▾ "; }
+.release-termcard .release-log, .release-termcard .release-term { margin-top: 8px; }
+.release-term > .term:not(.term-max) > .terminal { height: 420px; min-height: 240px; }
+.release-run-list { list-style: none; margin: 0; padding: 4px 0 8px; display: grid; gap: 6px; }

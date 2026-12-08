@@ -5,7 +5,7 @@
       <% if (run !== null) { %>
         <span class="badge s-deploy-<%= run.status %>"><%= run.status %></span>
         started <%= run.started.slice(0, 16).replace("T", " ") %> UTC · <%= deployDuration(run.seconds) %>
-        <% if (run.pr) { %> · <a href="<%= trailsPrUrl(run.pr) %>">trails#<%= run.pr %></a><% } %>
+        <% if (typeof run.pr === "number") { %> · <a href="<%= trailsPrUrl(run.pr) %>">trails#<%= run.pr %></a><% } %>
         <% if (release === null) { %> · <a href="<%= trailsTagUrl(version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(version) %>">release.yml run</a><% } %>
       <% } %>
       <% if (release !== null) { %>
@@ -20,40 +20,52 @@
 </div>
 
 <% if (refreshMs !== null) { %>
-  <div id="releaseConfig" hidden data-refresh-ms="<%= refreshMs %>"></div>
+  <div id="releaseConfig" hidden data-refresh-ms="<%= refreshMs %>" data-stories-path="<%= fleetStoriesPath() %>"></div>
 <% } %>
 
 <%# data-run-status tells releases.js's poll this answer has the run and its log; without it the poll asks again. %>
-<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= run.status %>"<% } %>>
+<%# data-shape names what a patch cannot add (the steps, the pane, a readable log, the header's PR link): a poll whose answer differs reloads. %>
+<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= run.status %>"<% } %> data-shape="<%= steps.map((s) => s.key).join(",") %>|<%= run?.pane ?? "" %>|<%= logProblem === null ? "log" : "nolog" %>|<%= run?.pr ?? "" %>">
 <% if (run === null) { %>
   <% if (runsProblem !== null) { %><div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div><% } %>
   <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>
 <% } else { %>
-  <% if (links.length > 0) { %>
-    <div class="release-auth" role="status">
-      <span class="badge s-deploy-running">waiting on you</span>
-      <p><b>npm wants you to log in or approve with your passkey.</b> The run carries on once you have.</p>
-      <% links.forEach((link, i) => { %>
-        <a class="btn<% if (i === links.length - 1) { %> btn-primary<% } %>" href="<%= link %>" target="_blank" rel="noopener">Open npm login<% if (links.length > 1) { %> <%= i + 1 %><% } %> ↗</a>
-      <% }) %>
-    </div>
-  <% } %>
-  <% if (run.error) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
+  <%# The poll replaces this region whole: what needs the reader now. %>
+  <div id="releaseAlerts">
+    <% if (links.length > 0) { %>
+      <div class="release-auth" role="status">
+        <span class="badge s-deploy-running">waiting on you</span>
+        <p><b>npm wants you to log in or approve with your passkey.</b> The run carries on once you have.</p>
+        <% links.forEach((link, i) => { %>
+          <a class="btn<% if (i === links.length - 1) { %> btn-primary<% } %>" href="<%= link %>" target="_blank" rel="noopener">Open npm login<% if (links.length > 1) { %> <%= i + 1 %><% } %> ↗</a>
+        <% }) %>
+      </div>
+    <% } %>
+    <% if (run.error) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
+  </div>
 
   <div class="card">
     <div class="card-head"><span class="card-title">Progress</span></div>
     <ol class="release-timeline">
       <% for (const step of steps) { %>
-        <li class="<%= releaseStepClass(step.state) %>">
+        <%# The poll patches each step in place, by data-step; a step's log is open while it runs or failed, closed otherwise. %>
+        <li class="<%= releaseStepClass(step.state) %>" data-step="<%= step.key %>" data-state="<%= step.state %>">
           <span class="rs-dot" aria-hidden="true"></span>
           <div>
-            <b><%= step.label %></b> <span class="muted">· <%= step.note %> · <%= step.state %></span>
-            <% if (step.key === "tag" && step.state === "failed") { %>
-              <button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button>
-            <% } %>
-            <% if (step.tail !== "") { %>
-              <details class="rs-log"<% if (step.state === "running" || step.state === "failed") { %> open<% } %>><summary>log</summary><pre class="terminal"><%= step.tail %></pre></details>
-            <% } %>
+            <div class="rs-head">
+              <b><%= step.label %></b> <span class="muted">· <%= step.note %> · <%= step.state %></span>
+              <% if (step.key === "tag" && step.state === "failed") { %>
+                <button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button>
+              <% } %>
+              <% if (step.key === "ci") { %>
+                <% for (const fix of run.fixes ?? []) { %>
+                  <div class="field-note">CI red on <code><%= fix.sha.slice(0, 10) %></code>:
+                    <% if (fix.pane) { %>agent started in <a href="<%= paneLink(fix.pane) %>">pane <%= fix.pane %></a><% } else { %><span class="deploy-err">no agent started: <%= fix.error ?? "unknown" %></span><% } %>
+                  </div>
+                <% } %>
+              <% } %>
+            </div>
+            <details class="rs-log"<% if (step.tail === "") { %> hidden<% } %><% if (step.state === "running" || step.state === "failed") { %> open<% } %>><summary>log</summary><pre class="terminal"><%= step.tail %></pre></details>
           </div>
         </li>
       <% } %>
@@ -61,14 +73,20 @@
     <p class="field-note" id="releaseTagStatus" hidden></p>
   </div>
 
-  <div class="card">
-    <div class="card-head"><span class="card-title">Log</span><span class="muted">ringo pane</span><a class="btn btn-sm" href="<%= releaseLogPath(run) %>">raw</a></div>
-    <% if (logProblem !== null) { %>
-      <div class="field-note">Log unreadable: <%= logProblem %></div>
-    <% } else { %>
+  <%# The Terminal card is the run's log: its live pane while it runs, the replayed capture after. Closed by default. %>
+  <details class="card release-termcard" id="releaseTerminal">
+    <summary class="card-head"><span class="card-title">Terminal</span>
+      <span class="muted"><% if (run.pane) { %>the run's live pane <%= run.pane %>; answer a prompt here<% } else { %>the run's whole log<% } %></span>
+      <a class="btn btn-sm" href="<%= releaseLogPath(run) %>">raw</a>
+    </summary>
+    <% if (logProblem !== null) { %><div class="field-note">Log unreadable: <%= logProblem %></div><% } %>
+    <% if (run.pane) { %>
+      <span class="pane-notice" id="releasePaneNotice" role="status"></span>
+      <div class="release-term"><pre id="releasePane" class="terminal" tabindex="0" aria-label="Release pane <%= run.pane %>" data-pane="<%= run.pane %>" data-screen-path="<%= paneScreenPath(run.pane) %>"></pre></div>
+    <% } else if (logProblem === null) { %>
       <pre class="terminal release-log" data-src="<%= releaseScreenPath(run) %>"></pre>
     <% } %>
-  </div>
+  </details>
 <% } %>
 </div>
 
