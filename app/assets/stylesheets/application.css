@@ -1599,3 +1599,40 @@ body.audit-reading { overflow: hidden; }
   .releases td { display: block; padding: 0; border: 0; }
   .releases td:last-child { flex-basis: 100%; }
 }
+
+/* /packages/:name. The chart series tokens are parity.css's first three
+   slots (validated there), so a gate keeps the colour /graphs/parity gave it. */
+:root { --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --chart-grid: #e6eaef; }
+:root[data-theme="dark"] { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --chart-grid: #21262d; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --chart-grid: #21262d; }
+}
+.pkg-lede { font-size: 16px; color: var(--fg); margin: 4px 0 8px; max-width: 72ch; }
+.pkg-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pkg-stats-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.pkg-stat { padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.pkg-stat-label { font-size: 12px; color: var(--muted); }
+.pkg-stat-value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pkg-stat-sub { font-size: 12px; font-variant-numeric: tabular-nums; }
+.pkg-chart-card { margin-top: 16px; }
+.pkg-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.pkg-legend .key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+.pkg-chart-wrap { overflow-x: auto; max-width: 100%; direction: rtl; } /* a phone scrolls from the newest PR */
+.pkg-chart-wrap > svg { direction: ltr; }
+.pkg-chart { display: block; width: 100%; min-width: 560px; max-width: 900px; height: auto; }
+.pkg-chart .grid { stroke: var(--chart-grid); stroke-width: 1; }
+.pkg-chart .tick { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.pkg-chart .endlab { font-size: 12px; fill: var(--fg); }
+.pkg-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pkg-chart .line.dashed { stroke-dasharray: 6 4; opacity: 0.7; }
+.pkg-chart .hit { fill: transparent; }
+.pkg-chart .hit:hover { fill: var(--fg); }
+.pkg-chart-table summary { cursor: pointer; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.pkg-multiples { display: grid; gap: 12px; }
+.pkg-multiples .pkg-chart-card { margin-top: 0; min-width: 0; }
+.pkg-sub-head { margin-top: 12px; }
+.pkg-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.pkg-list code { overflow-wrap: anywhere; }
+.pkg-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px; }
+.pkg-columns > div { min-width: 0; }
+.section-title a.muted { font-size: 12px; font-weight: 400; margin-left: 8px; }

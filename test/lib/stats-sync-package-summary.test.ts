@@ -70,7 +70,7 @@ describe("syncPackageSummaries", () => {
 
       expect(
         await q(
-          "SELECT merge_commit_sha, pr_number, package, rails_counterpart, claude_md, compare_keys FROM package_meta WHERE merge_commit_sha = 'abc'",
+          "SELECT merge_commit_sha, pr_number, package, rails_counterpart, claude_md, compare_keys, parity_config FROM package_meta WHERE merge_commit_sha = 'abc'",
         ),
       ).toEqual([
         {
@@ -80,6 +80,7 @@ describe("syncPackageSummaries", () => {
           rails_counterpart: "activerecord/lib/arel",
           claude_md: "packages/arel/CLAUDE.md",
           compare_keys: "arel",
+          parity_config: '{"units":[{"name":"arel","tsRoot":"packages/arel/src","testRoot":"packages/arel/test/"}]}',
         },
       ]);
       expect(

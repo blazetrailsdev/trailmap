@@ -176,16 +176,40 @@ describe("PackagesController#files", () => {
 });
 
 describe("PackagesController#show", () => {
-  it("shows counterpart, description and a tile per gate, no data where a gate has none", async () => {
+  it("shows counterpart, description and a stat per measured gate", async () => {
     const body = await page("show", { name: "arel" });
     expect(body).toContain("port of <code>arel</code>");
     expect(body).toContain("SQL AST");
-    expect(body).toMatch(/<span class="card-title">api<\/span><\/div>\s*<div><strong>50\.0%<\/strong> <span class="muted">50 \/ 100<\/span>/);
-    expect(body).toContain('points="0,16 80,0"');
-    expect(body).toContain("<strong>90.0%</strong> <span class=\"muted\">9 / 10</span>");
-    expect(body).toContain("<strong>75.0%</strong> <span class=\"muted\">15 / 20</span>");
-    expect(body).toContain("<strong>0.0%</strong> <span class=\"muted\">0 / 0</span>");
-    expect(body.split("no data")).toHaveLength(4);
+    expect(body).toMatch(/API surface<\/div>\s*<div class="pkg-stat-value">50\.0%<\/div>/);
+    expect(body).toContain('<div class="pkg-stat-sub muted">50 / 100</div>');
+    expect(body).toMatch(/Param names<\/div>\s*<div class="pkg-stat-value">90\.0%/);
+    expect(body).toMatch(/Assertion counts<\/div>\s*<div class="pkg-stat-value">75\.0%/);
+    expect(body).toContain("Not measured for this package: Privates.");
+    expect(body).not.toContain("call args");
+  });
+
+  it("charts each gate's history for this package alone, by PR", async () => {
+    const body = await page("show", { name: "arel" });
+    expect(body).toContain("Parity over time");
+    expect(body).toContain("<title>API surface · #1 · 40.0% (40 / 100)</title>");
+    expect(body).toContain("<title>API surface · #2 · 50.0% (50 / 100)</title>");
+    expect(body).toContain('style="stroke: var(--s1)"');
+    expect(body).not.toContain("metricChips");
+  });
+
+  it("says when the synced commit carries no parity config, and lists it when it does", async () => {
+    expect(await page("show", { name: "arel" })).toContain("carries no <code>parity.config.ts</code>");
+    await stats(`UPDATE package_meta SET parity_config = '${JSON.stringify({
+      units: [{ name: "arel", tsRoot: "packages/arel/src", testRoot: "packages/arel/test/", privates: true }],
+      unportedFiles: [{ testFile: "nodes/x_test.rb", reason: "needs a live server" }],
+      exempt: { namingShape: "CONVERGEABLE arel-naming" },
+      conventions: { scopedSkipGroups: [{}, {}] },
+    })}' WHERE merge_commit_sha = 'sha2' AND package = 'arel'`);
+    const body = await page("show", { name: "arel" });
+    expect(body).toContain("<td><code>packages/arel/src</code></td>");
+    expect(body).toContain("<code>nodes/x_test.rb</code><div class=\"muted\">needs a live server</div>");
+    expect(body).toContain("<code>namingShape</code> <span class=\"muted\">CONVERGEABLE arel-naming</span>");
+    expect(body).toContain("<code>scopedSkipGroups</code> <strong>2</strong>");
   });
 
   it("counts stories by status and lists the RFCs touching the package", async () => {
@@ -199,12 +223,13 @@ describe("PackagesController#show", () => {
     expect(body).not.toContain('href="/rfc/0124-arel-surfaced-deviations"');
   });
 
-  it("starts with three ready stories, the CLAUDE.md and the file missing most", async () => {
+  it("lists ready stories, the CLAUDE.md and the files missing most", async () => {
     const body = await page("show", { name: "arel" });
-    const start = body.slice(body.indexOf("Start here"));
-    expect(start.split('<li><a href="/story/')).toHaveLength(4);
-    expect(start).toContain('href="https://github.com/blazetrailsdev/trails/blob/sha2/packages/arel/CLAUDE.md"');
-    expect(start).toContain("<code>arel/nodes/binary.rb</code> <span class=\"muted\">7 missing</span>");
+    expect(body).toContain('href="https://github.com/blazetrailsdev/trails/blob/sha2/packages/arel/CLAUDE.md"');
+    const files = body.slice(body.indexOf("Missing most"));
+    expect(files.indexOf("arel/nodes/binary.rb")).toBeLessThan(files.indexOf("arel/nodes/node.rb"));
+    expect(files).toContain("<code>arel/nodes/binary.rb</code> <span class=\"muted\">7 missing</span>");
+    expect(files).not.toContain("arel/table.rb");
   });
 
   it("answers 404 for an unknown package", async () => {

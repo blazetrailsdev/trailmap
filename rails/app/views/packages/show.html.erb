@@ -1,40 +1,125 @@
 <div class="page-header">
-  <h1 class="page-title"><a href="<%= packages_path %>">packages</a> &middot; <%= @name %></h1>
-  <div class="page-subhead"><span class="muted"><% if @meta.rails_counterpart %>port of <code><%= @meta.rails_counterpart %></code><% else %>trails-only<% end %> &middot; <a href="<%= package_files_path(@name) %>">files</a> &middot; <a href="<%= package_deviations_path(@name) %>">deviations</a> &middot; <a href="<%= package_work_path(@name) %>">work</a></span></div>
-  <% if @meta.description %><div class="field-note"><%= @meta.description %></div><% end %>
+  <h1 class="page-title"><a href="<%= packages_path %>">packages</a> / <%= @name %></h1>
+  <% if @meta.description %><div class="pkg-lede"><%= @meta.description %></div><% end %>
+  <div class="pkg-facts">
+    <% if @meta.rails_counterpart %><span class="tag">port of <code><%= @meta.rails_counterpart %></code></span><% else %><span class="tag">trails-only</span><% end %>
+    <% if @meta.claude_md %><a class="tag" href="<%= @blob %>/<%= @meta.claude_md %>"><code>CLAUDE.md</code></a><% end %>
+    <span class="muted">as of <a href="https://github.com/blazetrailsdev/trails/pull/<%= @meta.pr_number %>">#<%= @meta.pr_number %></a> <code><%= @sha[0, 7] %></code></span>
+  </div>
 </div>
 
-<h2 class="section-title">Parity</h2>
-<% if @trails_only %><div class="empty">trails-only: no Rails counterpart</div><% end %>
-<div class="pkg-grid">
-  <% @tiles.each do |tile| %>
-    <div class="pkg-tile">
-      <div class="card-head"><span class="card-title"><%= tile.label %></span></div>
-      <% if tile.latest.nil? %>
-        <div class="muted">no data</div>
-      <% else %>
-        <div><strong><%= format("%.1f", tile.latest.percent) %>%</strong> <span class="muted"><%= tile.latest.matched %> / <%= tile.latest.total %></span></div>
-        <svg class="sparkline" width="80" height="16" viewBox="0 0 80 16"><polyline fill="none" stroke="currentColor" points="<%= tile.points %>"/></svg>
-      <% end %>
+<div class="tabs">
+  <a class="tab active" href="<%= package_path(@name) %>">Overview</a>
+  <a class="tab" href="<%= package_files_path(@name) %>">Files</a>
+  <a class="tab" href="<%= package_deviations_path(@name) %>">Deviations</a>
+  <a class="tab" href="<%= package_work_path(@name) %>">Work</a>
+</div>
+
+<% if @measured.empty? %>
+  <div class="empty">No comparison measures this package.</div>
+<% else %>
+  <div class="pkg-stats-row">
+    <% @measured.each do |gate| %>
+      <div class="pkg-stat">
+        <div class="pkg-stat-label"><%= gate[:label] %></div>
+        <div class="pkg-stat-value"><%= format("%.1f", gate[:latest][:percent]) %>%</div>
+        <div class="pkg-track"><span class="pkg-fill <%= gate[:tone] %>" style="width: <%= js_num([ 100, gate[:latest][:percent] ].min) %>%"></span></div>
+        <div class="pkg-stat-sub muted"><%= gate[:latest][:matched].to_fs(:delimited) %> / <%= gate[:latest][:total].to_fs(:delimited) %></div>
+      </div>
+    <% end %>
+  </div>
+<% end %>
+<% if @unmeasured.any? %><div class="field-note">Not measured for this package: <%= @unmeasured.join(", ") %>.</div><% end %>
+
+<% if @percent_chart %>
+  <div class="card pkg-chart-card">
+    <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged trails PR</span></div>
+    <div class="pkg-legend">
+      <% @percent_chart.series.each do |s| %><span><i class="key" style="background: var(--s<%= s.slot %>)"></i><%= s.label %></span><% end %>
     </div>
-  <% end %>
-</div>
+    <%= render "packages/chart", chart: @percent_chart %>
+  </div>
+<% end %>
 
-<h2 class="section-title">Stories</h2>
-<div class="pkg-counts">
-  <% @counts.each do |status, count| %><span class="tag"><%= status %> <strong><%= count %></strong></span> <% end %>
-</div>
-<% if @rfcs.empty? %><div class="empty">No open RFCs touch this package.</div><% end %>
-<ul>
-  <% @rfcs.each do |rfc| %><li><a href="/rfc/<%= rfc %>"><%= rfc %></a></li><% end %>
-</ul>
+<% if @surface_charts.any? %>
+  <h2 class="section-title">Matched vs total</h2>
+  <div class="field-note">Absolute counts: the surface growing, not just the ratio. Dashed is the total.</div>
+  <div class="pkg-multiples">
+    <% @surface_charts.each do |panel| %>
+      <div class="card pkg-chart-card">
+        <div class="card-head"><span class="card-title"><%= panel[:label] %></span></div>
+        <%= render "packages/chart", chart: panel[:chart] %>
+      </div>
+    <% end %>
+  </div>
+<% end %>
 
-<h2 class="section-title">Start here</h2>
-<div class="card">
-  <% if @ready.empty? %><div class="empty">No ready stories.</div><% end %>
-  <ol>
-    <% @ready.each do |story| %><li><a href="/story/<%= story.id %>"><%= story.id %></a> <span class="muted"><%= story.title %></span></li><% end %>
-  </ol>
-  <% if @meta.claude_md %><div>Read <a href="<%= @blob %>/<%= @meta.claude_md %>"><code><%= @meta.claude_md %></code></a> first.</div><% end %>
-  <% if @top_file %><div>Most missing methods: <code><%= @top_file.rails_file %></code> <span class="muted"><%= @top_file.methods_missing %> missing</span></div><% end %>
+<h2 class="section-title">Parity config</h2>
+<% if @config.nil? %>
+  <div class="empty">This commit's package summary carries no <code>parity.config.ts</code>.</div>
+<% else %>
+  <div class="card">
+    <div class="card-head"><span class="card-title">Units</span><a class="muted" href="<%= @blob %>/packages/<%= @name %>/parity.config.ts"><code>packages/<%= @name %>/parity.config.ts</code></a></div>
+    <div class="pkg-table-wrap">
+      <table class="pkg-table">
+        <thead><tr><th>unit</th><th>TS root</th><th>tests</th><th>privates</th></tr></thead>
+        <tbody>
+          <% @config["units"].each do |unit| %>
+            <tr>
+              <td><code><%= unit["name"] %></code></td>
+              <td><code><%= unit["tsRoot"] %></code><% if unit["rubyRoot"].present? %><div class="muted">ruby <code><%= unit["rubyRoot"] %></code></div><% end %></td>
+              <td><% if unit["testRoot"].present? %><code><%= unit["testRoot"] %></code><% else %><span class="muted">not test-compared</span><% end %><% if unit["testGlobs"].present? %><div class="muted"><%= unit["testGlobs"].size %> glob<%= unit["testGlobs"].size == 1 ? "" : "s" %></div><% end %></td>
+              <td><%= unit["privates"] ? "yes" : "—" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <% if @config["exempt"].present? %>
+      <div class="card-head pkg-sub-head"><span class="card-title">Gate exemptions</span></div>
+      <ul class="pkg-list">
+        <% @config["exempt"].each do |gate, receipt| %><li><code><%= gate %></code> <span class="muted"><%= receipt %></span></li><% end %>
+      </ul>
+    <% end %>
+    <% if @config["unportedFiles"].present? %>
+      <div class="card-head pkg-sub-head"><span class="card-title">Unported files</span><span class="muted"><%= @config["unportedFiles"].size %></span></div>
+      <ul class="pkg-list">
+        <% @config["unportedFiles"].each do |file| %><li><code><%= file["testFile"] || file["pattern"] %></code><div class="muted"><%= file["reason"] %></div></li><% end %>
+      </ul>
+    <% end %>
+    <% if @config["conventions"].present? %>
+      <div class="card-head pkg-sub-head"><span class="card-title">Conventions</span></div>
+      <div class="pkg-facts">
+        <% @config["conventions"].each do |table, rows| %><span class="tag"><code><%= table %></code> <strong><%= rows.size %></strong></span><% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>
+
+<div class="pkg-columns">
+  <div>
+    <h2 class="section-title">Missing most <a class="muted" href="<%= package_files_path(@name) %>?sort=missing">all files</a></h2>
+    <% if @hotspots.empty? %>
+      <div class="empty">No Rails file is missing a method.</div>
+    <% else %>
+      <div class="card">
+        <ul class="pkg-list">
+          <% @hotspots.each do |file| %><li><code><%= file.rails_file %></code> <span class="muted"><%= file.methods_missing %> missing</span></li><% end %>
+        </ul>
+      </div>
+    <% end %>
+  </div>
+  <div>
+    <h2 class="section-title">Work <a class="muted" href="<%= package_work_path(@name) %>">all stories</a></h2>
+    <div class="pkg-facts">
+      <% @counts.each do |status, count| %><span class="tag"><%= status %> <strong><%= count %></strong></span><% end %>
+    </div>
+    <div class="card">
+      <% if @ready.empty? %><div class="empty">No ready stories.</div><% end %>
+      <ol class="pkg-list">
+        <% @ready.each do |story| %><li><a href="/story/<%= story.id %>"><%= story.id %></a> <span class="muted"><%= story.title %></span></li><% end %>
+      </ol>
+      <% if @rfcs.any? %><div class="field-note">Open RFCs: <% @rfcs.each_with_index do |rfc, i| %><%= i > 0 ? ", " : "" %><a href="/rfc/<%= rfc %>"><%= rfc %></a><% end %></div><% end %>
+    </div>
+  </div>
 </div>

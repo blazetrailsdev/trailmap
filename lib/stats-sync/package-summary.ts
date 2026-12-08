@@ -15,6 +15,8 @@ export interface PackageSummaryJson {
     railsCounterpart: string | null;
     /** Absent from artifacts built before trails emitted it. */
     compareKeys?: string[];
+    /** The package's `parity.config.ts` default export; absent before trails emitted it. */
+    parityConfig?: unknown;
     description: string | null;
     claudeMd: string | null;
     tags: Record<string, Record<string, number>>;
@@ -74,6 +76,7 @@ export async function storePackageSummary(
       description: pkg.description,
       claude_md: pkg.claudeMd,
       compare_keys: pkg.compareKeys?.join(",") ?? null,
+      parity_config: pkg.parityConfig == null ? null : JSON.stringify(pkg.parityConfig),
     });
     for (const [tag, receipts] of Object.entries(pkg.tags)) {
       for (const [receipt, count] of Object.entries(receipts)) {

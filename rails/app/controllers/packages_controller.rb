@@ -7,19 +7,21 @@ class PackagesController < ApplicationController
   FileRow = Struct.new(:rails_file, :ts_file, :matched, :missing, :test_percent, :stories, keyword_init: true)
 
   Ratio = Struct.new(:matched, :total, :percent, keyword_init: true)
-  Tile = Struct.new(:label, :latest, :points, keyword_init: true)
+  Gate = Struct.new(:key, :label, :latest, :history, keyword_init: true)
 
-  # The overview's tiles, in order; `mark` gates read `package_mark_stats`.
+  # The overview's gates, in order; `mark` gates read `package_mark_stats`.
+  # calls and call args are not here: api:compare --calls and calls:args write
+  # only the synthetic `all` key, so a package page could only say "no data".
   GATES = [
-    { label: "api", model: ApiCompareStat },
-    { label: "calls", model: ApiCallsStat },
-    { label: "call args", model: ApiCallArgsStat },
-    { label: "params", mark: "params" },
-    { label: "predicates", mark: "predicates" },
-    { label: "tests", model: TestCompareStat },
-    { label: "assertions", model: TestCompareStat, assertions: true },
-    { label: "privates", model: ApiComparePrivatesStat }
+    { key: "api", label: "API surface", model: ApiCompareStat },
+    { key: "tests", label: "Tests", model: TestCompareStat },
+    { key: "privates", label: "Privates", model: ApiComparePrivatesStat },
+    { key: "assertions", label: "Assertion counts", model: TestCompareStat, assertions: true },
+    { key: "params", label: "Param names", mark: "params" },
+    { key: "predicates", label: "Predicates", mark: "predicates" }
   ].freeze
+  # The gates drawn on the percent chart, with their colour slots.
+  CHARTED = { "api" => 1, "tests" => 2, "privates" => 3 }.freeze
   # The statuses the overview counts, and the work page's group order.
   COUNTED_STATUSES = %w[ready in-progress blocked done].freeze
   WORK_ORDER = %w[ready in-progress blocked draft].freeze
@@ -48,44 +50,70 @@ class PackagesController < ApplicationController
     @counterparts, @trails_only = rows.partition(&:rails_counterpart)
   end
 
-  # `/packages/:name` — counterpart and purpose, a tile per gate, story counts
-  # by status and the RFCs touching the package, and "Start here": the top
-  # ready stories in queue order, the package CLAUDE.md, and the Rails file
-  # with most missing methods.
+  # `/packages/:name` — what the package is, where its gates stand and how
+  # they got there (one line per gate over every merged PR), the
+  # `parity.config.ts` it is measured under, the files missing most, and the
+  # open work.
   def show
     @name = params[:name].to_s
     @meta = latest_meta(@name)
-    sha = @meta.merge_commit_sha
-    @blob = "#{TRAILS_BLOB}/#{sha}"
-    @tiles = GATES.map do |gate|
-      ratios =
+    @sha = @meta.merge_commit_sha
+    @blob = "#{TRAILS_BLOB}/#{@sha}"
+    gates = GATES.map do |gate|
+      history =
         if gate[:mark]
           PackageMarkStat.where(package: @name, mark: gate[:mark]).where.not(total: nil).order(:pr_number).map do |row|
-            Ratio.new(matched: row.matched || 0, total: row.total, percent: row.total.positive? ? ((row.matched || 0) * 1000.0 / row.total).round / 10.0 : 0)
+            matched = row.matched || 0
+            { pr: row.pr_number, matched: matched, total: row.total, percent: row.total.positive? ? (matched * 1000.0 / row.total).round / 10.0 : 0 }
           end
         else
-          gate[:model].where(package: @meta.compare_keys).order(:pr_number).group_by(&:pr_number).values.map do |rows|
+          gate[:model].where(package: @meta.compare_keys).order(:pr_number).group_by(&:pr_number).map do |pr, rows|
             ratios = rows.map do |row|
               next { matched: row.matched, total: row.total, percent: row.percent } unless gate[:assertions]
               matched = row.matched - (row.assertion_count_mismatch || 0)
               { matched: matched, total: row.matched, percent: row.matched.positive? ? (matched * 1000.0 / row.matched).round / 10.0 : 0 }
             end
-            Ratio.new(**sum_ratios(ratios))
+            { pr: pr, **sum_ratios(ratios) }
           end
         end
-      Tile.new(label: gate[:label], latest: ratios.last, points: ratios.empty? ? "" : sparkline(ratios.map(&:percent)))
+      Gate.new(key: gate[:key], label: gate[:label], latest: history.last, history: history)
     end
-    @trails_only = @meta.rails_counterpart.nil?
-    @tiles = @tiles.reject { |tile| tile.latest.nil? } if @trails_only
+    @measured = gates.select(&:latest).map do |gate|
+      percent = gate.latest[:percent]
+      { label: gate.label, latest: gate.latest, tone: percent >= 90 ? "good" : percent >= 60 ? "fair" : "poor" }
+    end
+    @unmeasured = gates.reject(&:latest).map(&:label)
+    by_key = gates.index_by(&:key)
+    title = ->(label, p) { "#{label} · ##{p[:pr]} · #{format("%.1f", p[:percent])}% (#{p[:matched].to_fs(:delimited)} / #{p[:total].to_fs(:delimited)})" }
+
+    @percent_chart = PackageChart.line_chart(
+      CHARTED.map do |key, slot|
+        gate = by_key[key]
+        { label: gate.label, slot: slot, points: gate.history.map { |p| { pr: p[:pr], value: p[:percent], title: title.(gate.label, p) } } }
+      end,
+      percent: true, format: ->(v) { "#{format("%.1f", v)}%" }
+    )
+    @surface_charts = %w[api tests].filter_map do |key|
+      gate = by_key[key]
+      chart = PackageChart.line_chart(
+        [
+          { label: "total", slot: CHARTED[key], dashed: true, points: gate.history.map { |p| { pr: p[:pr], value: p[:total], title: title.(gate.label, p) } } },
+          { label: "matched", slot: CHARTED[key], points: gate.history.map { |p| { pr: p[:pr], value: p[:matched], title: title.(gate.label, p) } } }
+        ],
+        percent: false, format: ->(v) { v.to_fs(:delimited) }
+      )
+      chart && { label: gate.label, chart: chart }
+    end
+    @config = @meta.parity_config_parsed
 
     stories = Story.touching_package(@name)
     statuses = effective_statuses(stories)
     @counts = COUNTED_STATUSES.map { |status| [ status, stories.count { |story| statuses[story.id] == status } ] }
     @rfcs = stories.select { |story| Ranking::OPEN_STORY_STATUSES.include?(statuses[story.id]) }.map(&:rfc_id).uniq.sort
     ids = stories.map(&:id).to_set
-    @ready = Story.claimable.select { |story| ids.include?(story.id) }.first(3)
-    @top_file = PackageFileStat.where(merge_commit_sha: sha, package: @name).where("methods_missing > 0")
-                               .order(methods_missing: :desc, rails_file: :asc).first
+    @ready = Story.claimable.select { |story| ids.include?(story.id) }.first(5)
+    @hotspots = PackageFileStat.where(merge_commit_sha: @sha, package: @name).where("methods_missing > 0")
+                               .order(methods_missing: :desc, rails_file: :asc).limit(5)
   end
 
   # `/packages/:name/work` — the stories attributed to the package, grouped by

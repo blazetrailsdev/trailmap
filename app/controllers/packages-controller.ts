@@ -4,8 +4,6 @@ import { PackageMeta } from "../models/package-meta.ts";
 import { ApiCompareStat } from "../models/api-compare-stat.ts";
 import { TestCompareStat } from "../models/test-compare-stat.ts";
 import { CompareRun } from "../models/compare-run.ts";
-import { ApiCallsStat } from "../models/api-calls-stat.ts";
-import { ApiCallArgsStat } from "../models/api-call-args-stat.ts";
 import { ApiComparePrivatesStat } from "../models/api-compare-privates-stat.ts";
 import { Event } from "../models/event.ts";
 import { Story } from "../models/story.ts";
@@ -20,6 +18,7 @@ import { ClaudeMdSection } from "../models/claude-md-section.ts";
 import { effectiveStoryStatus } from "../models/concerns/effective-status.ts";
 import { OPEN_STORY_STATUSES } from "../models/concerns/ranking.ts";
 import { RecordNotFound } from "@blazetrails/activerecord";
+import { lineChart } from "../../lib/package-chart.ts";
 
 /** A comparison's latest result: matched of total, and CI's percent. */
 export interface Ratio {
@@ -60,24 +59,31 @@ export interface FileRow {
   stories: string[];
 }
 
-/** A gate's tile: its latest ratio and trend, or `latest: null` for no data. */
-export interface Tile {
+/** A gate's latest ratio and its history, one point per merged PR, oldest first. */
+export interface Gate {
+  key: string;
   label: string;
   latest: Ratio | null;
-  points: string;
+  history: (Ratio & { pr: number })[];
 }
 
-/** The overview's tiles, in order; `mark` gates read `package_mark_stats`. */
-const GATES: { label: string; model?: typeof CompareRun; mark?: string; assertions?: boolean }[] = [
-  { label: "api", model: ApiCompareStat },
-  { label: "calls", model: ApiCallsStat },
-  { label: "call args", model: ApiCallArgsStat },
-  { label: "params", mark: "params" },
-  { label: "predicates", mark: "predicates" },
-  { label: "tests", model: TestCompareStat },
-  { label: "assertions", model: TestCompareStat, assertions: true },
-  { label: "privates", model: ApiComparePrivatesStat },
+/**
+ * The overview's gates, in order; `mark` gates read `package_mark_stats`.
+ * `slot` is the gate's colour on the charts. calls and call args are not
+ * here: api:compare --calls and calls:args write only the synthetic `all`
+ * key, so a package page could only ever say "no data" for them.
+ */
+const GATES: { key: string; label: string; model?: typeof CompareRun; mark?: string; assertions?: boolean }[] = [
+  { key: "api", label: "API surface", model: ApiCompareStat },
+  { key: "tests", label: "Tests", model: TestCompareStat },
+  { key: "privates", label: "Privates", model: ApiComparePrivatesStat },
+  { key: "assertions", label: "Assertion counts", model: TestCompareStat, assertions: true },
+  { key: "params", label: "Param names", mark: "params" },
+  { key: "predicates", label: "Predicates", mark: "predicates" },
 ];
+
+/** The gates drawn on the percent chart, with their slots. */
+const CHARTED: Record<string, number> = { api: 1, tests: 2, privates: 3 };
 
 /** The statuses the overview counts, and the work page's group order. */
 const COUNTED_STATUSES = ["ready", "in-progress", "blocked", "done"];
@@ -219,24 +225,24 @@ export class PackagesController extends ApplicationController {
   }
 
   /**
-   * `/packages/:name` — counterpart and purpose, a tile per gate, story
-   * counts by status and the RFCs touching the package, and "Start here":
-   * the top ready stories in queue order, the package `CLAUDE.md`, and the
-   * Rails file with most missing methods.
+   * `/packages/:name` — what the package is, where its gates stand and how
+   * they got there (one line per gate over every merged PR), the
+   * `parity.config.ts` it is measured under, the files missing most, and the
+   * open work.
    */
   async show(): Promise<void> {
     const name = String(this.params.get("name") ?? "");
     const meta = await latestMeta(name);
     const sha = meta.merge_commit_sha;
-    const tiles: Tile[] = [];
+    const gates: Gate[] = [];
     for (const gate of GATES) {
-      let ratios: Ratio[];
+      let history: (Ratio & { pr: number })[];
       if (gate.mark) {
-        ratios = (await PackageMarkStat.where({ package: name, mark: gate.mark }).order("pr_number").toArray())
+        history = (await PackageMarkStat.where({ package: name, mark: gate.mark }).order("pr_number").toArray())
           .filter((row) => row.total != null)
           .map((row) => {
             const matched = row.matched ?? 0;
-            return { matched, total: row.total!, percent: row.total! > 0 ? Math.round((matched * 1000) / row.total!) / 10 : 0 };
+            return { pr: row.pr_number, matched, total: row.total!, percent: row.total! > 0 ? Math.round((matched * 1000) / row.total!) / 10 : 0 };
           });
       } else {
         const rows = await gate.model!.where({ package: meta.compareKeys() }).order("pr_number").toArray();
@@ -247,14 +253,39 @@ export class PackagesController extends ApplicationController {
           const percent = gate.assertions ? (total > 0 ? Math.round((matched * 1000) / total) / 10 : 0) : row.percent;
           byPr.set(row.pr_number, [...(byPr.get(row.pr_number) ?? []), { matched, total, percent }]);
         }
-        ratios = [...byPr.values()].map((group) => sumRatios(group)!);
+        history = [...byPr].map(([pr, group]) => ({ pr, ...sumRatios(group)! }));
       }
-      tiles.push({
-        label: gate.label,
-        latest: ratios.at(-1) ?? null,
-        points: ratios.length > 0 ? sparkline(ratios.map((r) => r.percent)) : "",
-      });
+      gates.push({ key: gate.key, label: gate.label, latest: history.at(-1) ?? null, history });
     }
+    const measured = gates.flatMap((gate) =>
+      gate.latest ? [{ label: gate.label, latest: gate.latest, tone: gate.latest.percent >= 90 ? "good" : gate.latest.percent >= 60 ? "fair" : "poor" }] : [],
+    );
+    const byKey = new Map(gates.map((gate) => [gate.key, gate]));
+    const title = (label: string, p: Ratio & { pr: number }): string =>
+      `${label} · #${p.pr} · ${p.percent.toFixed(1)}% (${p.matched.toLocaleString("en-US")} / ${p.total.toLocaleString("en-US")})`;
+
+    const percentChart = lineChart(
+      Object.entries(CHARTED).map(([key, slot]) => {
+        const gate = byKey.get(key)!;
+        return { label: gate.label, slot, points: gate.history.map((p) => ({ pr: p.pr, value: p.percent, title: title(gate.label, p) })) };
+      }),
+      true,
+      (v) => `${v.toFixed(1)}%`,
+    );
+    const surfaceCharts = ["api", "tests"]
+      .map((key) => {
+        const gate = byKey.get(key)!;
+        const chart = lineChart(
+          [
+            { label: "total", slot: CHARTED[key], dashed: true, points: gate.history.map((p) => ({ pr: p.pr, value: p.total, title: title(gate.label, p) })) },
+            { label: "matched", slot: CHARTED[key], points: gate.history.map((p) => ({ pr: p.pr, value: p.matched, title: title(gate.label, p) })) },
+          ],
+          false,
+          (v) => v.toLocaleString("en-US"),
+        );
+        return chart && { label: gate.label, chart };
+      })
+      .filter((c) => c !== null);
 
     const stories = await Story.touchingPackage(name);
     const statuses = await effectiveStatuses(stories);
@@ -266,24 +297,28 @@ export class PackagesController extends ApplicationController {
       ...new Set(stories.filter((story) => OPEN_STORY_STATUSES.includes(statuses.get(story.id)!)).map((story) => story.rfc_id)),
     ].sort();
     const ids = new Set(stories.map((story) => story.id));
-    const ready = (await Story.claimable()).filter((story) => ids.has(story.id)).slice(0, 3);
-    const topFile = await PackageFileStat.where({ merge_commit_sha: sha, package: name })
+    const ready = (await Story.claimable()).filter((story) => ids.has(story.id)).slice(0, 5);
+    const hotspots = await PackageFileStat.where({ merge_commit_sha: sha, package: name })
       .where("methods_missing > 0")
       .order({ methods_missing: "desc" }, "rails_file")
-      .first();
+      .limit(5)
+      .toArray();
 
-    const trailsOnly = meta.rails_counterpart == null;
     await this.render({
       locals: {
         name,
         meta,
+        sha,
         blob: `${TRAILS_BLOB}/${sha}`,
-        trailsOnly,
-        tiles: trailsOnly ? tiles.filter((tile) => tile.latest !== null) : tiles,
+        measured,
+        unmeasured: gates.filter((gate) => gate.latest === null).map((gate) => gate.label),
+        percentChart,
+        surfaceCharts,
+        config: meta.parityConfig(),
         counts,
         rfcs,
         ready,
-        topFile,
+        hotspots,
       },
     });
   }
