@@ -72,21 +72,25 @@ function wireNewRelease() {
  * Replay a finished run's log into the Terminal card, once it is opened: while
  * a run is going the card holds its live pane instead.
  */
+const shown = new WeakMap();
+
 async function loadLog(pre, again = false) {
-  if (!pre || !pre.closest("details")?.open || (pre.dataset.loaded && !again)) return;
+  if (!pre || !pre.closest("details")?.open || (shown.has(pre) && !again)) return;
   try {
     const response = await life.fetch(pre.dataset.src, { cache: "no-store" });
     const text = await response.text();
     if (!response.ok) throw new Error(response.status + " " + text.trim());
+    // Unchanged: left alone, so a selection in it survives the poll.
+    if (shown.get(pre) === text) return;
+    const following = !shown.has(pre) || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
     // ringo-core's HTML: it escapes the capture and adds only its own spans.
-    const following = !pre.dataset.loaded || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
     pre.innerHTML = text;
-    pre.dataset.loaded = "1";
+    shown.set(pre, text);
     if (following) pre.scrollTop = pre.scrollHeight;
   } catch (error) {
-    // Not loaded: closing and opening the card asks again.
-    delete pre.dataset.loaded;
-    pre.textContent = "(log unreadable: " + error.message + ")";
+    // A re-read that fails keeps the log already shown; only a first read
+    // says it failed, and reopening the card asks again.
+    if (!shown.has(pre)) pre.textContent = "(log unreadable: " + error.message + ")";
   }
 }
 
