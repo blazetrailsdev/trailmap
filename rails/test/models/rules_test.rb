@@ -56,6 +56,15 @@ class RulesTest < ActiveSupport::TestCase
     assert_not Backlog.matches?(row.call("ready", "idea"), "open", rfc_status)
   end
 
+  test "the Backlogs tab holds the unfinished stories of backlog RFCs" do
+    row = ->(status, rfc) { Backlog::Row.new(id: "x", rfc_id: rfc, status: status) }
+    rfc_status = { "pkg" => "backlog", "idea" => "draft" }
+    assert Backlog.matches?(row.call("draft", "pkg"), "backlogs", rfc_status)
+    assert_not Backlog.matches?(row.call("done", "pkg"), "backlogs", rfc_status)
+    assert_not Backlog.matches?(row.call("closed", "pkg"), "backlogs", rfc_status)
+    assert_not Backlog.matches?(row.call("draft", "idea"), "backlogs", rfc_status)
+  end
+
   test "backlog order: status group, then queue position, then id" do
     row = ->(id, status) { Backlog::Row.new(id: id, rfc_id: "r", status: status) }
     rows = [ row.call("z", "ready"), row.call("b", "done"), row.call("a", "ready"), row.call("q", "ready"), row.call("i", "in-progress") ]

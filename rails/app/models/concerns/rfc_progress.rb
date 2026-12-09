@@ -121,6 +121,20 @@ module RfcProgress
     end
   end
 
+  # How many finished stories a backlog RFC's list keeps: the most recent ones.
+  BACKLOG_FINISHED_SHOWN = 10
+
+  # A backlog RFC never closes, so its finished stories only pile up. Keep
+  # every open story and the `limit` most recently finished (newest
+  # `updated_on`, ties by id), in the given order. Returns [stories, hidden].
+  def trim_backlog_stories(stories, limit = BACKLOG_FINISHED_SHOWN)
+    finished = stories.select { |s| %w[done closed].include?(s.status) }
+    return [ stories.dup, 0 ] if finished.size <= limit
+    kept = finished.sort { |a, b| [ b.updated_on.to_s.b, a.id.b ] <=> [ a.updated_on.to_s.b, b.id.b ] }.first(limit)
+    dropped = finished - kept
+    [ stories - dropped, dropped.size ]
+  end
+
   def terminal?(status)
     status == "closed" || status == "superseded"
   end

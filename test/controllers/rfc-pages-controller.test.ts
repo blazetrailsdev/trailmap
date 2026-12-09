@@ -196,6 +196,44 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController", () => {
   });
 });
 
+describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () => {
+  beforeEach(async () => {
+    await Rfc.create({ id: "0300-arel-backlog", status: "backlog", title: "arel backlog" });
+    await Story.create({ id: "bl-draft", rfc_id: "0300-arel-backlog", status: "draft" });
+    for (let n = 0; n < 12; n += 1) {
+      const day = String(n + 1).padStart(2, "0");
+      await Story.create({ id: `bl-done-${day}`, rfc_id: "0300-arel-backlog", status: "done", updated_on: `2026-11-${day}` });
+    }
+  });
+
+  it("lists its open stories and only the ten most recently finished, counting all of them", async () => {
+    const { status, body } = await show("0300-arel-backlog");
+    expect(status).toBe(200);
+    expect(body).toContain('href="/story/bl-draft"');
+    expect(body).toContain('href="/story/bl-done-12"');
+    expect(body).toContain('href="/story/bl-done-03"');
+    expect(body).not.toContain('href="/story/bl-done-02"');
+    expect(body).not.toContain('href="/story/bl-done-01"');
+    expect(body).toContain("2 older finished stories not shown");
+    expect(body).toContain("12/13 done");
+  });
+
+  it("offers no lifecycle move and no Mark drafts ready, but spawns its drafts", async () => {
+    const { body } = await show("0300-arel-backlog");
+    expect(body).not.toContain("Mark drafts ready");
+    expect(body).not.toContain("Close RFC");
+    expect(body).toContain("Spawn batch");
+  });
+
+  it("has its own backlogs tab on the index", async () => {
+    const tc = await controllerTestCase(RfcPagesController);
+    await tc.get("index", { params: { status: "backlog" } });
+    expect(tc.response.body).toMatch(/href="\/rfcs\?status=backlog"[^>]*>backlogs <span class="Counter">1<\/span><\/a>/);
+    expect(tc.response.body).toContain('href="/rfc/0300-arel-backlog"');
+    expect(tc.response.body).not.toContain('href="/rfc/0136-trailmap"');
+  });
+});
+
 describe("RfcPagesController#index, geared", () => {
   it("cuts the sorted tab to the first gear and links page 2, keeping the tab and sort", async () => {
     const extra = GEARS[0]! + 2;

@@ -332,6 +332,7 @@ ul { margin: 0 0 10px 20px; }
 .badge.s-closed { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 45%, transparent); }
 .badge.s-unknown { color: var(--muted); border-color: color-mix(in srgb, var(--muted) 45%, transparent); }
 .badge.s-postponed { color: var(--muted); border-color: color-mix(in srgb, var(--muted) 45%, transparent); }
+.badge.s-backlog { color: var(--muted); border-color: color-mix(in srgb, var(--muted) 45%, transparent); }
 .badge.s-superseded { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 45%, transparent); }
 
 /* -- show pages --------------------------------------------------------------
@@ -377,7 +378,7 @@ ul { margin: 0 0 10px 20px; }
   color: var(--on-mark);
   white-space: nowrap;
 }
-.state.s-draft, .state.s-postponed, .state.s-unknown { background: var(--muted); }
+.state.s-draft, .state.s-postponed, .state.s-backlog, .state.s-unknown { background: var(--muted); }
 .state.s-ready, .state.s-active { background: var(--green); }
 .state.s-claimed, .state.s-in-progress, .state.s-blocked { background: var(--yellow); color: var(--on-yellow); }
 .state.s-done, .state.s-closed, .state.s-superseded { background: var(--purple); }

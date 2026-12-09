@@ -346,6 +346,34 @@ function compareBytes(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** How many finished stories a backlog RFC's list keeps: the most recent ones. */
+export const BACKLOG_FINISHED_SHOWN = 10;
+
+/**
+ * A backlog RFC is a package's standing backlog: it never closes, so its
+ * finished stories only pile up. Its list keeps every open story and the
+ * `limit` most recently finished (`done` or `closed`), newest `updated_on`
+ * first, ties by id; the rest are dropped and counted. `stories` keeps its
+ * order. The counts are not trimmed: the caller counts every story.
+ */
+export function trimBacklogStories(
+  stories: readonly Story[],
+  limit: number = BACKLOG_FINISHED_SHOWN,
+): { stories: Story[]; hidden: number } {
+  const finished = stories.filter((story) => story.status === "done" || story.status === "closed");
+  if (finished.length <= limit) return { stories: [...stories], hidden: 0 };
+  const kept = new Set(
+    [...finished]
+      .sort((a, b) => compareBytes(b.updated_on ?? "", a.updated_on ?? "") || compareBytes(a.id, b.id))
+      .slice(0, limit),
+  );
+  const finishedSet = new Set(finished);
+  return {
+    stories: stories.filter((story) => !finishedSet.has(story) || kept.has(story)),
+    hidden: finished.length - kept.size,
+  };
+}
+
 /** RFC statuses that are not open, and so report no age. */
 export function rfcTerminal(status: string | null): boolean {
   return status === "closed" || status === "superseded";
@@ -356,6 +384,7 @@ export function rfcTerminal(status: string | null): boolean {
  * module of `module_function`s, bundling the named exports above.
  */
 export const RfcProgress = {
+  BACKLOG_FINISHED_SHOWN,
   RFC_INDEX_SORTS,
   orderRfcsForIndex,
   orderStoriesForRfc,
@@ -367,4 +396,5 @@ export const RfcProgress = {
   storyBarScale,
   storyStatusCounts,
   storyStatusRank,
+  trimBacklogStories,
 };

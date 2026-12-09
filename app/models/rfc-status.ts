@@ -39,7 +39,8 @@ import { VerbExit } from "./verb-exit.ts";
 /**
  * The transitions the CLI makes (`ALLOWED`, rfc-status.ts). `superseded` is
  * absent: it needs a `superseded-by` target, an authoring decision. Reopening
- * a closed RFC is a PR, not a button.
+ * a closed RFC is a PR, not a button. A `backlog` RFC (a package's standing
+ * backlog) neither moves nor closes, and no RFC moves into one.
  */
 const ALLOWED: Record<RfcStatusName, readonly RfcStatusName[]> = {
   draft: ["active", "closed", "postponed"],
@@ -47,6 +48,7 @@ const ALLOWED: Record<RfcStatusName, readonly RfcStatusName[]> = {
   postponed: ["draft", "active", "closed"],
   closed: [],
   superseded: [],
+  backlog: [],
 };
 
 const TERMINAL_STORY = new Set(["done", "closed"]);

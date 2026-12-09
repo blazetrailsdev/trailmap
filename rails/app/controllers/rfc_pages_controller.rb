@@ -2,7 +2,9 @@
 # `/rfcs` script and `HandleRFCPage`. Tabs are links, not a client filter.
 class RfcPagesController < ApplicationController
   # ringo's STATUS_ORDER; active is the default view.
-  STATUS_TABS = %w[active draft postponed closed superseded].freeze
+  STATUS_TABS = %w[active backlog draft postponed closed superseded].freeze
+  # A tab's label, where it is not the status: one backlog per package.
+  TAB_LABELS = { "backlog" => "backlogs" }.freeze
 
   Tab = Struct.new(:key, :label, :count, :href, :active, keyword_init: true)
   SortOption = Struct.new(:key, :label, :title, :href, :active, keyword_init: true)
@@ -46,7 +48,7 @@ class RfcPagesController < ApplicationController
     sort_param = @sort == "priority" ? {} : { sort: @sort }
     @total = rfcs.size
     @tabs = STATUS_TABS.map do |s|
-      Tab.new(key: s, label: s, count: tab_counts.fetch(s, 0), href: rfcs_path(status: s, **sort_param), active: s == @filter)
+      Tab.new(key: s, label: TAB_LABELS.fetch(s, s), count: tab_counts.fetch(s, 0), href: rfcs_path(status: s, **sort_param), active: s == @filter)
     end
     @sorts = RfcProgress::INDEX_SORTS.map do |o|
       SortOption.new(key: o.key, label: o.label, title: o.title, active: o.key == @sort,
@@ -163,6 +165,7 @@ class RfcPagesController < ApplicationController
     @has_drafts = false
     @can_batch = false
     @can_sunset = false
+    @hidden_finished = 0
     @rfc = @id.empty? ? nil : Rfc.find_by(id: @id)
     @body = nil
     @more_body = nil
@@ -172,22 +175,26 @@ class RfcPagesController < ApplicationController
     own = Story.where(rfc_id: @id).to_a
     held = Story.dep_held_ids(own.map(&:id))
     stories = RfcProgress.order_stories_for_rfc(own, @rfc.status, held)
+    stories, @hidden_finished = @rfc.status == "backlog" ? RfcProgress.trim_backlog_stories(stories) : [ stories, 0 ]
     @stories = stories.map do |s|
       StoryRow.new(id: s.id, title: s.title || s.id, status: EffectiveStatus.shown(@rfc.status, s.status, held.include?(s.id)).to_s,
                    est_loc: s.est_loc, cluster: s.cluster, priority: s.priority)
     end
-    @counts = RfcProgress.story_counts(stories.map(&:status))
+    @counts = RfcProgress.story_counts(own.map(&:status))
     doc = Document.read(@rfc.file_path)
     lead, rest = Document.split_first_section(doc.markdown)
     @body = lead.empty? ? nil : helpers.render_markdown(lead)
     @more_body = rest.empty? ? nil : helpers.render_markdown(rest)
     @error = doc.error
     @moves = RfcStatus.moves(@rfc.status)
-    @has_drafts = own.any? { |s| s.status == "draft" }
+    # A backlog's drafts are spawned one at a time; marking them ready queues nothing.
+    @has_drafts = @rfc.status != "backlog" && own.any? { |s| s.status == "draft" }
     # What ringo's batch could pick up, as its page counts it (`BatchCount`,
-    # webhook/rfcs.go): ready and not dep-held, or a draft under a draft RFC.
+    # webhook/rfcs.go): ready and not dep-held, or a draft under a draft or
+    # backlog RFC — neither feeds the queue, so their drafts are spawned by hand.
+    spawns_drafts = %w[draft backlog].include?(@rfc.status)
     @can_batch = own.any? do |s|
-      (s.status == "ready" && !held.include?(s.id)) || (@rfc.status == "draft" && s.status == "draft")
+      (s.status == "ready" && !held.include?(s.id)) || (spawns_drafts && s.status == "draft")
     end
     # A sunset winds down an active RFC; the others are iceboxed or ended.
     @can_sunset = @rfc.status == "active"

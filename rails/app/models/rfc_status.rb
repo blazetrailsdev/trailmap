@@ -20,7 +20,8 @@ module RfcStatus
     "active" => %w[draft closed postponed],
     "postponed" => %w[draft active closed],
     "closed" => [],
-    "superseded" => []
+    "superseded" => [],
+    "backlog" => []
   }.freeze
 
   Move = Struct.new(:to, :label, :confirm, keyword_init: true)

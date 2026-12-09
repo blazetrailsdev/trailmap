@@ -5,7 +5,7 @@ module Backlog
   # RFC states that put every story under them on ice (ICEBOX_RFC_STATUS).
   ICEBOX_RFC_STATUSES = %w[draft postponed].freeze
 
-  FILTERS = %w[open done ready draft blocked icebox].freeze
+  FILTERS = %w[open done ready draft blocked icebox backlogs].freeze
 
   # ringo's STATUS_ORDER: actionable first, done last.
   STATUS_ORDER = %w[in-progress claimed ready blocked draft done].freeze
@@ -26,6 +26,9 @@ module Backlog
 
   # One tab's predicate, ringo's `matchesFilter`.
   def matches?(story, filter, rfc_status)
+    # trailmap's own tab: unfinished stories of the per-package backlog RFCs.
+    return rfc_status[story.rfc_id] == "backlog" && !%w[done closed].include?(story.status) if filter == "backlogs"
+
     iced = iceboxed?(story, rfc_status)
     case filter
     when "icebox" then iced && story.status != "done"

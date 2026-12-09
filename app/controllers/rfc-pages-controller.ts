@@ -9,11 +9,13 @@ import { readDocument, splitFirstSection } from "../models/concerns/document.ts"
 import { rfcReadyDrafts, rfcStatusMoves, rfcStatusSet, type RfcStatusMove } from "../models/rfc-status.ts";
 import { VerbExit } from "../models/verb-exit.ts";
 import {
+  BACKLOG_FINISHED_SHOWN,
   RFC_INDEX_SORTS,
   sortRfcsForIndex,
   orderStoriesForRfc,
   rfcStoryCounts,
   storyBarScale,
+  trimBacklogStories,
   type RfcStoryCounts,
 } from "../models/concerns/rfc-progress.ts";
 import { renderMarkdown, unreadableReport } from "../helpers/markdown-helper.ts";
@@ -25,7 +27,10 @@ import { rfcListRow, rfcStoryRow, type RfcRow, type RfcStoryRow } from "../helpe
  * The status tabs, in ringo's order (`STATUS_ORDER`, webhook/rfcs.go). Active
  * is first because it is the default view and the only one anyone works from.
  */
-const RFC_STATUS_TABS: readonly string[] = ["active", "draft", "postponed", "closed", "superseded"];
+const RFC_STATUS_TABS: readonly string[] = ["active", "backlog", "draft", "postponed", "closed", "superseded"];
+
+/** A tab's label, where it is not the status itself: one backlog per package, so the tab is plural. */
+const RFC_TAB_LABELS: Readonly<Record<string, string>> = { backlog: "backlogs" };
 
 /**
  * `/rfc/<id>` — the RFC show page.
@@ -75,6 +80,9 @@ export class RfcPagesController extends ApplicationController {
   refusal: string | null = null;
   tab: "readme" | "stories" | "refinements" | "session" = "readme";
   refineCount: number | null = null;
+  /** Finished stories a backlog RFC leaves off its list (`trimBacklogStories`). */
+  hiddenFinished = 0;
+  readonly backlogShown = BACKLOG_FINISHED_SHOWN;
   refines: { at: string; outcome: string; html: SafeBuffer | null }[] = [];
 
   /**
@@ -183,7 +191,7 @@ export class RfcPagesController extends ApplicationController {
     this.total = rfcs.length;
     this.tabs = RFC_STATUS_TABS.map((status) => ({
       key: status,
-      label: status,
+      label: RFC_TAB_LABELS[status] ?? status,
       count: tabCounts.get(status) ?? 0,
       href: this.rfcsPath({ status, ...sortParam }),
       active: status === filter,
@@ -330,24 +338,29 @@ export class RfcPagesController extends ApplicationController {
 
     const own = await Story.where({ rfc_id: id }).toArray();
     const held = await Story.depHeldIds(own.map((story) => story.id));
-    const stories = orderStoriesForRfc(own, rfc.status, held);
+    const ordered = orderStoriesForRfc(own, rfc.status, held);
+    const { stories, hidden } =
+      rfc.status === "backlog" ? trimBacklogStories(ordered) : { stories: ordered, hidden: 0 };
+    this.hiddenFinished = hidden;
     const doc = await readDocument(rfc.file_path);
     this.stories = stories.map((story) => rfcStoryRow(story, rfc.status, held));
     // Counted from the records, not the rows: `rfcStoryCounts` decides
     // done/total, and the override only ever moves `ready` to `draft` —
     // neither of which it counts.
-    this.counts = rfcStoryCounts(stories.map((story) => story.status));
+    this.counts = rfcStoryCounts(own.map((story) => story.status));
     const { lead, rest } = splitFirstSection(doc.markdown);
     this.html = lead === "" ? null : renderMarkdown(lead);
     this.moreHtml = rest === "" ? null : renderMarkdown(rest);
     this.documentError = doc.error;
     this.moves = rfcStatusMoves(rfc.status);
-    this.hasDrafts = own.some((story) => story.status === "draft");
+    // A backlog's drafts are spawned one at a time; marking them ready queues nothing.
+    this.hasDrafts = rfc.status !== "backlog" && own.some((story) => story.status === "draft");
     // What ringo's batch could pick up, as its page counts it (`BatchCount`,
-    // webhook/rfcs.go): ready and not dep-held, or a draft under a draft RFC.
+    // webhook/rfcs.go): ready and not dep-held, or a draft under a draft or
+    // backlog RFC — neither feeds the queue, so their drafts are spawned by hand.
+    const spawnsDrafts = rfc.status === "draft" || rfc.status === "backlog";
     this.canBatch = own.some(
-      (story) =>
-        (story.status === "ready" && !held.has(story.id)) || (rfc.status === "draft" && story.status === "draft"),
+      (story) => (story.status === "ready" && !held.has(story.id)) || (spawnsDrafts && story.status === "draft"),
     );
     // A sunset winds down an active RFC; the others are iceboxed or ended.
     this.canSunset = rfc.status === "active";

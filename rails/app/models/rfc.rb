@@ -6,7 +6,7 @@ class Rfc < ApplicationRecord
   # above it, so both apps accept the same priorities.
   MAX_PRIORITY = 2**53 - 1
 
-  STATUSES = %w[draft active closed postponed superseded].freeze
+  STATUSES = %w[draft active closed postponed superseded backlog].freeze
 
   has_many :stories
 
