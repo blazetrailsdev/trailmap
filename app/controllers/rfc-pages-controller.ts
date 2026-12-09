@@ -10,6 +10,7 @@ import { rfcReadyDrafts, rfcStatusMoves, rfcStatusSet, type RfcStatusMove } from
 import { VerbExit } from "../models/verb-exit.ts";
 import {
   BACKLOG_FINISHED_SHOWN,
+  FINISHING_VERBS,
   RFC_INDEX_SORTS,
   sortRfcsForIndex,
   orderStoriesForRfc,
@@ -337,6 +338,21 @@ export class RfcPagesController extends ApplicationController {
     await this.render({ action: "show", status: this.rfc === null ? 404 : code });
   }
 
+  /** Each finished story's newest finishing event, in epoch ms — the order a backlog keeps them in. */
+  private async _finishedAt(stories: readonly Story[]): Promise<Map<string, number>> {
+    const ids = stories.filter((s) => s.status === "done" || s.status === "closed").map((s) => s.id);
+    const at = new Map<string, number>();
+    if (ids.length === 0) return at;
+    const rows = await Event.where({ story_id: ids, verb: [...FINISHING_VERBS] }).pluck("story_id", "at");
+    for (const row of rows) {
+      if (!Array.isArray(row)) continue;
+      const ms = Date.parse(String(row[1]));
+      const id = String(row[0]);
+      if (!Number.isNaN(ms) && ms > (at.get(id) ?? -Infinity)) at.set(id, ms);
+    }
+    return at;
+  }
+
   private async _loadShow(id: string): Promise<void> {
     this.rfcId = id;
     const rfc = id === "" ? null : await Rfc.findBy({ id });
@@ -347,7 +363,9 @@ export class RfcPagesController extends ApplicationController {
     const held = await Story.depHeldIds(own.map((story) => story.id));
     const ordered = orderStoriesForRfc(own, rfc.status, held);
     const { stories, hidden } =
-      rfc.status === "backlog" ? trimBacklogStories(ordered) : { stories: ordered, hidden: 0 };
+      rfc.status === "backlog"
+        ? trimBacklogStories(ordered, await this._finishedAt(own))
+        : { stories: ordered, hidden: 0 };
     this.hiddenFinished = hidden;
     const doc = await readDocument(rfc.file_path);
     this.stories = stories.map((story) => rfcStoryRow(story, rfc.status, held));
@@ -363,11 +381,12 @@ export class RfcPagesController extends ApplicationController {
     // A backlog's drafts are spawned one at a time; marking them ready queues nothing.
     this.hasDrafts = rfc.status !== "backlog" && own.some((story) => story.status === "draft");
     // What ringo's batch could pick up, as its page counts it (`BatchCount`,
-    // webhook/rfcs.go): ready and not dep-held, or a draft under a draft or
-    // backlog RFC — neither feeds the queue, so their drafts are spawned by hand.
-    const spawnsDrafts = rfc.status === "draft" || rfc.status === "backlog";
+    // webhook/rfcs.go): ready and not dep-held, or a draft under a draft RFC.
+    // Not a backlog's drafts: ringo's batch does not take them yet (story
+    // ringo-batch-spawns-backlog-drafts), so they are spawned one at a time.
     this.canBatch = own.some(
-      (story) => (story.status === "ready" && !held.has(story.id)) || (spawnsDrafts && story.status === "draft"),
+      (story) =>
+        (story.status === "ready" && !held.has(story.id)) || (rfc.status === "draft" && story.status === "draft"),
     );
     // A sunset winds down an active RFC; the others are iceboxed or ended.
     this.canSunset = rfc.status === "active";

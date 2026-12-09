@@ -154,6 +154,16 @@ class RfcPagesController < ApplicationController
       .fetch(posted_tab).then { |helper| public_send(helper, id) }
   end
 
+  # Each finished story's newest finishing event, in epoch ms.
+  def finished_at(stories)
+    ids = stories.select { |s| %w[done closed].include?(s.status) }.map(&:id)
+    return {} if ids.empty?
+    Event.where(story_id: ids, verb: RfcProgress::FINISHING_VERBS).pluck(:story_id, :at).each_with_object({}) do |(id, at), out|
+      ms = (Time.iso8601(at.to_s).to_f * 1000 rescue nil)
+      out[id] = ms if ms && ms > (out[id] || -Float::INFINITY)
+    end
+  end
+
   def render_show(id, refusal, status)
     # A refusal renders in place, with its message. The Stories tab renders from the show data alone; Refinements
     # and Session need their own loads, so a refusal from them shows on the README, as before this change.
@@ -176,7 +186,7 @@ class RfcPagesController < ApplicationController
     own = Story.where(rfc_id: @id).to_a
     held = Story.dep_held_ids(own.map(&:id))
     stories = RfcProgress.order_stories_for_rfc(own, @rfc.status, held)
-    stories, @hidden_finished = @rfc.status == "backlog" ? RfcProgress.trim_backlog_stories(stories) : [ stories, 0 ]
+    stories, @hidden_finished = @rfc.status == "backlog" ? RfcProgress.trim_backlog_stories(stories, finished_at(own)) : [ stories, 0 ]
     @stories = stories.map do |s|
       StoryRow.new(id: s.id, title: s.title || s.id, status: EffectiveStatus.shown(@rfc.status, s.status, held.include?(s.id)).to_s,
                    est_loc: s.est_loc, cluster: s.cluster, priority: s.priority)
@@ -191,11 +201,11 @@ class RfcPagesController < ApplicationController
     # A backlog's drafts are spawned one at a time; marking them ready queues nothing.
     @has_drafts = @rfc.status != "backlog" && own.any? { |s| s.status == "draft" }
     # What ringo's batch could pick up, as its page counts it (`BatchCount`,
-    # webhook/rfcs.go): ready and not dep-held, or a draft under a draft or
-    # backlog RFC — neither feeds the queue, so their drafts are spawned by hand.
-    spawns_drafts = %w[draft backlog].include?(@rfc.status)
+    # webhook/rfcs.go): ready and not dep-held, or a draft under a draft RFC.
+    # Not a backlog's drafts: ringo's batch does not take them yet (story
+    # ringo-batch-spawns-backlog-drafts), so they are spawned one at a time.
     @can_batch = own.any? do |s|
-      (s.status == "ready" && !held.include?(s.id)) || (spawns_drafts && s.status == "draft")
+      (s.status == "ready" && !held.include?(s.id)) || (@rfc.status == "draft" && s.status == "draft")
     end
     # A sunset winds down an active RFC; the others are iceboxed or ended.
     @can_sunset = @rfc.status == "active"

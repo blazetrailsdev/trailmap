@@ -349,23 +349,28 @@ function compareBytes(a: string, b: string): number {
 /** How many finished stories a backlog RFC's list keeps: the most recent ones. */
 export const BACKLOG_FINISHED_SHOWN = 10;
 
+/** The verbs whose event finishes a story: its newest one is when it finished. */
+export const FINISHING_VERBS: readonly string[] = ["done", "close", "status"];
+
 /**
  * A backlog RFC is a package's standing backlog: it never closes, so its
  * finished stories only pile up. Its list keeps every open story and the
- * `limit` most recently finished (`done` or `closed`), newest `updated_on`
- * first, ties by id; the rest are dropped and counted. `stories` keeps its
- * order. The counts are not trimmed: the caller counts every story.
+ * `limit` most recently finished (`done` or `closed`), newest first by
+ * `finishedAt` (epoch ms of the story's last finishing event), falling back to
+ * its date-only `updated_on` for a story with no event; ties by id. The rest
+ * are dropped and counted. `stories` keeps its order. The counts are not
+ * trimmed: the caller counts every story.
  */
 export function trimBacklogStories(
   stories: readonly Story[],
+  finishedAt: ReadonlyMap<string, number> = new Map(),
   limit: number = BACKLOG_FINISHED_SHOWN,
 ): { stories: Story[]; hidden: number } {
   const finished = stories.filter((story) => story.status === "done" || story.status === "closed");
   if (finished.length <= limit) return { stories: [...stories], hidden: 0 };
+  const when = (story: Story) => finishedAt.get(story.id) ?? (Date.parse(story.updated_on ?? "") || 0);
   const kept = new Set(
-    [...finished]
-      .sort((a, b) => compareBytes(b.updated_on ?? "", a.updated_on ?? "") || compareBytes(a.id, b.id))
-      .slice(0, limit),
+    [...finished].sort((a, b) => when(b) - when(a) || compareBytes(a.id, b.id)).slice(0, limit),
   );
   const finishedSet = new Set(finished);
   return {
@@ -385,6 +390,7 @@ export function rfcTerminal(status: string | null): boolean {
  */
 export const RfcProgress = {
   BACKLOG_FINISHED_SHOWN,
+  FINISHING_VERBS,
   RFC_INDEX_SORTS,
   orderRfcsForIndex,
   orderStoriesForRfc,

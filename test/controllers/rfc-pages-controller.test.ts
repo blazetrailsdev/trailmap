@@ -5,6 +5,7 @@ import { Dir, setEnv } from "@blazetrails/ruby-compat";
 import { GEARS } from "../../app/models/concerns/pager.ts";
 import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
+import { Event } from "../../app/models/event.ts";
 import { RfcPagesController } from "../../app/controllers/rfc-pages-controller.ts";
 import {
   connectHubTestDatabase,
@@ -218,11 +219,38 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () =
     expect(body).toContain("12/13 done");
   });
 
-  it("offers no lifecycle move and no Mark drafts ready, but spawns its drafts", async () => {
+  it("offers no lifecycle move, no Mark drafts ready, and no batch over its drafts", async () => {
     const { body } = await show("0300-arel-backlog");
     expect(body).not.toContain("Mark drafts ready");
     expect(body).not.toContain("Close RFC");
-    expect(body).toContain("Spawn batch");
+    // ringo's batch takes drafts only under a draft RFC; Spawn worker on the story page is the way.
+    expect(body).not.toContain("Spawn batch");
+  });
+
+  it("keeps the most recently finished by their finishing event, not the date-only updated_on", async () => {
+    // bl-done-01 has the oldest updated_on but the newest `done` event.
+    await Event.create({ at: "2026-12-01T10:00:00Z", verb: "done", story_id: "bl-done-01", rfc_id: "0300-arel-backlog", actor: "t" });
+    const { body } = await show("0300-arel-backlog");
+    expect(body).toContain('href="/story/bl-done-01"');
+    expect(body).not.toContain('href="/story/bl-done-03"');
+  });
+
+  it("refuses to ready a backlog's drafts, though the button is hidden", async () => {
+    const tc = await controllerTestCase(RfcPagesController);
+    await tc.post("readyDrafts", { params: { id: "0300-arel-backlog" } });
+    expect(tc.response.status).toBe(409);
+    expect((await Story.find("bl-draft")).status).toBe("draft");
+  });
+
+  it("keeps a ready story under it out of the ready queue", async () => {
+    await Story.create({ id: "bl-ready", rfc_id: "0300-arel-backlog", status: "ready" });
+    expect((await Story.claimable()).map((s) => s.id)).not.toContain("bl-ready");
+  });
+
+  it("never auto-closes, however many of its stories land", async () => {
+    await Story.where({ rfc_id: "0300-arel-backlog", status: "draft" }).updateAll({ status: "done" });
+    await (await Story.find("bl-done-12")).statusSet("closed");
+    expect((await Rfc.find("0300-arel-backlog")).status).toBe("backlog");
   });
 
   it("has its own backlogs tab on the index", async () => {

@@ -254,6 +254,8 @@ async function moveRfc(dir: string, id: string, to: string, rawReason: string | 
 export async function rfcReadyDrafts(id: string): Promise<string[]> {
   const rfc = await Rfc.findBy({ id });
   if (!rfc) throw new VerbExit(1, `no such RFC "${id}"`);
+  // A backlog's stories never reach the queue, so readying them queues nothing.
+  if (rfc.status === "backlog") throw new VerbExit(2, `rfc ${id} is a backlog — its drafts are spawned, not readied`);
   const drafts = (await Story.where({ rfc_id: id, status: "draft" }).toArray()).map((s) => s.id);
   if (drafts.length === 0) throw new VerbExit(2, `rfc ${id} has no draft stories`);
   return Story.statusSetAll(drafts, "ready", { from: "draft" });

@@ -104,6 +104,26 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "2 older finished stories not shown"
     assert_includes response.body, "12/13 done"
     assert_not_includes response.body, "Mark drafts ready"
-    assert_includes response.body, "Spawn batch"
+    assert_not_includes response.body, "Spawn batch"
+
+    # The finishing event's instant, not the date-only updated_on, picks the ten kept.
+    Event.create!(at: "2026-12-01T10:00:00Z", verb: "done", story_id: "bl-done-01", rfc_id: "0300-arel-backlog", actor: "t")
+    get "/rfc/0300-arel-backlog/stories"
+    assert_includes response.body, 'href="/story/bl-done-01"'
+    assert_not_includes response.body, 'href="/story/bl-done-03"'
+
+    # Readying its drafts is refused, though the button is hidden.
+    post "/rfc/0300-arel-backlog/ready-drafts"
+    assert_response :conflict
+    assert_equal "draft", Story.find("bl-draft").status
+
+    # A ready story under it stays out of the queue.
+    story!("bl-ready", rfc_id: "0300-arel-backlog", status: "ready")
+    assert_not_includes Story.claimable.map(&:id), "bl-ready"
+
+    # It never auto-closes, however many of its stories land.
+    Story.where(rfc_id: "0300-arel-backlog").where.not(status: %w[done closed]).update_all(status: "done")
+    Story.find("bl-done-12").status_set("closed")
+    assert_equal "backlog", Rfc.find("0300-arel-backlog").status
   end
 end

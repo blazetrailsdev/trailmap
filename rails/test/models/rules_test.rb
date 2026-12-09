@@ -60,10 +60,13 @@ class RulesTest < ActiveSupport::TestCase
     s = ->(id, status, on) { Story.new(id: id, status: status, updated_on: on) }
     stories = [ s.call("open", "draft", nil), s.call("old", "done", "2026-01-01"), s.call("new", "done", "2026-12-01"),
                 s.call("mid", "closed", "2026-06-01") ]
-    kept, hidden = RfcProgress.trim_backlog_stories(stories, 2)
+    kept, hidden = RfcProgress.trim_backlog_stories(stories, {}, 2)
     assert_equal %w[open new mid], kept.map(&:id)
     assert_equal 1, hidden
-    assert_equal [ stories, 0 ], RfcProgress.trim_backlog_stories(stories, 3)
+    assert_equal [ stories, 0 ], RfcProgress.trim_backlog_stories(stories, {}, 3)
+    # The finishing event's instant beats the date-only updated_on.
+    at = { "old" => Time.iso8601("2026-12-02T00:00:00Z").to_f * 1000 }
+    assert_equal %w[open old new], RfcProgress.trim_backlog_stories(stories, at, 2).first.map(&:id)
   end
 
   test "a backlog RFC has no lifecycle moves, and nothing moves into one" do
