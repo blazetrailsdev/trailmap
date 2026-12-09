@@ -56,6 +56,22 @@ class RulesTest < ActiveSupport::TestCase
     assert_not Backlog.matches?(row.call("ready", "idea"), "open", rfc_status)
   end
 
+  test "a backlog keeps its open stories and only the most recently finished" do
+    s = ->(id, status, on) { Story.new(id: id, status: status, updated_on: on) }
+    stories = [ s.call("open", "draft", nil), s.call("old", "done", "2026-01-01"), s.call("new", "done", "2026-12-01"),
+                s.call("mid", "closed", "2026-06-01") ]
+    kept, hidden = RfcProgress.trim_backlog_stories(stories, 2)
+    assert_equal %w[open new mid], kept.map(&:id)
+    assert_equal 1, hidden
+    assert_equal [ stories, 0 ], RfcProgress.trim_backlog_stories(stories, 3)
+  end
+
+  test "a backlog RFC has no lifecycle moves, and nothing moves into one" do
+    assert_equal [], RfcStatus.moves("backlog")
+    assert_equal [], RfcStatus::ALLOWED.fetch("backlog")
+    assert(RfcStatus::ALLOWED.values.none? { |to| to.include?("backlog") })
+  end
+
   test "the Backlogs tab holds the unfinished stories of backlog RFCs" do
     row = ->(status, rfc) { Backlog::Row.new(id: "x", rfc_id: rfc, status: status) }
     rfc_status = { "pkg" => "backlog", "idea" => "draft" }
