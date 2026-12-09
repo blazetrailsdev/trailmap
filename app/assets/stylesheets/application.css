@@ -352,6 +352,8 @@ ul { margin: 0 0 10px 20px; }
 
 /* Header: 16px 600 title, muted id, solid state pill, rule underneath. */
 .page-header { border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 16px; }
+/* A header sitting straight on a tab bar: the tab bar's rule is the divider. */
+.page-header-flush { border-bottom: 0; padding-bottom: 0; margin-bottom: 8px; }
 .page-title { font-size: 16px; font-weight: 600; line-height: 1.25; margin-bottom: 12px; }
 /*
  * GitHub can afford the id inside its title because "#58677" is five
@@ -439,7 +441,7 @@ ul { margin: 0 0 10px 20px; }
 .tabs .tab.active { color: var(--fg); font-weight: 600; }
 
 /* A list's filter tabs and its sort, on one row: tabs left, sort right. */
-.list-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.list-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .list-controls .sort-menu { padding-bottom: 8px; }
 /* GitHub's UnderlineNav: the current tab sits on the row's rule, underlined. */
 .underline-nav { display: flex; gap: 8px; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; margin-bottom: -1px; }

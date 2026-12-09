@@ -29,8 +29,15 @@ import { rfcListRow, rfcStoryRow, type RfcRow, type RfcStoryRow } from "../helpe
  */
 const RFC_STATUS_TABS: readonly string[] = ["active", "backlog", "draft", "postponed", "closed", "superseded"];
 
-/** A tab's label, where it is not the status itself: one backlog per package, so the tab is plural. */
-const RFC_TAB_LABELS: Readonly<Record<string, string>> = { backlog: "backlogs" };
+/** Each tab's label, capitalised as `/backlog`'s are; one backlog per package, so that tab is plural. */
+const RFC_TAB_LABELS: Readonly<Record<string, string>> = {
+  active: "Active",
+  backlog: "Backlogs",
+  draft: "Draft",
+  postponed: "Postponed",
+  closed: "Closed",
+  superseded: "Superseded",
+};
 
 /**
  * `/rfc/<id>` — the RFC show page.

@@ -2,7 +2,7 @@
   "RFCs" is said once, in the title. The total sits beside it as a counter,
   the tabs carry per-status counts, and the empty state names only the slice.
 %>
-<div class="page-header">
+<div class="page-header page-header-flush">
   <h1 class="page-title">RFCs <span class="counter" title="every RFC, across all statuses"><%= this.total %></span></h1>
 </div>
 

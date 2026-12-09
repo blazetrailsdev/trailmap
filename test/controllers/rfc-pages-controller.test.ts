@@ -228,7 +228,7 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () =
   it("has its own backlogs tab on the index", async () => {
     const tc = await controllerTestCase(RfcPagesController);
     await tc.get("index", { params: { status: "backlog" } });
-    expect(tc.response.body).toMatch(/href="\/rfcs\?status=backlog"[^>]*>backlogs <span class="Counter">1<\/span><\/a>/);
+    expect(tc.response.body).toMatch(/href="\/rfcs\?status=backlog"[^>]*>Backlogs <span class="Counter">1<\/span><\/a>/);
     expect(tc.response.body).toContain('href="/rfc/0300-arel-backlog"');
     expect(tc.response.body).not.toContain('href="/rfc/0136-trailmap"');
   });

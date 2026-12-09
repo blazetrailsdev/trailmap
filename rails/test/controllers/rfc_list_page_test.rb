@@ -33,7 +33,7 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
 
   test "renders the status tabs as an underline nav with counters" do
     get "/rfcs", params: { status: "draft" }
-    assert_match(%r{class="underline-nav-item active"[^>]*aria-current="page">draft <span class="Counter">\d+</span></a>}, response.body)
+    assert_match(%r{class="underline-nav-item active"[^>]*aria-current="page">Draft <span class="Counter">\d+</span></a>}, response.body)
   end
 
   test "marks the current sort, and defaults to priority" do
@@ -94,7 +94,7 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     12.times { |n| story!(format("bl-done-%02d", n + 1), rfc_id: "0300-arel-backlog", status: "done", updated_on: format("2026-11-%02d", n + 1)) }
 
     assert_equal [ "0300-arel-backlog" ], listed(status: "backlog")
-    assert_match(%r{href="/rfcs\?status=backlog"[^>]*>backlogs <span class="Counter">1</span></a>}, response.body)
+    assert_match(%r{href="/rfcs\?status=backlog"[^>]*>Backlogs <span class="Counter">1</span></a>}, response.body)
 
     get "/rfc/0300-arel-backlog/stories"
     assert_response :ok
