@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
-import { searchRows } from "../../app/assets/javascripts/header-search.js";
+import { describe, expect, it, vi } from "vitest";
+import { installHeaderSearch, searchRows } from "../../app/assets/javascripts/header-search.js";
 
 /** `header-search.js`: the modal reads the `/search` page's own rows. */
 describe("searchRows", () => {
@@ -20,7 +20,28 @@ describe("searchRows", () => {
     expect(found?.empty).toContain("Nothing mentions");
   });
 
-  it("is null for a page with no results box", () => {
-    expect(searchRows(page('<form class="search-form"></form>'))).toBeNull();
+  it("is empty for a page with no results box", () => {
+    expect(searchRows(page('<form class="search-form"></form>'))).toEqual({ rows: [], count: "", empty: "" });
+  });
+});
+
+describe("installHeaderSearch", () => {
+  it("opens the modal from the header input and fills it from /search", async () => {
+    document.body.innerHTML = `
+      <form class="nav-search"><input name="q"></form>
+      <dialog id="headerSearch" data-action="/search"><form><input name="q"></form><div class="palette-body"></div><a class="header-search-all" hidden></a></dialog>`;
+    const dialog = document.getElementById("headerSearch") as HTMLDialogElement;
+    dialog.showModal = function () { this.setAttribute("open", ""); };
+    const fetchMock = vi.fn(async () => new Response('<main><div class="box"><div class="box-header">1 result</div><div class="item-row"><a href="/stories/x">x</a></div></div></main>'));
+    vi.stubGlobal("fetch", fetchMock);
+    installHeaderSearch(document);
+    const header = document.querySelector(".nav-search input") as HTMLInputElement;
+    header.value = "serialize";
+    header.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(dialog.hasAttribute("open")).toBe(true);
+    await vi.waitFor(() => expect(dialog.querySelector(".palette-body .item-row")).not.toBeNull());
+    expect(fetchMock).toHaveBeenCalledWith("/search?q=serialize", expect.anything());
+    expect((dialog.querySelector(".header-search-all") as HTMLAnchorElement).hidden).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

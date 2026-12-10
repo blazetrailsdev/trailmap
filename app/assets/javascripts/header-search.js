@@ -8,11 +8,11 @@
 /** How many rows the modal shows before "All results". */
 export const HEADER_SEARCH_MAX = 8;
 
-/** The rows and the total from a rendered `/search` page, or null if it had none to show. */
+/** The rows, the count line and the empty message from a rendered `/search` page; all empty when it drew no results box. */
 export function searchRows(html, max = HEADER_SEARCH_MAX) {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const box = doc.querySelector("main .box");
-  if (!box) return null;
+  if (!box) return { rows: [], count: "", empty: "" };
   const rows = [...box.querySelectorAll(".item-row")].slice(0, max).map((row) => row.outerHTML);
   const count = box.querySelector(".box-header")?.textContent.trim().replace(/\s+/g, " ") ?? "";
   const empty = box.querySelector(".empty")?.innerHTML ?? "";
@@ -39,7 +39,7 @@ async function run(dialog) {
   const response = await fetch(url, { headers: { Accept: "text/html" } });
   if (mine !== asked) return;
   const found = searchRows(await response.text());
-  if (!found) { body.innerHTML = ""; all.hidden = true; return; }
+  if (!found.rows.length && !found.empty) { body.innerHTML = ""; all.hidden = true; return; }
   body.innerHTML = found.rows.length
     ? `<div class="header-search-count muted">${found.count.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</div>${found.rows.join("")}`
     : `<div class="empty">${found.empty}</div>`;
