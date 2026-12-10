@@ -90,6 +90,14 @@ describe("the dashboard palette", () => {
     expect(palette().open).toBe(false);
   });
 
+  it("does not open over the header search modal", () => {
+    const search = byId("headerSearch") as HTMLDialogElement;
+    search.setAttribute("open", "");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }));
+    expect(palette().open).toBe(false);
+    search.removeAttribute("open");
+  });
+
   it("closes from its X and from Cancel", () => {
     for (const cls of ["palette-x", "palette-cancel"]) {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }));

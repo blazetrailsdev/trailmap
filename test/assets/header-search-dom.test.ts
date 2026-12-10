@@ -28,7 +28,7 @@ describe("searchRows", () => {
 const DOM = `
   <form class="nav-search"><input name="q"></form>
   <button id="other">x</button><input id="field">
-  <dialog id="headerSearch" data-action="/search"><form><input name="q"></form><div class="palette-body"></div><a class="header-search-all" href="#" hidden>All results</a></dialog>`;
+  <dialog id="headerSearch" data-action="/search"><form><input name="q"><button type="button" class="palette-cancel" data-header-search-close>Cancel</button></form><div class="palette-body"></div><a class="header-search-all" href="#" hidden>All results</a></dialog>`;
 const RESULT = '<main><div class="box"><div class="box-header">1 result</div><div class="item-row"><a href="/stories/x">x</a></div></div></main>';
 
 function setup() {
@@ -68,7 +68,37 @@ describe("installHeaderSearch", () => {
     header.value = "has_many";
     header.dispatchEvent(new Event("input", { bubbles: true }));
     expect(dialog.hasAttribute("open")).toBe(true);
-    expect((dialog.querySelector("input") as HTMLInputElement).value).toBe("has_many");
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    expect(input.value).toBe("has_many");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([8, 8]);
+  });
+
+  it("selects the kept query when opened with no seed, so typing replaces it", () => {
+    const { dialog, header } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    input.value = "serialize";
+    header.click();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 9]);
+  });
+
+  it("waits for an IME composition to end before carrying it over", () => {
+    const { dialog, header } = setup();
+    header.value = "に";
+    header.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+    expect(dialog.hasAttribute("open")).toBe(false);
+    header.value = "日本";
+    header.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect((dialog.querySelector("input") as HTMLInputElement).value).toBe("日本");
+  });
+
+  it("closes on one Esc even with text in its box", () => {
+    const { dialog, header } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    input.value = "serialize";
+    header.click();
+    key(input, "Escape");
+    expect(dialog.hasAttribute("open")).toBe(false);
   });
 
   it("opens on / outside a field, not inside one, and not over another open dialog", () => {
@@ -85,9 +115,11 @@ describe("installHeaderSearch", () => {
     expect(dialog.hasAttribute("open")).toBe(true);
   });
 
-  it("closes on a result link, the backdrop, a submit and Turbo's cache snapshot", () => {
+  it("closes on Cancel, a result link, the backdrop, a submit and Turbo's cache snapshot", () => {
     const { dialog, header } = setup();
     const reopen = () => { header.click(); expect(dialog.hasAttribute("open")).toBe(true); };
+    reopen(); (dialog.querySelector(".palette-cancel") as HTMLButtonElement).click();
+    expect(dialog.hasAttribute("open")).toBe(false);
     reopen(); (dialog.querySelector("a") as HTMLAnchorElement).click();
     expect(dialog.hasAttribute("open")).toBe(false);
     reopen(); dialog.dispatchEvent(new MouseEvent("click", { bubbles: true }));

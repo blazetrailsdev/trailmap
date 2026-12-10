@@ -72,32 +72,45 @@ function open(seed) {
   if (seed) input.value = seed;
   dialog.showModal();
   input.focus();
-  input.select();
+  if (seed) input.setSelectionRange(input.value.length, input.value.length);
+  else input.select();
   run(dialog);
 }
 
 /**
  * The header input opens the modal when it is clicked or typed into, never on
- * focus alone, so tabbing through the nav passes it (WCAG 3.2.1). Enter in it
- * still submits to the full page.
+ * focus alone, so tabbing through the nav passes it (WCAG 3.2.1); an IME
+ * composition is carried over when it ends. Enter in it still submits to the
+ * full page. One Esc closes the modal, even with text in its search box.
  */
 export function installHeaderSearch(root = document) {
   root.addEventListener("click", (event) => {
     if (event.target.matches?.(".nav-search input")) { open(event.target.value.trim()); return; }
     const dialog = event.target.closest?.("#headerSearch");
     if (!dialog) return;
-    if (event.target === dialog || event.target.closest("a")) dialog.close();
+    if (event.target === dialog || event.target.closest("a, [data-header-search-close]")) dialog.close();
+  });
+  const carry = (target) => {
+    const seed = target.value;
+    target.value = "";
+    open(seed);
+  };
+  root.addEventListener("compositionend", (event) => {
+    if (event.target.matches?.(".nav-search input")) carry(event.target);
   });
   root.addEventListener("input", (event) => {
     if (event.target.matches?.(".nav-search input")) {
-      const seed = event.target.value;
-      event.target.value = "";
-      open(seed);
+      if (!event.isComposing) carry(event.target);
     } else if (event.target.matches?.("#headerSearch input[name=q]")) {
       search(event.target.closest("dialog"));
     }
   });
   root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && event.target.closest?.("#headerSearch")) {
+      event.preventDefault();
+      event.target.closest("dialog").close();
+      return;
+    }
     if (event.key !== "/" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (root.querySelector("dialog[open]")) return;
     if (event.target.closest?.("input, textarea, select, [contenteditable=''], [contenteditable=true]")) return;

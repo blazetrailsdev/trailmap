@@ -1652,8 +1652,9 @@ body.audit-reading { overflow: hidden; }
 .nav-search { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 96px; }
 .nav-search input { width: 100%; min-width: 0; padding: 5px 28px 5px 10px; font: inherit; font-size: 14px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; cursor: text; }
 .nav-search kbd { position: absolute; right: 6px; padding: 0 5px; font-size: 12px; line-height: 16px; color: var(--ink-3); border: 1px solid var(--border); border-radius: 6px; pointer-events: none; }
-.header-search { width: min(720px, calc(100vw - 32px)); }
+@media (min-width: 701px) { .header-search { width: min(720px, calc(100vw - 32px)); } }
 .header-search .palette-input input { font-size: 16px; }
+.header-search .palette-input input::-webkit-search-cancel-button { display: none; }
 .header-search .palette-body:empty { display: none; }
 .header-search-count { padding: 4px 8px 8px; font-size: 12px; }
 .header-search-all { display: block; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
