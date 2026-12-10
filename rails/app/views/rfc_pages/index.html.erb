@@ -27,7 +27,7 @@
           <% unless row.priority.nil? %><span class="tag prio" title="RFC priority (lower = sooner)">P<%= row.priority %></span><% end %>
           <% if row.counts.total.positive? %><span class="tag prog" title="stories done / total"><%= row.counts.done %>/<%= row.counts.total %> done</span><% end %>
           <% if row.stalled %><span class="tag stalled" title="no story ready and none in flight: nothing here can be picked up">needs refine</span><% end %>
-          <% row.clusters.each do |cluster| %><span class="tag"><%= cluster %></span><% end %>
+          <% row.clusters.each do |cluster| next if @filter == "backlog" && cluster == "packages" %><span class="tag"><%= cluster %></span><% end %>
           <% if row.superseded_by.present? %><span class="tag">&rarr; <%= row.superseded_by %></span><% end %>
         </span>
         <div class="row-meta">

@@ -88,6 +88,14 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     assert_match(/class="tick refine" style="left:[\d.]+%" title="4 stories at refinement on 2026-09-05"/, row)
   end
 
+  test "the Packages tab drops the packages cluster tag every row has" do
+    rfc!("0301-pg", status: "backlog", title: "pg", clusters: [ "packages", "db" ])
+    get "/rfcs", params: { status: "backlog" }
+
+    assert_not_includes response.body, '<span class="tag">packages</span>'
+    assert_includes response.body, '<span class="tag">db</span>'
+  end
+
   test "a backlog RFC has its own packages tab, and its page keeps only the ten newest finished stories" do
     rfc!("0300-arel-backlog", status: "backlog", title: "arel backlog")
     story!("bl-draft", rfc_id: "0300-arel-backlog", status: "draft")

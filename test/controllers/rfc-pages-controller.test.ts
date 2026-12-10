@@ -260,6 +260,14 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () =
     expect(tc.response.body).toContain('href="/rfc/0300-arel-backlog"');
     expect(tc.response.body).not.toContain('href="/rfc/0136-trailmap"');
   });
+
+  it("drops the packages cluster tag on the Packages tab, where every row has it", async () => {
+    await Rfc.create({ id: "0301-pg", status: "backlog", title: "pg", clusters: ["packages", "db"] });
+    const tc = await controllerTestCase(RfcPagesController);
+    await tc.get("index", { params: { status: "backlog" } });
+    expect(tc.response.body).not.toContain('<span class="tag">packages</span>');
+    expect(tc.response.body).toContain('<span class="tag">db</span>');
+  });
 });
 
 describe("RfcPagesController#index, geared", () => {
