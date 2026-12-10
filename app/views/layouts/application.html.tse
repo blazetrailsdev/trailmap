@@ -21,7 +21,7 @@
   <%= yield("head") %>
 </head>
 <body>
-  <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Releases", releasesPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()], ["Search", searchPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
+  <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Releases", releasesPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
   <% const ringoBacked = new Set(["Audits", "Releases", "Deploys", "Sessions"]); %>
   <% const navCurrent = navItems.find(([, , mark]) => mark)?.[0] ?? ""; %>
   <% const pr = previewPr(); if (pr !== null) { %>
@@ -37,7 +37,17 @@
         <a href="<%= path %>"<% if (mark) { %> class="active"<% } %><% if (mark === "page") { %> aria-current="page"<% } %><% if (ringoBacked.has(label)) { %> data-turbo-prefetch="false"<% } %>><%= label %></a>
       <% } %>
     </nav>
+    <form class="nav-search" action="<%= searchPath() %>" method="get" role="search">
+      <input type="search" name="q" placeholder="Search" aria-label="Search stories and RFCs" autocomplete="off"><kbd>/</kbd>
+    </form>
   </nav>
+  <dialog id="headerSearch" class="palette header-search" data-action="<%= searchPath() %>" aria-label="Search">
+    <form class="palette-input" action="<%= searchPath() %>" method="get" role="search">
+      <input type="search" name="q" placeholder="Search stories and RFCs" aria-label="Search stories and RFCs" autocomplete="off">
+    </form>
+    <div class="palette-body"></div>
+    <a class="header-search-all" href="<%= searchPath() %>" hidden>All results</a>
+  </dialog>
 
   <main class="site-main<% if (pr !== null) { %> read-only-preview<% } %>">
     <div class="wrap">

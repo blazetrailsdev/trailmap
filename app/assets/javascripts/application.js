@@ -8,6 +8,7 @@
 // on Back, while what it imports stays loaded once. What a run starts it owns
 // through page-life.js, which ends it on the same event.
 import "@hotwired/turbo";
+import { installHeaderSearch } from "./header-search.js";
 
 let renders = 0;
 
@@ -29,3 +30,5 @@ export function rekeyModuleScripts(body, base = window.location.href, preview = 
 }
 
 document.addEventListener("turbo:before-render", (event) => rekeyModuleScripts(event.detail.newBody));
+
+installHeaderSearch();

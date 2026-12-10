@@ -24,7 +24,7 @@
   <% if (pr = preview_pr) %>
     <div class="preview-banner" role="status">Preview of <a href="https://github.com/blazetrailsdev/trailmap/pull/<%= pr %>">trailmap#<%= pr %></a>, built from its head. The data is a copy of production; changes made here are not kept. ringo is read through a GET-only proxy, so the fleet controls are off.</div>
   <% end %>
-  <% nav_items = [ [ "RFCs", rfcs_path ], [ "Backlog", backlog_path ], [ "Dashboard", dashboard_path ], [ "Packages", packages_path ], [ "Audits", audits_path ], [ "Deploys", deploys_path ], [ "Sessions", sessions_path ], [ "Search", search_path ] ].map { |label, path| [ label, path, nav_mark(path) ] } %>
+  <% nav_items = [ [ "RFCs", rfcs_path ], [ "Backlog", backlog_path ], [ "Dashboard", dashboard_path ], [ "Packages", packages_path ], [ "Audits", audits_path ], [ "Deploys", deploys_path ], [ "Sessions", sessions_path ] ].map { |label, path| [ label, path, nav_mark(path) ] } %>
   <% ringo_backed = %w[Audits Deploys Sessions] %>
   <% nav_current = nav_items.find { |_, _, mark| mark }&.first.to_s %>
   <nav class="nav">
@@ -37,7 +37,17 @@
         <a href="<%= path %>"<% if mark %> class="active"<% end %><% if mark == "page" %> aria-current="page"<% end %><% if ringo_backed.include?(label) %> data-turbo-prefetch="false"<% end %>><%= label %></a>
       <% end %>
     </nav>
+    <form class="nav-search" action="<%= search_path %>" method="get" role="search">
+      <input type="search" name="q" placeholder="Search" aria-label="Search stories and RFCs" autocomplete="off"><kbd>/</kbd>
+    </form>
   </nav>
+  <dialog id="headerSearch" class="palette header-search" data-action="<%= search_path %>" aria-label="Search">
+    <form class="palette-input" action="<%= search_path %>" method="get" role="search">
+      <input type="search" name="q" placeholder="Search stories and RFCs" aria-label="Search stories and RFCs" autocomplete="off">
+    </form>
+    <div class="palette-body"></div>
+    <a class="header-search-all" href="<%= search_path %>" hidden>All results</a>
+  </dialog>
 
   <main class="site-main<% if pr %> read-only-preview<% end %>">
     <div class="wrap">
