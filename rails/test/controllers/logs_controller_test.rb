@@ -42,6 +42,11 @@ class LogsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, UiAction.count
   end
 
+  test "newest_first orders by created_at, then id, descending" do
+    %w[/a /b /c].each { |path| UiAction.record(actor: nil, verb: "POST", path: path, controller: "x", action: "y", params: {}, status: 200) }
+    assert_equal %w[/c /b /a], UiAction.newest_first.pluck(:path)
+  end
+
   test "lists the actions newest first on /log" do
     UiAction.record(actor: nil, verb: "POST", path: "/rfc/0001/session/messages", controller: "rfc_sessions", action: "create", params: { text: "first message" }, status: 200)
     UiAction.record(actor: "dean", verb: "POST", path: "/fleet/pane/7/send", controller: "fleet", action: "message", params: { text: "second <b>message</b>" }, status: 200)

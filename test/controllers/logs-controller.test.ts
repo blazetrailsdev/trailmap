@@ -24,7 +24,7 @@ describe("UiAction.keptParams", () => {
 
 describe.skipIf(hasHubTestDatabase())("UiAction.record without a hub", () => {
   it("records nothing and does not raise", async () => {
-    expect(await UiAction.record({ actor: null, verb: "POST", path: "/x", controller: "x", action: "y", params: {}, status: 200 })).toBeNull();
+    await expect(UiAction.record({ actor: null, verb: "POST", path: "/x", controller: "x", action: "y", params: {}, status: 200 })).resolves.toBeUndefined();
   });
 });
 
@@ -60,6 +60,11 @@ describe.skipIf(!hasHubTestDatabase())("the action log", () => {
     const tc = await controllerTestCase(MutationsController, { Host: "127.0.0.1" });
     await tc.post("claim", { params: { ids: [], assignee: "x" }, as: "json" });
     expect(await UiAction.count()).toBe(0);
+  });
+
+  it("newestFirst orders by created_at, then id, descending", async () => {
+    for (const path of ["/a", "/b", "/c"]) await UiAction.record({ actor: null, verb: "POST", path, controller: "x", action: "y", params: {}, status: 200 });
+    expect((await UiAction.newestFirst().toArray()).map((row) => row.path)).toEqual(["/c", "/b", "/a"]);
   });
 
   it("lists the actions newest first on /log", async () => {

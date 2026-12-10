@@ -17,10 +17,11 @@ class UiAction < Hub
     end
   end
 
-  # Write one row; a process with no hub connection records nothing.
+  # Write one row: true, or false on a process with no hub connection.
   def self.record(**attrs)
     create!(**attrs, params: kept_params(attrs[:params] || {}))
+    true
   rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::AdapterNotSpecified
-    nil
+    false
   end
 end

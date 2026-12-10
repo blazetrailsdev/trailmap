@@ -63,12 +63,11 @@ export class UiAction extends Hub {
    * propagates to the caller, which decides whether a log failure may fail
    * the action.
    */
-  static async record(input: UiActionInput): Promise<UiAction | null> {
+  static async record(input: UiActionInput): Promise<void> {
     try {
-      return await UiAction.create({ ...input, params: UiAction.keptParams(input.params) });
+      await UiAction.create({ ...input, params: UiAction.keptParams(input.params) });
     } catch (error) {
-      if (error instanceof ConnectionNotDefined) return null;
-      throw error;
+      if (!(error instanceof ConnectionNotDefined)) throw error;
     }
   }
 }
