@@ -198,13 +198,16 @@ class RfcPagesController < ApplicationController
     @more_body = rest.empty? ? nil : helpers.render_markdown(rest)
     @error = doc.error
     @moves = RfcStatus.moves(@rfc.status)
-    # A backlog's drafts are spawned one at a time; marking them ready queues nothing.
+    # A backlog's drafts stay drafts: readying them would queue nothing, since a
+    # backlog RFC never feeds the ready queue.
     @has_drafts = @rfc.status != "backlog" && own.any? { |s| s.status == "draft" }
-    # What ringo's batch could pick up, as its page counts it (`BatchCount`,
-    # webhook/rfcs.go): ready and not dep-held, or a draft under a draft or
-    # backlog RFC (ringo's `batchTakesDrafts`).
+    # What ringo's batch could lead with (`rfcBatch` via `dispatchableStories`,
+    # webhook/spawnloop.go): an unassigned story that is not dep-held and is
+    # ready, or a draft under a draft or backlog RFC (`batchTakesDrafts`).
+    takes_drafts = %w[draft backlog].include?(@rfc.status)
     @can_batch = own.any? do |s|
-      (s.status == "ready" && !held.include?(s.id)) || (%w[draft backlog].include?(@rfc.status) && s.status == "draft")
+      !held.include?(s.id) && s.assignee.blank? &&
+        (s.status == "ready" || (takes_drafts && s.status == "draft"))
     end
     # A sunset winds down an active RFC; the others are iceboxed or ended.
     @can_sunset = @rfc.status == "active"
