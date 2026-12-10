@@ -253,10 +253,10 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () =
     expect((await Rfc.find("0300-arel-backlog")).status).toBe("backlog");
   });
 
-  it("has its own backlogs tab on the index", async () => {
+  it("has its own packages tab on the index", async () => {
     const tc = await controllerTestCase(RfcPagesController);
     await tc.get("index", { params: { status: "backlog" } });
-    expect(tc.response.body).toMatch(/href="\/rfcs\?status=backlog"[^>]*>Backlogs <span class="Counter">1<\/span><\/a>/);
+    expect(tc.response.body).toMatch(/href="\/rfcs\?status=backlog"[^>]*>Packages <span class="Counter">1<\/span><\/a>/);
     expect(tc.response.body).toContain('href="/rfc/0300-arel-backlog"');
     expect(tc.response.body).not.toContain('href="/rfc/0136-trailmap"');
   });

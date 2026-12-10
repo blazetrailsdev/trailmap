@@ -4,7 +4,7 @@ class RfcPagesController < ApplicationController
   # ringo's STATUS_ORDER; active is the default view.
   STATUS_TABS = %w[active backlog draft postponed closed superseded].freeze
   # Each tab's label, capitalised as `/backlog`'s are; one backlog per package.
-  TAB_LABELS = { "active" => "Active", "backlog" => "Backlogs", "draft" => "Draft", "postponed" => "Postponed",
+  TAB_LABELS = { "active" => "Active", "backlog" => "Packages", "draft" => "Draft", "postponed" => "Postponed",
                  "closed" => "Closed", "superseded" => "Superseded" }.freeze
 
   Tab = Struct.new(:key, :label, :count, :href, :active, keyword_init: true)

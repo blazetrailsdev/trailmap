@@ -4,7 +4,7 @@
 # ranking written for this page.
 class StoryPagesController < ApplicationController
   TAB_LABELS = { "open" => "Open", "done" => "Closed", "ready" => "Ready", "draft" => "Draft",
-                 "blocked" => "Blocked", "icebox" => "Icebox", "backlogs" => "Backlogs" }.freeze
+                 "blocked" => "Blocked", "icebox" => "Icebox", "packages" => "Packages" }.freeze
 
   Tab = Struct.new(:key, :label, :count, :href, :active, keyword_init: true)
   Row = Struct.new(:id, :title, :status, :rfc_id, :est_loc, :cluster, :assignee, :pr, :queue_pos, :priority,

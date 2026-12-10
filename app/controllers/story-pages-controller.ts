@@ -31,7 +31,7 @@ const BACKLOG_TAB_LABELS: Record<BacklogFilter, string> = {
   draft: "Draft",
   blocked: "Blocked",
   icebox: "Icebox",
-  backlogs: "Backlogs",
+  packages: "Packages",
 };
 
 /** One row of the backlog list, assembled in the controller — a `.tse` cannot. */

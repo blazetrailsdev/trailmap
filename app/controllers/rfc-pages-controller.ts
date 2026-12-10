@@ -33,7 +33,7 @@ const RFC_STATUS_TABS: readonly string[] = ["active", "backlog", "draft", "postp
 /** Each tab's label, capitalised as `/backlog`'s are; one backlog per package, so that tab is plural. */
 const RFC_TAB_LABELS: Readonly<Record<string, string>> = {
   active: "Active",
-  backlog: "Backlogs",
+  backlog: "Packages",
   draft: "Draft",
   postponed: "Postponed",
   closed: "Closed",

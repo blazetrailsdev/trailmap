@@ -53,7 +53,7 @@ export const BACKLOG_FILTERS = [
   "draft",
   "blocked",
   "icebox",
-  "backlogs",
+  "packages",
 ] as const;
 export type BacklogFilter = (typeof BACKLOG_FILTERS)[number];
 
@@ -85,7 +85,7 @@ export function matchesBacklogFilter(
   // trailmap's own tab, not ringo's: the unfinished stories of the per-package
   // backlog RFCs, which never feed the queue and are spawned by hand. The
   // other tabs keep ringo's predicates, so a backlog draft also shows on Draft.
-  if (filter === "backlogs") {
+  if (filter === "packages") {
     return rfcStatus.get(story.rfc_id) === "backlog" && story.status !== "done" && story.status !== "closed";
   }
   const iced = iceboxed(story, rfcStatus);

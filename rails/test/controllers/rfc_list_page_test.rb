@@ -88,13 +88,13 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     assert_match(/class="tick refine" style="left:[\d.]+%" title="4 stories at refinement on 2026-09-05"/, row)
   end
 
-  test "a backlog RFC has its own backlogs tab, and its page keeps only the ten newest finished stories" do
+  test "a backlog RFC has its own packages tab, and its page keeps only the ten newest finished stories" do
     rfc!("0300-arel-backlog", status: "backlog", title: "arel backlog")
     story!("bl-draft", rfc_id: "0300-arel-backlog", status: "draft")
     12.times { |n| story!(format("bl-done-%02d", n + 1), rfc_id: "0300-arel-backlog", status: "done", updated_on: format("2026-11-%02d", n + 1)) }
 
     assert_equal [ "0300-arel-backlog" ], listed(status: "backlog")
-    assert_match(%r{href="/rfcs\?status=backlog"[^>]*>Backlogs <span class="Counter">1</span></a>}, response.body)
+    assert_match(%r{href="/rfcs\?status=backlog"[^>]*>Packages <span class="Counter">1</span></a>}, response.body)
 
     get "/rfc/0300-arel-backlog/stories"
     assert_response :ok
