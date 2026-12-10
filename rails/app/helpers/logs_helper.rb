@@ -123,12 +123,17 @@ module LogsHelper
     verb = "Started a sunset of" if path == "spawnloop/rfc-refine" && log_text(params["mode"]) == "sunset"
     verb = "Broadcast a message to the CI-red agents" if path == "broadcast" && log_text(params["target"]).present? && log_text(params["target"]) != "all"
     version = log_text(params["version"])
-    # A PR before `id`: a review's `id` is ringo's review item, not a story.
+    # `id` is a story only for story-spawn; elsewhere it is ringo's own id
+    # (a question, a review item) and names nothing with a page here.
     branch = log_text(params["branch"])
-    subject = log_rfc(log_text(params["slug"])) || log_pull_request(params) || log_story(log_text(params["id"])) ||
+    owner_repo = [ log_text(params["owner"]), log_text(params["repo"]) ]
+    subject = log_rfc(log_text(params["slug"])) || log_pull_request(params) ||
+              (path == "spawnloop/story-spawn" ? log_story(log_text(params["id"])) : nil) ||
+              log_pane(log_text(params["pane"]).delete_prefix("%")) ||
+              (owner_repo.all?(&:present?) ? Subject.new(owner_repo.join("/"), nil) : nil) ||
               (branch.present? ? Subject.new(branch, nil) : nil) ||
               (log_text(params["agent"]).present? ? Subject.new(log_text(params["agent"]), nil) : nil) ||
               (version.present? ? Subject.new(version, "/releases/#{ERB::Util.url_encode(version)}") : nil)
-    ActionDescription.new(verb: verb, subject: subject, quote: log_said(params, "text", "message", "answer", "note"))
+    ActionDescription.new(verb: verb, subject: subject, quote: log_said(params, "text", "message", "answer", "note", "focus"))
   end
 end

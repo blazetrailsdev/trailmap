@@ -39,6 +39,18 @@ class LogsHelperTest < ActionView::TestCase
     assert_equal "trails#7", describe_action(row("fleet", "control", { "path" => "external-review/forward", "repo" => "trails", "pr" => 7, "id" => "a" })).subject.label
   end
 
+  test "links a story only for story-spawn, never ringo's own ids" do
+    d = describe_action(row("fleet", "control", { "path" => "ask/answer", "id" => "q7", "answer" => "yes" }))
+    assert_equal [ "Answered an agent's question", nil, "yes" ], [ d.verb, d.subject, d.quote ]
+    assert_equal "/story/s1", describe_action(row("fleet", "control", { "path" => "spawnloop/story-spawn", "id" => "s1" })).subject.href
+  end
+
+  test "names a cleanup's pane, the CI fixer's repo, and quotes a review's focus" do
+    assert_equal "/panes/12", describe_action(row("fleet", "control", { "path" => "cancel-cleanup", "pane" => "%12" })).subject.href
+    assert_equal "blazetrailsdev/trails", describe_action(row("fleet", "control", { "path" => "ci-fixer/spawn", "owner" => "blazetrailsdev", "repo" => "trails" })).subject.label
+    assert_equal "check the migrations", describe_action(row("fleet", "control", { "path" => "external-review/start", "repo" => "trails", "pr" => 9, "focus" => "check the migrations" })).quote
+  end
+
   test "quotes a block's reason" do
     assert_equal "waiting", describe_action(row("story_pages", "block_story", { "id" => "s1", "reason" => "waiting" })).quote
   end

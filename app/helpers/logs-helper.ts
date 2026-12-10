@@ -79,15 +79,18 @@ function fleetControl(params: Record<string, unknown>): ActionDescription {
   if (path === "broadcast" && text(params.target) && text(params.target) !== "all") verb = "Broadcast a message to the CI-red agents";
   const mode = text(params.mode);
   const subject =
-    // A PR before `id`: a review's `id` is ringo's review item, not a story.
-    rfc(text(params.slug)) ?? pullRequest(params) ?? story(text(params.id)) ??
+    // `id` is a story only for story-spawn; elsewhere it is ringo's own id
+    // (a question, a review item) and names nothing with a page here.
+    rfc(text(params.slug)) ?? pullRequest(params) ?? (path === "spawnloop/story-spawn" ? story(text(params.id)) : null) ??
+    pane(text(params.pane).replace(/^%/, "")) ??
+    (text(params.owner) && text(params.repo) ? { label: `${text(params.owner)}/${text(params.repo)}`, href: null } : null) ??
     (text(params.branch) ? { label: text(params.branch), href: null } : null) ??
     (text(params.agent) ? { label: text(params.agent), href: null } : null) ??
     (text(params.version) ? { label: text(params.version), href: `/releases/${encodeURIComponent(text(params.version))}` } : null);
   return {
     verb: path === "spawnloop/rfc-refine" && mode === "sunset" ? "Started a sunset of" : verb,
     subject,
-    quote: said(params, "text", "message", "answer", "note"),
+    quote: said(params, "text", "message", "answer", "note", "focus"),
   };
 }
 

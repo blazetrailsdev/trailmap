@@ -15,7 +15,7 @@ type Host = Pick<ActionController.Base, "request" | "response" | "actionName"> &
  * framework will give it (`ExceptionWrapper`: 404 for `RecordNotFound`, 400
  * for `ParameterMissing`, 500 otherwise).
  *
- * An `around_action`, where the Rails twin overrides `process_action` to sit
+ * A prepended `around_action`, where the Rails twin overrides `process_action` to sit
  * outside `rescue_from`: overriding `processAction` here lists it as an action
  * (rails/DEVIATIONS.md). No page controller here uses `rescueFrom`, so the two
  * log the same status today.
@@ -52,10 +52,12 @@ export async function logAction<T>(controller: Host, run: () => Promise<T>): Pro
   }
 }
 
-/** `around_action :_log_action` on every page controller; `ApiController` skips it. */
+/** `prepend_around_action :_log_action` on every page controller; `ApiController` skips it. */
 export const ActionLog = {
   [included](base: typeof ActionController.Base): void {
-    base.aroundAction(":_logAction");
+    // Prepended, so it wraps every other callback: a refused CSRF token
+    // (`protect_from_forgery`, a before_action) is logged with its 422.
+    base.prependAroundAction(":_logAction");
   },
 
   _logAction(this: Host, next: () => Promise<void>): Promise<void> {

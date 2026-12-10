@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ApplicationController } from "../../app/controllers/application-controller.ts";
 import { LogsController } from "../../app/controllers/logs-controller.ts";
 import { MutationsController } from "../../app/controllers/mutations-controller.ts";
 import { PushTestsController } from "../../app/controllers/push-tests-controller.ts";
@@ -71,6 +72,19 @@ describe.skipIf(!hasHubTestDatabase())("the action log", () => {
     await expect(tc.patch("update", { params: { owner: "nobody", repo: "nothing" } })).rejects.toThrow(/No repository/);
     const [row] = await UiAction.all().toArray();
     expect([row.controller, row.action, row.status]).toEqual(["repo_settings", "update", 404]);
+  });
+
+  it("records a request whose CSRF token is refused, with the 422 it becomes", async () => {
+    const was = ApplicationController.allowForgeryProtection;
+    ApplicationController.allowForgeryProtection = true;
+    try {
+      const tc = await controllerTestCase(PushTestsController);
+      await tc.post("deliver", { params: {} }).catch(() => undefined);
+    } finally {
+      ApplicationController.allowForgeryProtection = was;
+    }
+    const [row] = await UiAction.all().toArray();
+    expect([row?.controller, row?.action, row?.status]).toEqual(["push_tests", "deliver", 422]);
   });
 
   it("does not record a GET", async () => {

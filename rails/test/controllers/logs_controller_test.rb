@@ -65,6 +65,16 @@ class LogsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, UiAction.of_kind("messages").count
   end
 
+  test "records a request whose CSRF token is refused, with the 422 it becomes" do
+    was = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    post push_test_path, params: {}
+    assert_response :unprocessable_entity
+    assert_equal [ "push_tests", "deliver", 422 ], UiAction.sole.then { |r| [ r.controller, r.action, r.status ] }
+  ensure
+    ActionController::Base.allow_forgery_protection = was
+  end
+
   test "does not record a GET" do
     get push_test_path
     assert_equal 0, UiAction.count

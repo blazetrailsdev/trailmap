@@ -39,6 +39,17 @@ describe("describeAction", () => {
     expect(describeAction(row("fleet", "control", { path: "external-review/forward", repo: "trails", pr: 7, id: "a", text: "t" })).subject).toEqual({ label: "trails#7", href: null });
   });
 
+  it("links a story only for story-spawn, never ringo's own ids", () => {
+    expect(describeAction(row("fleet", "control", { path: "ask/answer", id: "q7", answer: "yes" }))).toEqual({ verb: "Answered an agent's question", subject: null, quote: "yes" });
+    expect(describeAction(row("fleet", "control", { path: "spawnloop/story-spawn", id: "s1" })).subject).toEqual({ label: "s1", href: "/story/s1" });
+  });
+
+  it("names a cleanup's pane, the CI fixer's repo, and quotes a review's focus", () => {
+    expect(describeAction(row("fleet", "control", { path: "cancel-cleanup", pane: "%12" })).subject).toEqual({ label: "pane %12", href: "/panes/12" });
+    expect(describeAction(row("fleet", "control", { path: "ci-fixer/spawn", owner: "blazetrailsdev", repo: "trails" })).subject).toEqual({ label: "blazetrailsdev/trails", href: null });
+    expect(describeAction(row("fleet", "control", { path: "external-review/start", repo: "trails", pr: 9, focus: "check the migrations" })).quote).toBe("check the migrations");
+  });
+
   it("quotes a block's reason", () => {
     expect(describeAction(row("story_pages", "blockStory", { id: "s1", reason: "waiting" })).quote).toBe("waiting");
   });
