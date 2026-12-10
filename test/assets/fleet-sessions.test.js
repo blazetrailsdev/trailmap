@@ -363,12 +363,15 @@ describe("the review loop", () => {
     expect(html).toContain('<span class="review-side turn">Reviewer %9 reviewing</span>');
   });
 
-  it("sits under the stage label at Reviewer convergence and nowhere else", () => {
+  it("shows the review round at Reviewer convergence only, and the agent's status in every stage", () => {
     const reviewers = reviewersByKey([{ owner: PR.owner, repo: PR.repo, pr: PR.pr, agent: "codex" }]);
 
-    expect(sessionCard(PR, context({ reviewers }))).toContain('class="review-note"');
-    expect(sessionCard({ ...PR, ciStatus: "success" }, context())).not.toContain('class="review-note"');
-    expect(sessionCard({ ...PR, merged: true, reviewCycles: 2 }, context({ reviewers }))).not.toContain('class="review-note"');
+    expect(sessionCard(PR, context({ reviewers }))).toContain('class="review-round"');
+    const ready = sessionCard({ ...PR, ciStatus: "success", paneStatus: "idle" }, context());
+    expect(ready).toContain("Ready to merge</span>");
+    expect(ready).not.toContain('class="review-round"');
+    expect(ready).toContain('<span class="review-side">Agent idle</span>');
+    expect(sessionCard({ ...PR, merged: true, pane: "", reviewCycles: 2 }, context({ reviewers }))).not.toContain('class="review-note"');
   });
 });
 
@@ -475,6 +478,13 @@ describe("sessionCard", () => {
     expect(html).toContain('class="session session-ci"');
     expect(html).toContain("pushed &lt;fix&gt;");
     expect(html).toContain(">6m ago</button>");
+  });
+
+  it("shows the agent's status past review too, at Getting CI green", () => {
+    const html = sessionCard({ ...PR, pane: "%5", paneStatus: "working" }, context());
+
+    expect(html).toContain("Getting CI green</span>");
+    expect(html).toContain('<span class="review-side turn">Agent working</span>');
   });
 
   it("leads a session with no pull request by the open issue mark, never a pull request one", () => {

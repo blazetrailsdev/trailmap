@@ -109,6 +109,9 @@
             </span>
           </div>
         <% } %>
+        <% if (this.hiddenFinished > 0) { %>
+          <div class="empty"><%= this.hiddenFinished %> older finished <%= this.hiddenFinished === 1 ? "story" : "stories" %> not shown — a backlog lists its <%= this.backlogShown %> most recent.</div>
+        <% } %>
       </div>
       <% } %>
     </div>

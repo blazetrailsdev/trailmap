@@ -295,7 +295,7 @@ export function reviewNote(s, entry) {
 }
 
 /**
- * Before review, the agent's side alone: working while its pane is busy,
+ * Outside review, the agent's side alone: working while its pane is busy,
  * idle otherwise, as the review note says it at Reviewer convergence. A row
  * with no pane says nothing.
  */
@@ -700,7 +700,7 @@ export function sessionCard(s, ctx, fixer = null) {
   if (rest.length && !open) note.push(rest.length + 1 + " stories");
 
   const entry = isPR(s) && ctx.reviewers ? ctx.reviewers[reviewerKey(s.owner, s.repo, s.pr)] : null;
-  const review = stage === "ringo" ? reviewNote(s, entry) : stage === "drafting" || stage === "self" ? agentNote(s) : "";
+  const review = stage === "ringo" ? reviewNote(s, entry) : agentNote(s);
   const figure = stageFigure(s, stage);
   const when = isPR(s) ? s.lastTime : s.at;
   const meta =

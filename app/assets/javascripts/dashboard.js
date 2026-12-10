@@ -1254,6 +1254,7 @@ function carryIntoPalette(text) {
 life.listen(document, "keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
     event.preventDefault();
+    if (document.getElementById("headerSearch")?.open) return;
     if (palette.open && paletteMode === "search") closePalette();
     else openPalette("search");
   }

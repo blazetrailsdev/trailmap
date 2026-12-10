@@ -2,7 +2,10 @@
 # `/rfcs` script and `HandleRFCPage`. Tabs are links, not a client filter.
 class RfcPagesController < ApplicationController
   # ringo's STATUS_ORDER; active is the default view.
-  STATUS_TABS = %w[active draft postponed closed superseded].freeze
+  STATUS_TABS = %w[active backlog draft postponed closed superseded].freeze
+  # Each tab's label, capitalised as `/backlog`'s are; one backlog per package.
+  TAB_LABELS = { "active" => "Active", "backlog" => "Packages", "draft" => "Draft", "postponed" => "Postponed",
+                 "closed" => "Closed", "superseded" => "Superseded" }.freeze
 
   Tab = Struct.new(:key, :label, :count, :href, :active, keyword_init: true)
   SortOption = Struct.new(:key, :label, :title, :href, :active, keyword_init: true)
@@ -46,7 +49,7 @@ class RfcPagesController < ApplicationController
     sort_param = @sort == "priority" ? {} : { sort: @sort }
     @total = rfcs.size
     @tabs = STATUS_TABS.map do |s|
-      Tab.new(key: s, label: s, count: tab_counts.fetch(s, 0), href: rfcs_path(status: s, **sort_param), active: s == @filter)
+      Tab.new(key: s, label: TAB_LABELS.fetch(s, s), count: tab_counts.fetch(s, 0), href: rfcs_path(status: s, **sort_param), active: s == @filter)
     end
     @sorts = RfcProgress::INDEX_SORTS.map do |o|
       SortOption.new(key: o.key, label: o.label, title: o.title, active: o.key == @sort,
@@ -151,6 +154,16 @@ class RfcPagesController < ApplicationController
       .fetch(posted_tab).then { |helper| public_send(helper, id) }
   end
 
+  # Each finished story's newest finishing event, in epoch ms.
+  def finished_at(stories)
+    ids = stories.select { |s| %w[done closed].include?(s.status) }.map(&:id)
+    return {} if ids.empty?
+    Event.where(story_id: ids, verb: RfcProgress::FINISHING_VERBS).pluck(:story_id, :at).each_with_object({}) do |(id, at), out|
+      ms = (Time.iso8601(at.to_s).to_f * 1000 rescue nil)
+      out[id] = ms if ms && ms > (out[id] || -Float::INFINITY)
+    end
+  end
+
   def render_show(id, refusal, status)
     # A refusal renders in place, with its message. The Stories tab renders from the show data alone; Refinements
     # and Session need their own loads, so a refusal from them shows on the README, as before this change.
@@ -163,6 +176,7 @@ class RfcPagesController < ApplicationController
     @has_drafts = false
     @can_batch = false
     @can_sunset = false
+    @hidden_finished = 0
     @rfc = @id.empty? ? nil : Rfc.find_by(id: @id)
     @body = nil
     @more_body = nil
@@ -172,20 +186,24 @@ class RfcPagesController < ApplicationController
     own = Story.where(rfc_id: @id).to_a
     held = Story.dep_held_ids(own.map(&:id))
     stories = RfcProgress.order_stories_for_rfc(own, @rfc.status, held)
+    stories, @hidden_finished = @rfc.status == "backlog" ? RfcProgress.trim_backlog_stories(stories, finished_at(own)) : [ stories, 0 ]
     @stories = stories.map do |s|
       StoryRow.new(id: s.id, title: s.title || s.id, status: EffectiveStatus.shown(@rfc.status, s.status, held.include?(s.id)).to_s,
                    est_loc: s.est_loc, cluster: s.cluster, priority: s.priority)
     end
-    @counts = RfcProgress.story_counts(stories.map(&:status))
+    @counts = RfcProgress.story_counts(own.map(&:status))
     doc = Document.read(@rfc.file_path)
     lead, rest = Document.split_first_section(doc.markdown)
     @body = lead.empty? ? nil : helpers.render_markdown(lead)
     @more_body = rest.empty? ? nil : helpers.render_markdown(rest)
     @error = doc.error
     @moves = RfcStatus.moves(@rfc.status)
-    @has_drafts = own.any? { |s| s.status == "draft" }
+    # A backlog's drafts are spawned one at a time; marking them ready queues nothing.
+    @has_drafts = @rfc.status != "backlog" && own.any? { |s| s.status == "draft" }
     # What ringo's batch could pick up, as its page counts it (`BatchCount`,
     # webhook/rfcs.go): ready and not dep-held, or a draft under a draft RFC.
+    # Not a backlog's drafts: ringo's batch does not take them yet (story
+    # ringo-batch-spawns-backlog-drafts), so they are spawned one at a time.
     @can_batch = own.any? do |s|
       (s.status == "ready" && !held.include?(s.id)) || (@rfc.status == "draft" && s.status == "draft")
     end
