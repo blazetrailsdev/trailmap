@@ -97,6 +97,8 @@ describe("installHeaderSearch", () => {
     const input = dialog.querySelector("input") as HTMLInputElement;
     input.value = "serialize";
     header.click();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }));
+    expect(dialog.hasAttribute("open")).toBe(true);
     key(input, "Escape");
     expect(dialog.hasAttribute("open")).toBe(false);
   });

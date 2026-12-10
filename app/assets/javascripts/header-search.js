@@ -106,7 +106,7 @@ export function installHeaderSearch(root = document) {
     }
   });
   root.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && event.target.closest?.("#headerSearch")) {
+    if (event.key === "Escape" && !event.isComposing && event.target.closest?.("#headerSearch")) {
       event.preventDefault();
       event.target.closest("dialog").close();
       return;
