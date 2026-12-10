@@ -91,6 +91,9 @@ class PushConfigTest < ActiveSupport::TestCase
     pair = `#{Rails.root.join("../scripts/vapid-keys.sh")}`.lines.to_h { |line| line.chomp.split("=", 2) }
     key = WebPush::VapidKey.from_keys(pair.fetch("VAPID_PUBLIC_KEY"), pair.fetch("VAPID_PRIVATE_KEY"))
     assert_equal pair["VAPID_PUBLIC_KEY"], key.public_key_for_push_header
-    assert_equal pair["VAPID_PRIVATE_KEY"], key.private_key.delete("=")
+    # The gem prints the scalar without its leading zero bytes (one key in 256
+    # starts with 0x00), so compare the 32-byte numbers, not the strings.
+    scalar = ->(b64) { Base64.urlsafe_decode64(b64.delete("=") + "=" * (-b64.delete("=").size % 4)).rjust(32, "\0".b) }
+    assert_equal scalar.(pair["VAPID_PRIVATE_KEY"]), scalar.(key.private_key)
   end
 end
