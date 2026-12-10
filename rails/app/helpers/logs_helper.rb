@@ -42,9 +42,12 @@ module LogsHelper
     id = log_text(p["id"])
     case "#{row.controller}##{row.action.underscore}"
     when "fleet#message" then ActionDescription.new(verb: "Sent a message to", subject: log_pane(id), quote: log_said(p, "text"))
-    when "fleet#keys" then ActionDescription.new(verb: "Pressed #{log_said(p, "keys") || "keys"} in", subject: log_pane(id))
+    when "fleet#keys" then ActionDescription.new(verb: "Pressed #{log_pressed(p["keys"]) || "keys"} in", subject: log_pane(id))
     when "fleet#control" then log_fleet_control(p)
-    when "rfc_sessions#create" then ActionDescription.new(verb: "Messaged the session for", subject: log_rfc(id), quote: log_said(p, "text"))
+    when "rfc_sessions#create"
+      # The same POST with no text starts the session.
+      quote = log_said(p, "text")
+      ActionDescription.new(verb: quote ? "Messaged the session for" : "Started the session for", subject: log_rfc(id), quote: quote)
     when "rfc_pages#move" then ActionDescription.new(verb: "Moved to #{log_said(p, "status") || "a new status"}:", subject: log_rfc(id), quote: log_said(p, "reason"))
     when "rfc_pages#priority"
       priority = log_said(p, "priority")
@@ -60,7 +63,7 @@ module LogsHelper
       repo = [ log_text(p["owner"]), log_text(p["repo"]) ].reject(&:empty?).join("/")
       ActionDescription.new(verb: "Changed the settings of", subject: repo.empty? ? nil : Subject.new(repo, "/#{repo}/settings"))
     when "push_tests#deliver" then ActionDescription.new(verb: "Sent a test push notification")
-    when "mail_tests#deliver" then ActionDescription.new(verb: "Sent a test email", subject: log_said(p, "to")&.then { |to| Subject.new(to, nil) })
+    when "mail_tests#deliver" then ActionDescription.new(verb: "Sent a test email")
     when "mail_tests#enqueue" then ActionDescription.new(verb: "Enqueued a job that fails, to test the failure mail")
     else ActionDescription.new(verb: "#{row.controller}##{row.action}", quote: log_said(p, "text", "message", "reason"))
     end
@@ -97,6 +100,11 @@ module LogsHelper
     keys.map { |key| log_text(params[key]) }.find(&:present?)
   end
 
+  # The keys a fleet#keys request pressed: always an array, joined.
+  def log_pressed(keys)
+    Array(keys).map { |key| log_text(key) }.reject(&:empty?).join(" ").presence
+  end
+
   def log_story(id) = id.empty? ? nil : Subject.new(id, "/story/#{ERB::Util.url_encode(id)}")
   def log_rfc(id) = id.empty? ? nil : Subject.new("RFC #{id}", "/rfc/#{ERB::Util.url_encode(id)}")
   def log_pane(id) = id.empty? ? nil : Subject.new("pane %#{id}", "/panes/#{ERB::Util.url_encode(id)}")
@@ -113,8 +121,12 @@ module LogsHelper
     path = log_text(params["path"])
     verb = FLEET_CONTROL_VERBS.fetch(path) { "Pressed “#{path.presence || "a fleet control"}”" }
     verb = "Started a sunset of" if path == "spawnloop/rfc-refine" && log_text(params["mode"]) == "sunset"
+    verb = "Broadcast a message to the CI-red agents" if path == "broadcast" && log_text(params["target"]).present? && log_text(params["target"]) != "all"
     version = log_text(params["version"])
-    subject = log_rfc(log_text(params["slug"])) || log_story(log_text(params["id"])) || log_pull_request(params) ||
+    # A PR before `id`: a review's `id` is ringo's review item, not a story.
+    branch = log_text(params["branch"])
+    subject = log_rfc(log_text(params["slug"])) || log_pull_request(params) || log_story(log_text(params["id"])) ||
+              (branch.present? ? Subject.new(branch, nil) : nil) ||
               (log_text(params["agent"]).present? ? Subject.new(log_text(params["agent"]), nil) : nil) ||
               (version.present? ? Subject.new(version, "/releases/#{ERB::Util.url_encode(version)}") : nil)
     ActionDescription.new(verb: verb, subject: subject, quote: log_said(params, "text", "message", "answer", "note"))

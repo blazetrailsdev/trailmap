@@ -23,6 +23,12 @@ function said(params: Record<string, unknown>, ...keys: string[]): string | null
   return null;
 }
 
+/** The keys a `fleet#keys` request pressed: always an array (`paneKeysProblem`), joined. */
+function pressed(keys: unknown): string | null {
+  const names = (Array.isArray(keys) ? keys : [keys]).map(text).filter(Boolean);
+  return names.length > 0 ? names.join(" ") : null;
+}
+
 const story = (id: string) => (id ? { label: id, href: `/story/${encodeURIComponent(id)}` } : null);
 const rfc = (id: string) => (id ? { label: `RFC ${id}`, href: `/rfc/${encodeURIComponent(id)}` } : null);
 const pane = (id: string) => (id ? { label: `pane %${id}`, href: `/panes/${encodeURIComponent(id)}` } : null);
@@ -69,10 +75,13 @@ function pullRequest(params: Record<string, unknown>) {
 
 function fleetControl(params: Record<string, unknown>): ActionDescription {
   const path = text(params.path);
-  const verb = FLEET_CONTROL_VERBS[path] ?? `Pressed “${path || "a fleet control"}”`;
+  let verb = FLEET_CONTROL_VERBS[path] ?? `Pressed “${path || "a fleet control"}”`;
+  if (path === "broadcast" && text(params.target) && text(params.target) !== "all") verb = "Broadcast a message to the CI-red agents";
   const mode = text(params.mode);
   const subject =
-    rfc(text(params.slug)) ?? story(text(params.id)) ?? pullRequest(params) ??
+    // A PR before `id`: a review's `id` is ringo's review item, not a story.
+    rfc(text(params.slug)) ?? pullRequest(params) ?? story(text(params.id)) ??
+    (text(params.branch) ? { label: text(params.branch), href: null } : null) ??
     (text(params.agent) ? { label: text(params.agent), href: null } : null) ??
     (text(params.version) ? { label: text(params.version), href: `/releases/${encodeURIComponent(text(params.version))}` } : null);
   return {
@@ -100,11 +109,14 @@ export const LogsHelper = {
       case "fleet#message":
         return { verb: "Sent a message to", subject: pane(id), quote: said(p, "text") };
       case "fleet#keys":
-        return { verb: `Pressed ${said(p, "keys") ?? "keys"} in`, subject: pane(id), quote: null };
+        return { verb: `Pressed ${pressed(p.keys) ?? "keys"} in`, subject: pane(id), quote: null };
       case "fleet#control":
         return fleetControl(p);
       case "rfc_sessions#create":
-        return { verb: "Messaged the session for", subject: rfc(id), quote: said(p, "text") };
+        // The same POST with no text starts the session.
+        return said(p, "text") === null
+          ? { verb: "Started the session for", subject: rfc(id), quote: null }
+          : { verb: "Messaged the session for", subject: rfc(id), quote: said(p, "text") };
       case "rfc_pages#move":
         return { verb: `Moved to ${said(p, "status") ?? "a new status"}:`, subject: rfc(id), quote: said(p, "reason") };
       case "rfc_pages#priority": {
@@ -132,7 +144,7 @@ export const LogsHelper = {
       case "push_tests#deliver":
         return { verb: "Sent a test push notification", subject: null, quote: null };
       case "mail_tests#deliver":
-        return { verb: "Sent a test email", subject: said(p, "to") ? { label: said(p, "to")!, href: null } : null, quote: null };
+        return { verb: "Sent a test email", subject: null, quote: null };
       case "mail_tests#enqueue":
         return { verb: "Enqueued a job that fails, to test the failure mail", subject: null, quote: null };
       default:

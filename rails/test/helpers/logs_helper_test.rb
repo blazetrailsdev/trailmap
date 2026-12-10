@@ -22,6 +22,23 @@ class LogsHelperTest < ActionView::TestCase
     end
   end
 
+  test "names the keys pressed, which arrive as an array" do
+    assert_equal "Pressed Enter in", describe_action(row("fleet", "keys", { "id" => "3", "keys" => [ "Enter" ] })).verb
+    assert_equal "Pressed C-c Enter in", describe_action(row("fleet", "keys", { "id" => "3", "keys" => [ "C-c", "Enter" ] })).verb
+  end
+
+  test "tells a session start from a message" do
+    d = describe_action(row("rfc_sessions", "create", { "id" => "r" }))
+    assert_equal [ "Started the session for", "/rfc/r", nil ], [ d.verb, d.subject.href, d.quote ]
+  end
+
+  test "names a broadcast's audience, a dismissed branch, and a review's PR before its id" do
+    assert_equal "Broadcast a message to every agent", describe_action(row("fleet", "control", { "path" => "broadcast", "target" => "all" })).verb
+    assert_equal "Broadcast a message to the CI-red agents", describe_action(row("fleet", "control", { "path" => "broadcast", "target" => "ci-red" })).verb
+    assert_equal "fix-x", describe_action(row("fleet", "control", { "path" => "spawnloop/dismiss", "branch" => "fix-x" })).subject.label
+    assert_equal "trails#7", describe_action(row("fleet", "control", { "path" => "external-review/forward", "repo" => "trails", "pr" => 7, "id" => "a" })).subject.label
+  end
+
   test "quotes a block's reason" do
     assert_equal "waiting", describe_action(row("story_pages", "block_story", { "id" => "s1", "reason" => "waiting" })).quote
   end

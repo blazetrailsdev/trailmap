@@ -10,7 +10,7 @@ class LogsController < ApplicationController
       Tab.new(href: log_href(kind), label: label, count: counts[kind], active: kind == @kind)
     end
     @pager = Pager.for(counts[@kind], Pager.requested_page(params[:page])) { |page| log_href(@kind, page) }
-    @actions = @pager.total.zero? ? [] : UiAction.of_kind(@kind).newest_first.offset(@pager.from - 1).limit(@pager.to - @pager.from + 1).to_a
+    @actions = @pager.total.zero? ? [] : UiAction.newest_first.of_kind(@kind).offset(@pager.from - 1).limit(@pager.to - @pager.from + 1).to_a
   rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::AdapterNotSpecified
     @connected = false
     @actions = []

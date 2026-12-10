@@ -23,6 +23,22 @@ describe("describeAction", () => {
     expect(describeAction(row("story_pages", "top_queue", { id: "s1" }))).toEqual(expected);
   });
 
+  it("names the keys pressed, which arrive as an array", () => {
+    expect(describeAction(row("fleet", "keys", { id: "3", keys: ["Enter"] })).verb).toBe("Pressed Enter in");
+    expect(describeAction(row("fleet", "keys", { id: "3", keys: ["C-c", "Enter"] })).verb).toBe("Pressed C-c Enter in");
+  });
+
+  it("tells a session start from a message", () => {
+    expect(describeAction(row("rfc_sessions", "create", { id: "r" }))).toEqual({ verb: "Started the session for", subject: { label: "RFC r", href: "/rfc/r" }, quote: null });
+  });
+
+  it("names a broadcast's audience, a dismissed branch, and a review's PR before its id", () => {
+    expect(describeAction(row("fleet", "control", { path: "broadcast", target: "all", message: "m" })).verb).toBe("Broadcast a message to every agent");
+    expect(describeAction(row("fleet", "control", { path: "broadcast", target: "ci-red", message: "m" })).verb).toBe("Broadcast a message to the CI-red agents");
+    expect(describeAction(row("fleet", "control", { path: "spawnloop/dismiss", branch: "fix-x" })).subject).toEqual({ label: "fix-x", href: null });
+    expect(describeAction(row("fleet", "control", { path: "external-review/forward", repo: "trails", pr: 7, id: "a", text: "t" })).subject).toEqual({ label: "trails#7", href: null });
+  });
+
   it("quotes a block's reason", () => {
     expect(describeAction(row("story_pages", "blockStory", { id: "s1", reason: "waiting" })).quote).toBe("waiting");
   });

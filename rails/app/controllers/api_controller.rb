@@ -6,7 +6,7 @@ class ApiController < ApplicationController
   include LoopbackOnly
 
   # The API's callers are the CLI and ringo, not someone at a page.
-  skip_around_action :log_action
+  self.logs_actions = false
 
   # The CLI and ringo post JSON with no session; there is no form to forge.
   skip_forgery_protection

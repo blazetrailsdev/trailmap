@@ -1,4 +1,4 @@
-import { ConnectionNotDefined } from "@blazetrails/activerecord";
+import { ConnectionNotEstablished } from "@blazetrails/activerecord";
 import { ApplicationController } from "./application-controller.ts";
 import { UiAction } from "../models/ui-action.ts";
 import { pagerFor, requestedPage } from "../models/concerns/pager.ts";
@@ -22,7 +22,8 @@ export class LogsController extends ApplicationController {
     try {
       counts = await Promise.all(KINDS.map(async (k) => Number(await UiAction.ofKind(k).count())));
     } catch (error) {
-      if (!(error instanceof ConnectionNotDefined)) throw error;
+      // No hub configured, or one that is down (`DatabaseConnectionError`), as the twin rescues.
+      if (!(error instanceof ConnectionNotEstablished)) throw error;
       await this.render({ locals: { actions: [], tabs: [], pager: pagerFor(0, 1, () => ""), connected: false, kind } });
       return;
     }
@@ -30,7 +31,7 @@ export class LogsController extends ApplicationController {
     const pager = pagerFor(counts[KINDS.indexOf(kind)], requestedPage(this.params.get("page")), (page) => href(kind, page));
     const actions = pager.total === 0
       ? []
-      : await UiAction.ofKind(kind).order({ created_at: "desc", id: "desc" }).offset(pager.from - 1).limit(pager.to - pager.from + 1).toArray();
+      : await UiAction.ofKind(kind, UiAction.newestFirst()).offset(pager.from - 1).limit(pager.to - pager.from + 1).toArray();
     await this.render({ locals: { actions, tabs, pager, connected: true, kind } });
   }
 }

@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 class LogsControllerTest < ActionDispatch::IntegrationTest
   setup do
@@ -27,9 +28,41 @@ class LogsControllerTest < ActionDispatch::IntegrationTest
     row = UiAction.sole
     assert_equal [ "POST", "/push-test", "push_tests", "deliver", 503, "dean" ],
                  [ row.verb, row.path, row.controller, row.action, row.status, row.actor ]
-    assert_equal "https://push.example/1", row.params["endpoint"]
+    assert_equal "[FILTERED]", row.params["endpoint"]
     assert_equal "[FILTERED]", row.params["api_token"]
     assert_not row.params.key?("controller")
+  end
+
+  test "kept_params hides a push subscription and an email address at any depth" do
+    assert_equal({ "endpoint" => "[FILTERED]", "p256dh" => "[FILTERED]", "auth" => "[FILTERED]", "to" => "[FILTERED]", "author" => "dean", "sub" => { "auth" => "[FILTERED]" } },
+                 UiAction.kept_params({ "endpoint" => "https://push/1", "p256dh" => "k", "auth" => "a", "to" => "me@example.com", "author" => "dean", "sub" => { "auth" => "x" } }))
+  end
+
+  test "kept_params cuts nested strings by character" do
+    kept = UiAction.kept_params({ "text" => "😀" * (UiAction::PARAM_MAX_CHARS + 1), "meta" => { "note" => "a" * (UiAction::PARAM_MAX_CHARS + 1) } })
+    assert_equal UiAction::PARAM_MAX_CHARS + 1, kept["text"].length
+    assert_equal UiAction::PARAM_MAX_CHARS + 1, kept["meta"]["note"].length
+  end
+
+  test "records the status a rescue_from handler answered, not the exception it rescued" do
+    rfc!("0001-x", title: "x")
+    RfcSession.stub(:start, ->(*) { raise RfcSession::Refusal.new("ringo said no", 409) }) do
+      post "/rfc/0001-x/session/messages", params: {}, as: :json
+    end
+    assert_response :conflict
+    assert_equal 409, UiAction.sole.status
+  end
+
+  test "records an exception nothing rescued with the status it becomes" do
+    patch "/nobody/nothing/settings", params: {}
+    assert_response :not_found
+    assert_equal 404, UiAction.sole.status
+  end
+
+  test "does not count a session start as a message" do
+    UiAction.record(actor: nil, verb: "POST", path: "/rfc/r/session/messages", controller: "rfc_sessions", action: "create", params: { id: "r" }, status: 200)
+    UiAction.record(actor: nil, verb: "POST", path: "/rfc/r/session/messages", controller: "rfc_sessions", action: "create", params: { id: "r", text: "hi" }, status: 200)
+    assert_equal 1, UiAction.of_kind("messages").count
   end
 
   test "does not record a GET" do

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LogsController } from "../../app/controllers/logs-controller.ts";
 import { MutationsController } from "../../app/controllers/mutations-controller.ts";
 import { PushTestsController } from "../../app/controllers/push-tests-controller.ts";
+import { RepoSettingsController } from "../../app/controllers/repo-settings-controller.ts";
 import { PARAM_MAX_CHARS, UiAction } from "../../app/models/ui-action.ts";
 import { setX } from "../support/config-x.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
@@ -19,6 +20,20 @@ describe("UiAction.keptParams", () => {
     expect(Object.keys(kept)).toEqual(["id", "text"]);
     expect(UiAction.keptParams({ text: "hi", fleet: { text: "hi" }, meta: { other: 1 } })).toEqual({ text: "hi", meta: { other: 1 } });
     expect(String(kept.text)).toHaveLength(PARAM_MAX_CHARS + 1);
+  });
+});
+
+describe("UiAction.keptParams, redaction and cutting", () => {
+  it("hides a push subscription and an email address at any depth", () => {
+    expect(UiAction.keptParams({ endpoint: "https://push/1", p256dh: "k", auth: "a", to: "me@example.com", author: "dean", sub: { auth: "x" } }))
+      .toEqual({ endpoint: "[FILTERED]", p256dh: "[FILTERED]", auth: "[FILTERED]", to: "[FILTERED]", author: "dean", sub: { auth: "[FILTERED]" } });
+  });
+
+  it("cuts nested strings, and by code point, never through a surrogate pair", () => {
+    const kept = UiAction.keptParams({ text: "😀".repeat(PARAM_MAX_CHARS + 1), meta: { note: "a".repeat(PARAM_MAX_CHARS + 1) } });
+    expect(Array.from(String(kept.text))).toHaveLength(PARAM_MAX_CHARS + 1);
+    expect(String(kept.text)).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    expect(String((kept.meta as { note: string }).note)).toHaveLength(PARAM_MAX_CHARS + 1);
   });
 });
 
@@ -45,9 +60,17 @@ describe.skipIf(!hasHubTestDatabase())("the action log", () => {
     expect([row.verb, row.path, row.controller, row.action, row.status, row.actor]).toEqual([
       "POST", "/push-test", "push_tests", "deliver", 503, "dean",
     ]);
-    expect(row.params.endpoint).toBe("https://push.example/1");
+    expect(row.params.endpoint).toBe("[FILTERED]");
+    expect(row.params.auth).toBe("[FILTERED]");
     expect(row.params.api_token).toBe("[FILTERED]");
     expect(row.params).not.toHaveProperty("controller");
+  });
+
+  it("records an exception nothing rescued with the status it becomes, not 500", async () => {
+    const tc = await controllerTestCase(RepoSettingsController);
+    await expect(tc.patch("update", { params: { owner: "nobody", repo: "nothing" } })).rejects.toThrow(/No repository/);
+    const [row] = await UiAction.all().toArray();
+    expect([row.controller, row.action, row.status]).toEqual(["repo_settings", "update", 404]);
   });
 
   it("does not record a GET", async () => {
@@ -65,6 +88,12 @@ describe.skipIf(!hasHubTestDatabase())("the action log", () => {
   it("newestFirst orders by created_at, then id, descending", async () => {
     for (const path of ["/a", "/b", "/c"]) await UiAction.record({ actor: null, verb: "POST", path, controller: "x", action: "y", params: {}, status: 200 });
     expect((await UiAction.newestFirst().toArray()).map((row) => row.path)).toEqual(["/c", "/b", "/a"]);
+  });
+
+  it("does not count a session start as a message", async () => {
+    await UiAction.record({ actor: null, verb: "POST", path: "/rfc/r/session/messages", controller: "rfc_sessions", action: "create", params: { id: "r" }, status: 200 });
+    await UiAction.record({ actor: null, verb: "POST", path: "/rfc/r/session/messages", controller: "rfc_sessions", action: "create", params: { id: "r", text: "hi" }, status: 200 });
+    expect(await UiAction.ofKind("messages").count()).toBe(1);
   });
 
   it("has a tab per kind, counted, and lists only the selected kind", async () => {
