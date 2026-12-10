@@ -47,12 +47,23 @@ class LogsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[/c /b /a], UiAction.newest_first.pluck(:path)
   end
 
+  test "has a tab per kind, counted, and lists only the selected kind" do
+    UiAction.record(actor: nil, verb: "POST", path: "/story/s1/top", controller: "story_pages", action: "top_queue", params: { id: "s1" }, status: 303)
+    UiAction.record(actor: nil, verb: "POST", path: "/fleet/pane/7/send", controller: "fleet", action: "message", params: { id: "7", text: "hi" }, status: 502)
+    get log_path(kind: "failed")
+    assert_match %r{href="/log\?kind=failed"[^>]*aria-current="page">Failed <span class="Counter">1<}, response.body
+    assert_match %r{href="/log">All <span class="Counter">2<}, response.body
+    assert_includes response.body, "Sent a message to"
+    assert_not_includes response.body, "Moved to the top of the queue"
+  end
+
   test "lists the actions newest first on /log" do
     UiAction.record(actor: nil, verb: "POST", path: "/rfc/0001/session/messages", controller: "rfc_sessions", action: "create", params: { text: "first message" }, status: 200)
-    UiAction.record(actor: "dean", verb: "POST", path: "/fleet/pane/7/send", controller: "fleet", action: "message", params: { text: "second <b>message</b>" }, status: 200)
+    UiAction.record(actor: "dean", verb: "POST", path: "/fleet/pane/7/send", controller: "fleet", action: "message", params: { id: "7", text: "second <b>message</b>" }, status: 200)
     get log_path
     assert_response :success
-    assert_operator response.body.index("fleet#message"), :<, response.body.index("rfc_sessions#create")
+    assert_operator response.body.index("Sent a message to"), :<, response.body.index("Messaged the session for")
+    assert_includes response.body, 'href="/panes/7"'
     assert_includes response.body, "second &lt;b&gt;message&lt;/b&gt;"
   end
 end

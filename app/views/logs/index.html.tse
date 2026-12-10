@@ -1,40 +1,64 @@
+<%#
+  One row per action, in words: what was done and to what, what was said,
+  when and by whom. The request behind it — verb, path, params, status — is
+  folded into Details, for the day something needs explaining.
+%>
 <div class="page-header">
   <h1 class="page-title">Log</h1>
   <div class="page-subhead">
-    <span class="muted">Every action taken through these pages, newest first: messages to PR and RFC sessions, story and RFC verbs, fleet controls, settings. Viewing a page is not an action.</span>
+    <span class="muted">Everything done through these pages, newest first. Viewing a page is not an action, and neither is anything the CLI or ringo does.</span>
   </div>
 </div>
 
 <% if (!connected) { %>
-  <div class="card"><div class="field-note">No hub database is connected, so nothing is logged.</div></div>
-<% } else if (actions.length === 0) { %>
-  <div class="card">
-    <div class="card-head"><span class="card-title">Nothing logged yet</span></div>
-    <div class="field-note">The first message sent or button pressed on a page shows up here.</div>
-  </div>
+  <div class="box"><div class="empty">No hub database is connected, so nothing is logged.</div></div>
 <% } else { %>
+  <div class="list-controls">
+    <%= render({ partial: "shared/underline-nav", locals: { tabs } }) %>
+  </div>
+
   <%= render({ partial: "shared/pager", locals: { pager } }) %>
-  <ol class="action-log">
-    <% for (const row of actions) { %>
-      <li class="action-log-row<%= row.status != null && row.status >= 400 ? " failed" : "" %>">
-        <div class="action-log-head">
-          <time class="muted" datetime="<%= row.created_at.utc().iso8601(3) %>"><%= row.created_at.utc().iso8601().slice(0, 19).replace("T", " ") %> UTC</time>
-          <span class="action-log-what"><%= row.controller %>#<%= row.action %></span>
-          <code class="action-log-path"><%= row.verb %> <%= row.path %></code>
-          <span class="Counter"><%= row.status ?? "–" %></span>
-          <% if (row.actor) { %><span class="muted"><%= row.actor %></span><% } %>
-        </div>
-        <% const entries = Object.entries(row.params ?? {}); %>
-        <% if (entries.length > 0) { %>
-          <dl class="action-log-params">
-            <% for (const [key, value] of entries) { %>
-              <dt><%= key %></dt>
-              <dd><%= typeof value === "string" ? value : JSON.stringify(value) %></dd>
-            <% } %>
-          </dl>
-        <% } %>
-      </li>
+
+  <div class="box action-log">
+    <% if (actions.length === 0) { %>
+      <div class="empty"><%= kind === "all" ? "Nothing yet. The first message sent or button pressed on a page shows up here." : "Nothing here." %></div>
     <% } %>
-  </ol>
+    <% let day = ""; %>
+    <% for (const row of actions) { %>
+      <% const at = row.created_at.utc().iso8601(3); %>
+      <% const heading = actionDay(at); %>
+      <% if (heading !== day) { day = heading; %>
+        <div class="action-day"><%= heading %></div>
+      <% } %>
+      <% const { verb, subject, quote } = describeAction(row); %>
+      <% const ok = actionSucceeded(row.status); %>
+      <div class="item-row action-row">
+        <span class="badge <%= ok ? "s-deploy-success" : "s-deploy-failed" %>" title="HTTP <%= row.status ?? "—" %>"><%= ok ? "done" : "failed" %></span>
+        <span class="row-main">
+          <span class="action-what"><%= verb %><% if (subject) { %> <% if (subject.href) { %><a href="<%= subject.href %>"><%= subject.label %></a><% } else { %><strong><%= subject.label %></strong><% } %><% } %></span>
+          <% if (quote) { %><blockquote class="action-quote"><%= quote %></blockquote><% } %>
+          <div class="row-meta">
+            <time datetime="<%= at %>" title="<%= at.slice(0, 19).replace("T", " ") %> UTC"><%= actionAgo(at) %></time>
+            <% if (row.actor) { %> &middot; by <%= row.actor %><% } %>
+            <% if (!ok) { %> &middot; <span class="action-failed">error <%= row.status ?? "with no answer" %></span><% } %>
+          </div>
+          <details class="action-details">
+            <summary>Details</summary>
+            <div class="action-request"><code><%= row.verb %> <%= row.path %></code> &middot; <%= row.controller %>#<%= row.action %> &middot; HTTP <%= row.status ?? "—" %></div>
+            <% const entries = Object.entries(row.params ?? {}); %>
+            <% if (entries.length > 0) { %>
+              <dl class="action-params">
+                <% for (const [key, value] of entries) { %>
+                  <dt><%= key %></dt>
+                  <dd><%= typeof value === "string" ? value : JSON.stringify(value) %></dd>
+                <% } %>
+              </dl>
+            <% } %>
+          </details>
+        </span>
+      </div>
+    <% } %>
+  </div>
+
   <%= render({ partial: "shared/pager", locals: { pager } }) %>
 <% } %>

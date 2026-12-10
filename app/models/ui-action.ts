@@ -36,6 +36,22 @@ export class UiAction extends Hub {
   declare status: number | null;
   declare created_at: { utc(): { iso8601(digits?: number): string } };
 
+  /** `/log`'s tabs, in order: each a slice of the log and the SQL that selects it. */
+  static readonly KINDS = {
+    all: { label: "All", where: null },
+    messages: { label: "Messages", where: "(controller = 'fleet' AND action = 'message') OR (controller = 'rfc_sessions' AND action = 'create')" },
+    stories: { label: "Stories", where: "controller = 'story_pages'" },
+    rfcs: { label: "RFCs", where: "controller = 'rfc_pages'" },
+    fleet: { label: "Fleet", where: "controller = 'fleet' AND action IN ('control', 'keys')" },
+    failed: { label: "Failed", where: "status >= 400" },
+  } as const;
+
+  /** The actions of one `KINDS` tab. */
+  static ofKind(kind: keyof typeof UiAction.KINDS) {
+    const where = UiAction.KINDS[kind].where;
+    return where === null ? this.all() : this.where(where);
+  }
+
   static newestFirst() {
     return this.order({ created_at: "desc", id: "desc" });
   }

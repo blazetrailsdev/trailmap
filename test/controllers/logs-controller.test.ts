@@ -67,15 +67,28 @@ describe.skipIf(!hasHubTestDatabase())("the action log", () => {
     expect((await UiAction.newestFirst().toArray()).map((row) => row.path)).toEqual(["/c", "/b", "/a"]);
   });
 
+  it("has a tab per kind, counted, and lists only the selected kind", async () => {
+    await UiAction.record({ actor: null, verb: "POST", path: "/story/s1/top", controller: "story_pages", action: "topQueue", params: { id: "s1" }, status: 303 });
+    await UiAction.record({ actor: null, verb: "POST", path: "/fleet/pane/7/send", controller: "fleet", action: "message", params: { id: "7", text: "hi" }, status: 502 });
+    const tc = await controllerTestCase(LogsController);
+    await tc.get("index", { params: { kind: "failed" } });
+    const body = String(tc.response.body);
+    expect(body).toMatch(/href="\/log\?kind=failed"[^>]*aria-current="page">Failed <span class="Counter">1</);
+    expect(body).toMatch(/href="\/log">All <span class="Counter">2</);
+    expect(body).toContain("Sent a message to");
+    expect(body).not.toContain("Moved to the top of the queue");
+  });
+
   it("lists the actions newest first on /log", async () => {
     await UiAction.record({ actor: null, verb: "POST", path: "/rfc/0001/session/messages", controller: "rfc_sessions", action: "create", params: { text: "first message" }, status: 200 });
-    await UiAction.record({ actor: "dean", verb: "POST", path: "/fleet/pane/7/send", controller: "fleet", action: "message", params: { text: "second <b>message</b>" }, status: 200 });
+    await UiAction.record({ actor: "dean", verb: "POST", path: "/fleet/pane/7/send", controller: "fleet", action: "message", params: { id: "7", text: "second <b>message</b>" }, status: 200 });
     const tc = await controllerTestCase(LogsController);
     await tc.get("index");
     const body = String(tc.response.body);
     expect(tc.response.status).toBe(200);
-    expect(body.indexOf("fleet#message")).toBeGreaterThan(-1);
-    expect(body.indexOf("fleet#message")).toBeLessThan(body.indexOf("rfc_sessions#create"));
+    expect(body.indexOf("Sent a message to")).toBeGreaterThan(-1);
+    expect(body.indexOf("Sent a message to")).toBeLessThan(body.indexOf("Messaged the session for"));
+    expect(body).toContain('href="/panes/7"');
     expect(body).toContain("second &lt;b&gt;message&lt;/b&gt;");
   });
 });
