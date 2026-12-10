@@ -1563,6 +1563,26 @@
         }
       }
     },
+    "/log": {
+      "get": {
+        "operationId": "logs#index",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
     "/mail-test": {
       "get": {
         "operationId": "mail_tests#show",
