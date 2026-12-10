@@ -119,7 +119,7 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "2 older finished stories not shown"
     assert_includes response.body, "12/13 done"
     assert_not_includes response.body, "Mark drafts ready"
-    assert_not_includes response.body, "Spawn batch"
+    assert_includes response.body, "Spawn batch"
 
     # The finishing event's instant, not the date-only updated_on, picks the ten kept.
     Event.create!(at: "2026-12-01T10:00:00Z", verb: "done", story_id: "bl-done-01", rfc_id: "0300-arel-backlog", actor: "t")

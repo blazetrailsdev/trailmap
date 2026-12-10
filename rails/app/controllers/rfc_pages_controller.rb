@@ -201,11 +201,10 @@ class RfcPagesController < ApplicationController
     # A backlog's drafts are spawned one at a time; marking them ready queues nothing.
     @has_drafts = @rfc.status != "backlog" && own.any? { |s| s.status == "draft" }
     # What ringo's batch could pick up, as its page counts it (`BatchCount`,
-    # webhook/rfcs.go): ready and not dep-held, or a draft under a draft RFC.
-    # Not a backlog's drafts: ringo's batch does not take them yet (story
-    # ringo-batch-spawns-backlog-drafts), so they are spawned one at a time.
+    # webhook/rfcs.go): ready and not dep-held, or a draft under a draft or
+    # backlog RFC (ringo's `batchTakesDrafts`).
     @can_batch = own.any? do |s|
-      (s.status == "ready" && !held.include?(s.id)) || (@rfc.status == "draft" && s.status == "draft")
+      (s.status == "ready" && !held.include?(s.id)) || (%w[draft backlog].include?(@rfc.status) && s.status == "draft")
     end
     # A sunset winds down an active RFC; the others are iceboxed or ended.
     @can_sunset = @rfc.status == "active"

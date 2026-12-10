@@ -381,12 +381,11 @@ export class RfcPagesController extends ApplicationController {
     // A backlog's drafts are spawned one at a time; marking them ready queues nothing.
     this.hasDrafts = rfc.status !== "backlog" && own.some((story) => story.status === "draft");
     // What ringo's batch could pick up, as its page counts it (`BatchCount`,
-    // webhook/rfcs.go): ready and not dep-held, or a draft under a draft RFC.
-    // Not a backlog's drafts: ringo's batch does not take them yet (story
-    // ringo-batch-spawns-backlog-drafts), so they are spawned one at a time.
+    // webhook/rfcs.go): ready and not dep-held, or a draft under a draft or
+    // backlog RFC (ringo's `batchTakesDrafts`).
     this.canBatch = own.some(
       (story) =>
-        (story.status === "ready" && !held.has(story.id)) || (rfc.status === "draft" && story.status === "draft"),
+        (story.status === "ready" && !held.has(story.id)) || ((rfc.status === "draft" || rfc.status === "backlog") && story.status === "draft"),
     );
     // A sunset winds down an active RFC; the others are iceboxed or ended.
     this.canSunset = rfc.status === "active";

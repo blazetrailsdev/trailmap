@@ -219,12 +219,12 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () =
     expect(body).toContain("12/13 done");
   });
 
-  it("offers no lifecycle move, no Mark drafts ready, and no batch over its drafts", async () => {
+  it("offers no lifecycle move and no Mark drafts ready, but a batch over its drafts", async () => {
     const { body } = await show("0300-arel-backlog");
     expect(body).not.toContain("Mark drafts ready");
     expect(body).not.toContain("Close RFC");
-    // ringo's batch takes drafts only under a draft RFC; Spawn worker on the story page is the way.
-    expect(body).not.toContain("Spawn batch");
+    // ringo's batch takes a backlog's drafts (batchTakesDrafts).
+    expect(body).toContain("Spawn batch");
   });
 
   it("keeps the most recently finished by their finishing event, not the date-only updated_on", async () => {
