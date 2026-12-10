@@ -45,3 +45,10 @@ declare module "*/app/assets/javascripts/release-live.js" {
     options: { life: unknown; card: HTMLDetailsElement; notice: HTMLElement | null; storiesPath?: string },
   ): unknown;
 }
+
+// header-search.js: the header's search modal.
+declare module "*/app/assets/javascripts/header-search.js" {
+  export const HEADER_SEARCH_MAX: number;
+  export function searchRows(html: string, max?: number): { rows: string[]; count: string; empty: string };
+  export function installHeaderSearch(root?: Document): void;
+}
