@@ -42,6 +42,7 @@ Rails.application.routes.draw do
   get "deploys/log", to: "deploys#log", as: :deploys_log
   get "deploys/screen", to: "deploys#screen", as: :deploys_screen
 
+  get "log", to: "logs#index", as: :log
   get "sessions", to: "sessions#index", as: :sessions
   get "sessions/file", to: "sessions#file", as: :sessions_file
   get "sessions/transcript", to: "sessions#transcript", as: :sessions_transcript

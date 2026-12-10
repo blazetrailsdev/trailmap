@@ -1514,7 +1514,7 @@ body.audit-reading { overflow: hidden; }
 .readme-more { margin-top: 16px; }
 .readme-more > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; color: var(--accent, #0969da); font-weight: 500; }
 .readme-more > summary::-webkit-details-marker { display: none; }
-.readme-more > summary::before, .readme-more > summary::after { content: ""; flex: 1; border-top: 1px solid var(--border, #d0d7de); }
+.readme-more > summary::before, .readme-more > summary::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .readme-more > summary:hover { text-decoration: underline; }
 .readme-more > summary .less, .readme-more[open] > summary .more { display: none; }
 .readme-more[open] > summary .less { display: inline; }
@@ -1642,3 +1642,14 @@ body.audit-reading { overflow: hidden; }
 .release-termcard .release-log, .release-termcard .release-term { margin-top: 8px; }
 .release-term > .term:not(.term-max) > .terminal { height: 420px; min-height: 240px; }
 .release-run-list { list-style: none; margin: 0; padding: 4px 0 8px; display: grid; gap: 6px; }
+
+/* /log: one row per action taken through a page. */
+.action-log { list-style: none; margin: 0; padding: 0; }
+.action-log-row { border-bottom: 1px solid var(--border); padding: 8px 0; min-width: 0; }
+.action-log-row.failed .action-log-what { color: var(--danger-fill); }
+.action-log-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.action-log-what { font-weight: 600; }
+.action-log-path { overflow-wrap: anywhere; }
+.action-log-params { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 6px 0 0; font-size: 12px; }
+.action-log-params dt { color: var(--muted); }
+.action-log-params dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }

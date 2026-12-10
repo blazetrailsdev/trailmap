@@ -1,0 +1,40 @@
+<div class="page-header">
+  <h1 class="page-title">Log</h1>
+  <div class="page-subhead">
+    <span class="muted">Every action taken through these pages, newest first: messages to PR and RFC sessions, story and RFC verbs, fleet controls, settings. Viewing a page is not an action.</span>
+  </div>
+</div>
+
+<% if (!connected) { %>
+  <div class="card"><div class="field-note">No hub database is connected, so nothing is logged.</div></div>
+<% } else if (actions.length === 0) { %>
+  <div class="card">
+    <div class="card-head"><span class="card-title">Nothing logged yet</span></div>
+    <div class="field-note">The first message sent or button pressed on a page shows up here.</div>
+  </div>
+<% } else { %>
+  <%= render({ partial: "shared/pager", locals: { pager } }) %>
+  <ol class="action-log">
+    <% for (const row of actions) { %>
+      <li class="action-log-row<%= row.status != null && row.status >= 400 ? " failed" : "" %>">
+        <div class="action-log-head">
+          <time class="muted" datetime="<%= row.created_at.utc().iso8601(3) %>"><%= row.created_at.utc().iso8601().slice(0, 19).replace("T", " ") %> UTC</time>
+          <span class="action-log-what"><%= row.controller %>#<%= row.action %></span>
+          <code class="action-log-path"><%= row.verb %> <%= row.path %></code>
+          <span class="Counter"><%= row.status ?? "–" %></span>
+          <% if (row.actor) { %><span class="muted"><%= row.actor %></span><% } %>
+        </div>
+        <% const entries = Object.entries(row.params ?? {}); %>
+        <% if (entries.length > 0) { %>
+          <dl class="action-log-params">
+            <% for (const [key, value] of entries) { %>
+              <dt><%= key %></dt>
+              <dd><%= typeof value === "string" ? value : JSON.stringify(value) %></dd>
+            <% } %>
+          </dl>
+        <% } %>
+      </li>
+    <% } %>
+  </ol>
+  <%= render({ partial: "shared/pager", locals: { pager } }) %>
+<% } %>

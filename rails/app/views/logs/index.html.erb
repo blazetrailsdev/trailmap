@@ -1,0 +1,39 @@
+<div class="page-header">
+  <h1 class="page-title">Log</h1>
+  <div class="page-subhead">
+    <span class="muted">Every action taken through these pages, newest first: messages to PR and RFC sessions, story and RFC verbs, fleet controls, settings. Viewing a page is not an action.</span>
+  </div>
+</div>
+
+<% if !@connected %>
+  <div class="card"><div class="field-note">No hub database is connected, so nothing is logged.</div></div>
+<% elsif @actions.empty? %>
+  <div class="card">
+    <div class="card-head"><span class="card-title">Nothing logged yet</span></div>
+    <div class="field-note">The first message sent or button pressed on a page shows up here.</div>
+  </div>
+<% else %>
+  <%= render "shared/pager", pager: @pager %>
+  <ol class="action-log">
+    <% @actions.each do |row| %>
+      <li class="action-log-row<%= " failed" if row.status && row.status >= 400 %>">
+        <div class="action-log-head">
+          <time class="muted" datetime="<%= row.created_at.utc.iso8601(3) %>"><%= row.created_at.utc.iso8601[0, 19].tr("T", " ") %> UTC</time>
+          <span class="action-log-what"><%= row.controller %>#<%= row.action %></span>
+          <code class="action-log-path"><%= row.verb %> <%= row.path %></code>
+          <span class="Counter"><%= row.status || "–" %></span>
+          <% if row.actor %><span class="muted"><%= row.actor %></span><% end %>
+        </div>
+        <% if row.params.present? %>
+          <dl class="action-log-params">
+            <% row.params.each do |key, value| %>
+              <dt><%= key %></dt>
+              <dd><%= value.is_a?(String) ? value : value.to_json %></dd>
+            <% end %>
+          </dl>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+  <%= render "shared/pager", pager: @pager %>
+<% end %>

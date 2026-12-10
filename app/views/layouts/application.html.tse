@@ -21,7 +21,7 @@
   <%= yield("head") %>
 </head>
 <body>
-  <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Releases", releasesPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()], ["Search", searchPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
+  <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Releases", releasesPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()], ["Log", logPath()], ["Search", searchPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
   <% const ringoBacked = new Set(["Audits", "Releases", "Deploys", "Sessions"]); %>
   <% const navCurrent = navItems.find(([, , mark]) => mark)?.[0] ?? ""; %>
   <% const pr = previewPr(); if (pr !== null) { %>
