@@ -1645,11 +1645,12 @@ body.audit-reading { overflow: hidden; }
 
 /*
  * The header's search: an input in the nav that opens the palette shell as a
- * modal over the page (header-search.js). Below 640px it is a full-width row
- * under the brand, above the opened menu.
+ * modal over the page (header-search.js). Up to 900px, where the links leave
+ * it no room, it is a full-width row under the brand (and above the opened
+ * menu on a phone).
  */
-.nav-search { position: relative; display: flex; align-items: center; }
-.nav-search input { width: 220px; padding: 5px 28px 5px 10px; font: inherit; font-size: 14px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; cursor: text; }
+.nav-search { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 96px; }
+.nav-search input { width: 100%; min-width: 0; padding: 5px 28px 5px 10px; font: inherit; font-size: 14px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; cursor: text; }
 .nav-search kbd { position: absolute; right: 6px; padding: 0 5px; font-size: 12px; line-height: 16px; color: var(--ink-3); border: 1px solid var(--border); border-radius: 6px; pointer-events: none; }
 .header-search { width: min(720px, calc(100vw - 32px)); }
 .header-search .palette-input input { font-size: 16px; }
@@ -1657,9 +1658,11 @@ body.audit-reading { overflow: hidden; }
 .header-search-count { padding: 4px 8px 8px; font-size: 12px; }
 .header-search-all { display: block; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .header-search-all[hidden] { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 900px) {
+  .nav { flex-wrap: wrap; }
   .nav-search { order: 2; flex-basis: 100%; margin-bottom: 8px; }
+}
+@media (max-width: 640px) {
   .nav-links { order: 3; }
-  .nav-search input { width: 100%; }
   .nav-search kbd { display: none; }
 }

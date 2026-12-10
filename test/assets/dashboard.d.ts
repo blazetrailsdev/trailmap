@@ -51,4 +51,5 @@ declare module "*/app/assets/javascripts/header-search.js" {
   export const HEADER_SEARCH_MAX: number;
   export function searchRows(html: string, max?: number): { rows: string[]; count: string; empty: string };
   export function installHeaderSearch(root?: Document): void;
+  export function run(dialog: Element, fetcher?: typeof fetch): Promise<void>;
 }

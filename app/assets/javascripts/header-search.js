@@ -26,7 +26,16 @@ function debounce(fn, ms) {
 
 let asked = 0;
 
-async function run(dialog) {
+function esc(text) {
+  return String(text).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+}
+
+/**
+ * One search. Each run takes a ticket before anything else, and drops its
+ * answer if a later run (a newer query, or a cleared box) took one since.
+ */
+export async function run(dialog, fetcher = fetch) {
+  const mine = ++asked;
   const input = dialog.querySelector("input[name=q]");
   const body = dialog.querySelector(".palette-body");
   const all = dialog.querySelector(".header-search-all");
@@ -35,49 +44,71 @@ async function run(dialog) {
   all.href = url;
   all.hidden = q === "";
   if (q === "") { body.innerHTML = ""; return; }
-  const mine = ++asked;
-  const response = await fetch(url, { headers: { Accept: "text/html" } });
+  let html;
+  try {
+    const response = await fetcher(url, { headers: { Accept: "text/html" } });
+    if (mine !== asked) return;
+    if (!response.ok) throw new Error(String(response.status));
+    html = await response.text();
+  } catch {
+    if (mine !== asked) return;
+    body.innerHTML = '<div class="empty">Search did not answer. The full page may.</div>';
+    return;
+  }
   if (mine !== asked) return;
-  const found = searchRows(await response.text());
+  const found = searchRows(html);
   if (!found.rows.length && !found.empty) { body.innerHTML = ""; all.hidden = true; return; }
   body.innerHTML = found.rows.length
-    ? `<div class="header-search-count muted">${found.count.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</div>${found.rows.join("")}`
+    ? `<div class="header-search-count muted">${esc(found.count)}</div>${found.rows.join("")}`
     : `<div class="empty">${found.empty}</div>`;
 }
 
-const search = debounce(run, 150);
+const search = debounce((dialog) => run(dialog), 150);
 
 function open(seed) {
   const dialog = document.getElementById("headerSearch");
   if (!dialog || dialog.open) return;
   const input = dialog.querySelector("input[name=q]");
-  if (seed !== undefined) input.value = seed;
+  if (seed) input.value = seed;
   dialog.showModal();
   input.focus();
   input.select();
   run(dialog);
 }
 
+/**
+ * The header input opens the modal when it is clicked or typed into, never on
+ * focus alone, so tabbing through the nav passes it (WCAG 3.2.1). Enter in it
+ * still submits to the full page.
+ */
 export function installHeaderSearch(root = document) {
-  root.addEventListener("focusin", (event) => {
-    if (event.target.matches?.(".nav-search input")) { event.target.blur(); open(event.target.value); }
-  });
   root.addEventListener("click", (event) => {
+    if (event.target.matches?.(".nav-search input")) { open(event.target.value.trim()); return; }
     const dialog = event.target.closest?.("#headerSearch");
-    if (dialog && event.target === dialog) dialog.close();
-    if (event.target.closest?.("#headerSearch a")) dialog?.close();
+    if (!dialog) return;
+    if (event.target === dialog || event.target.closest("a")) dialog.close();
   });
   root.addEventListener("input", (event) => {
-    if (event.target.matches?.("#headerSearch input[name=q]")) search(event.target.closest("dialog"));
+    if (event.target.matches?.(".nav-search input")) {
+      const seed = event.target.value;
+      event.target.value = "";
+      open(seed);
+    } else if (event.target.matches?.("#headerSearch input[name=q]")) {
+      search(event.target.closest("dialog"));
+    }
   });
   root.addEventListener("keydown", (event) => {
-    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-    const t = event.target;
-    if (t.closest?.("input, textarea, select, [contenteditable=''], [contenteditable=true]")) return;
+    if (event.key !== "/" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (root.querySelector("dialog[open]")) return;
+    if (event.target.closest?.("input, textarea, select, [contenteditable=''], [contenteditable=true]")) return;
     event.preventDefault();
     open();
   });
   root.addEventListener("submit", (event) => {
     if (event.target.closest?.("#headerSearch")) event.target.closest("dialog").close();
+  });
+  root.addEventListener("turbo:before-cache", () => {
+    const dialog = root.getElementById?.("headerSearch");
+    if (dialog?.open) dialog.close();
   });
 }

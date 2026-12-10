@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
-import { installHeaderSearch, searchRows } from "../../app/assets/javascripts/header-search.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { installHeaderSearch, run, searchRows } from "../../app/assets/javascripts/header-search.js";
 
 /** `header-search.js`: the modal reads the `/search` page's own rows. */
 describe("searchRows", () => {
@@ -25,23 +25,101 @@ describe("searchRows", () => {
   });
 });
 
+const DOM = `
+  <form class="nav-search"><input name="q"></form>
+  <button id="other">x</button><input id="field">
+  <dialog id="headerSearch" data-action="/search"><form><input name="q"></form><div class="palette-body"></div><a class="header-search-all" href="#" hidden>All results</a></dialog>`;
+const RESULT = '<main><div class="box"><div class="box-header">1 result</div><div class="item-row"><a href="/stories/x">x</a></div></div></main>';
+
+function setup() {
+  document.body.innerHTML = DOM;
+  const dialog = document.getElementById("headerSearch") as HTMLDialogElement;
+  dialog.showModal = function () { this.setAttribute("open", ""); };
+  dialog.close = function () { this.removeAttribute("open"); };
+  const fetchMock = vi.fn(async () => new Response(RESULT));
+  vi.stubGlobal("fetch", fetchMock);
+  return { dialog, fetchMock, header: document.querySelector(".nav-search input") as HTMLInputElement };
+}
+
+const key = (target: Element, k = "/") => target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+
 describe("installHeaderSearch", () => {
-  it("opens the modal from the header input and fills it from /search", async () => {
-    document.body.innerHTML = `
-      <form class="nav-search"><input name="q"></form>
-      <dialog id="headerSearch" data-action="/search"><form><input name="q"></form><div class="palette-body"></div><a class="header-search-all" hidden></a></dialog>`;
-    const dialog = document.getElementById("headerSearch") as HTMLDialogElement;
-    dialog.showModal = function () { this.setAttribute("open", ""); };
-    const fetchMock = vi.fn(async () => new Response('<main><div class="box"><div class="box-header">1 result</div><div class="item-row"><a href="/stories/x">x</a></div></div></main>'));
-    vi.stubGlobal("fetch", fetchMock);
-    installHeaderSearch(document);
-    const header = document.querySelector(".nav-search input") as HTMLInputElement;
-    header.value = "serialize";
+  installHeaderSearch(document);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("does not open on focus alone", () => {
+    const { dialog, header } = setup();
     header.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(dialog.hasAttribute("open")).toBe(false);
+  });
+
+  it("opens on a click and fills from /search, keeping the last query when the header is empty", async () => {
+    const { dialog, header, fetchMock } = setup();
+    (dialog.querySelector("input") as HTMLInputElement).value = "serialize";
+    header.click();
     expect(dialog.hasAttribute("open")).toBe(true);
     await vi.waitFor(() => expect(dialog.querySelector(".palette-body .item-row")).not.toBeNull());
     expect(fetchMock).toHaveBeenCalledWith("/search?q=serialize", expect.anything());
     expect((dialog.querySelector(".header-search-all") as HTMLAnchorElement).hidden).toBe(false);
-    vi.unstubAllGlobals();
+  });
+
+  it("carries text typed into the header into the modal", () => {
+    const { dialog, header } = setup();
+    header.value = "has_many";
+    header.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect((dialog.querySelector("input") as HTMLInputElement).value).toBe("has_many");
+  });
+
+  it("opens on / outside a field, not inside one, and not over another open dialog", () => {
+    const { dialog } = setup();
+    key(document.getElementById("field")!);
+    expect(dialog.hasAttribute("open")).toBe(false);
+    const other = document.createElement("dialog");
+    other.setAttribute("open", "");
+    document.body.append(other);
+    key(document.getElementById("other")!);
+    expect(dialog.hasAttribute("open")).toBe(false);
+    other.remove();
+    key(document.getElementById("other")!);
+    expect(dialog.hasAttribute("open")).toBe(true);
+  });
+
+  it("closes on a result link, the backdrop, a submit and Turbo's cache snapshot", () => {
+    const { dialog, header } = setup();
+    const reopen = () => { header.click(); expect(dialog.hasAttribute("open")).toBe(true); };
+    reopen(); (dialog.querySelector("a") as HTMLAnchorElement).click();
+    expect(dialog.hasAttribute("open")).toBe(false);
+    reopen(); dialog.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(dialog.hasAttribute("open")).toBe(false);
+    reopen(); dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(dialog.hasAttribute("open")).toBe(false);
+    reopen(); document.dispatchEvent(new Event("turbo:before-cache"));
+    expect(dialog.hasAttribute("open")).toBe(false);
+  });
+});
+
+describe("run", () => {
+  it("drops an answer that arrives after the box was cleared", async () => {
+    const { dialog } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    let answer!: (r: Response) => void;
+    input.value = "serialize";
+    const pending = run(dialog, () => new Promise((resolve) => { answer = resolve; }));
+    input.value = "";
+    await run(dialog);
+    answer(new Response(RESULT));
+    await pending;
+    expect(dialog.querySelector(".palette-body")!.innerHTML).toBe("");
+  });
+
+  it("says so on a failed or refused search and keeps the full-page link", async () => {
+    const { dialog } = setup();
+    (dialog.querySelector("input") as HTMLInputElement).value = "serialize";
+    await run(dialog, async () => { throw new TypeError("offline"); });
+    expect(dialog.querySelector(".palette-body .empty")?.textContent).toContain("did not answer");
+    await run(dialog, async () => new Response("boom", { status: 500 }));
+    expect(dialog.querySelector(".palette-body .empty")?.textContent).toContain("did not answer");
+    expect((dialog.querySelector(".header-search-all") as HTMLAnchorElement).hidden).toBe(false);
   });
 });
