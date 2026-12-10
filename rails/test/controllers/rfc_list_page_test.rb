@@ -103,6 +103,20 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     assert_includes response.body, '<span class="tag">packages</span>'
   end
 
+  test "a backlog RFC offers no batch when its only draft is dep-held or assigned" do
+    rfc!("0300-arel-backlog", status: "backlog", title: "arel")
+    story!("bl-dep", rfc_id: "0300-arel-backlog", status: "ready")
+    Story.where(id: "bl-dep").update_all(assignee: "someone")
+    story!("bl-draft", rfc_id: "0300-arel-backlog", status: "draft", deps: [ "bl-dep" ])
+    get "/rfc/0300-arel-backlog/stories"
+    assert_not_includes response.body, "Spawn batch"
+
+    StoryDep.where(story_id: "bl-draft").delete_all
+    Story.where(id: "bl-draft").update_all(assignee: "someone")
+    get "/rfc/0300-arel-backlog/stories"
+    assert_not_includes response.body, "Spawn batch"
+  end
+
   test "a backlog RFC has its own packages tab, and its page keeps only the ten newest finished stories" do
     rfc!("0300-arel-backlog", status: "backlog", title: "arel backlog")
     story!("bl-draft", rfc_id: "0300-arel-backlog", status: "draft")
@@ -119,7 +133,7 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "2 older finished stories not shown"
     assert_includes response.body, "12/13 done"
     assert_not_includes response.body, "Mark drafts ready"
-    assert_not_includes response.body, "Spawn batch"
+    assert_includes response.body, "Spawn batch"
 
     # The finishing event's instant, not the date-only updated_on, picks the ten kept.
     Event.create!(at: "2026-12-01T10:00:00Z", verb: "done", story_id: "bl-done-01", rfc_id: "0300-arel-backlog", actor: "t")

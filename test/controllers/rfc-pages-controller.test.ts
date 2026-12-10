@@ -6,6 +6,7 @@ import { GEARS } from "../../app/models/concerns/pager.ts";
 import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
 import { Event } from "../../app/models/event.ts";
+import { StoryDep } from "../../app/models/story-dep.ts";
 import { RfcPagesController } from "../../app/controllers/rfc-pages-controller.ts";
 import {
   connectHubTestDatabase,
@@ -219,12 +220,21 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () =
     expect(body).toContain("12/13 done");
   });
 
-  it("offers no lifecycle move, no Mark drafts ready, and no batch over its drafts", async () => {
+  it("offers no lifecycle move and no Mark drafts ready, but a batch over its drafts", async () => {
     const { body } = await show("0300-arel-backlog");
     expect(body).not.toContain("Mark drafts ready");
     expect(body).not.toContain("Close RFC");
-    // ringo's batch takes drafts only under a draft RFC; Spawn worker on the story page is the way.
-    expect(body).not.toContain("Spawn batch");
+    // ringo's batch takes a backlog's drafts (batchTakesDrafts).
+    expect(body).toContain("Spawn batch");
+  });
+
+  it("offers no batch when its only draft is dep-held or assigned, as ringo would spawn nothing", async () => {
+    await Story.create({ id: "bl-dep", rfc_id: "0300-arel-backlog", status: "ready", assignee: "someone" });
+    await StoryDep.create({ story_id: "bl-draft", depends_on_id: "bl-dep" });
+    expect((await show("0300-arel-backlog")).body).not.toContain("Spawn batch");
+    await StoryDep.where({ story_id: "bl-draft" }).deleteAll();
+    await Story.where({ id: "bl-draft" }).updateAll({ assignee: "someone" });
+    expect((await show("0300-arel-backlog")).body).not.toContain("Spawn batch");
   });
 
   it("keeps the most recently finished by their finishing event, not the date-only updated_on", async () => {
