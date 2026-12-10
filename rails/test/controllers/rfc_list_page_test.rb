@@ -96,6 +96,13 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     assert_includes response.body, '<span class="tag">db</span>'
   end
 
+  test "every other tab keeps the packages cluster tag" do
+    rfc!("0302-pkg-work", title: "pkg work", clusters: [ "packages" ])
+    get "/rfcs", params: { status: "active" }
+
+    assert_includes response.body, '<span class="tag">packages</span>'
+  end
+
   test "a backlog RFC has its own packages tab, and its page keeps only the ten newest finished stories" do
     rfc!("0300-arel-backlog", status: "backlog", title: "arel backlog")
     story!("bl-draft", rfc_id: "0300-arel-backlog", status: "draft")

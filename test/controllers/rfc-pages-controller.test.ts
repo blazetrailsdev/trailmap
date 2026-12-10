@@ -268,6 +268,13 @@ describe.skipIf(!hasHubTestDatabase())("RfcPagesController, a backlog RFC", () =
     expect(tc.response.body).not.toContain('<span class="tag">packages</span>');
     expect(tc.response.body).toContain('<span class="tag">db</span>');
   });
+
+  it("keeps the packages cluster tag on every other tab", async () => {
+    await Rfc.create({ id: "0302-pkg-work", status: "active", title: "pkg work", clusters: ["packages"] });
+    const tc = await controllerTestCase(RfcPagesController);
+    await tc.get("index", { params: { status: "active" } });
+    expect(tc.response.body).toContain('<span class="tag">packages</span>');
+  });
 });
 
 describe("RfcPagesController#index, geared", () => {
