@@ -56,6 +56,34 @@ class RulesTest < ActiveSupport::TestCase
     assert_not Backlog.matches?(row.call("ready", "idea"), "open", rfc_status)
   end
 
+  test "a backlog keeps its open stories and only the most recently finished" do
+    s = ->(id, status, on) { Story.new(id: id, status: status, updated_on: on) }
+    stories = [ s.call("open", "draft", nil), s.call("old", "done", "2026-01-01"), s.call("new", "done", "2026-12-01"),
+                s.call("mid", "closed", "2026-06-01") ]
+    kept, hidden = RfcProgress.trim_backlog_stories(stories, {}, 2)
+    assert_equal %w[open new mid], kept.map(&:id)
+    assert_equal 1, hidden
+    assert_equal [ stories, 0 ], RfcProgress.trim_backlog_stories(stories, {}, 3)
+    # The finishing event's instant beats the date-only updated_on.
+    at = { "old" => Time.iso8601("2026-12-02T00:00:00Z").to_f * 1000 }
+    assert_equal %w[open old new], RfcProgress.trim_backlog_stories(stories, at, 2).first.map(&:id)
+  end
+
+  test "a backlog RFC has no lifecycle moves, and nothing moves into one" do
+    assert_equal [], RfcStatus.moves("backlog")
+    assert_equal [], RfcStatus::ALLOWED.fetch("backlog")
+    assert(RfcStatus::ALLOWED.values.none? { |to| to.include?("backlog") })
+  end
+
+  test "the Packages tab holds the unfinished stories of backlog RFCs" do
+    row = ->(status, rfc) { Backlog::Row.new(id: "x", rfc_id: rfc, status: status) }
+    rfc_status = { "pkg" => "backlog", "idea" => "draft" }
+    assert Backlog.matches?(row.call("draft", "pkg"), "packages", rfc_status)
+    assert_not Backlog.matches?(row.call("done", "pkg"), "packages", rfc_status)
+    assert_not Backlog.matches?(row.call("closed", "pkg"), "packages", rfc_status)
+    assert_not Backlog.matches?(row.call("draft", "idea"), "packages", rfc_status)
+  end
+
   test "backlog order: status group, then queue position, then id" do
     row = ->(id, status) { Backlog::Row.new(id: id, rfc_id: "r", status: status) }
     rows = [ row.call("z", "ready"), row.call("b", "done"), row.call("a", "ready"), row.call("q", "ready"), row.call("i", "in-progress") ]

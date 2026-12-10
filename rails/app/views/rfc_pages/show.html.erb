@@ -108,6 +108,9 @@
             </span>
           </div>
         <% end %>
+        <% if @hidden_finished.positive? %>
+          <div class="empty"><%= @hidden_finished %> older finished <%= @hidden_finished == 1 ? "story" : "stories" %> not shown — a backlog lists its <%= RfcProgress::BACKLOG_FINISHED_SHOWN %> most recent.</div>
+        <% end %>
       </div>
       <% end %>
     </div>

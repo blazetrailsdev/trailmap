@@ -2,7 +2,7 @@
   "RFCs" is said once, in the title. The total sits beside it as a counter,
   the tabs carry per-status counts, and the empty state names only the slice.
 %>
-<div class="page-header">
+<div class="page-header page-header-flush">
   <h1 class="page-title">RFCs <span class="counter" title="every RFC, across all statuses"><%= this.total %></span></h1>
 </div>
 
@@ -36,7 +36,7 @@
           <% if (row.priority !== null) { %><span class="tag prio" title="RFC priority (lower = sooner)">P<%= row.priority %></span><% } %>
           <% if (row.counts.total > 0) { %><span class="tag prog" title="stories done / total"><%= row.counts.done %>/<%= row.counts.total %> done</span><% } %>
           <% if (row.stalled) { %><span class="tag stalled" title="no story ready and none in flight: nothing here can be picked up">needs refine</span><% } %>
-          <% for (const cluster of row.clusters) { %><span class="tag"><%= cluster %></span><% } %>
+          <% for (const cluster of row.clusters) { if (this.filter === "backlog" && cluster === "packages") continue; %><span class="tag"><%= cluster %></span><% } %>
           <% if (row.supersededBy) { %><span class="tag">&rarr; <%= row.supersededBy %></span><% } %>
         </span>
         <div class="row-meta">

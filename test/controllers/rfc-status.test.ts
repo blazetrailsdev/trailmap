@@ -295,6 +295,7 @@ describe("RfcStatus, called directly", () => {
     expect(moves("postponed")).toEqual(["active", "draft", "closed"]);
     expect(moves("closed")).toEqual([]);
     expect(moves("superseded")).toEqual([]);
+    expect(moves("backlog")).toEqual([]);
   });
 
   it("rfcStatusSet moves the row and commits the frontmatter", async () => {

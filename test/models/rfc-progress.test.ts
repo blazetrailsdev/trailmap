@@ -8,6 +8,7 @@ import {
   storyBarScale,
   storyStatusCounts,
   storyStatusRank,
+  trimBacklogStories,
 } from "../../app/models/concerns/rfc-progress.ts";
 import type { Story } from "../../app/models/story.ts";
 
@@ -217,5 +218,43 @@ describe("storyBarLength", () => {
 
   it("draws full length when there is no scale to compare against", () => {
     expect(storyBarLength(3, 0)).toEqual({ pct: 100, clamped: false });
+  });
+});
+
+describe("trimBacklogStories", () => {
+  const finished = (id: string, status: string, updatedOn: string) =>
+    ({ id, status, priority: null, updated_on: updatedOn }) as unknown as Story;
+
+  it("keeps every open story and only the most recently finished ones, in the given order", () => {
+    const stories = [
+      story("open-a", "ready"),
+      story("open-b", "draft"),
+      finished("old", "done", "2026-01-01"),
+      finished("newest", "done", "2026-12-01"),
+      finished("dropped", "closed", "2026-02-01"),
+      finished("mid", "closed", "2026-06-01"),
+    ];
+    const { stories: kept, hidden } = trimBacklogStories(stories, new Map(), 2);
+    expect(kept.map((s) => s.id)).toEqual(["open-a", "open-b", "newest", "mid"]);
+    expect(hidden).toBe(2);
+  });
+
+  it("hides nothing at or under the limit", () => {
+    const stories = [story("open", "ready"), finished("one", "done", "2026-01-01")];
+    expect(trimBacklogStories(stories, new Map(), 1)).toEqual({ stories, hidden: 0 });
+  });
+
+  it("orders by the finishing event's instant over the date-only updated_on", () => {
+    const stories = [finished("later-date", "done", "2026-12-01"), finished("later-event", "done", "2026-01-01")];
+    const at = new Map([
+      ["later-date", Date.parse("2026-12-01T09:00:00Z")],
+      ["later-event", Date.parse("2026-12-01T10:00:00-04:00")],
+    ]);
+    expect(trimBacklogStories(stories, at, 1).stories.map((s) => s.id)).toEqual(["later-event"]);
+  });
+
+  it("breaks a date tie on id", () => {
+    const stories = [finished("b", "done", "2026-01-01"), finished("a", "done", "2026-01-01")];
+    expect(trimBacklogStories(stories, new Map(), 1).stories.map((s) => s.id)).toEqual(["a"]);
   });
 });

@@ -33,7 +33,7 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
 
   test "renders the status tabs as an underline nav with counters" do
     get "/rfcs", params: { status: "draft" }
-    assert_match(%r{class="underline-nav-item active"[^>]*aria-current="page">draft <span class="Counter">\d+</span></a>}, response.body)
+    assert_match(%r{class="underline-nav-item active"[^>]*aria-current="page">Draft <span class="Counter">\d+</span></a>}, response.body)
   end
 
   test "marks the current sort, and defaults to priority" do
@@ -86,5 +86,59 @@ class RfcListPageTest < ActionDispatch::IntegrationTest
     row = response.body.split('<div class="item-row">').find { |r| r.include?('/rfc/0200-zeta"') }
 
     assert_match(/class="tick refine" style="left:[\d.]+%" title="4 stories at refinement on 2026-09-05"/, row)
+  end
+
+  test "the Packages tab drops the packages cluster tag every row has" do
+    rfc!("0301-pg", status: "backlog", title: "pg", clusters: [ "packages", "db" ])
+    get "/rfcs", params: { status: "backlog" }
+
+    assert_not_includes response.body, '<span class="tag">packages</span>'
+    assert_includes response.body, '<span class="tag">db</span>'
+  end
+
+  test "every other tab keeps the packages cluster tag" do
+    rfc!("0302-pkg-work", title: "pkg work", clusters: [ "packages" ])
+    get "/rfcs", params: { status: "active" }
+
+    assert_includes response.body, '<span class="tag">packages</span>'
+  end
+
+  test "a backlog RFC has its own packages tab, and its page keeps only the ten newest finished stories" do
+    rfc!("0300-arel-backlog", status: "backlog", title: "arel backlog")
+    story!("bl-draft", rfc_id: "0300-arel-backlog", status: "draft")
+    12.times { |n| story!(format("bl-done-%02d", n + 1), rfc_id: "0300-arel-backlog", status: "done", updated_on: format("2026-11-%02d", n + 1)) }
+
+    assert_equal [ "0300-arel-backlog" ], listed(status: "backlog")
+    assert_match(%r{href="/rfcs\?status=backlog"[^>]*>Packages <span class="Counter">1</span></a>}, response.body)
+
+    get "/rfc/0300-arel-backlog/stories"
+    assert_response :ok
+    assert_includes response.body, 'href="/story/bl-draft"'
+    assert_includes response.body, 'href="/story/bl-done-03"'
+    assert_not_includes response.body, 'href="/story/bl-done-02"'
+    assert_includes response.body, "2 older finished stories not shown"
+    assert_includes response.body, "12/13 done"
+    assert_not_includes response.body, "Mark drafts ready"
+    assert_not_includes response.body, "Spawn batch"
+
+    # The finishing event's instant, not the date-only updated_on, picks the ten kept.
+    Event.create!(at: "2026-12-01T10:00:00Z", verb: "done", story_id: "bl-done-01", rfc_id: "0300-arel-backlog", actor: "t")
+    get "/rfc/0300-arel-backlog/stories"
+    assert_includes response.body, 'href="/story/bl-done-01"'
+    assert_not_includes response.body, 'href="/story/bl-done-03"'
+
+    # Readying its drafts is refused, though the button is hidden.
+    post "/rfc/0300-arel-backlog/ready-drafts"
+    assert_response :conflict
+    assert_equal "draft", Story.find("bl-draft").status
+
+    # A ready story under it stays out of the queue.
+    story!("bl-ready", rfc_id: "0300-arel-backlog", status: "ready")
+    assert_not_includes Story.claimable.map(&:id), "bl-ready"
+
+    # It never auto-closes, however many of its stories land.
+    Story.where(rfc_id: "0300-arel-backlog").where.not(status: %w[done closed]).update_all(status: "done")
+    Story.find("bl-done-12").status_set("closed")
+    assert_equal "backlog", Rfc.find("0300-arel-backlog").status
   end
 end

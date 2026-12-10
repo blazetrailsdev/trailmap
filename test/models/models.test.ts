@@ -128,7 +128,7 @@ describe("models", () => {
       "blocked",
       "closed",
     ]);
-    expect(RFC_STATUSES).toEqual(["draft", "active", "closed", "postponed", "superseded"]);
+    expect(RFC_STATUSES).toEqual(["draft", "active", "closed", "postponed", "superseded", "backlog"]);
     // A closed story will never ship, but it will also never block.
     expect(RESOLVED_DEP_STATUSES).toEqual(["done", "closed"]);
   });

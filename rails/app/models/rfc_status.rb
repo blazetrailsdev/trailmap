@@ -20,7 +20,8 @@ module RfcStatus
     "active" => %w[draft closed postponed],
     "postponed" => %w[draft active closed],
     "closed" => [],
-    "superseded" => []
+    "superseded" => [],
+    "backlog" => []
   }.freeze
 
   Move = Struct.new(:to, :label, :confirm, keyword_init: true)
@@ -120,7 +121,9 @@ module RfcStatus
 
   # ringo's `HandleRFCReadyDrafts`: `status-set <id...> ready --from draft`.
   def ready_drafts(id)
-    raise VerbExit.new(1, %(no such RFC "#{id}")) unless Rfc.exists?(id: id)
+    rfc = Rfc.find_by(id: id) or raise VerbExit.new(1, %(no such RFC "#{id}"))
+    # A backlog's stories never reach the queue, so readying them queues nothing.
+    raise VerbExit.new(2, "rfc #{id} is a backlog — its drafts are spawned, not readied") if rfc.status == "backlog"
     drafts = Story.where(rfc_id: id, status: "draft").pluck(:id)
     raise VerbExit.new(2, "rfc #{id} has no draft stories") if drafts.empty?
     Story.status_set_all(drafts, "ready", from: "draft")

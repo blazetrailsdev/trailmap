@@ -39,7 +39,8 @@ import { VerbExit } from "./verb-exit.ts";
 /**
  * The transitions the CLI makes (`ALLOWED`, rfc-status.ts). `superseded` is
  * absent: it needs a `superseded-by` target, an authoring decision. Reopening
- * a closed RFC is a PR, not a button.
+ * a closed RFC is a PR, not a button. A `backlog` RFC (a package's standing
+ * backlog) neither moves nor closes, and no RFC moves into one.
  */
 const ALLOWED: Record<RfcStatusName, readonly RfcStatusName[]> = {
   draft: ["active", "closed", "postponed"],
@@ -47,6 +48,7 @@ const ALLOWED: Record<RfcStatusName, readonly RfcStatusName[]> = {
   postponed: ["draft", "active", "closed"],
   closed: [],
   superseded: [],
+  backlog: [],
 };
 
 const TERMINAL_STORY = new Set(["done", "closed"]);
@@ -252,6 +254,8 @@ async function moveRfc(dir: string, id: string, to: string, rawReason: string | 
 export async function rfcReadyDrafts(id: string): Promise<string[]> {
   const rfc = await Rfc.findBy({ id });
   if (!rfc) throw new VerbExit(1, `no such RFC "${id}"`);
+  // A backlog's stories never reach the queue, so readying them queues nothing.
+  if (rfc.status === "backlog") throw new VerbExit(2, `rfc ${id} is a backlog — its drafts are spawned, not readied`);
   const drafts = (await Story.where({ rfc_id: id, status: "draft" }).toArray()).map((s) => s.id);
   if (drafts.length === 0) throw new VerbExit(2, `rfc ${id} has no draft stories`);
   return Story.statusSetAll(drafts, "ready", { from: "draft" });

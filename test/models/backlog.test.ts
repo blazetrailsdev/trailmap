@@ -95,3 +95,16 @@ describe("orderBacklog", () => {
     expect(rows.map((s) => s.id)).toEqual(["b", "a"]);
   });
 });
+
+describe("the Packages tab", () => {
+  const withBacklog = new Map([...rfcStatus, ["pkg", "backlog"]]);
+
+  it("holds the unfinished stories of backlog RFCs and nothing else", () => {
+    expect(matchesBacklogFilter(story("a", "draft", "pkg"), "packages", withBacklog)).toBe(true);
+    expect(matchesBacklogFilter(story("b", "in-progress", "pkg"), "packages", withBacklog)).toBe(true);
+    expect(matchesBacklogFilter(story("c", "done", "pkg"), "packages", withBacklog)).toBe(false);
+    expect(matchesBacklogFilter(story("d", "closed", "pkg"), "packages", withBacklog)).toBe(false);
+    expect(matchesBacklogFilter(story("e", "draft", "idea"), "packages", withBacklog)).toBe(false);
+    expect(isBacklogFilter("packages")).toBe(true);
+  });
+});

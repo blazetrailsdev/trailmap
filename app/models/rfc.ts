@@ -25,7 +25,7 @@ export const JsonArray = {
   dump: (value: string[]): string => JSON.stringify(value),
 };
 
-export const RFC_STATUSES = ["draft", "active", "closed", "postponed", "superseded"] as const;
+export const RFC_STATUSES = ["draft", "active", "closed", "postponed", "superseded", "backlog"] as const;
 export type RfcStatus = (typeof RFC_STATUSES)[number];
 
 export class Rfc extends ApplicationRecord {
@@ -48,6 +48,7 @@ export class Rfc extends ApplicationRecord {
       closed: "closed",
       postponed: "postponed",
       superseded: "superseded",
+      backlog: "backlog",
     });
 
     // The RFC-lifecycle half of the semantic rules: a closed RFC may not hold
