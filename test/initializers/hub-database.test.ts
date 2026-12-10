@@ -130,6 +130,7 @@ describe("connectToHubDatabase", () => {
           "repository_collaborators",
           "repository_settings",
           "settings",
+          "ui_actions",
         ]);
 
         await expect(connectToHubDatabase()).rejects.toThrow(

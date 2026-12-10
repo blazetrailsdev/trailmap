@@ -269,3 +269,28 @@ Rails image has no Node. So the Rails page says it does not read the file, and
 the two pages differ in that one section. If trails publishes the config as
 JSON (in `package-summary.json`, or a `parity.config.json` beside each `.ts`),
 the Rails side can read that, and this entry goes away.
+
+## The action log wraps callbacks, not process_action
+
+`/log`'s rows are written around every state-changing page request. The Rails
+twin does it in `ActionLog#process_action`, included into
+`ApplicationController`: that sits outside `ActionController::Rescue`, so a
+`rescue_from` handler's answer (`RfcSessionsController`'s 409 for a ringo
+refusal) is the status logged, not the exception it rescued.
+
+The trails app cannot override `processAction` the same way. Rails keeps an
+override `private`, so `action_methods` never lists it. trails has no private,
+and `actionMethods()` re-adds a class's own public methods, so the override
+becomes a routable action (`test/controllers/action-methods.test.ts` fails).
+The trails side uses a `prepend_around_action`
+(`app/controllers/concerns/action-log.ts`) instead. Prepended, it wraps every
+other callback, so a refused CSRF token (`protect_from_forgery`, a
+before_action) is logged with its 422 in both apps. Both map an unrescued
+exception through `ExceptionWrapper`.
+
+What differs: a trails page controller that answers through `rescueFrom` would
+log the exception's status, not the handler's. No trails page controller does
+today (`rescueFrom` appears only on the loopback API, which is not logged), so
+the rows are the same. A trails story:
+`0141-actionpack-surfaced-deviations/override-of-process-action-is-listed-as-an-action`.
+When it lands, the trails side moves to `processAction` and this entry goes away.

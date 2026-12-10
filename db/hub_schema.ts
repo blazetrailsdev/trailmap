@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { PostgreSQLAdapter } from "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 
-await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_11_19_000008 }, async (ctx) => {
+await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_12_10_000009 }, async (ctx) => {
   // These are extensions that must be enabled in order to support this database
   await ctx.enableExtension("pg_catalog.plpgsql");
 
@@ -86,6 +86,18 @@ await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_11_19_000008 }, as
     t.text("value");
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
+  });
+
+  await ctx.createTable("ui_actions", { force: "cascade" }, (t) => {
+    t.string("actor");
+    t.string("verb", { null: false });
+    t.string("path", { null: false });
+    t.string("controller", { null: false });
+    t.string("action", { null: false });
+    t.jsonb("params", { default: {}, null: false });
+    t.integer("status");
+    t.datetime("created_at", { null: false });
+    t.index(["created_at"], { name: "index_ui_actions_on_created_at" });
   });
 
   await ctx.addForeignKey("repositories", "owners");

@@ -101,6 +101,8 @@ Trails.application!.routes().draw(function () {
 
   // The session archive, relayed read-only from ringo (SessionsController):
   // the index, one PR's archives at ringo's own path, and ringo's JSON.
+  // Every action taken through the pages, newest first (ActionLog, LogsController).
+  this.get("log", { to: "logs#index", as: "log" });
   this.get("sessions", { to: "sessions#index", as: "sessions" });
   // One archive file: raw, a transcript's page, a pane log's scrollback. The
   // path is ringo's `?p=`, checked by `archivePathProblem` before ringo is asked.

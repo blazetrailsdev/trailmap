@@ -1,0 +1,60 @@
+<%# One row per action, in words; the request behind it is folded into Details. %>
+<div class="page-header">
+  <h1 class="page-title">Log</h1>
+  <div class="page-subhead">
+    <span class="muted">Everything done through these pages, newest first. Viewing a page is not an action, and neither is anything the CLI or ringo does.</span>
+  </div>
+</div>
+
+<% if !@connected %>
+  <div class="box"><div class="empty">No hub database is connected, so nothing is logged.</div></div>
+<% else %>
+  <div class="list-controls">
+    <%= render "shared/underline_nav", tabs: @tabs %>
+  </div>
+
+  <%= render "shared/pager", pager: @pager %>
+
+  <div class="box action-log">
+    <% if @actions.empty? %>
+      <div class="empty"><%= @kind == "all" ? "Nothing yet. The first message sent or button pressed on a page shows up here." : "Nothing here." %></div>
+    <% end %>
+    <% day = "" %>
+    <% @actions.each do |row| %>
+      <% at = row.created_at.utc %>
+      <% heading = action_day(at) %>
+      <% if heading != day %>
+        <% day = heading %>
+        <div class="action-day"><%= heading %></div>
+      <% end %>
+      <% described = describe_action(row) %>
+      <% ok = action_succeeded?(row.status) %>
+      <div class="item-row action-row">
+        <span class="badge <%= ok ? "s-deploy-success" : "s-deploy-failed" %>" title="HTTP <%= row.status || "—" %>"><%= ok ? "done" : "failed" %></span>
+        <span class="row-main">
+          <span class="action-what"><%= described.verb %><% if described.subject %> <% if described.subject.href %><a href="<%= described.subject.href %>"><%= described.subject.label %></a><% else %><strong><%= described.subject.label %></strong><% end %><% end %></span>
+          <% if described.quote %><blockquote class="action-quote"><%= described.quote %></blockquote><% end %>
+          <div class="row-meta">
+            <time datetime="<%= at.iso8601(3) %>" title="<%= at.strftime("%Y-%m-%d %H:%M:%S") %> UTC"><%= action_ago(at) %></time>
+            <% if row.actor %> &middot; by <%= row.actor %><% end %>
+            <% unless ok %> &middot; <span class="action-failed">error <%= row.status || "with no answer" %></span><% end %>
+          </div>
+          <details class="action-details">
+            <summary>Details</summary>
+            <div class="action-request"><code><%= row.verb %> <%= row.path %></code> &middot; <%= row.controller %>#<%= row.action %> &middot; HTTP <%= row.status || "—" %></div>
+            <% if row.params.present? %>
+              <dl class="action-params">
+                <% row.params.each do |key, value| %>
+                  <dt><%= key %></dt>
+                  <dd><%= value.is_a?(String) ? value : value.to_json %></dd>
+                <% end %>
+              </dl>
+            <% end %>
+          </details>
+        </span>
+      </div>
+    <% end %>
+  </div>
+
+  <%= render "shared/pager", pager: @pager %>
+<% end %>

@@ -1,8 +1,14 @@
 import { ActionController } from "@blazetrails/actionpack";
+import { include } from "@blazetrails/activesupport";
+import { ActionLog } from "./concerns/action-log.ts";
 
 type RouteHelper = (...args: unknown[]) => string;
 
 export class ApplicationController extends ActionController.Base {
+  static {
+    include(this, ActionLog);
+  }
+
   // The route helpers controllers call, installed when config/routes.ts draws.
   declare rfcsPath: RouteHelper;
   declare rfcPath: RouteHelper;
@@ -30,4 +36,5 @@ export class ApplicationController extends ActionController.Base {
   declare repoPulsePath: RouteHelper;
   declare repoSettingsPath: RouteHelper;
   declare pushTestPath: RouteHelper;
+  declare logPath: RouteHelper;
 }

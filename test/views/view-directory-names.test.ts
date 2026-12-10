@@ -24,6 +24,7 @@ import { DeploysController } from "../../app/controllers/deploys-controller.ts";
 import { ReleasesController } from "../../app/controllers/releases-controller.ts";
 import { SearchesController } from "../../app/controllers/searches-controller.ts";
 import { SessionsController } from "../../app/controllers/sessions-controller.ts";
+import { LogsController } from "../../app/controllers/logs-controller.ts";
 
 /**
  * Every page controller's view directory is the one the implicit lookup asks
@@ -50,6 +51,7 @@ const PAGE_CONTROLLERS = [
   ReleasesController,
   SearchesController,
   SessionsController,
+  LogsController,
   DashboardController,
   HomeController,
   PanesController,

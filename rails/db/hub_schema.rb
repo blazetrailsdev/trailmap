@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_19_000008) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_10_000009) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -83,6 +83,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_000008) do
     t.text "value"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "ui_actions", force: :cascade do |t|
+    t.string "actor"
+    t.string "verb", null: false
+    t.string "path", null: false
+    t.string "controller", null: false
+    t.string "action", null: false
+    t.jsonb "params", default: {}, null: false
+    t.integer "status"
+    t.datetime "created_at", null: false
+    t.index ["created_at"], name: "index_ui_actions_on_created_at"
   end
 
   add_foreign_key "repositories", "owners"

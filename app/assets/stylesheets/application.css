@@ -1498,7 +1498,6 @@ body.audit-reading { overflow: hidden; }
 .sparkline { vertical-align: middle; }
 .pkg-table-wrap { overflow-x: auto; max-width: 100%; }
 
-
 /* The RFC page's Refinements tab: a refine report's outcome is a Label. */
 .Label.refine-changed { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
 .Label.refine-aborted { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
@@ -1517,7 +1516,7 @@ body.audit-reading { overflow: hidden; }
 .readme-more { margin-top: 16px; }
 .readme-more > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; color: var(--accent, #0969da); font-weight: 500; }
 .readme-more > summary::-webkit-details-marker { display: none; }
-.readme-more > summary::before, .readme-more > summary::after { content: ""; flex: 1; border-top: 1px solid var(--border, #d0d7de); }
+.readme-more > summary::before, .readme-more > summary::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .readme-more > summary:hover { text-decoration: underline; }
 .readme-more > summary .less, .readme-more[open] > summary .more { display: none; }
 .readme-more[open] > summary .less { display: inline; }
@@ -1670,3 +1669,17 @@ body.audit-reading { overflow: hidden; }
   .nav-links { order: 3; }
   .nav-search kbd { display: none; }
 }
+
+/* /log: one row per action taken through a page, under a heading per day. */
+.action-day { padding: 8px 16px; border-top: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
+.action-log > .action-day:first-child { border-top: none; }
+.action-row .badge { flex: none; margin-top: 2px; min-width: 52px; text-align: center; }
+.action-what { font-size: 14px; overflow-wrap: anywhere; }
+.action-what a { font-weight: 600; }
+.action-quote { margin: 6px 0 0; padding: 6px 12px; border-left: 3px solid var(--border); color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
+.action-failed { color: var(--red); }
+.action-details { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.action-details summary { cursor: pointer; width: max-content; }
+.action-request { margin-top: 4px; overflow-wrap: anywhere; }
+.action-params { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0; }
+.action-params dd { margin: 0; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
