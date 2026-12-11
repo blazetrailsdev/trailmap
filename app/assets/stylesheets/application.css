@@ -1513,7 +1513,7 @@ body.audit-reading { overflow: hidden; }
 /* /packages?view=table */
 .pkg-index { border-collapse: collapse; width: 100%; font-size: 14px; }
 .pkg-index th, .pkg-index td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
-.pkg-index th { font-size: 12px; background: var(--surface-2); position: sticky; top: 0; }
+.pkg-index th { font-size: 12px; background: var(--surface-2); }
 .pkg-index th a { color: var(--muted); }
 .pkg-index th.on a { color: var(--accent); }
 .pkg-index th a:hover { color: var(--fg); text-decoration: none; }

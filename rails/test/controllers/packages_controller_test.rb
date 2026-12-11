@@ -54,12 +54,18 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "remaining")
     assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "stories")
     assert_equal %w[ruby-compat arel activerecord actionpack], listed(sort: "name", dir: "desc")
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "api", dir: "asc")
+    assert_equal %w[actionpack arel ruby-compat activerecord], listed(sort: "tests", dir: "asc")
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "ported", dir: "asc")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "remaining", dir: "asc")
+    assert_equal %w[actionpack activerecord ruby-compat arel], listed(sort: "stories", dir: "asc")
   end
 
   test "dates a package by the first merged PR that measured it, else its first listing" do
     assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "created", dir: "asc")
     assert_includes response.body, "since 2026-11-01"
     assert_includes response.body, "since 2026-11-02"
+    assert_equal %w[activerecord ruby-compat actionpack arel], listed(sort: "created")
   end
 
   test "links the active sort to its reverse, and renders a sortable table" do
@@ -67,6 +73,8 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, '<a class="pkg-sort on" href="/packages?sort=api&amp;dir=asc"'
     assert_includes response.body, 'href="/packages?sort=api&amp;view=table"'
     assert_equal %w[actionpack arel ruby-compat activerecord], listed(view: "table", sort: "tests", dir: "asc")
+    assert_match %r{href="/packages/arel"[\s\S]*?<td class="num">9</td>\s*<td class="num">1</td>\s*<td class="num">1</td>\s*<td class="num muted">2026-11-01</td>}, response.body
+    assert_match %r{href="/packages/activerecord"[\s\S]*?<td class="num"><span class="muted">—</span></td>[\s\S]*?<td class="num">—</td>\s*<td class="num">—</td>\s*<td class="num">0</td>\s*<td class="num muted">2026-11-02</td>}, response.body
     assert_includes response.body, '<table class="pkg-index">'
     assert_includes response.body, 'aria-sort="ascending"'
     assert_includes response.body, 'href="/packages?sort=tests&amp;view=table"'

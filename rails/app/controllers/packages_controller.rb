@@ -250,13 +250,10 @@ class PackagesController < ApplicationController
       end
     end
 
-    # api and tests pooled into one ratio, or nil when neither was measured.
+    # api and tests pooled into one ratio; a single measured side keeps CI's
+    # percent.
     def combined_ratio(api, tests)
-      ratios = [ api, tests ].compact
-      return nil if ratios.empty?
-      matched = ratios.sum { |r| r[:matched] }
-      total = ratios.sum { |r| r[:total] }
-      { matched: matched, total: total, percent: total.positive? ? (matched * 1000.0 / total).round / 10.0 : 0 }
+      sum_ratios([ api, tests ].compact)
     end
 
     # Each key's first merge date in `model`'s table, as `YYYY-MM-DD`.

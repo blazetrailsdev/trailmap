@@ -80,13 +80,9 @@ export function sortPackages(rows: PackageRow[], key: string, dir: "asc" | "desc
   });
 }
 
-/** api and tests pooled into one ratio, or null when neither was measured. */
+/** api and tests pooled into one ratio; a single measured side keeps CI's percent. */
 export function combinedRatio(api: Ratio | null, tests: Ratio | null): Ratio | null {
-  const ratios = [api, tests].filter((r) => r !== null);
-  if (ratios.length === 0) return null;
-  const matched = ratios.reduce((n, r) => n + r.matched, 0);
-  const total = ratios.reduce((n, r) => n + r.total, 0);
-  return { matched, total, percent: total > 0 ? Math.round((matched * 1000) / total) / 10 : 0 };
+  return sumRatios([api, tests].filter((r) => r !== null));
 }
 
 /** Where a synced commit's file is read on GitHub. */
@@ -308,7 +304,7 @@ export class PackagesController extends ApplicationController {
       if (next.kind !== "all") query.set("kind", next.kind);
       if (next.view !== "grid") query.set("view", next.view);
       const qs = query.toString();
-      return qs ? `/packages?${qs}` : "/packages";
+      return qs ? `${this.packagesPath()}?${qs}` : this.packagesPath();
     };
     await this.render({
       locals: {

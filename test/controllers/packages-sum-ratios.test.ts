@@ -27,6 +27,7 @@ describe("combinedRatio", () => {
   it("keeps the one measured side, and is null when neither was measured", () => {
     expect(combinedRatio(null, { matched: 7, total: 8, percent: 87.5 })).toEqual({ matched: 7, total: 8, percent: 87.5 });
     expect(combinedRatio(null, null)).toBeNull();
+    expect(combinedRatio({ matched: 1, total: 3, percent: 33.4 }, null)?.percent).toBe(33.4);
   });
 });
 

@@ -112,6 +112,11 @@ describe("PackagesController", () => {
     expect(listed(await index({ sort: "ported" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
     expect(listed(await index({ sort: "remaining" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
     expect(listed(await index({ sort: "stories" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "api", dir: "asc" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "tests", dir: "asc" }))).toEqual(["actionpack", "arel", "ruby-compat", "activerecord"]);
+    expect(listed(await index({ sort: "ported", dir: "asc" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "remaining", dir: "asc" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "stories", dir: "asc" }))).toEqual(["actionpack", "activerecord", "ruby-compat", "arel"]);
     expect(listed(await index({ sort: "name", dir: "desc" }))).toEqual(["ruby-compat", "arel", "activerecord", "actionpack"]);
   });
 
@@ -122,6 +127,7 @@ describe("PackagesController", () => {
     expect(listed(body)).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
     expect(body).toContain("since 2026-11-01");
     expect(body).toContain("since 2026-11-02");
+    expect(listed(await index({ sort: "created" }))).toEqual(["activerecord", "ruby-compat", "actionpack", "arel"]);
   });
 
   it("links the active sort to its reverse, and renders a sortable table", async () => {
@@ -133,6 +139,8 @@ describe("PackagesController", () => {
     expect(table).toContain('aria-sort="ascending"');
     expect(table).toContain('href="/packages?sort=tests&amp;view=table"');
     expect(listed(table)).toEqual(["actionpack", "arel", "ruby-compat", "activerecord"]);
+    expect(table).toMatch(/href="\/packages\/arel"[\s\S]*?<td class="num">9<\/td>\s*<td class="num">1<\/td>\s*<td class="num">1<\/td>\s*<td class="num muted">2026-11-01<\/td>/);
+    expect(table).toMatch(/href="\/packages\/activerecord"[\s\S]*?<td class="num"><span class="muted">—<\/span><\/td>[\s\S]*?<td class="num">—<\/td>\s*<td class="num">—<\/td>\s*<td class="num">0<\/td>\s*<td class="num muted">2026-11-02<\/td>/);
   });
 
   it("shows each package's latest api and tests ratio, or no data", async () => {
