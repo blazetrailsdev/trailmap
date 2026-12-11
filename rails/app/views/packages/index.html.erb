@@ -44,8 +44,9 @@
     <table class="pkg-index">
       <thead>
         <tr>
-          <% [ [ "name", "Package", "" ], [ "combined", "Combined", "num" ], [ "api", "API", "num" ], [ "tests", "Tests", "num" ], [ "ported", "Ported", "num" ], [ "remaining", "Left", "num" ], [ "stories", "Open", "num" ], [ "created", "Created", "num" ] ].each do |key, label, cls| %>
-            <% s = PackagesController::SORTS.find { |x| x[:key] == key } %>
+          <% PackagesController::SORTS.each do |s| %>
+            <% key, label = s.values_at(:key, :label) %>
+            <% cls = key == "name" ? "" : "num" %>
             <th class="<%= cls %><%= " on" if key == @sort %>"<% if key == @sort %> aria-sort="<%= @dir == "asc" ? "ascending" : "descending" %>"<% end %>><a href="<%= key == @sort ? index_link(dir: flip.(@dir)) : index_link(sort: key, dir: s[:dir]) %>"><%= label %><% if key == @sort %> <span class="pkg-dir"><%= arrow.(@dir) %></span><% end %></a></th>
           <% end %>
         </tr>

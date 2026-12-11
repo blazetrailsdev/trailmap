@@ -41,15 +41,15 @@ export interface PackageRow {
   created: string | null;
 }
 
-/** The index's sort orders: a label, the value it ranks by, and its natural direction. */
+/** The table's sortable columns: the header, the value it ranks by, and its natural direction. */
 export const PACKAGE_SORTS: { key: string; label: string; dir: "asc" | "desc"; value: (row: PackageRow) => number | string | null }[] = [
-  { key: "name", label: "Name", dir: "asc", value: (row) => row.name },
-  { key: "combined", label: "Combined %", dir: "desc", value: (row) => row.combined?.percent ?? null },
-  { key: "api", label: "API %", dir: "desc", value: (row) => row.api?.percent ?? null },
-  { key: "tests", label: "Tests %", dir: "desc", value: (row) => row.tests?.percent ?? null },
-  { key: "ported", label: "Methods ported", dir: "desc", value: (row) => row.api?.matched ?? null },
-  { key: "remaining", label: "Methods left", dir: "desc", value: (row) => (row.api ? row.api.total - row.api.matched : null) },
-  { key: "stories", label: "Open stories", dir: "desc", value: (row) => row.openStories },
+  { key: "name", label: "Package", dir: "asc", value: (row) => row.name },
+  { key: "combined", label: "Combined", dir: "desc", value: (row) => row.combined?.percent ?? null },
+  { key: "api", label: "API", dir: "desc", value: (row) => row.api?.percent ?? null },
+  { key: "tests", label: "Tests", dir: "desc", value: (row) => row.tests?.percent ?? null },
+  { key: "ported", label: "Ported", dir: "desc", value: (row) => row.api?.matched ?? null },
+  { key: "remaining", label: "Left", dir: "desc", value: (row) => (row.api ? row.api.total - row.api.matched : null) },
+  { key: "stories", label: "Open", dir: "desc", value: (row) => row.openStories },
   { key: "created", label: "Created", dir: "desc", value: (row) => row.created },
 ];
 

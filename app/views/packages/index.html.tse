@@ -43,8 +43,9 @@
     <table class="pkg-index">
       <thead>
         <tr>
-          <% for (const [key, label, cls] of [["name", "Package", ""], ["combined", "Combined", "num"], ["api", "API", "num"], ["tests", "Tests", "num"], ["ported", "Ported", "num"], ["remaining", "Left", "num"], ["stories", "Open", "num"], ["created", "Created", "num"]]) { %>
-            <% const s = sorts.find((x) => x.key === key)!; %>
+          <% for (const s of sorts) { %>
+            <% const { key, label } = s; %>
+            <% const cls = key === "name" ? "" : "num"; %>
             <th class="<%= cls %><%= key === sort ? " on" : "" %>"<% if (key === sort) { %> aria-sort="<%= dir === "asc" ? "ascending" : "descending" %>"<% } %>><a href="<%= key === sort ? link({ dir: flip(dir) }) : link({ sort: key, dir: s.dir }) %>"><%= label %><% if (key === sort) { %> <span class="pkg-dir"><%= arrow(dir) %></span><% } %></a></th>
           <% } %>
         </tr>

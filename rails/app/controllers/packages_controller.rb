@@ -27,16 +27,16 @@ class PackagesController < ApplicationController
   COUNTED_STATUSES = %w[ready in-progress blocked done].freeze
   WORK_ORDER = %w[ready in-progress blocked draft].freeze
 
-  # The index's sort orders: a label, the value it ranks by, and its natural
-  # direction.
+  # The table's sortable columns: the header, the value it ranks by, and its
+  # natural direction.
   SORTS = [
-    { key: "name", label: "Name", dir: "asc", value: ->(row) { row.name } },
-    { key: "combined", label: "Combined %", dir: "desc", value: ->(row) { row.combined&.dig(:percent) } },
-    { key: "api", label: "API %", dir: "desc", value: ->(row) { row.api&.dig(:percent) } },
-    { key: "tests", label: "Tests %", dir: "desc", value: ->(row) { row.tests&.dig(:percent) } },
-    { key: "ported", label: "Methods ported", dir: "desc", value: ->(row) { row.api&.dig(:matched) } },
-    { key: "remaining", label: "Methods left", dir: "desc", value: ->(row) { row.api && row.api[:total] - row.api[:matched] } },
-    { key: "stories", label: "Open stories", dir: "desc", value: ->(row) { row.open_stories } },
+    { key: "name", label: "Package", dir: "asc", value: ->(row) { row.name } },
+    { key: "combined", label: "Combined", dir: "desc", value: ->(row) { row.combined&.dig(:percent) } },
+    { key: "api", label: "API", dir: "desc", value: ->(row) { row.api&.dig(:percent) } },
+    { key: "tests", label: "Tests", dir: "desc", value: ->(row) { row.tests&.dig(:percent) } },
+    { key: "ported", label: "Ported", dir: "desc", value: ->(row) { row.api&.dig(:matched) } },
+    { key: "remaining", label: "Left", dir: "desc", value: ->(row) { row.api && row.api[:total] - row.api[:matched] } },
+    { key: "stories", label: "Open", dir: "desc", value: ->(row) { row.open_stories } },
     { key: "created", label: "Created", dir: "desc", value: ->(row) { row.created } }
   ].freeze
   # The index's package filters, by `kind`.
