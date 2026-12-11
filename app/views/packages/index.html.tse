@@ -1,7 +1,7 @@
 <div class="page-header">
   <h1 class="page-title">Packages</h1>
   <div class="page-subhead">
-    <span class="muted"><%= counterparts.length + trailsOnly.length %> packages &middot; <%= unattributed %> open <%= unattributed === 1 ? "story" : "stories" %> attributed to no package</span>
+    <span class="muted"><%= total %> packages &middot; <%= unattributed %> open <%= unattributed === 1 ? "story" : "stories" %> attributed to no package</span>
   </div>
 </div>
 
@@ -17,15 +17,72 @@
   </div>
 <% } %>
 
-<% for (const group of [{ title: "Rails counterparts", rows: counterparts }, { title: "trails-only", rows: trailsOnly }]) { %>
-  <h2 class="section-title"><%= group.title %> <span class="muted"><%= group.rows.length %></span></h2>
-  <% if (group.rows.length === 0) { %><div class="empty">None.</div><% } %>
+<% const pct = (ratio: { percent: number }) => String(ratio.percent).replace(/\.0$/, ""); %>
+<% const band = (ratio: { percent: number }) => ratio.percent >= 95 ? "good" : ratio.percent >= 75 ? "fair" : "poor"; %>
+<% const arrow = (d: string) => d === "asc" ? "↑" : "↓"; %>
+<% const flip = (d: string) => d === "asc" ? "desc" : "asc"; %>
+
+<div class="pkg-toolbar">
+  <div class="pkg-toolbar-row">
+    <nav class="pkg-kinds" aria-label="Filter packages">
+      <% for (const k of kinds) { %>
+        <a class="pkg-pill<%= k.key === kind ? " on" : "" %>" href="<%= link({ kind: k.key }) %>"<% if (k.key === kind) { %> aria-current="true"<% } %>><%= k.label %> <span class="pkg-pill-n"><%= kindCounts[k.key] %></span></a>
+      <% } %>
+    </nav>
+    <nav class="pkg-views" aria-label="View">
+      <a class="pkg-view<%= view === "grid" ? " on" : "" %>" href="<%= link({ view: "grid" }) %>"<% if (view === "grid") { %> aria-current="true"<% } %>>Grid</a>
+      <a class="pkg-view<%= view === "table" ? " on" : "" %>" href="<%= link({ view: "table" }) %>"<% if (view === "table") { %> aria-current="true"<% } %>>Table</a>
+    </nav>
+  </div>
+  <nav class="pkg-sorts" aria-label="Sort packages">
+    <span class="pkg-sorts-label">Sort</span>
+    <% for (const s of sorts) { %>
+      <% if (s.key === sort) { %>
+        <a class="pkg-sort on" href="<%= link({ dir: flip(dir) }) %>" aria-current="true" title="Reverse"><%= s.label %> <span class="pkg-dir"><%= arrow(dir) %></span></a>
+      <% } else { %>
+        <a class="pkg-sort" href="<%= link({ sort: s.key, dir: s.dir }) %>"><%= s.label %></a>
+      <% } %>
+    <% } %>
+  </nav>
+</div>
+
+<% if (rows.length === 0) { %><div class="empty">None.</div><% } %>
+
+<% if (view === "table") { %>
+  <div class="pkg-table-wrap">
+    <table class="pkg-index">
+      <thead>
+        <tr>
+          <% for (const [key, label, cls] of [["name", "Package", ""], ["combined", "Combined", "num"], ["api", "API", "num"], ["tests", "Tests", "num"], ["ported", "Ported", "num"], ["remaining", "Left", "num"], ["stories", "Open", "num"], ["created", "Created", "num"]]) { %>
+            <% const s = sorts.find((x) => x.key === key)!; %>
+            <th class="<%= cls %><%= key === sort ? " on" : "" %>"<% if (key === sort) { %> aria-sort="<%= dir === "asc" ? "ascending" : "descending" %>"<% } %>><a href="<%= key === sort ? link({ dir: flip(dir) }) : link({ sort: key, dir: s.dir }) %>"><%= label %><% if (key === sort) { %> <span class="pkg-dir"><%= arrow(dir) %></span><% } %></a></th>
+          <% } %>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const row of rows) { %>
+          <tr>
+            <td><a class="pkg-name" href="<%= packagePath(row.name) %>"><%= row.name %></a><% if (row.railsCounterpart !== null) { %> <span class="tag"><%= row.railsCounterpart %></span><% } else { %> <span class="muted">trails-only</span><% } %></td>
+            <% for (const ratio of [row.combined, row.api, row.tests]) { %>
+              <td class="num"><% if (ratio === null) { %><span class="muted">—</span><% } else { %><span class="pkg-cell-pct"><span class="pkg-mini"><span class="pkg-fill <%= band(ratio) %>" style="width:<%= Math.min(100, Math.max(0, ratio.percent)) %>%"></span></span><span class="pkg-cell-n"><%= pct(ratio) %>%</span></span><% } %></td>
+            <% } %>
+            <td class="num"><%= row.api === null ? "—" : row.api.matched.toLocaleString("en-US") %></td>
+            <td class="num"><%= row.api === null ? "—" : (row.api.total - row.api.matched).toLocaleString("en-US") %></td>
+            <td class="num"><%= row.openStories %></td>
+            <td class="num muted"><%= row.created ?? "—" %></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+<% } else { %>
   <div class="pkg-grid">
-    <% for (const row of group.rows) { %>
+    <% for (const row of rows) { %>
       <a class="pkg-card" href="<%= packagePath(row.name) %>">
         <div class="pkg-head">
           <span class="pkg-name"><%= row.name %></span>
           <% if (row.railsCounterpart !== null) { %><span class="tag"><%= row.railsCounterpart %></span><% } %>
+          <% if (row.combined !== null) { %><span class="pkg-combined <%= band(row.combined) %>" title="api and tests combined"><%= pct(row.combined) %>%</span><% } %>
         </div>
         <% if (row.railsCounterpart === null) { %><div class="muted">trails-only: no Rails counterpart</div><% } %>
         <% for (const [label, ratio] of [["api", row.api], ["tests", row.tests]] as const) { %>
@@ -36,13 +93,13 @@
               <% if (ratio === null) { %>
                 <span class="muted">no data</span>
               <% } else { %>
-                <span><strong><%= String(ratio.percent).replace(/\.0$/, "") %>%</strong> <span class="muted"><%= ratio.matched.toLocaleString("en-US") %> / <%= ratio.total.toLocaleString("en-US") %></span></span>
+                <span><strong><%= pct(ratio) %>%</strong> <span class="muted"><%= ratio.matched.toLocaleString("en-US") %> / <%= ratio.total.toLocaleString("en-US") %></span></span>
               <% } %>
             </div>
-            <div class="pkg-track"><% if (ratio !== null) { %><span class="pkg-fill <%= ratio.percent >= 95 ? "good" : ratio.percent >= 75 ? "fair" : "poor" %>" style="width:<%= Math.min(100, Math.max(0, ratio.percent)) %>%"></span><% } %></div>
+            <div class="pkg-track"><% if (ratio !== null) { %><span class="pkg-fill <%= band(ratio) %>" style="width:<%= Math.min(100, Math.max(0, ratio.percent)) %>%"></span><% } %></div>
           </div>
         <% } %>
-        <div class="pkg-foot muted"><%= row.openStories %> open <%= row.openStories === 1 ? "story" : "stories" %></div>
+        <div class="pkg-foot muted"><span><%= row.openStories %> open <%= row.openStories === 1 ? "story" : "stories" %></span><% if (row.created !== null) { %><span>since <%= row.created %></span><% } %></div>
       </a>
     <% } %>
   </div>

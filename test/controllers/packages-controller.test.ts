@@ -16,18 +16,16 @@ async function stats(sql: string): Promise<void> {
   await adapter.execute(sql);
 }
 
-async function index(): Promise<string> {
+async function index(params: Record<string, string> = {}): Promise<string> {
   const tc = await controllerTestCase(PackagesController);
-  await tc.get("index");
+  await tc.get("index", { params });
   expect(tc.response.status).toBe(200);
   return String(tc.response.body);
 }
 
-/** The section of the page under heading `title`, up to the next heading. */
-function group(body: string, title: string): string {
-  const start = body.indexOf(`${title} <span`);
-  const next = body.indexOf('<h2 class="section-title">', start);
-  return body.slice(start, next === -1 ? undefined : next);
+/** The package names the page lists, in order (cards or table rows). */
+function listed(body: string): string[] {
+  return [...body.matchAll(/class="pkg-(?:card|name)" href="\/packages\/([^"]+)"/g)].map((m) => m[1]);
 }
 
 beforeEach(async () => {
@@ -95,16 +93,46 @@ beforeEach(async () => {
 });
 
 describe("PackagesController", () => {
-  it("groups the latest package_meta commit by Rails counterpart", async () => {
-    const body = await index();
-    const counterparts = group(body, "Rails counterparts");
-    const trailsOnly = group(body, "trails-only");
-    expect(counterparts).toContain('href="/packages/arel"');
-    expect(counterparts).toContain('href="/packages/activerecord"');
-    expect(counterparts).not.toContain("ruby-compat");
-    expect(trailsOnly).toContain('href="/packages/ruby-compat"');
-    expect(trailsOnly).not.toContain("/packages/arel");
-    expect(body).not.toContain("removed");
+  it("lists the latest package_meta commit by name, and filters by Rails counterpart", async () => {
+    const all = await index();
+    expect(listed(all)).toEqual(["actionpack", "activerecord", "arel", "ruby-compat"]);
+    expect(all).not.toContain("removed");
+    expect(all).toMatch(/Rails counterparts <span class="pkg-pill-n">3<\/span>/);
+    expect(listed(await index({ kind: "rails" }))).toEqual(["actionpack", "activerecord", "arel"]);
+    expect(listed(await index({ kind: "trails" }))).toEqual(["ruby-compat"]);
+    expect(listed(await index({ kind: "bogus" }))).toHaveLength(4);
+  });
+
+  it("sorts by each metric, unmeasured packages last in either direction", async () => {
+    // combined: arel 12/14, actionpack 10/14, ruby-compat 7/8; activerecord none
+    expect(listed(await index({ sort: "combined" }))).toEqual(["ruby-compat", "arel", "actionpack", "activerecord"]);
+    expect(listed(await index({ sort: "combined", dir: "asc" }))).toEqual(["actionpack", "arel", "ruby-compat", "activerecord"]);
+    expect(listed(await index({ sort: "api" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "tests" }))).toEqual(["ruby-compat", "arel", "actionpack", "activerecord"]);
+    expect(listed(await index({ sort: "ported" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "remaining" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "stories" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ sort: "name", dir: "desc" }))).toEqual(["ruby-compat", "arel", "activerecord", "actionpack"]);
+  });
+
+  it("dates a package by the first merged PR that measured it, else its first listing", async () => {
+    // actionpack's abstractcontroller key and arel were measured on sha1;
+    // activerecord was never measured, only listed on sha2.
+    const body = await index({ sort: "created", dir: "asc" });
+    expect(listed(body)).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
+    expect(body).toContain("since 2026-11-01");
+    expect(body).toContain("since 2026-11-02");
+  });
+
+  it("links the active sort to its reverse, and renders a sortable table", async () => {
+    const grid = await index({ sort: "api" });
+    expect(grid).toContain('<a class="pkg-sort on" href="/packages?sort=api&amp;dir=asc"');
+    expect(grid).toContain('href="/packages?sort=api&amp;view=table"');
+    const table = await index({ view: "table", sort: "tests", dir: "asc" });
+    expect(table).toContain('<table class="pkg-index">');
+    expect(table).toContain('aria-sort="ascending"');
+    expect(table).toContain('href="/packages?sort=tests&amp;view=table"');
+    expect(listed(table)).toEqual(["actionpack", "arel", "ruby-compat", "activerecord"]);
   });
 
   it("shows each package's latest api and tests ratio, or no data", async () => {

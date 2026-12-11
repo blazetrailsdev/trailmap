@@ -21,27 +21,55 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     story!("open-arel", rfc_id: "0001-wide", packages: [ "arel" ])
     story!("done-arel", rfc_id: "0001-wide", status: "done", packages: [ "arel" ])
     story!("orphan", rfc_id: "0001-wide")
+    PullRequest.create!(number: 1, merge_commit_sha: "sha1", merged_at: "2026-11-01")
+    PullRequest.create!(number: 2, merge_commit_sha: "sha2", merged_at: "2026-11-02")
   end
 
   teardown do
-    [ PackageMeta, ApiCompareStat, TestCompareStat ].each(&:delete_all)
+    [ PackageMeta, ApiCompareStat, TestCompareStat, PullRequest ].each(&:delete_all)
   end
 
-  def group(body, title)
-    start = body.index("#{title} <span")
-    body[start...(body.index('<h2 class="section-title">', start) || body.size)]
-  end
-
-  test "groups the latest package_meta commit by Rails counterpart" do
-    get "/packages"
+  # The package names the page lists, in order (cards or table rows).
+  def listed(params = {})
+    get "/packages", params: params
     assert_response :success
-    counterparts = group(response.body, "Rails counterparts")
-    trails_only = group(response.body, "trails-only")
-    assert_includes counterparts, 'href="/packages/arel"'
-    assert_includes counterparts, 'href="/packages/activerecord"'
-    assert_not_includes counterparts, "ruby-compat"
-    assert_includes trails_only, 'href="/packages/ruby-compat"'
+    response.body.scan(%r{class="pkg-(?:card|name)" href="/packages/([^"]+)"}).flatten
+  end
+
+  test "lists the latest package_meta commit by name, and filters by Rails counterpart" do
+    assert_equal %w[actionpack activerecord arel ruby-compat], listed
     assert_not_includes response.body, "removed"
+    assert_match %r{Rails counterparts <span class="pkg-pill-n">3</span>}, response.body
+    assert_equal %w[actionpack activerecord arel], listed(kind: "rails")
+    assert_equal %w[ruby-compat], listed(kind: "trails")
+    assert_equal 4, listed(kind: "bogus").size
+  end
+
+  test "sorts by each metric, unmeasured packages last in either direction" do
+    assert_equal %w[ruby-compat arel actionpack activerecord], listed(sort: "combined")
+    assert_equal %w[actionpack arel ruby-compat activerecord], listed(sort: "combined", dir: "asc")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "api")
+    assert_equal %w[ruby-compat arel actionpack activerecord], listed(sort: "tests")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "ported")
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "remaining")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "stories")
+    assert_equal %w[ruby-compat arel activerecord actionpack], listed(sort: "name", dir: "desc")
+  end
+
+  test "dates a package by the first merged PR that measured it, else its first listing" do
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "created", dir: "asc")
+    assert_includes response.body, "since 2026-11-01"
+    assert_includes response.body, "since 2026-11-02"
+  end
+
+  test "links the active sort to its reverse, and renders a sortable table" do
+    listed(sort: "api")
+    assert_includes response.body, '<a class="pkg-sort on" href="/packages?sort=api&amp;dir=asc"'
+    assert_includes response.body, 'href="/packages?sort=api&amp;view=table"'
+    assert_equal %w[actionpack arel ruby-compat activerecord], listed(view: "table", sort: "tests", dir: "asc")
+    assert_includes response.body, '<table class="pkg-index">'
+    assert_includes response.body, 'aria-sort="ascending"'
+    assert_includes response.body, 'href="/packages?sort=tests&amp;view=table"'
   end
 
   test "shows each package's latest api and tests ratio, or no data" do
