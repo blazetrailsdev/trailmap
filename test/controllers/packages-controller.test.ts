@@ -16,18 +16,16 @@ async function stats(sql: string): Promise<void> {
   await adapter.execute(sql);
 }
 
-async function index(): Promise<string> {
+async function index(params: Record<string, string> = {}): Promise<string> {
   const tc = await controllerTestCase(PackagesController);
-  await tc.get("index");
+  await tc.get("index", { params });
   expect(tc.response.status).toBe(200);
   return String(tc.response.body);
 }
 
-/** The section of the page under heading `title`, up to the next heading. */
-function group(body: string, title: string): string {
-  const start = body.indexOf(`${title} <span`);
-  const next = body.indexOf('<h2 class="section-title">', start);
-  return body.slice(start, next === -1 ? undefined : next);
+/** The package names the page lists, in order (cards or table rows). */
+function listed(body: string): string[] {
+  return [...body.matchAll(/class="pkg-(?:card|name)" href="\/packages\/([^"]+)"/g)].map((m) => m[1]);
 }
 
 beforeEach(async () => {
@@ -95,16 +93,58 @@ beforeEach(async () => {
 });
 
 describe("PackagesController", () => {
-  it("groups the latest package_meta commit by Rails counterpart", async () => {
+  it("lists the latest package_meta commit by name, and filters by Rails counterpart", async () => {
+    const all = await index();
+    expect(listed(all)).toEqual(["actionpack", "activerecord", "arel", "ruby-compat"]);
+    expect(all).not.toContain("removed");
+    expect(all).toMatch(/Rails counterparts <span class="pkg-pill-n">3<\/span>/);
+    expect(listed(await index({ kind: "rails" }))).toEqual(["actionpack", "activerecord", "arel"]);
+    expect(listed(await index({ kind: "trails" }))).toEqual(["ruby-compat"]);
+    expect(listed(await index({ kind: "bogus" }))).toHaveLength(4);
+  });
+
+  it("sorts by each metric, unmeasured packages last in either direction", async () => {
+    // combined: arel 12/14, actionpack 10/14, ruby-compat 7/8; activerecord none
+    expect(listed(await index({ view: "table", sort: "combined" }))).toEqual(["ruby-compat", "arel", "actionpack", "activerecord"]);
+    expect(listed(await index({ view: "table", sort: "combined", dir: "asc" }))).toEqual(["actionpack", "arel", "ruby-compat", "activerecord"]);
+    expect(listed(await index({ view: "table", sort: "api" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ view: "table", sort: "tests" }))).toEqual(["ruby-compat", "arel", "actionpack", "activerecord"]);
+    expect(listed(await index({ view: "table", sort: "ported" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ view: "table", sort: "remaining" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ view: "table", sort: "stories" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ view: "table", sort: "api", dir: "asc" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ view: "table", sort: "tests", dir: "asc" }))).toEqual(["actionpack", "arel", "ruby-compat", "activerecord"]);
+    expect(listed(await index({ view: "table", sort: "ported", dir: "asc" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ view: "table", sort: "remaining", dir: "asc" }))).toEqual(["arel", "actionpack", "activerecord", "ruby-compat"]);
+    expect(listed(await index({ view: "table", sort: "stories", dir: "asc" }))).toEqual(["actionpack", "activerecord", "ruby-compat", "arel"]);
+    expect(listed(await index({ view: "table", sort: "name", dir: "desc" }))).toEqual(["ruby-compat", "arel", "activerecord", "actionpack"]);
+  });
+
+  it("dates a package by the first merged PR that measured it, else its first listing", async () => {
+    // actionpack's abstractcontroller key and arel were measured on sha1;
+    // activerecord was never measured, only listed on sha2.
+    expect(listed(await index({ view: "table", sort: "created", dir: "asc" }))).toEqual(["actionpack", "arel", "activerecord", "ruby-compat"]);
     const body = await index();
-    const counterparts = group(body, "Rails counterparts");
-    const trailsOnly = group(body, "trails-only");
-    expect(counterparts).toContain('href="/packages/arel"');
-    expect(counterparts).toContain('href="/packages/activerecord"');
-    expect(counterparts).not.toContain("ruby-compat");
-    expect(trailsOnly).toContain('href="/packages/ruby-compat"');
-    expect(trailsOnly).not.toContain("/packages/arel");
-    expect(body).not.toContain("removed");
+    expect(body).toContain("since 2026-11-01");
+    expect(body).toContain("since 2026-11-02");
+    expect(listed(await index({ view: "table", sort: "created" }))).toEqual(["activerecord", "ruby-compat", "actionpack", "arel"]);
+  });
+
+  it("sorts only the table, by its headers; the grid stays by name", async () => {
+    const grid = await index({ sort: "api" });
+    expect(grid).not.toContain("pkg-sort");
+    expect(listed(grid)).toEqual(["actionpack", "activerecord", "arel", "ruby-compat"]);
+    expect(grid).toContain('class="pkg-view" href="/packages?view=table"');
+    const api = await index({ view: "table", sort: "api" });
+    expect(api).toContain('<th class="num on" aria-sort="descending"><a href="/packages?sort=api&amp;dir=asc&amp;view=table">API');
+    expect(api).toContain('class="pkg-view" href="/packages"');
+    const table = await index({ view: "table", sort: "tests", dir: "asc" });
+    expect(table).toContain('<table class="pkg-index">');
+    expect(table).toContain('aria-sort="ascending"');
+    expect(table).toContain('href="/packages?sort=tests&amp;view=table"');
+    expect(listed(table)).toEqual(["actionpack", "arel", "ruby-compat", "activerecord"]);
+    expect(table).toMatch(/href="\/packages\/arel"[\s\S]*?<td class="num">9<\/td>\s*<td class="num">1<\/td>\s*<td class="num">1<\/td>\s*<td class="num muted">2026-11-01<\/td>/);
+    expect(table).toMatch(/href="\/packages\/activerecord"[\s\S]*?<td class="num"><span class="muted">—<\/span><\/td>[\s\S]*?<td class="num">—<\/td>\s*<td class="num">—<\/td>\s*<td class="num">0<\/td>\s*<td class="num muted">2026-11-02<\/td>/);
   });
 
   it("shows each package's latest api and tests ratio, or no data", async () => {

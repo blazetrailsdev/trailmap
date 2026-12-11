@@ -1,7 +1,7 @@
 <div class="page-header">
   <h1 class="page-title">Packages</h1>
   <div class="page-subhead">
-    <span class="muted"><%= @counterparts.size + @trails_only.size %> packages &middot; <%= @unattributed %> open <%= @unattributed == 1 ? "story" : "stories" %> attributed to no package</span>
+    <span class="muted"><%= @total %> packages &middot; <%= @unattributed %> open <%= @unattributed == 1 ? "story" : "stories" %> attributed to no package</span>
   </div>
 </div>
 
@@ -17,15 +17,64 @@
   </div>
 <% end %>
 
-<% [ [ "Rails counterparts", @counterparts ], [ "trails-only", @trails_only ] ].each do |title, rows| %>
-  <h2 class="section-title"><%= title %> <span class="muted"><%= rows.size %></span></h2>
-  <% if rows.empty? %><div class="empty">None.</div><% end %>
+<% pct = ->(ratio) { ratio[:percent].to_s.delete_suffix(".0") } %>
+<% band = ->(ratio) { ratio[:percent] >= 95 ? "good" : ratio[:percent] >= 75 ? "fair" : "poor" } %>
+<% width = ->(ratio) { ratio[:percent].clamp(0, 100).to_s.delete_suffix(".0") } %>
+<% arrow = ->(d) { d == "asc" ? "↑" : "↓" } %>
+<% flip = ->(d) { d == "asc" ? "desc" : "asc" } %>
+
+<div class="pkg-toolbar">
+  <div class="pkg-toolbar-row">
+    <nav class="pkg-kinds" aria-label="Filter packages">
+      <% PackagesController::KINDS.each do |k| %>
+        <a class="pkg-pill<%= " on" if k[:key] == @kind %>" href="<%= index_link(kind: k[:key]) %>"<% if k[:key] == @kind %> aria-current="true"<% end %>><%= k[:label] %> <span class="pkg-pill-n"><%= @kind_counts[k[:key]] %></span></a>
+      <% end %>
+    </nav>
+    <nav class="pkg-views" aria-label="View">
+      <a class="pkg-view<%= " on" if @view == "grid" %>" href="<%= index_link(view: "grid", sort: "name", dir: "asc") %>"<% if @view == "grid" %> aria-current="true"<% end %>>Grid</a>
+      <a class="pkg-view<%= " on" if @view == "table" %>" href="<%= index_link(view: "table") %>"<% if @view == "table" %> aria-current="true"<% end %>>Table</a>
+    </nav>
+  </div>
+</div>
+
+<% if @rows.empty? %><div class="empty">None.</div><% end %>
+
+<% if @view == "table" %>
+  <div class="pkg-table-wrap">
+    <table class="pkg-index">
+      <thead>
+        <tr>
+          <% PackagesController::SORTS.each do |s| %>
+            <% key, label = s.values_at(:key, :label) %>
+            <% cls = key == "name" ? "" : "num" %>
+            <th class="<%= cls %><%= " on" if key == @sort %>"<% if key == @sort %> aria-sort="<%= @dir == "asc" ? "ascending" : "descending" %>"<% end %>><a href="<%= key == @sort ? index_link(dir: flip.(@dir)) : index_link(sort: key, dir: s[:dir]) %>"><%= label %><% if key == @sort %> <span class="pkg-dir"><%= arrow.(@dir) %></span><% end %></a></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% @rows.each do |row| %>
+          <tr>
+            <td><a class="pkg-name" href="<%= package_path(row.name) %>"><%= row.name %></a><% if row.rails_counterpart %> <span class="tag"><%= row.rails_counterpart %></span><% else %> <span class="muted">trails-only</span><% end %></td>
+            <% [ row.combined, row.api, row.tests ].each do |ratio| %>
+              <td class="num"><% if ratio.nil? %><span class="muted">—</span><% else %><span class="pkg-cell-pct"><span class="pkg-mini"><span class="pkg-fill <%= band.(ratio) %>" style="width:<%= width.(ratio) %>%"></span></span><span class="pkg-cell-n"><%= pct.(ratio) %>%</span></span><% end %></td>
+            <% end %>
+            <td class="num"><%= row.api.nil? ? "—" : number_with_delimiter(row.api[:matched]) %></td>
+            <td class="num"><%= row.api.nil? ? "—" : number_with_delimiter(row.api[:total] - row.api[:matched]) %></td>
+            <td class="num"><%= row.open_stories %></td>
+            <td class="num muted"><%= row.created || "—" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% else %>
   <div class="pkg-grid">
-    <% rows.each do |row| %>
+    <% @rows.each do |row| %>
       <a class="pkg-card" href="<%= package_path(row.name) %>">
         <div class="pkg-head">
           <span class="pkg-name"><%= row.name %></span>
           <% if row.rails_counterpart %><span class="tag"><%= row.rails_counterpart %></span><% end %>
+          <% if row.combined %><span class="pkg-combined <%= band.(row.combined) %>" title="api and tests combined"><%= pct.(row.combined) %>%</span><% end %>
         </div>
         <% unless row.rails_counterpart %><div class="muted">trails-only: no Rails counterpart</div><% end %>
         <% [ [ "api", row.api ], [ "tests", row.tests ] ].each do |label, ratio| %>
@@ -36,13 +85,13 @@
               <% if ratio.nil? %>
                 <span class="muted">no data</span>
               <% else %>
-                <span><strong><%= ratio[:percent].to_s.delete_suffix(".0") %>%</strong> <span class="muted"><%= number_with_delimiter(ratio[:matched]) %> / <%= number_with_delimiter(ratio[:total]) %></span></span>
+                <span><strong><%= pct.(ratio) %>%</strong> <span class="muted"><%= number_with_delimiter(ratio[:matched]) %> / <%= number_with_delimiter(ratio[:total]) %></span></span>
               <% end %>
             </div>
-            <div class="pkg-track"><% if ratio %><span class="pkg-fill <%= ratio[:percent] >= 95 ? "good" : ratio[:percent] >= 75 ? "fair" : "poor" %>" style="width:<%= ratio[:percent].clamp(0, 100).to_s.delete_suffix(".0") %>%"></span><% end %></div>
+            <div class="pkg-track"><% if ratio %><span class="pkg-fill <%= band.(ratio) %>" style="width:<%= width.(ratio) %>%"></span><% end %></div>
           </div>
         <% end %>
-        <div class="pkg-foot muted"><%= row.open_stories %> open <%= row.open_stories == 1 ? "story" : "stories" %></div>
+        <div class="pkg-foot muted"><span><%= row.open_stories %> open <%= row.open_stories == 1 ? "story" : "stories" %></span><% if row.created %><span>since <%= row.created %></span><% end %></div>
       </a>
     <% end %>
   </div>

@@ -37,4 +37,5 @@ export class ApplicationController extends ActionController.Base {
   declare repoSettingsPath: RouteHelper;
   declare pushTestPath: RouteHelper;
   declare logPath: RouteHelper;
+  declare packagesPath: RouteHelper;
 }

@@ -34,7 +34,55 @@ export interface PackageRow {
   railsCounterpart: string | null;
   api: Ratio | null;
   tests: Ratio | null;
+  /** api and tests pooled: matched over total, summed across both. */
+  combined: Ratio | null;
   openStories: number;
+  /** The merge date (`YYYY-MM-DD`) of the first PR that measured the package. */
+  created: string | null;
+}
+
+/** The table's sortable columns: the header, the value it ranks by, and its natural direction. */
+export const PACKAGE_SORTS: { key: string; label: string; dir: "asc" | "desc"; value: (row: PackageRow) => number | string | null }[] = [
+  { key: "name", label: "Package", dir: "asc", value: (row) => row.name },
+  { key: "combined", label: "Combined", dir: "desc", value: (row) => row.combined?.percent ?? null },
+  { key: "api", label: "API", dir: "desc", value: (row) => row.api?.percent ?? null },
+  { key: "tests", label: "Tests", dir: "desc", value: (row) => row.tests?.percent ?? null },
+  { key: "ported", label: "Ported", dir: "desc", value: (row) => row.api?.matched ?? null },
+  { key: "remaining", label: "Left", dir: "desc", value: (row) => (row.api ? row.api.total - row.api.matched : null) },
+  { key: "stories", label: "Open", dir: "desc", value: (row) => row.openStories },
+  { key: "created", label: "Created", dir: "desc", value: (row) => row.created },
+];
+
+/** The index's package filters, by `kind`. */
+export const PACKAGE_KINDS: { key: string; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "rails", label: "Rails counterparts" },
+  { key: "trails", label: "trails-only" },
+];
+
+/**
+ * `rows` ordered by the sort named `key` in `dir`. A package with no value
+ * for it (no comparison measured it) goes last either way, and ties fall back
+ * to the name.
+ */
+export function sortPackages(rows: PackageRow[], key: string, dir: "asc" | "desc"): PackageRow[] {
+  const sort = PACKAGE_SORTS.find((s) => s.key === key) ?? PACKAGE_SORTS[0];
+  const sign = dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const va = sort.value(a);
+    const vb = sort.value(b);
+    if (va === null || vb === null) {
+      if (va !== vb) return va === null ? 1 : -1;
+    } else if (va !== vb) {
+      return (va < vb ? -1 : 1) * sign;
+    }
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
+}
+
+/** api and tests pooled into one ratio; a single measured side keeps CI's percent. */
+export function combinedRatio(api: Ratio | null, tests: Ratio | null): Ratio | null {
+  return sumRatios([api, tests].filter((r) => r !== null));
 }
 
 /** Where a synced commit's file is read on GitHub. */
@@ -159,6 +207,17 @@ async function latestRatios(
   );
 }
 
+/** Each key's first merge date in `model`'s table, as `YYYY-MM-DD`. */
+async function firstMerged(model: typeof CompareRun | typeof PackageMeta): Promise<Map<string, string>> {
+  const table = model.tableName!;
+  const firsts = (await model
+    .joins(`JOIN pull_requests p ON p.merge_commit_sha = ${table}.merge_commit_sha`)
+    .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
+    .group(`${table}.package`)
+    .minimum("p.merged_at")) as Map<string, string>;
+  return new Map([...firsts].map(([key, at]) => [key, String(at).slice(0, 10)]));
+}
+
 /**
  * One ratio for a package whose rows sit under several compare keys
  * (`actionpack`): matched and total summed, the percent recomputed. A single
@@ -184,14 +243,15 @@ function ratioFor(ratios: Map<string, Ratio & { pr: number }>, keys: string[]): 
 }
 
 /**
- * `/packages` — every trails package, grouped by whether it ports a Rails
- * counterpart (RFC 0222). The package list is the latest `package_meta`
+ * `/packages` — every trails package (RFC 0222), as cards by name or as a
+ * table sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails
+ * counterparts or trails-only. The package list is the latest `package_meta`
  * commit's, not the compare tables', so a package no comparison measures is
  * still listed and says "no data".
  */
 export class PackagesController extends ApplicationController {
   async index(): Promise<void> {
-    const rows: PackageRow[] = [];
+    let rows: PackageRow[] = [];
     const { byPackage, unattributed } = await Story.openCountsByPackage();
     const packageData = await hasPackageData();
     if (packageData) {
@@ -203,23 +263,60 @@ export class PackagesController extends ApplicationController {
         : [];
       const api = await latestRatios(ApiCompareStat);
       const tests = await latestRatios(TestCompareStat);
+      const measured = [...(await firstMerged(ApiCompareStat)), ...(await firstMerged(TestCompareStat))];
+      const listed = await firstMerged(PackageMeta);
       for (const meta of metas) {
         const name = String(meta.package);
+        const keys = meta.compareKeys();
+        const firsts = measured.filter(([key]) => keys.includes(key)).map(([, at]) => at).sort();
+        const apiRatio = ratioFor(api, keys);
+        const testsRatio = ratioFor(tests, keys);
         rows.push({
           name,
           railsCounterpart: meta.rails_counterpart ?? null,
-          api: ratioFor(api, meta.compareKeys()),
-          tests: ratioFor(tests, meta.compareKeys()),
+          api: apiRatio,
+          tests: testsRatio,
+          combined: combinedRatio(apiRatio, testsRatio),
           openStories: byPackage.get(name) ?? 0,
+          created: firsts[0] ?? listed.get(name) ?? null,
         });
       }
     }
+    const total = rows.length;
+    const view = this.params.get("view") === "table" ? "table" : "grid";
+    const sort = (view === "table" && PACKAGE_SORTS.find((s) => s.key === this.params.get("sort"))) || PACKAGE_SORTS[0];
+    const requestedDir = this.params.get("dir");
+    const dir = view === "table" && (requestedDir === "asc" || requestedDir === "desc") ? requestedDir : sort.dir;
+    const kind = PACKAGE_KINDS.find((k) => k.key === this.params.get("kind"))?.key ?? "all";
+    const kindCounts = {
+      all: total,
+      rails: rows.filter((row) => row.railsCounterpart !== null).length,
+      trails: rows.filter((row) => row.railsCounterpart === null).length,
+    } as Record<string, number>;
+    if (kind !== "all") rows = rows.filter((row) => (row.railsCounterpart !== null) === (kind === "rails"));
+    const state = { sort: sort.key, dir, kind, view };
+    /** `/packages` with `changes` over the current state, defaults left out. */
+    const link = (changes: Partial<typeof state>): string => {
+      const next = { ...state, ...changes };
+      const query = new URLSearchParams();
+      if (next.sort !== "name") query.set("sort", next.sort);
+      if (next.dir !== (PACKAGE_SORTS.find((s) => s.key === next.sort) ?? PACKAGE_SORTS[0]).dir) query.set("dir", next.dir);
+      if (next.kind !== "all") query.set("kind", next.kind);
+      if (next.view !== "grid") query.set("view", next.view);
+      const qs = query.toString();
+      return qs ? `${this.packagesPath()}?${qs}` : this.packagesPath();
+    };
     await this.render({
       locals: {
         configured: hasStatsDatabase(),
         packageData,
-        counterparts: rows.filter((row) => row.railsCounterpart !== null),
-        trailsOnly: rows.filter((row) => row.railsCounterpart === null),
+        rows: sortPackages(rows, sort.key, dir),
+        total,
+        sorts: PACKAGE_SORTS,
+        kinds: PACKAGE_KINDS,
+        kindCounts,
+        ...state,
+        link,
         unattributed,
       },
     });

@@ -1,8 +1,9 @@
-# `/packages` — every trails package, grouped by whether it ports a Rails
-# counterpart (RFC 0222). The list is the latest `package_meta` commit's, so a
+# `/packages` — every trails package (RFC 0222), as cards by name or as a table
+# sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails counterparts or
+# trails-only. The list is the latest `package_meta` commit's, so a
 # package no comparison measures is still listed and says "no data".
 class PackagesController < ApplicationController
-  Row = Struct.new(:name, :rails_counterpart, :api, :tests, :open_stories, keyword_init: true)
+  Row = Struct.new(:name, :rails_counterpart, :api, :tests, :combined, :open_stories, :created, keyword_init: true)
   MarkRow = Struct.new(:mark, :latest, :points, keyword_init: true)
   FileRow = Struct.new(:rails_file, :ts_file, :matched, :missing, :test_percent, :stories, keyword_init: true)
 
@@ -26,6 +27,25 @@ class PackagesController < ApplicationController
   COUNTED_STATUSES = %w[ready in-progress blocked done].freeze
   WORK_ORDER = %w[ready in-progress blocked draft].freeze
 
+  # The table's sortable columns: the header, the value it ranks by, and its
+  # natural direction.
+  SORTS = [
+    { key: "name", label: "Package", dir: "asc", value: ->(row) { row.name } },
+    { key: "combined", label: "Combined", dir: "desc", value: ->(row) { row.combined&.dig(:percent) } },
+    { key: "api", label: "API", dir: "desc", value: ->(row) { row.api&.dig(:percent) } },
+    { key: "tests", label: "Tests", dir: "desc", value: ->(row) { row.tests&.dig(:percent) } },
+    { key: "ported", label: "Ported", dir: "desc", value: ->(row) { row.api&.dig(:matched) } },
+    { key: "remaining", label: "Left", dir: "desc", value: ->(row) { row.api && row.api[:total] - row.api[:matched] } },
+    { key: "stories", label: "Open", dir: "desc", value: ->(row) { row.open_stories } },
+    { key: "created", label: "Created", dir: "desc", value: ->(row) { row.created } }
+  ].freeze
+  # The index's package filters, by `kind`.
+  KINDS = [
+    { key: "all", label: "All" },
+    { key: "rails", label: "Rails counterparts" },
+    { key: "trails", label: "trails-only" }
+  ].freeze
+
   TRAILS_BLOB = "https://github.com/blazetrailsdev/trails/blob"
   # The retired catch-all bucket, attributed per story by Story.touching_package.
   CATCH_ALL_BUCKET = "0023-surfaced-deviations"
@@ -40,14 +60,28 @@ class PackagesController < ApplicationController
       metas = latest ? PackageMeta.where(merge_commit_sha: latest.merge_commit_sha).order(:package) : []
       api = latest_ratios(ApiCompareStat)
       tests = latest_ratios(TestCompareStat)
+      measured = first_merged(ApiCompareStat).to_a + first_merged(TestCompareStat).to_a
+      listed = first_merged(PackageMeta)
       rows = metas.map do |meta|
+        keys = meta.compare_keys
+        api_ratio = ratio_for(api, keys)
+        tests_ratio = ratio_for(tests, keys)
         Row.new(name: meta.package, rails_counterpart: meta.rails_counterpart,
-                api: ratio_for(api, meta.compare_keys),
-                tests: ratio_for(tests, meta.compare_keys),
-                open_stories: by_package[meta.package])
+                api: api_ratio, tests: tests_ratio,
+                combined: combined_ratio(api_ratio, tests_ratio),
+                open_stories: by_package[meta.package],
+                created: measured.select { |key, _| keys.include?(key) }.map(&:last).min || listed[meta.package])
       end
     end
-    @counterparts, @trails_only = rows.partition(&:rails_counterpart)
+    @total = rows.size
+    @view = params[:view] == "table" ? "table" : "grid"
+    sort = (@view == "table" && SORTS.find { |s| s[:key] == params[:sort] }) || SORTS.first
+    @sort = sort[:key]
+    @dir = @view == "table" && %w[asc desc].include?(params[:dir]) ? params[:dir] : sort[:dir]
+    @kind = KINDS.find { |k| k[:key] == params[:kind] }&.dig(:key) || "all"
+    @kind_counts = { "all" => @total, "rails" => rows.count(&:rails_counterpart), "trails" => rows.count { |row| row.rails_counterpart.nil? } }
+    rows = rows.select { |row| row.rails_counterpart.nil? == (@kind == "trails") } unless @kind == "all"
+    @rows = sort_packages(rows, @sort, @dir)
   end
 
   # `/packages/:name` — what the package is, where its gates stand and how
@@ -184,7 +218,53 @@ class PackagesController < ApplicationController
     @groups = rows.group_by { |row| File.dirname(row.rails_file) }
   end
 
+  helper_method :index_link
+
   private
+    # `/packages` with `changes` over the current state, defaults left out.
+    def index_link(**changes)
+      state = { sort: @sort, dir: @dir, kind: @kind, view: @view }.merge(changes)
+      natural = (SORTS.find { |s| s[:key] == state[:sort] } || SORTS.first)[:dir]
+      query = []
+      query << [ "sort", state[:sort] ] unless state[:sort] == "name"
+      query << [ "dir", state[:dir] ] unless state[:dir] == natural
+      query << [ "kind", state[:kind] ] unless state[:kind] == "all"
+      query << [ "view", state[:view] ] unless state[:view] == "grid"
+      query.empty? ? packages_path : "#{packages_path}?#{URI.encode_www_form(query)}"
+    end
+
+    # `rows` ordered by the sort named `key` in `dir`. A package with no value
+    # for it goes last either way, and ties fall back to the name.
+    def sort_packages(rows, key, dir)
+      value = (SORTS.find { |s| s[:key] == key } || SORTS.first)[:value]
+      sign = dir == "asc" ? 1 : -1
+      rows.sort do |a, b|
+        va = value.(a)
+        vb = value.(b)
+        if va.nil? || vb.nil?
+          next(va.nil? ? 1 : -1) unless va.nil? && vb.nil?
+        elsif va != vb
+          next (va <=> vb) * sign
+        end
+        a.name <=> b.name
+      end
+    end
+
+    # api and tests pooled into one ratio; a single measured side keeps CI's
+    # percent.
+    def combined_ratio(api, tests)
+      sum_ratios([ api, tests ].compact)
+    end
+
+    # Each key's first merge date in `model`'s table, as `YYYY-MM-DD`.
+    def first_merged(model)
+      table = model.table_name
+      model.joins("JOIN pull_requests p ON p.merge_commit_sha = #{table}.merge_commit_sha")
+           .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
+           .group("#{table}.package").minimum("p.merged_at")
+           .transform_values { |at| at.to_s[0, 10] }
+    end
+
     # Whether STATS_DB holds the package summaries. trailmap's stats-sync job
     # (STATS_SYNC_DB) writes them, so a STATS_DB the trails cron fills has the
     # compare tables and not these.
