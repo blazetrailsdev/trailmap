@@ -1665,6 +1665,14 @@
         "parameters": [
           {
             "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -1682,14 +1690,6 @@
           {
             "in": "query",
             "name": "kind",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "view",
             "required": false,
             "schema": {
               "type": "string"

@@ -243,9 +243,9 @@ function ratioFor(ratios: Map<string, Ratio & { pr: number }>, keys: string[]): 
 }
 
 /**
- * `/packages` — every trails package (RFC 0222), as cards or a table, sorted
- * by `?sort=` in `?dir=` and filtered by `?kind=` to Rails counterparts or
- * trails-only. The package list is the latest `package_meta`
+ * `/packages` — every trails package (RFC 0222), as cards by name or as a
+ * table sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails
+ * counterparts or trails-only. The package list is the latest `package_meta`
  * commit's, not the compare tables', so a package no comparison measures is
  * still listed and says "no data".
  */
@@ -283,11 +283,11 @@ export class PackagesController extends ApplicationController {
       }
     }
     const total = rows.length;
-    const sort = PACKAGE_SORTS.find((s) => s.key === this.params.get("sort")) ?? PACKAGE_SORTS[0];
-    const requestedDir = this.params.get("dir");
-    const dir = requestedDir === "asc" || requestedDir === "desc" ? requestedDir : sort.dir;
-    const kind = PACKAGE_KINDS.find((k) => k.key === this.params.get("kind"))?.key ?? "all";
     const view = this.params.get("view") === "table" ? "table" : "grid";
+    const sort = (view === "table" && PACKAGE_SORTS.find((s) => s.key === this.params.get("sort"))) || PACKAGE_SORTS[0];
+    const requestedDir = this.params.get("dir");
+    const dir = view === "table" && (requestedDir === "asc" || requestedDir === "desc") ? requestedDir : sort.dir;
+    const kind = PACKAGE_KINDS.find((k) => k.key === this.params.get("kind"))?.key ?? "all";
     const kindCounts = {
       all: total,
       rails: rows.filter((row) => row.railsCounterpart !== null).length,

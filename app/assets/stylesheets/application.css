@@ -1494,15 +1494,14 @@ body.audit-reading { overflow: hidden; }
 .pkg-combined.fair { color: var(--yellow-ink); }
 .pkg-combined.poor { color: var(--red); }
 
-/* /packages' toolbar: kind filter and view on one row, the sort pills under them. */
-.pkg-toolbar { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); }
+/* /packages' toolbar: the kind filter and the grid/table switch. */
+.pkg-toolbar { display: flex; flex-direction: column; margin: 0 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); }
 .pkg-toolbar-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pkg-kinds, .pkg-sorts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.pkg-pill, .pkg-sort { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border: 1px solid var(--border); border-radius: 2em; background: var(--surface); color: var(--muted); font-size: 12px; white-space: nowrap; }
-.pkg-pill:hover, .pkg-sort:hover { color: var(--fg); border-color: var(--accent); text-decoration: none; }
-.pkg-pill.on, .pkg-sort.on { color: var(--accent); background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+.pkg-kinds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pkg-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border: 1px solid var(--border); border-radius: 2em; background: var(--surface); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.pkg-pill:hover { color: var(--fg); border-color: var(--accent); text-decoration: none; }
+.pkg-pill.on { color: var(--accent); background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
 .pkg-pill-n { font-variant-numeric: tabular-nums; opacity: .75; }
-.pkg-sorts-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
 .pkg-dir { font-weight: 600; }
 .pkg-views { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .pkg-view { padding: 3px 12px; font-size: 12px; color: var(--muted); background: var(--surface); border-right: 1px solid var(--border); }

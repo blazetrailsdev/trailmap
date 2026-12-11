@@ -1,5 +1,5 @@
-# `/packages` — every trails package (RFC 0222), as cards or a table, sorted by
-# `?sort=` in `?dir=` and filtered by `?kind=` to Rails counterparts or
+# `/packages` — every trails package (RFC 0222), as cards by name or as a table
+# sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails counterparts or
 # trails-only. The list is the latest `package_meta` commit's, so a
 # package no comparison measures is still listed and says "no data".
 class PackagesController < ApplicationController
@@ -74,11 +74,11 @@ class PackagesController < ApplicationController
       end
     end
     @total = rows.size
-    sort = SORTS.find { |s| s[:key] == params[:sort] } || SORTS.first
-    @sort = sort[:key]
-    @dir = %w[asc desc].include?(params[:dir]) ? params[:dir] : sort[:dir]
-    @kind = KINDS.find { |k| k[:key] == params[:kind] }&.dig(:key) || "all"
     @view = params[:view] == "table" ? "table" : "grid"
+    sort = (@view == "table" && SORTS.find { |s| s[:key] == params[:sort] }) || SORTS.first
+    @sort = sort[:key]
+    @dir = @view == "table" && %w[asc desc].include?(params[:dir]) ? params[:dir] : sort[:dir]
+    @kind = KINDS.find { |k| k[:key] == params[:kind] }&.dig(:key) || "all"
     @kind_counts = { "all" => @total, "rails" => rows.count(&:rails_counterpart), "trails" => rows.count { |row| row.rails_counterpart.nil? } }
     rows = rows.select { |row| row.rails_counterpart.nil? == (@kind == "trails") } unless @kind == "all"
     @rows = sort_packages(rows, @sort, @dir)

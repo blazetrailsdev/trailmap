@@ -31,20 +31,10 @@
       <% end %>
     </nav>
     <nav class="pkg-views" aria-label="View">
-      <a class="pkg-view<%= " on" if @view == "grid" %>" href="<%= index_link(view: "grid") %>"<% if @view == "grid" %> aria-current="true"<% end %>>Grid</a>
+      <a class="pkg-view<%= " on" if @view == "grid" %>" href="<%= index_link(view: "grid", sort: "name", dir: "asc") %>"<% if @view == "grid" %> aria-current="true"<% end %>>Grid</a>
       <a class="pkg-view<%= " on" if @view == "table" %>" href="<%= index_link(view: "table") %>"<% if @view == "table" %> aria-current="true"<% end %>>Table</a>
     </nav>
   </div>
-  <nav class="pkg-sorts" aria-label="Sort packages">
-    <span class="pkg-sorts-label">Sort</span>
-    <% PackagesController::SORTS.each do |s| %>
-      <% if s[:key] == @sort %>
-        <a class="pkg-sort on" href="<%= index_link(dir: flip.(@dir)) %>" aria-current="true" title="Reverse"><%= s[:label] %> <span class="pkg-dir"><%= arrow.(@dir) %></span></a>
-      <% else %>
-        <a class="pkg-sort" href="<%= index_link(sort: s[:key], dir: s[:dir]) %>"><%= s[:label] %></a>
-      <% end %>
-    <% end %>
-  </nav>
 </div>
 
 <% if @rows.empty? %><div class="empty">None.</div><% end %>

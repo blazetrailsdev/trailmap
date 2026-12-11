@@ -46,32 +46,36 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "sorts by each metric, unmeasured packages last in either direction" do
-    assert_equal %w[ruby-compat arel actionpack activerecord], listed(sort: "combined")
-    assert_equal %w[actionpack arel ruby-compat activerecord], listed(sort: "combined", dir: "asc")
-    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "api")
-    assert_equal %w[ruby-compat arel actionpack activerecord], listed(sort: "tests")
-    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "ported")
-    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "remaining")
-    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "stories")
-    assert_equal %w[ruby-compat arel activerecord actionpack], listed(sort: "name", dir: "desc")
-    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "api", dir: "asc")
-    assert_equal %w[actionpack arel ruby-compat activerecord], listed(sort: "tests", dir: "asc")
-    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "ported", dir: "asc")
-    assert_equal %w[arel actionpack activerecord ruby-compat], listed(sort: "remaining", dir: "asc")
-    assert_equal %w[actionpack activerecord ruby-compat arel], listed(sort: "stories", dir: "asc")
+    assert_equal %w[ruby-compat arel actionpack activerecord], listed(view: "table", sort: "combined")
+    assert_equal %w[actionpack arel ruby-compat activerecord], listed(view: "table", sort: "combined", dir: "asc")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(view: "table", sort: "api")
+    assert_equal %w[ruby-compat arel actionpack activerecord], listed(view: "table", sort: "tests")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(view: "table", sort: "ported")
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(view: "table", sort: "remaining")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(view: "table", sort: "stories")
+    assert_equal %w[ruby-compat arel activerecord actionpack], listed(view: "table", sort: "name", dir: "desc")
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(view: "table", sort: "api", dir: "asc")
+    assert_equal %w[actionpack arel ruby-compat activerecord], listed(view: "table", sort: "tests", dir: "asc")
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(view: "table", sort: "ported", dir: "asc")
+    assert_equal %w[arel actionpack activerecord ruby-compat], listed(view: "table", sort: "remaining", dir: "asc")
+    assert_equal %w[actionpack activerecord ruby-compat arel], listed(view: "table", sort: "stories", dir: "asc")
   end
 
   test "dates a package by the first merged PR that measured it, else its first listing" do
-    assert_equal %w[actionpack arel activerecord ruby-compat], listed(sort: "created", dir: "asc")
+    assert_equal %w[actionpack arel activerecord ruby-compat], listed(view: "table", sort: "created", dir: "asc")
+    listed
     assert_includes response.body, "since 2026-11-01"
     assert_includes response.body, "since 2026-11-02"
-    assert_equal %w[activerecord ruby-compat actionpack arel], listed(sort: "created")
+    assert_equal %w[activerecord ruby-compat actionpack arel], listed(view: "table", sort: "created")
   end
 
-  test "links the active sort to its reverse, and renders a sortable table" do
-    listed(sort: "api")
-    assert_includes response.body, '<a class="pkg-sort on" href="/packages?sort=api&amp;dir=asc"'
-    assert_includes response.body, 'href="/packages?sort=api&amp;view=table"'
+  test "sorts only the table, by its headers; the grid stays by name" do
+    assert_equal %w[actionpack activerecord arel ruby-compat], listed(sort: "api")
+    assert_not_includes response.body, "pkg-sort"
+    assert_includes response.body, 'class="pkg-view" href="/packages?view=table"'
+    listed(view: "table", sort: "api")
+    assert_includes response.body, '<th class="num on" aria-sort="descending"><a href="/packages?sort=api&amp;dir=asc&amp;view=table">API'
+    assert_includes response.body, 'class="pkg-view" href="/packages"'
     assert_equal %w[actionpack arel ruby-compat activerecord], listed(view: "table", sort: "tests", dir: "asc")
     assert_match %r{href="/packages/arel"[\s\S]*?<td class="num">9</td>\s*<td class="num">1</td>\s*<td class="num">1</td>\s*<td class="num muted">2026-11-01</td>}, response.body
     assert_match %r{href="/packages/activerecord"[\s\S]*?<td class="num"><span class="muted">—</span></td>[\s\S]*?<td class="num">—</td>\s*<td class="num">—</td>\s*<td class="num">0</td>\s*<td class="num muted">2026-11-02</td>}, response.body

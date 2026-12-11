@@ -30,20 +30,10 @@
       <% } %>
     </nav>
     <nav class="pkg-views" aria-label="View">
-      <a class="pkg-view<%= view === "grid" ? " on" : "" %>" href="<%= link({ view: "grid" }) %>"<% if (view === "grid") { %> aria-current="true"<% } %>>Grid</a>
+      <a class="pkg-view<%= view === "grid" ? " on" : "" %>" href="<%= link({ view: "grid", sort: "name", dir: "asc" }) %>"<% if (view === "grid") { %> aria-current="true"<% } %>>Grid</a>
       <a class="pkg-view<%= view === "table" ? " on" : "" %>" href="<%= link({ view: "table" }) %>"<% if (view === "table") { %> aria-current="true"<% } %>>Table</a>
     </nav>
   </div>
-  <nav class="pkg-sorts" aria-label="Sort packages">
-    <span class="pkg-sorts-label">Sort</span>
-    <% for (const s of sorts) { %>
-      <% if (s.key === sort) { %>
-        <a class="pkg-sort on" href="<%= link({ dir: flip(dir) }) %>" aria-current="true" title="Reverse"><%= s.label %> <span class="pkg-dir"><%= arrow(dir) %></span></a>
-      <% } else { %>
-        <a class="pkg-sort" href="<%= link({ sort: s.key, dir: s.dir }) %>"><%= s.label %></a>
-      <% } %>
-    <% } %>
-  </nav>
 </div>
 
 <% if (rows.length === 0) { %><div class="empty">None.</div><% } %>
