@@ -1037,7 +1037,7 @@ export function parseApiCompareFromLogs(logs: string) {
   // Fall back to earliest format: "  arel: 100% (152/152)"
   // Use [a-z] to match only lowercase package names, skipping PascalCase class-level lines
   if (results.size === 0) {
-    const reEarliest = / {2}([a-z]\w*): ([\d.]+)% \((\d+)\/(\d+)\)/g;
+    const reEarliest = / {2}([a-z][\w-]*): ([\d.]+)% \((\d+)\/(\d+)\)/g;
     while ((m = reEarliest.exec(logs)) !== null) {
       if (m[1] === "Overall") continue;
       results.set(m[1], {
