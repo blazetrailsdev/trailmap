@@ -34,4 +34,8 @@ describe("ReleasesHelper", () => {
     expect(h.trailsPrUrl(11126)).toBe("https://github.com/blazetrailsdev/trails/pull/11126");
     expect(h.trailsCommitUrl("87f7f0e")).toBe("https://github.com/blazetrailsdev/trails/commit/87f7f0e");
   });
+
+  it("writes a time in UTC, whatever offset it came with", () => {
+    expect(h.releaseTime("2026-12-11T12:47:00-05:00")).toBe("2026-12-11 17:47 UTC");
+  });
 });
