@@ -12,11 +12,14 @@ import {
   npmCatalog,
   releasePullRequests,
   releasesFrom,
+  runBadge,
+  runFacts,
   runSteps,
   VERSION_RE,
   type Release,
   type ReleaseRun,
 } from "../models/release.ts";
+import { followOnGithub, releasePlan } from "../models/release-github.ts";
 
 /** How long ringo has to answer for its release runs or one run's log. */
 export const RELEASES_TIMEOUT_MS = 5_000;
@@ -54,11 +57,40 @@ export class ReleasesController extends ApplicationController {
         statsProblem,
         npmNote,
         runs,
+        // The newest run of a version npm has is the one that published it.
+        badges: new Map(
+          runs.map((run) => [
+            run.id,
+            runBadge(run, releases.some((r) => r.version === run.version) && runs.find((r) => r.version === run.version) === run),
+          ]),
+        ),
         runsProblem,
         startProblem,
         active,
         proposed: problem === null ? nextVersion(releases[0]?.version ?? null) : "",
       },
+    });
+  }
+
+  /**
+   * What the "New release" dialog shows before a start, as a fragment it loads
+   * when opened: what would ship, `main`'s CI, and why Start is refused.
+   */
+  async plan(): Promise<void> {
+    this.noStore();
+    const [{ releases, problem }, { runs }] = await Promise.all([this._history(), this._runs()]);
+    const plan = await releasePlan(releases[0]?.version ?? null, new Set(releases.flatMap((release) => release.packages)));
+    const active = runs.find((run) => run.status === "running");
+    const ci = plan.ci.value;
+    const blocked =
+      active !== undefined
+        ? `v${active.version} is already in progress.`
+        : ci !== null && ci.redStreak > 0
+          ? "main is red: a release cut from it would fail its own checks. Start once main is green."
+          : "";
+    await this.render({
+      layout: false,
+      locals: { plan, blocked, last: releases[0]?.version ?? null, addedProblem: problem ?? plan.added.problem },
     });
   }
 
@@ -99,7 +131,25 @@ export class ReleasesController extends ApplicationController {
     }
     // An unread log is not a log of pending steps: draw none, and the run
     // page's poll treats this answer as no news (releases.js).
-    const steps = run === null || logProblem !== null ? [] : runSteps(log, run.status);
+    let steps = run === null || logProblem !== null ? [] : runSteps(log, run.status, run.kind);
+    const facts = runFacts(log);
+    const pr = facts.pr ?? (typeof run?.pr === "number" ? run.pr : null);
+    // ringo has stopped watching: what became of the merge, the tag and the
+    // publish is GitHub's to say. The stats database's sha is this run's only
+    // if it is this run's PR that merged.
+    let githubProblem: string | null = null;
+    if (run !== null && run.status !== "running") {
+      const sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
+      try {
+        steps = await followOnGithub(steps, version, { sha, pr });
+      } catch (error) {
+        githubProblem = (error as Error).message;
+      }
+    }
+    const published = release !== null && run === ofVersion[0];
+    const running = run !== null && (run.status === "running" || steps.some((step) => step.url !== undefined && step.state === "running"));
+    const done = (...keys: string[]): boolean => steps.some((step) => keys.includes(step.key) && step.state === "ok");
+    const publish = steps.find((step) => step.key === "release");
     // Only the step running now can be waiting on a login: a URL an earlier
     // step printed was answered, or that step would not have ended.
     const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
@@ -110,10 +160,19 @@ export class ReleasesController extends ApplicationController {
         problem,
         runsProblem,
         run,
+        badge: run === null ? null : runBadge(run, published, steps),
+        pr,
+        agents: facts.agents,
+        // Each is linked once it exists, and said to be still to come until then.
+        tagged: release !== null || done("release-tag", "tag"),
+        publishUrl: publish?.url ?? null,
+        publishing: release !== null || (publish !== undefined && publish.state !== "pending"),
+        githubProblem,
+        liveStatus: running ? "running" : (run?.status ?? null),
         steps,
         links: waiting ? loginLinks(waiting.tail) : [],
         logProblem,
-        refreshMs: run?.status === "running" ? RELEASES_REFRESH_MS : null,
+        refreshMs: running ? RELEASES_REFRESH_MS : null,
       },
     });
   }

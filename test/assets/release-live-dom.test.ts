@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { mountReleasePane, patchLive, patchStep, pollAction } from "../../app/assets/javascripts/release-live.js";
+import { duration, mountReleasePane, patchHead, patchLive, patchStep, pollAction, tickElapsed } from "../../app/assets/javascripts/release-live.js";
+import { DeploysHelper } from "../../app/helpers/deploys-helper.ts";
 import { pageLife } from "../../app/assets/javascripts/page-life.js";
 
 /**
@@ -85,6 +86,32 @@ describe("patchLive", () => {
     patchLive(page, fresh);
     expect(page.querySelector('[data-step="ci"]')!.className).toBe("rs-failed");
     expect(page.querySelector("#releaseAlerts")!.textContent).toBe("npm wants you");
+  });
+});
+
+describe("the header", () => {
+  it("counts the elapsed time up from the server's seconds, and again from a poll's", () => {
+    let at = 1_000;
+    const head = html('<div><span class="badge">running</span> <span data-elapsed="58">58s</span></div>');
+    const tick = tickElapsed(head, () => at);
+    tick();
+    at += 3_400;
+    tick();
+    expect(head.querySelector("[data-elapsed]")!.textContent).toBe("1m 1s");
+
+    patchHead(head, html('<div><span class="badge">failed at Bootstrap</span> <span data-elapsed="70">1m 10s</span></div>'));
+    expect(head.querySelector(".badge")!.textContent).toBe("failed at Bootstrap");
+    tick();
+    at += 1_000;
+    tick();
+    expect(head.querySelector("[data-elapsed]")!.textContent).toBe("1m 11s");
+  });
+
+  it("writes a duration as the server does, and leaves a finished run's alone", () => {
+    for (const seconds of [0, 59, 60, 4356]) expect(duration(seconds)).toBe(DeploysHelper.deployDuration(seconds));
+    const head = html("<div><span>72m 36s</span></div>");
+    tickElapsed(head)();
+    expect(head.textContent).toBe("72m 36s");
   });
 });
 

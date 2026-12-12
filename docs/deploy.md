@@ -944,6 +944,9 @@ dokku config:set --no-restart trailmap \
   STATS_SYNC_DB=/home/dean/github/blazetrailsdev/stats-job.db \
   STATS_SYNC_LOG=/home/dean/github/blazetrailsdev/stats-sync-job.log
 
+# GH_TOKEN also serves /releases: what would ship, main's CI, and a run's tag
+# and publish. Without it GitHub allows the page 60 requests an hour.
+
 # Deploy before scaling. `ps:scale` alone does not run the release task, so the
 # queue file gets no tables and the worker crashes at boot (2026-11-02).
 # `ps:rebuild` does run it: it creates the solid_queue_* tables and replaces
