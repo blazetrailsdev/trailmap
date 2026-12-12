@@ -46,8 +46,6 @@ export interface ReleaseRun {
   error?: string;
   /** The run's tmux pane while it runs, which the page drives as a terminal. */
   pane?: string;
-  /** The agents ringo started on the PR, one per red head. */
-  fixes?: { sha: string; pane?: string; error?: string; at: string }[];
 }
 
 export const RELEASE_SCOPE = "@blazetrails";
@@ -200,15 +198,30 @@ export function releasesFrom(catalog: Pick<Catalog, "times" | "versions">, prs: 
     .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
 }
 
-/** The steps a run passes through, in order, as ringo's script names them in its markers. */
+/**
+ * ringo's steps (btwebooks `webhook/releases.go`, `releaseScript`), by the
+ * names its markers carry, in its script's order. The log decides the order a
+ * run is drawn in; this says only what is still to come, and what to call it.
+ */
 export const RELEASE_STEPS = [
-  ["pr", "Release PR", "release:version and gh pr create"],
-  ["ci", "CI", "the release PR's checks; red starts an agent on the PR"],
+  ["checkout", "Checkout", "a clean worktree of origin/main"],
+  ["install", "Install", "pnpm install"],
+  ["bootstrap-dry-run", "Pre-flight", "release:bootstrap --dry-run on main: which packages npm does not have yet"],
+  ["bootstrap", "Bootstrap", "publish the packages npm does not have yet; npm asks you to approve each"],
+  ["version", "Version", "release:version sets every package to the new version"],
+  ["commit", "Commit", "the version commit"],
+  ["push", "Push", "to the release/v<version> branch"],
+  ["pr", "Release PR", "gh pr create"],
+  ["checks", "CI", "the release PR's checks; red starts an agent on the PR, or waits for main when main is red too"],
   ["merge", "Merge", "you merge the PR on GitHub"],
-  ["preflight", "Pre-flight", "release:bootstrap --dry-run on the merge commit"],
-  ["bootstrap", "Bootstrap", "publish packages npm does not have yet"],
-  ["tag", "Tag", "release-tag.yml tags the merge commit"],
-  ["publish", "Publish", "release.yml publishes to npm"],
+  ["release-tag", "Tag", "release-tag.yml tags the merge commit"],
+  ["release", "Publish", "release.yml publishes to npm"],
+] as const;
+
+/** A "Tag & push by hand" run's one step, and the publish its tag starts. */
+export const TAG_STEPS = [
+  ["tag", "Tag", "ringo tags the merge commit and pushes the tag"],
+  ["release", "Publish", "release.yml publishes to npm"],
 ] as const;
 
 export type StepState = "pending" | "running" | "ok" | "failed" | "skipped";
@@ -218,12 +231,16 @@ export interface RunStep {
   label: string;
   note: string;
   state: StepState;
+  /** Whether the log says how the step ended (ok, fail or skip). */
+  ended: boolean;
+  /** The workflow run the state came from, when GitHub gave it (`followOnGithub`). */
+  url?: string;
   /** The step's own lines of the log, the last `STEP_TAIL` of them. */
   tail: string;
 }
 
 const STEP_TAIL = 30;
-const MARKER = /^::release-step (\w+) (start|ok|fail|skip)\b/;
+const MARKER = /^::release-step ([\w-]+) (start|ok|fail|skip)\b/;
 const STATE: Record<string, StepState> = { start: "running", ok: "ok", fail: "failed", skip: "skipped" };
 // An OSC sequence ends at BEL or ST (ESC \\) and never runs past its line, so
 // an unterminated one cannot swallow the markers after it.
@@ -232,15 +249,18 @@ const ANSI = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)?|\r/g;
 /**
  * The timeline of a run from its log. ringo's script prints
  * `::release-step <step> <start|ok|fail|skip>` around each step; the lines
- * between a step's start and the next marker are that step's. A run that is
- * no longer running cannot have a step still running: it ended there.
+ * between a step's start and the next marker are that step's. Steps are drawn
+ * in the order their first markers appear, then those still to come in the
+ * script's order, so the page cannot disagree with the run; a step this file
+ * has no label for is drawn under its own name. A run that is no longer
+ * running cannot have a step still running: it ended there.
  *
  * One pass over the log, keeping at most `STEP_TAIL` lines a step, so the
  * work is linear in the log and the memory bounded however long it grows. The
  * log is not cut to its last bytes first, as the screen is: that would drop
  * the markers of the early steps, and with them their states.
  */
-export function runSteps(log: string, runStatus: string): RunStep[] {
+export function runSteps(log: string, runStatus: string, kind = "release"): RunStep[] {
   const states = new Map<string, StepState>();
   const lines = new Map<string, string[]>();
   let current: string | null = null;
@@ -257,11 +277,63 @@ export function runSteps(log: string, runStatus: string): RunStep[] {
     tail.push(raw);
     if (tail.length > STEP_TAIL) tail.shift();
   }
-  return RELEASE_STEPS.map(([key, label, note]) => {
-    let state = states.get(key) ?? "pending";
-    if (state === "running" && runStatus !== "running") state = "failed";
-    return { key, label, note, state, tail: (lines.get(key) ?? []).join("\n").trim() };
+  const known = new Map<string, readonly [string, string, string]>((kind === "tag" ? TAG_STEPS : RELEASE_STEPS).map((step) => [step[0], step]));
+  // A Map keeps its first insertion's place, so `states` is already in the log's order.
+  const keys = [...states.keys(), ...[...known.keys()].filter((key) => !states.has(key))];
+  return keys.map((key) => {
+    const [, label, note] = known.get(key) ?? [key, key, ""];
+    const marked = states.get(key) ?? "pending";
+    const ended = marked !== "pending" && marked !== "running";
+    const state = marked === "running" && runStatus !== "running" ? "failed" : marked;
+    return { key, label, note, state, ended, tail: (lines.get(key) ?? []).join("\n").trim() };
   });
+}
+
+export interface RunFacts {
+  /** The release PR, from `::release-pr`. */
+  pr: number | null;
+  /** The merge commit, from `::release-sha`. */
+  sha: string | null;
+  /** The panes of the agents ringo started on the PR, from `::release-agent`, each once. */
+  agents: string[];
+}
+
+/** What a run's log says it made. The pane echoes ringo's script too, whose `echo "::release-…"` lines do not start a line. */
+export function runFacts(log: string): RunFacts {
+  const text = log.replace(ANSI, "");
+  const pr = /^::release-pr https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)\s*$/m.exec(text);
+  const sha = /^::release-sha ([0-9a-f]{40})\s*$/m.exec(text);
+  const agents = [...text.matchAll(/^::release-agent (%\d+)\s*$/gm)].map((match) => match[1]!);
+  return { pr: pr ? Number(pr[1]) : null, sha: sha?.[1] ?? null, agents: [...new Set(agents)] };
+}
+
+/** What a run's badge says, and the step it failed in. */
+export interface RunBadge {
+  /** The `s-deploy-*` status the badge is coloured by. */
+  status: string;
+  text: string;
+}
+
+/**
+ * A run's badge. A step that failed fails the run, whatever ringo still calls
+ * it, and is named; and the newest run of a version npm has is published,
+ * however ringo's own watch of it ended: the operator can finish a release
+ * ringo gave up on. An older run of that version did fail, and says so.
+ */
+export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, steps: RunStep[] = []): RunBadge {
+  if (published && run.status !== "running") return { status: "success", text: "published" };
+  if (steps.some((step) => step.key === "release" && step.state === "ok")) return { status: "success", text: "published" };
+  // ringo is done, but a workflow GitHub reported is still going.
+  if (steps.some((step) => step.url !== undefined && step.state === "running")) return { status: "running", text: "running" };
+  const failed = steps.filter((step) => step.state === "failed").at(-1);
+  if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };
+  return { status: run.status, text: run.status };
+}
+
+/** `iso` in UTC, to the minute: ringo sends its host's local time with an offset. */
+export function utcTime(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
 const LOGIN_URL = /https:\/\/www\.npmjs\.com\/(?:auth|login)\/[A-Za-z0-9/_?=&.%-]+/g;
@@ -272,4 +344,4 @@ export function loginLinks(log: string): string[] {
 }
 
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, loginLinks };
+export const Release = { nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks };

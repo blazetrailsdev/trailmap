@@ -1,4 +1,4 @@
-import type { ReleaseRun, StepState } from "../models/release.ts";
+import { utcTime, type ReleaseRun, type StepState } from "../models/release.ts";
 import { isPaneId } from "../../config/fleet.ts";
 
 export const ReleasesHelper = {
@@ -25,6 +25,11 @@ export const ReleasesHelper = {
   /** The class a timeline step's dot takes: done, live, broken or waiting. */
   releaseStepClass(state: StepState): string {
     return { ok: "rs-ok", running: "rs-run", failed: "rs-fail", skipped: "rs-skip", pending: "rs-wait" }[state];
+  },
+
+  /** A release time, in UTC and saying so. */
+  releaseTime(iso: string): string {
+    return utcTime(iso);
   },
 
   /** The live pane page for tmux pane `%n`. */

@@ -1,9 +1,9 @@
 /** The pure half of `app/models/release.ts`: versions, titles, the timeline and login links. */
 import { describe, expect, it } from "vitest";
-import { setEnv } from "@blazetrails/ruby-compat";
+import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { clearNpmCache, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runSteps } from "../../app/models/release.ts";
+import { clearNpmCache, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -52,43 +52,112 @@ describe("releasesFrom", () => {
 });
 
 const LOG = [
-  "::release-step preflight start",
+  "::release-step bootstrap-dry-run start",
   "Not on npm: @blazetrails/kredis",
-  "::release-step preflight ok",
+  "::release-step bootstrap-dry-run ok",
   "::release-step bootstrap start",
   "Publishing @blazetrails/kredis@0.1.0-alpha0.8",
   "Authenticate your account at:",
   "\x1b[36mhttps://www.npmjs.com/auth/cli/3b9e-77\x1b[0m",
   "",
 ].join("\r\n");
+const stepOf = (steps: ReturnType<typeof runSteps>, key: string) => steps.find((step) => step.key === key)!;
+/** The markers of the run that released trails#11360: red checks ended it. */
+const alpha11 = (): Promise<string> => getFs().readFile("test/fixtures/release-0.1.0-alpha0.11.markers.log", "utf8") as Promise<string>;
 
 describe("runSteps", () => {
+  it("draws a real run's steps in the order its log gives them, then those still to come", async () => {
+    const steps = runSteps(await alpha11(), "failed");
+
+    expect(steps.map((s) => [s.label, s.state])).toEqual([
+      ["Checkout", "ok"],
+      ["Install", "ok"],
+      ["Pre-flight", "ok"],
+      ["Bootstrap", "ok"],
+      ["Version", "ok"],
+      ["Commit", "ok"],
+      ["Push", "ok"],
+      ["Release PR", "ok"],
+      ["CI", "failed"],
+      ["Merge", "pending"],
+      ["Tag", "pending"],
+      ["Publish", "pending"],
+    ]);
+  });
+
+  it("follows the log when its order is not the script's, and draws a step it has no label for", () => {
+    const steps = runSteps("::release-step merge start\n::release-step merge ok\n::release-step branch start\n::release-step bootstrap start\n", "running");
+    expect(steps.map((s) => s.key).slice(0, 4)).toEqual(["merge", "branch", "bootstrap", "checkout"]);
+    expect(steps[1]!.label).toBe("branch");
+  });
+
+  it("gives a tag run its own steps", () => {
+    const steps = runSteps("::release-step tag start\n::release-step tag ok\n", "success", "tag");
+    expect(steps.map((s) => [s.key, s.state])).toEqual([
+      ["tag", "ok"],
+      ["release", "pending"],
+    ]);
+  });
+
   it("builds the timeline from the markers, each step holding its own lines", () => {
     const steps = runSteps(LOG, "running");
 
-    expect(steps.map((s) => [s.key, s.state])).toEqual([
-      ["pr", "pending"],
-      ["ci", "pending"],
-      ["merge", "pending"],
-      ["preflight", "ok"],
+    expect(steps.slice(0, 3).map((s) => [s.key, s.state])).toEqual([
+      ["bootstrap-dry-run", "ok"],
       ["bootstrap", "running"],
-      ["tag", "pending"],
-      ["publish", "pending"],
+      ["checkout", "pending"],
     ]);
-    expect(steps[3]!.tail).toBe("Not on npm: @blazetrails/kredis");
-    expect(steps[4]!.tail).toContain("https://www.npmjs.com/auth/cli/3b9e-77");
-    expect(steps[4]!.tail).not.toContain("\x1b");
+    expect(steps[0]!.tail).toBe("Not on npm: @blazetrails/kredis");
+    expect(steps[1]!.tail).toContain("https://www.npmjs.com/auth/cli/3b9e-77");
+    expect(steps[1]!.tail).not.toContain("\x1b");
   });
 
   it("marks the step a finished run stopped in as failed, not running", () => {
-    expect(runSteps(LOG, "failed")[4]!.state).toBe("failed");
+    expect(stepOf(runSteps(LOG, "failed"), "bootstrap").state).toBe("failed");
   });
 
   it("reads skip and fail markers", () => {
     const steps = runSteps("::release-step bootstrap skip\n::release-step pr start\nboom\n::release-step pr fail\n", "failed");
-    expect(steps[4]!.state).toBe("skipped");
-    expect(steps[0]!.state).toBe("failed");
-    expect(steps[0]!.tail).toBe("boom");
+    expect(stepOf(steps, "bootstrap").state).toBe("skipped");
+    expect(stepOf(steps, "pr").state).toBe("failed");
+    expect(stepOf(steps, "pr").tail).toBe("boom");
+  });
+});
+
+describe("runFacts", () => {
+  it("reads the PR, the merge commit and the agents, and not the script the pane echoes", async () => {
+    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [] });
+    const sha = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
+    const echoed = 'echo "::release-pr $pr"\n    echo "::release-agent ${pane}"\n';
+    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"] });
+  });
+});
+
+describe("runBadge", () => {
+  it("fails the run at its failed step, though ringo still calls it running", () => {
+    const steps = runSteps("::release-step bootstrap start\n::release-step bootstrap fail\n", "running");
+    expect(runBadge({ status: "running" }, false, steps)).toEqual({ status: "failed", text: "failed at Bootstrap" });
+  });
+
+  it("calls a run published once npm has its version, however ringo's watch ended", () => {
+    expect(runBadge({ status: "error" }, true)).toEqual({ status: "success", text: "published" });
+    expect(runBadge({ status: "failed" }, false)).toEqual({ status: "failed", text: "failed" });
+    expect(runBadge({ status: "running" }, true)).toEqual({ status: "running", text: "running" });
+  });
+});
+
+describe("utcTime", () => {
+  it("converts ringo's local time to UTC, whatever zone this process runs in", () => {
+    const zone = env.TZ;
+    setEnv("TZ", "America/New_York");
+    try {
+      expect(new Date(2026, 11, 11, 12).getTimezoneOffset()).toBe(300);
+      expect(utcTime("2026-12-11T12:47:00-05:00")).toBe("2026-12-11 17:47 UTC");
+      expect(utcTime("2026-12-11T21:30:00-05:00")).toBe("2026-12-12 02:30 UTC");
+      expect(utcTime("2026-12-05T01:32:19Z")).toBe("2026-12-05 01:32 UTC");
+    } finally {
+      setEnv("TZ", zone);
+    }
   });
 });
 
@@ -115,16 +184,16 @@ describe("runSteps on a long log", () => {
     const started = performance.now();
     const steps = runSteps(`::release-step bootstrap start\n${body}`, "running");
     expect(performance.now() - started).toBeLessThan(2_000);
-    const tail = steps[4]!.tail.split("\n");
+    const tail = stepOf(steps, "bootstrap").tail.split("\n");
     expect(tail).toHaveLength(30);
     expect(tail.at(-1)).toBe("build line 199999");
   });
 
   it("does not let an unterminated OSC sequence swallow the markers after it", () => {
-    const log = "::release-step preflight start\n\x1b]0;title\n::release-step preflight ok\n::release-step pr start\nbell\x07\n";
+    const log = "::release-step bootstrap-dry-run start\n\x1b]0;title\n::release-step bootstrap-dry-run ok\n::release-step pr start\nbell\x07\n";
     const steps = runSteps(log, "running");
-    expect(steps[3]!.state).toBe("ok");
-    expect(steps[0]!.state).toBe("running");
+    expect(stepOf(steps, "bootstrap-dry-run").state).toBe("ok");
+    expect(stepOf(steps, "pr").state).toBe("running");
   });
 });
 

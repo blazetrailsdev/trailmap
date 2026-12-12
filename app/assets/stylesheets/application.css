@@ -1624,6 +1624,8 @@ body.audit-reading { overflow: hidden; }
 .release-dialog h2 { margin: 0 0 4px; font-size: 16px; }
 .release-dialog label { display: block; font-weight: 600; margin: 12px 0 4px; }
 .release-dialog .ctl { width: 100%; font-family: var(--font-mono); font-size: 16px; }
+.release-plan { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.release-needs { margin: 12px 0; }
 .release-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 /* A phone: each release is a block, its cells on wrapping lines, no header row. */
 @media (max-width: 600px) {

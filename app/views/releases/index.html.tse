@@ -5,9 +5,7 @@
       <span class="muted">Every lockstep npm release of trails, newest first. A new release runs on ringo, in a tmux window, as a deploy does.</span>
     </div>
   </div>
-  <% if (active === null) { %>
-    <button type="button" class="btn btn-primary" id="newRelease"<% if (startProblem !== null) { %> disabled title="<%= startProblem %>"<% } %>>New release</button>
-  <% } %>
+  <button type="button" class="btn btn-primary" id="newRelease"<% if (startProblem !== null) { %> disabled title="<%= startProblem %>"<% } %>>New release</button>
 </div>
 
 <% if (active !== null) { %>
@@ -15,7 +13,7 @@
     <div class="card-head">
       <span class="badge s-deploy-running">running</span>
       <a class="card-title" href="<%= releaseRunPath(active) %>">v<%= active.version %> in progress</a>
-      <span class="muted">started <%= active.started.slice(0, 16).replace("T", " ") %> UTC</span>
+      <span class="muted">started <%= releaseTime(active.started) %></span>
     </div>
   </div>
 <% } %>
@@ -29,7 +27,8 @@
     <div class="card-head"><span class="card-title">Recent runs</span></div>
     <ul class="release-run-list">
       <% for (const run of recent) { %>
-        <li><span class="badge s-deploy-<%= run.status %>"><%= run.status %></span> <a href="<%= releaseRunPath(run) %>">v<%= run.version %><% if (run.kind === "tag") { %> tag<% } %></a> <span class="muted">started <%= run.started.slice(0, 16).replace("T", " ") %> UTC</span></li>
+        <% const badge = badges.get(run.id)!; %>
+        <li><span class="badge s-deploy-<%= badge.status %>"><%= badge.text %></span> <a href="<%= releaseRunPath(run) %>">v<%= run.version %><% if (run.kind === "tag") { %> tag<% } %></a> <span class="muted">started <%= releaseTime(run.started) %></span></li>
       <% } %>
     </ul>
   </div>
@@ -38,7 +37,10 @@
 <dialog id="newReleaseDialog" class="release-dialog">
   <form method="dialog" id="newReleaseForm">
     <h2>New release</h2>
-    <p class="muted">ringo opens the release PR, follows it through CI (starting an agent if it goes red) and your merge, then runs <code>release:bootstrap</code> on the merge commit and follows the tag and the npm publish.</p>
+    <p class="muted">ringo runs <code>release:bootstrap</code> on <code>main</code>, opens the release PR, follows its CI (starting an agent if it goes red), then your merge, the tag and the npm publish.</p>
+    <%# releases/plan, loaded each time the dialog opens. %>
+    <div id="releasePlan" data-src="<%= releasesPlanPath() %>"></div>
+    <p class="release-needs"><b>You will be needed</b> to approve each new package on npm (a login or passkey link on the run's page), and to merge the release PR on GitHub.</p>
     <label for="releaseVersion">Version</label>
     <input class="ctl" id="releaseVersion" name="version" required pattern="\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?" value="<%= proposed %>">
     <p class="field-note" id="newReleaseStatus" hidden></p>
@@ -69,7 +71,7 @@
             <td><a href="<%= releasePagePath(release.version) %>"><b>v<%= release.version %></b></a></td>
             <td><a href="<%= trailsTagUrl(release.version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(release.version) %>">release.yml</a></td>
             <td><% if (release.sha) { %><a href="<%= trailsCommitUrl(release.sha) %>"><code><%= release.sha.slice(0, 10) %></code></a><% } else { %><span class="muted">—</span><% } %></td>
-            <td><% if (release.publishedAt) { %><time datetime="<%= release.publishedAt %>"><%= release.publishedAt.slice(0, 16).replace("T", " ") %> UTC</time><% } %></td>
+            <td><% if (release.publishedAt) { %><time datetime="<%= release.publishedAt %>"><%= releaseTime(release.publishedAt) %></time><% } %></td>
             <td><% if (release.pr !== null) { %><a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } else { %><span class="muted">—</span><% } %></td>
             <td>
               <a href="<%= releasePagePath(release.version) %>"><%= release.packages.length %> packages</a><% if (release.added.length > 0 && release.added.length < release.packages.length) { %><span class="muted"> · new: </span><% release.added.forEach((name, i) => { %><% if (i > 0) { %>, <% } %><span class="release-pkg"><%= name %></span><% }) %><% } %>

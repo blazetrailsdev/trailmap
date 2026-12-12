@@ -78,6 +78,30 @@ export function patchLive(live, fresh) {
   }
 }
 
+/** `seconds` as `DeploysHelper.deployDuration` writes it. */
+export const duration = (seconds) => (seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + (seconds % 60) + "s");
+
+/** Bring the page's header line (badge, elapsed time, links) up to date from a poll's. */
+export function patchHead(head, fresh) {
+  if (head && fresh && head.innerHTML !== fresh.innerHTML) head.innerHTML = fresh.innerHTML;
+}
+
+/**
+ * Count the header's elapsed time up between polls. The count starts from the
+ * seconds the server rendered, not from a start time, so a reader's wrong
+ * clock cannot show.
+ */
+export function tickElapsed(head, now = () => performance.now()) {
+  let from = null;
+  return () => {
+    const el = head.querySelector("[data-elapsed]");
+    if (!el) return;
+    // A poll that patched the header brought a new element, and a new count.
+    if (from?.el !== el) from = { el, at: now() };
+    el.textContent = duration(Number(el.dataset.elapsed) + Math.floor((now() - from.at) / 1000));
+  };
+}
+
 const SCREEN_KEYS = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Enter: "Enter", Escape: "Escape" };
 
 /**

@@ -1,11 +1,11 @@
 $ cd ~/release-worktrees/v0.1.0-alpha0.9 && git checkout --detach origin/main
 HEAD is now at a41c9e2 fix(activerecord): ...
-::release-step preflight start
+::release-step bootstrap-dry-run start
 $ pnpm release:bootstrap --dry-run
 Checking which public packages are on npm...
 Not on npm: @blazetrails/kredis @blazetrails/solid-cable
 Each is published at 0.1.0-alpha0.8, the last release tag (v0.1.0-alpha0.8).
-::release-step preflight ok
+::release-step bootstrap-dry-run ok
 ::release-step bootstrap start
 $ pnpm release:bootstrap
 Checking which public packages are on npm...

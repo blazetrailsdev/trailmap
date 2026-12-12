@@ -1,18 +1,21 @@
 <div class="page-header releases-head">
   <div>
     <h1 class="page-title">Release v<%= version %></h1>
-    <div class="page-subhead muted">
-      <% if (run !== null) { %>
-        <span class="badge s-deploy-<%= run.status %>"><%= run.status %></span>
-        started <%= run.started.slice(0, 16).replace("T", " ") %> UTC · <%= deployDuration(run.seconds) %>
-        <% if (typeof run.pr === "number") { %> · <a href="<%= trailsPrUrl(run.pr) %>">trails#<%= run.pr %></a><% } %>
-        <% if (release === null) { %> · <a href="<%= trailsTagUrl(version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(version) %>">release.yml run</a><% } %>
+    <%# The poll replaces this line whole; releases.js ticks the elapsed time between polls. %>
+    <div class="page-subhead muted" id="releaseHead">
+      <% if (run !== null && badge !== null) { %>
+        <span class="badge s-deploy-<%= badge.status %>"><%= badge.text %></span>
+        started <%= releaseTime(run.started) %> · <span<% if (run.status === "running") { %> data-elapsed="<%= run.seconds %>"<% } %>><%= deployDuration(run.seconds) %></span>
+        <% if (pr !== null) { %> · <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a><% } %>
       <% } %>
       <% if (release !== null) { %>
-        published <%= (release.publishedAt ?? "").slice(0, 10) %>
+        <% if (run !== null) { %> · <% } %>published <%= releaseTime(release.publishedAt ?? "").slice(0, 10) %>
         <% if (release.sha) { %> · <a href="<%= trailsCommitUrl(release.sha) %>"><code><%= release.sha.slice(0, 10) %></code></a><% } %>
-        · <a href="<%= trailsTagUrl(version) %>">tag</a> · <a href="<%= releaseWorkflowUrl(version) %>">release.yml run</a>
-        <% if (release.pr !== null && run === null) { %> · <a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } %>
+        <% if (release.pr !== null && pr === null) { %> · <a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } %>
+      <% } %>
+      <% if (run !== null || release !== null) { %>
+        · <% if (tagged) { %><a href="<%= trailsTagUrl(version) %>">tag</a><% } else { %>tag: not yet<% } %>
+        · <% if (publishing) { %><a href="<%= publishUrl ?? releaseWorkflowUrl(version) %>">release.yml run</a><% } else { %>release.yml run: not yet<% } %>
       <% } %>
     </div>
   </div>
@@ -25,7 +28,7 @@
 
 <%# data-run-status tells releases.js's poll this answer has the run and its log; without it the poll asks again. %>
 <%# data-shape names what a patch cannot add (the steps, the pane, a readable log, the header's PR link): a poll whose answer differs reloads. %>
-<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= run.status %>"<% } %> data-shape="<%= steps.map((s) => s.key).join(",") %>|<%= run?.pane ?? "" %>|<%= logProblem === null ? "log" : "nolog" %>|<%= run?.pr ?? "" %>">
+<div class="release-live"<% if (run !== null && logProblem === null) { %> data-run-status="<%= liveStatus %>"<% } %> data-shape="<%= steps.map((s) => s.key).join(",") %>|<%= run?.pane ?? "" %>|<%= logProblem === null ? "log" : "nolog" %>|<%= pr ?? "" %>">
 <% if (run === null) { %>
   <% if (runsProblem !== null) { %><div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div><% } %>
   <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>
@@ -41,6 +44,7 @@
         <% }) %>
       </div>
     <% } %>
+    <% if (githubProblem !== null) { %><div class="card"><div class="field-note">Tag and Publish may be out of date: <%= githubProblem %></div></div><% } %>
     <% if (run.error) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
   </div>
 
@@ -53,16 +57,14 @@
           <span class="rs-dot" aria-hidden="true"></span>
           <div>
             <div class="rs-head">
-              <b><%= step.label %></b> <span class="muted">· <%= step.note %> · <%= step.state %></span>
-              <% if (step.key === "tag" && step.state === "failed") { %>
+              <b><%= step.label %></b> <span class="muted"><% if (step.note !== "") { %>· <%= step.note %> <% } %>· <%= step.state %></span>
+              <% if (step.key === "pr" && pr !== null) { %> <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a><% } %>
+              <% if (step.url) { %> <a href="<%= step.url %>">workflow run</a><% } %>
+              <% if ((step.key === "release-tag" || step.key === "tag") && step.state === "failed") { %>
                 <button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button>
               <% } %>
-              <% if (step.key === "ci") { %>
-                <% for (const fix of run.fixes ?? []) { %>
-                  <div class="field-note">CI red on <code><%= fix.sha.slice(0, 10) %></code>:
-                    <% if (fix.pane) { %>agent started in <a href="<%= paneLink(fix.pane) %>">pane <%= fix.pane %></a><% } else { %><span class="deploy-err">no agent started: <%= fix.error ?? "unknown" %></span><% } %>
-                  </div>
-                <% } %>
+              <% if (step.key === "checks") { %>
+                <% for (const pane of agents) { %><div class="field-note">CI went red: agent started in <a href="<%= paneLink(pane) %>">pane <%= pane %></a></div><% } %>
               <% } %>
             </div>
             <details class="rs-log"<% if (step.tail === "") { %> hidden<% } %><% if (step.state === "running" || step.state === "failed") { %> open<% } %>><summary>log</summary><pre class="terminal"><%= step.tail %></pre></details>

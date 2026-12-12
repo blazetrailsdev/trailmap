@@ -95,6 +95,7 @@ Trails.application!.routes().draw(function () {
   // Every trails release, and one release's run on ringo (ReleasesController).
   // A run is started through `fleet/control/release/start`.
   this.get("releases", { to: "releases#index", as: "releases" });
+  this.get("releases/plan", { to: "releases#plan", as: "releases_plan" });
   this.get("releases/log", { to: "releases#log", as: "releases_log" });
   this.get("releases/screen", { to: "releases#screen", as: "releases_screen" });
   this.get("releases/:version", { to: "releases#show", constraints: { version: /[0-9A-Za-z.-]+/ }, as: "release" });

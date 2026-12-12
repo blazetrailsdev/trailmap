@@ -36,6 +36,7 @@ describe("config/routes", () => {
     recognizes({ controller: "releases", action: "show", version: "0.1.0-alpha0.8" }, "/releases/0.1.0-alpha0.8");
     recognizes({ controller: "releases", action: "screen" }, "/releases/screen");
     recognizes({ controller: "releases", action: "log" }, "/releases/log");
+    recognizes({ controller: "releases", action: "plan" }, "/releases/plan");
   });
 
   it("routes the dashboard root to home#index", () => {

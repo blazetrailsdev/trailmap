@@ -1,7 +1,8 @@
 /*
  * /releases and /releases/:version.
  *
- * Index: "New release" opens a dialog with the proposed version and posts
+ * Index: "New release" opens a dialog with the proposed version, loads what
+ * would ship and whether Start is refused (`releases/plan`), and posts
  * ringo's `release/start` through trailmap's fleet control relay, then opens
  * the run's page.
  *
@@ -13,7 +14,7 @@
  * "Tag & push by hand" posts ringo's `release/tag`.
  */
 import { pageLife } from "./page-life.js";
-import { mountReleasePane, patchLive, pollAction, toBottom } from "./release-live.js";
+import { mountReleasePane, patchHead, patchLive, pollAction, tickElapsed, toBottom } from "./release-live.js";
 
 const life = pageLife();
 
@@ -47,10 +48,27 @@ function wireNewRelease() {
   // Cancel is type="button", so the form's default button, the one Enter in
   // the version box presses, is Start.
   document.getElementById("cancelRelease")?.addEventListener("click", () => dialog.close());
+  const plan = document.getElementById("releasePlan");
+  // A plan that cannot be read does not refuse a start: only a reason in it does.
+  async function loadPlan() {
+    start.disabled = true;
+    plan.textContent = "Checking main…";
+    try {
+      const response = await life.fetch(plan.dataset.src, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      plan.innerHTML = await response.text();
+    } catch (error) {
+      plan.textContent = "What would ship could not be read: " + error.message;
+    }
+    const blocked = plan.querySelector("[data-blocked]")?.dataset.blocked ?? "";
+    start.disabled = blocked !== "";
+    start.title = blocked;
+  }
   button.addEventListener("click", () => {
     show(status, "", false);
     dialog.showModal();
     input.focus();
+    loadPlan();
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -162,6 +180,7 @@ async function refresh(ms) {
   const action = pollAction(live, next.querySelector(".release-live"));
   if (action === "reload") return location.reload();
   if (action === "patch") {
+    patchHead(document.getElementById("releaseHead"), next.getElementById("releaseHead"));
     patchLive(live, next.querySelector(".release-live"));
     wireTag(live);
     // A running run without its pane yet shows its log, which grows: read it again.
@@ -178,5 +197,13 @@ const screen = document.getElementById("releasePane");
 const config = document.getElementById("releaseConfig");
 if (card && screen) {
   mountReleasePane(screen, { life, card, notice: document.getElementById("releasePaneNotice"), storiesPath: config?.dataset.storiesPath });
+}
+const head = document.getElementById("releaseHead");
+if (config && head) {
+  const tick = tickElapsed(head);
+  (function again() {
+    tick();
+    life.later(again, 1000);
+  })();
 }
 if (config) life.later(() => refresh(Number(config.dataset.refreshMs)), Number(config.dataset.refreshMs));

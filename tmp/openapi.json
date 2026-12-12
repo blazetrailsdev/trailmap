@@ -1990,6 +1990,16 @@
         }
       }
     },
+    "/releases/plan": {
+      "get": {
+        "operationId": "releases#plan",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
     "/releases/screen": {
       "get": {
         "operationId": "releases#screen",

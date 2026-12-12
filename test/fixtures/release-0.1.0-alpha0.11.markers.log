@@ -1,0 +1,19 @@
+::release-step checkout start
+::release-step checkout ok
+::release-step install start
+::release-step install ok
+::release-step bootstrap-dry-run start
+::release-step bootstrap-dry-run ok
+::release-step bootstrap start
+::release-step bootstrap ok
+::release-step version start
+::release-step version ok
+::release-step commit start
+::release-step commit ok
+::release-step push start
+::release-step push ok
+::release-step pr start
+::release-pr https://github.com/blazetrailsdev/trails/pull/11360
+::release-step pr ok
+::release-step checks start
+::release-step checks fail
