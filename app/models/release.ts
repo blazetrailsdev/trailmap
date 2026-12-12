@@ -212,7 +212,7 @@ export const RELEASE_STEPS = [
   ["commit", "Commit", "the version commit"],
   ["push", "Push", "to the release/v<version> branch"],
   ["pr", "Release PR", "gh pr create"],
-  ["checks", "CI", "the release PR's checks; red starts an agent on the PR, or waits for main when main is red too"],
+  ["checks", "CI", "the release PR's checks"],
   ["merge", "Merge", "you merge the PR on GitHub"],
   ["release-tag", "Tag", "release-tag.yml tags the merge commit"],
   ["release", "Publish", "release.yml publishes to npm"],
@@ -249,11 +249,9 @@ const ANSI = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)?|\r/g;
 /**
  * The timeline of a run from its log. ringo's script prints
  * `::release-step <step> <start|ok|fail|skip>` around each step; the lines
- * between a step's start and the next marker are that step's. Steps are drawn
- * in the order their first markers appear, then those still to come in the
- * script's order, so the page cannot disagree with the run; a step this file
- * has no label for is drawn under its own name. A run that is no longer
- * running cannot have a step still running: it ended there.
+ * between a step's start and the next marker are that step's. A run that is
+ * no longer running cannot have a step still running: it ended there. Steps are
+ * in the order their first markers appear, then those still to come.
  *
  * One pass over the log, keeping at most `STEP_TAIL` lines a step, so the
  * work is linear in the log and the memory bounded however long it grows. The
@@ -289,29 +287,17 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
   });
 }
 
-export interface RunFacts {
-  /** The release PR, from `::release-pr`. */
-  pr: number | null;
-  /** The merge commit, from `::release-sha`. */
-  sha: string | null;
-  /** The panes of the agents ringo started on the PR, from `::release-agent`, each once. */
-  agents: string[];
-}
-
-/** What a run's log says it made. The pane echoes ringo's script too, whose `echo "::release-…"` lines do not start a line. */
-export function runFacts(log: string): RunFacts {
+/**
+ * What a run's log says it made: the PR, the merge commit, and the panes of the
+ * agents started on the PR. The pane echoes ringo's script too, so a marker
+ * counts only at the start of a line.
+ */
+export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[] } {
   const text = log.replace(ANSI, "");
   const pr = /^::release-pr https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)\s*$/m.exec(text);
   const sha = /^::release-sha ([0-9a-f]{40})\s*$/m.exec(text);
   const agents = [...text.matchAll(/^::release-agent (%\d+)\s*$/gm)].map((match) => match[1]!);
   return { pr: pr ? Number(pr[1]) : null, sha: sha?.[1] ?? null, agents: [...new Set(agents)] };
-}
-
-/** What a run's badge says, and the step it failed in. */
-export interface RunBadge {
-  /** The `s-deploy-*` status the badge is coloured by. */
-  status: string;
-  text: string;
 }
 
 /**
@@ -320,11 +306,11 @@ export interface RunBadge {
  * however ringo's own watch of it ended: the operator can finish a release
  * ringo gave up on. An older run of that version did fail, and says so.
  */
-export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, steps: RunStep[] = []): RunBadge {
+export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, steps: RunStep[] = [], going = false): { status: string; text: string } {
   if (published && run.status !== "running") return { status: "success", text: "published" };
   if (steps.some((step) => step.key === "release" && step.state === "ok")) return { status: "success", text: "published" };
-  // ringo is done, but a workflow GitHub reported is still going.
-  if (steps.some((step) => step.url !== undefined && step.state === "running")) return { status: "running", text: "running" };
+  // ringo is done, but the release is still moving on GitHub (`followOnGithub`).
+  if (going) return { status: "running", text: "running" };
   const failed = steps.filter((step) => step.state === "failed").at(-1);
   if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };
   return { status: run.status, text: run.status };

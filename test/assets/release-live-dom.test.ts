@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { duration, mountReleasePane, patchHead, patchLive, patchStep, pollAction, tickElapsed } from "../../app/assets/javascripts/release-live.js";
+import { duration, loadPlan, mountReleasePane, patchHead, patchLive, patchStep, pollAction, tickElapsed } from "../../app/assets/javascripts/release-live.js";
 import { DeploysHelper } from "../../app/helpers/deploys-helper.ts";
 import { pageLife } from "../../app/assets/javascripts/page-life.js";
 
@@ -86,6 +86,29 @@ describe("patchLive", () => {
     patchLive(page, fresh);
     expect(page.querySelector('[data-step="ci"]')!.className).toBe("rs-failed");
     expect(page.querySelector("#releaseAlerts")!.textContent).toBe("npm wants you");
+  });
+});
+
+describe("loadPlan", () => {
+  const dialog = () => ({ plan: html('<div data-src="/releases/plan"></div>'), start: document.createElement("button") });
+
+  it("keeps Start disabled while it loads, then frees it or gives the reason", async () => {
+    const { plan, start } = dialog();
+    const loading = loadPlan(plan, start, async () => new Response('<ul data-blocked="main is red"><li>50 commits</li></ul>'));
+    expect([start.disabled, plan.textContent]).toEqual([true, "Checking main…"]);
+    await loading;
+    expect(plan.textContent).toBe("50 commits");
+    expect([start.disabled, start.title]).toEqual([true, "main is red"]);
+
+    await loadPlan(plan, start, async () => new Response('<ul data-blocked=""></ul>'));
+    expect([start.disabled, start.title]).toEqual([false, ""]);
+  });
+
+  it("does not refuse a start because the plan could not be read", async () => {
+    const { plan, start } = dialog();
+    await loadPlan(plan, start, async () => new Response("no", { status: 502 }));
+    expect(plan.textContent).toContain("could not be read: HTTP 502");
+    expect(start.disabled).toBe(false);
   });
 });
 

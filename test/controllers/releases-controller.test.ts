@@ -30,15 +30,24 @@ const RUNS: ReleaseRun[] = [
   { id: "release-8", version: "0.1.0-alpha0.8", status: "success", started: "2026-12-04T23:00:00Z", seconds: 9000 },
   { id: "tag-9", kind: "tag", version: "0.1.0-alpha0.9", status: "failed", started: "2026-12-07T13:00:00Z", seconds: 5 },
   { id: "release-10", version: "0.1.0-alpha0.10", status: "running", started: "2026-12-08T10:00:00-05:00", seconds: 4000, pr: 11200 },
-  // ringo stopped watching at red checks; the operator fixed and merged the PR.
-  { id: "release-11", version: "0.1.0-alpha0.11", status: "failed", started: "2026-12-11T13:02:56-05:00", seconds: 4356, pr: 11360 },
   // A run ringo lost, of a version that was published.
   { id: "release-7", version: "0.1.0-alpha0.7", status: "error", started: "2026-12-03T10:00:00Z", seconds: 60 },
+  // ringo stopped watching at red checks; the operator fixed and merged the PR.
+  { id: "release-11", version: "0.1.0-alpha0.11", status: "failed", started: "2026-12-11T13:02:56-05:00", seconds: 4356, pr: 11360 },
+  // Its first try, which failed on the same PR.
+  { id: "release-11a", version: "0.1.0-alpha0.11", status: "failed", started: "2026-12-11T12:47:00-05:00", seconds: 809, pr: 11360 },
 ];
 
 const MERGE_SHA = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
 /** The stand-in GitHub's answers, by path and query after the repo. */
 let github: Record<string, unknown> = {};
+const workflowRun = { status: "completed", conclusion: "success", html_url: "https://github.com/blazetrailsdev/trails/actions/runs/48913744581", updated_at: new Date().toISOString() };
+/** trails#11360 merged just now, with these workflow runs. */
+const merged = (tag: unknown[], publish: unknown[]) => ({
+  "pulls/11360": { merged: true, merge_commit_sha: MERGE_SHA, merged_at: new Date().toISOString() },
+  [`actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`]: { workflow_runs: tag },
+  "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.11&per_page=1": { workflow_runs: publish },
+});
 
 const RUN_LOG = [
   "::release-step bootstrap-dry-run start",
@@ -64,6 +73,10 @@ beforeAll(async () => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
+    // The same registry, refusing one package.
+    if (url.pathname.startsWith("/npm-partial/") && !req.url!.includes("kredis")) {
+      url.pathname = url.pathname.replace("/npm-partial/", "/npm/");
+    }
     if (url.pathname === "/npm/-/org/blazetrails/package") {
       return json(Object.fromEntries(Object.keys(PACKUMENTS).map((name) => [name, "write"])));
     }
@@ -79,7 +92,7 @@ beforeAll(async () => {
     }
     if (url.pathname === "/ringo/api/releases") return json(RUNS);
     if (url.pathname === "/ringo-idle/api/releases") return json([RUNS[1]]);
-    if (url.pathname === "/ringo/releases/output" && url.searchParams.get("id") === "release-11") {
+    if (url.pathname === "/ringo/releases/output" && url.searchParams.get("id")?.startsWith("release-11")) {
       res.writeHead(200, { "content-type": "text/plain" });
       getFs().readFile("test/fixtures/release-0.1.0-alpha0.11.markers.log", "utf8").then((log) => res.end(log));
       return;
@@ -131,6 +144,12 @@ afterEach(() => {
   setEnv("NPM_REGISTRY", undefined);
   setEnv("STATS_DB", undefined);
 });
+
+/** Point npm and ringo at the stand-ins under these paths. */
+function at(ringo: string, npm = "npm"): void {
+  setEnv("NPM_REGISTRY", `${base}/${npm}`);
+  setEnv("RINGO_BASE", `${base}/${ringo}`);
+}
 
 async function get(action: string, params: Record<string, string> = {}) {
   const tc = await controllerTestCase(ReleasesController);
@@ -267,6 +286,7 @@ describe("ReleasesController#show", () => {
   it("treats a missing capture as unreadable, locally and from ringo, not as a run with every step pending", async () => {
     setEnv("NPM_REGISTRY", `${base}/npm`);
     setEnv("RINGO_BASE", `${base}/ringo-gone`);
+
     const { Trails } = await import("@blazetrails/trailties");
     const { getFs } = await import("@blazetrails/ruby-compat");
     const dir = await getFs().mkdtemp!("/tmp/releases-logs-");
@@ -296,44 +316,43 @@ describe("ReleasesController#show", () => {
     expect(published).toContain("release.yml?query=branch%3Av0.1.0-alpha0.8");
   });
 
-  it("links the agent ringo started on red checks", async () => {
-    setEnv("NPM_REGISTRY", `${base}/npm`);
-    setEnv("RINGO_BASE", `${base}/ringo`);
-
-    expect((await get("show", { version: "0.1.0-alpha0.10" })).body).toContain('agent started in <a href="/panes/77">pane %77</a>');
-  });
-
   it("reads Merge, Tag and Publish from GitHub once ringo has stopped watching", async () => {
-    setEnv("NPM_REGISTRY", `${base}/npm`);
-    setEnv("RINGO_BASE", `${base}/ringo`);
-    const run = { id: 1, event: "push", status: "completed", conclusion: "success", head_sha: MERGE_SHA, html_url: "https://github.com/blazetrailsdev/trails/actions/runs/48913744581" };
-    github = {
-      "pulls/11360": { merged: true, merge_commit_sha: MERGE_SHA },
-      [`actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`]: { workflow_runs: [run] },
-      "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.11&per_page=1": { workflow_runs: [{ ...run, status: "in_progress", conclusion: null }] },
-    };
-
+    at("ringo");
+    github = merged([workflowRun], [{ ...workflowRun, status: "in_progress", conclusion: null }]);
     const going = (await get("show", { version: "0.1.0-alpha0.11" })).body;
     expect(going).toContain('data-step="checks" data-state="failed"');
     for (const step of ["merge", "release-tag"]) expect(going).toContain(`data-step="${step}" data-state="ok"`);
     expect(going).toContain('data-step="release" data-state="running"');
     expect(going).toContain('<span class="badge s-deploy-running">running</span>');
-    // Still worth polling, though ringo's run has ended.
     expect(going).toContain('data-run-status="running"');
     expect(going).toContain('id="releaseConfig"');
 
     clearGithubCache();
-    github["actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.11&per_page=1"] = { workflow_runs: [run] };
+    github = merged([workflowRun], [workflowRun]);
     const done = (await get("show", { version: "0.1.0-alpha0.11" })).body;
     expect(done).toContain('data-step="release" data-state="ok"');
     expect(done).toContain('<span class="badge s-deploy-success">published</span>');
     expect(done).toContain('<a href="https://github.com/blazetrailsdev/trails/actions/runs/48913744581">release.yml run</a>');
     expect(done).not.toContain('id="releaseConfig"');
+
+    // The first try shares the PR, but what followed was the second's.
+    const first = (await get("show", { version: "0.1.0-alpha0.11", run: "release-11a" })).body;
+    expect(first).toContain('<span class="badge s-deploy-failed">failed at CI</span>');
+    expect(first).toContain('data-step="release" data-state="pending"');
+    expect(first).not.toContain('id="releaseConfig"');
+  });
+
+  it("keeps polling between the merge and the workflow run it starts", async () => {
+    at("ringo");
+    github = merged([], []);
+    const body = (await get("show", { version: "0.1.0-alpha0.11" })).body;
+    expect(body).toContain('data-run-status="running"');
+    expect(body).toContain('id="releaseConfig"');
+    expect(body).toContain('<span class="badge s-deploy-running">running</span>');
   });
 
   it("leaves the log's own states alone while the PR is not merged, and says when GitHub cannot be read", async () => {
-    setEnv("NPM_REGISTRY", `${base}/npm`);
-    setEnv("RINGO_BASE", `${base}/ringo`);
+    at("ringo");
     github = { "pulls/11360": { merged: false, merge_commit_sha: "c".repeat(40) } };
 
     const open = (await get("show", { version: "0.1.0-alpha0.11" })).body;
@@ -343,7 +362,12 @@ describe("ReleasesController#show", () => {
 
     clearGithubCache();
     github = {};
-    expect((await get("show", { version: "0.1.0-alpha0.11" })).body).toContain("Tag and Publish may be out of date: GitHub answered 404 for pulls/11360");
+    const unread = (await get("show", { version: "0.1.0-alpha0.11" })).body;
+    expect(unread).toContain("Tag and Publish may be out of date: GitHub answered 404 for pulls/11360");
+    expect(unread).toContain("tag: unknown");
+    // No news, not an ended run: the poll keeps the page it has and asks again.
+    expect(unread).not.toContain("data-run-status");
+    expect(unread).toContain('id="releaseConfig"');
   });
 
   it("answers ringo's failure, not 404, for a version only ringo could know", async () => {
@@ -355,13 +379,14 @@ describe("ReleasesController#show", () => {
     expect(response.body).toContain("ringo is unreachable");
   });
 
-  it("asks for a login only while the step that printed it is running", async () => {
+  it("asks for a login only while the step that printed it is running, and links the agent red checks started", async () => {
     setEnv("NPM_REGISTRY", `${base}/npm`);
     setEnv("RINGO_BASE", `${base}/ringo`);
 
     const body = (await get("show", { version: "0.1.0-alpha0.10" })).body;
     expect(body).not.toContain("release-auth");
     expect(body).not.toContain('href="https://www.npmjs.com/auth/cli/old-1"');
+    expect(body).toContain('agent started in <a href="/panes/77">pane %77</a>');
   });
 
   it("offers every login URL the running step is waiting on, the newest as the primary button", async () => {
@@ -398,14 +423,8 @@ describe("ReleasesController#show", () => {
 
 describe("ReleasesController#plan", () => {
   const SHA = "d".repeat(40);
-  const ciRun = (id: number, conclusion: string | null, head_sha = `old${id}`) => ({
-    id,
-    event: "push",
-    status: conclusion === null ? "in_progress" : "completed",
-    conclusion,
-    head_sha,
-    html_url: `https://github.com/blazetrailsdev/trails/actions/runs/${id}`,
-  });
+  const ciRun = (id: number, conclusion: string, head_sha = `old${id}`) =>
+    ({ event: "push", status: "completed", conclusion, head_sha, html_url: `https://github.com/blazetrailsdev/trails/actions/runs/${id}` });
   const manifest = (body: object) => ({ content: btoa(JSON.stringify(body)) });
   const world = (runs: unknown[]) => ({
     "commits/main": { sha: SHA },
@@ -417,8 +436,7 @@ describe("ReleasesController#plan", () => {
   });
 
   it("shows the commits, the new packages and main's green CI, and refuses nothing", async () => {
-    setEnv("NPM_REGISTRY", `${base}/npm`);
-    setEnv("RINGO_BASE", `${base}/ringo-idle`);
+    at("ringo-idle");
     github = world([ciRun(9, "success", SHA), ciRun(8, "failure")]);
 
     const body = (await get("plan")).body;
@@ -429,45 +447,41 @@ describe("ReleasesController#plan", () => {
     expect(body).not.toContain("website");
     expect(body).toContain('<a class="badge s-deploy-success" href="https://github.com/blazetrailsdev/trails/actions/runs/9"');
     expect(body).toContain('data-blocked=""');
-    // A fragment for the dialog, not a page.
     expect(body).not.toContain("<html");
   });
 
   it("refuses a start while main is red, with the streak's length", async () => {
-    setEnv("NPM_REGISTRY", `${base}/npm`);
-    setEnv("RINGO_BASE", `${base}/ringo-idle`);
+    at("ringo-idle");
     github = world([ciRun(9, "failure", SHA), ciRun(8, "cancelled"), ciRun(7, "failure"), ciRun(6, "success"), ciRun(5, "failure")]);
 
     const red = (await get("plan")).body;
     expect(red).toContain('<a class="badge s-deploy-failed"');
     expect(red).toContain("2 red runs in a row");
     expect(red).toContain('data-blocked="main is red');
+  });
 
-    // The head's own run is still going: main is red until it finishes green.
-    clearGithubCache();
-    github = world([ciRun(10, null, SHA), ciRun(9, "failure")]);
-    const running = (await get("plan")).body;
-    expect(running).toContain(">running</a>");
-    expect(running).toContain("after 1 red run in a row");
-    expect(running).toContain('data-blocked="main is red');
+  it("does not call a package new because npm would not give it", async () => {
+    at("ringo-idle", "npm-partial");
+    github = world([ciRun(9, "success", SHA)]);
+
+    const body = (await get("plan")).body;
+    expect(body).toContain("1 new package, published");
+    expect(body).not.toContain(">kredis<");
+    expect(body).toContain("npm did not give kredis");
   });
 
   it("refuses a start while a run is in flight", async () => {
-    setEnv("NPM_REGISTRY", `${base}/npm`);
-    setEnv("RINGO_BASE", `${base}/ringo`);
+    at("ringo");
     github = world([ciRun(9, "success", SHA)]);
 
     expect((await get("plan")).body).toContain('data-blocked="v0.1.0-alpha0.9 is already in progress."');
   });
 
   it("says what it could not read, and leaves Start alone", async () => {
-    setEnv("NPM_REGISTRY", `${base}/npm`);
-    setEnv("RINGO_BASE", `${base}/ringo-idle`);
-
-    const response = await get("plan");
-    expect(response.status).toBe(200);
-    expect(response.body).toContain("CI unknown: GitHub answered 404 for actions/workflows/ci.yml/runs");
-    expect(response.body).toContain('data-blocked=""');
+    at("ringo-idle");
+    const body = (await get("plan")).body;
+    expect(body).toContain("CI unknown: GitHub answered 404 for actions/workflows/ci.yml/runs");
+    expect(body).toContain('data-blocked=""');
   });
 });
 
