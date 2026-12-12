@@ -15,7 +15,7 @@
  */
 import { pageLife } from "./page-life.js";
 import { wireNotify } from "./release-notify.js";
-import { mountReleasePane, patchHead, patchLive, pollAction, tickElapsed, toBottom } from "./release-live.js";
+import { loadPlan, mountReleasePane, patchHead, patchLive, pollAction, tickElapsed, toBottom } from "./release-live.js";
 
 const life = pageLife();
 
@@ -50,26 +50,11 @@ function wireNewRelease() {
   // the version box presses, is Start.
   document.getElementById("cancelRelease")?.addEventListener("click", () => dialog.close());
   const plan = document.getElementById("releasePlan");
-  // A plan that cannot be read does not refuse a start: only a reason in it does.
-  async function loadPlan() {
-    start.disabled = true;
-    plan.textContent = "Checking main…";
-    try {
-      const response = await life.fetch(plan.dataset.src, { cache: "no-store" });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      plan.innerHTML = await response.text();
-    } catch (error) {
-      plan.textContent = "What would ship could not be read: " + error.message;
-    }
-    const blocked = plan.querySelector("[data-blocked]")?.dataset.blocked ?? "";
-    start.disabled = blocked !== "";
-    start.title = blocked;
-  }
   button.addEventListener("click", () => {
     show(status, "", false);
     dialog.showModal();
     input.focus();
-    loadPlan();
+    loadPlan(plan, start, life.fetch);
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

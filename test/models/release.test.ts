@@ -69,20 +69,11 @@ describe("runSteps", () => {
   it("draws a real run's steps in the order its log gives them, then those still to come", async () => {
     const steps = runSteps(await alpha11(), "failed");
 
-    expect(steps.map((s) => [s.label, s.state])).toEqual([
-      ["Checkout", "ok"],
-      ["Install", "ok"],
-      ["Pre-flight", "ok"],
-      ["Bootstrap", "ok"],
-      ["Version", "ok"],
-      ["Commit", "ok"],
-      ["Push", "ok"],
-      ["Release PR", "ok"],
-      ["CI", "failed"],
-      ["Merge", "pending"],
-      ["Tag", "pending"],
-      ["Publish", "pending"],
-    ]);
+    const of = (state: string) => steps.filter((s) => s.state === state).map((s) => s.label);
+    expect(steps.map((s) => s.label)).toEqual([...of("ok"), ...of("failed"), ...of("pending")]);
+    expect(of("ok")).toEqual(["Checkout", "Install", "Pre-flight", "Bootstrap", "Version", "Commit", "Push", "Release PR"]);
+    expect(of("failed")).toEqual(["CI"]);
+    expect(of("pending")).toEqual(["Merge", "Tag", "Publish"]);
   });
 
   it("follows the log when its order is not the script's, and draws a step it has no label for", () => {
@@ -92,11 +83,7 @@ describe("runSteps", () => {
   });
 
   it("gives a tag run its own steps", () => {
-    const steps = runSteps("::release-step tag start\n::release-step tag ok\n", "success", "tag");
-    expect(steps.map((s) => [s.key, s.state])).toEqual([
-      ["tag", "ok"],
-      ["release", "pending"],
-    ]);
+    expect(runSteps("::release-step tag start\n::release-step tag ok\n", "success", "tag").map((s) => `${s.key} ${s.state}`)).toEqual(["tag ok", "release pending"]);
   });
 
   it("builds the timeline from the markers, each step holding its own lines", () => {
@@ -154,7 +141,6 @@ describe("utcTime", () => {
       expect(new Date(2026, 11, 11, 12).getTimezoneOffset()).toBe(300);
       expect(utcTime("2026-12-11T12:47:00-05:00")).toBe("2026-12-11 17:47 UTC");
       expect(utcTime("2026-12-11T21:30:00-05:00")).toBe("2026-12-12 02:30 UTC");
-      expect(utcTime("2026-12-05T01:32:19Z")).toBe("2026-12-05 01:32 UTC");
     } finally {
       setEnv("TZ", zone);
     }

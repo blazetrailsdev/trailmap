@@ -27,10 +27,7 @@ export const ReleasesHelper = {
     return { ok: "rs-ok", running: "rs-run", failed: "rs-fail", skipped: "rs-skip", pending: "rs-wait" }[state];
   },
 
-  /** A release time, in UTC and saying so. */
-  releaseTime(iso: string): string {
-    return utcTime(iso);
-  },
+  releaseTime: utcTime,
 
   /** The live pane page for tmux pane `%n`. */
   paneLink(pane: string): string {

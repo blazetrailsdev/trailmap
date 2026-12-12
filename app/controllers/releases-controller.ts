@@ -75,14 +75,11 @@ export class ReleasesController extends ApplicationController {
     });
   }
 
-  /**
-   * What the "New release" dialog shows before a start, as a fragment it loads
-   * when opened: what would ship, `main`'s CI, and why Start is refused.
-   */
+  /** The fragment the "New release" dialog loads: what would ship, `main`'s CI, and why Start is refused. */
   async plan(): Promise<void> {
     this.noStore();
-    const [{ releases, problem }, { runs }] = await Promise.all([this._history(), this._runs()]);
-    const plan = await releasePlan(releases[0]?.version ?? null, new Set(releases.flatMap((release) => release.packages)));
+    const [{ releases, problem, npmNote, unread }, { runs }] = await Promise.all([this._history(), this._runs()]);
+    const plan = await releasePlan(releases[0]?.version ?? null, new Set([...releases.flatMap((release) => release.packages), ...unread]));
     const active = runs.find((run) => run.status === "running");
     const ci = plan.ci.value;
     const blocked =
@@ -93,7 +90,7 @@ export class ReleasesController extends ApplicationController {
           : "";
     await this.render({
       layout: false,
-      locals: { plan, blocked, last: releases[0]?.version ?? null, addedProblem: problem ?? plan.added.problem },
+      locals: { plan, blocked, npmNote, last: releases[0]?.version ?? null, addedProblem: problem ?? plan.added.problem },
     });
   }
 
@@ -140,17 +137,23 @@ export class ReleasesController extends ApplicationController {
     // ringo has stopped watching: what became of the merge, the tag and the
     // publish is GitHub's to say. The stats database's sha is this run's only
     // if it is this run's PR that merged.
+    // Only for the version's newest run (a retry or a tag run supersedes the
+    // ones before it, and can share their PR): what followed is that run's.
     let githubProblem: string | null = null;
-    if (run !== null && run.status !== "running") {
+    let going = false;
+    const newest = run !== null && run === ofVersion[0];
+    if (newest && run.status !== "running") {
       const sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
       try {
-        steps = await followOnGithub(steps, version, { sha, pr });
+        ({ steps, going } = await followOnGithub(steps, version, { sha, pr, endedAt: Date.parse(run.started) + run.seconds * 1000 }));
       } catch (error) {
         githubProblem = (error as Error).message;
       }
     }
-    const published = release !== null && run === ofVersion[0];
-    const running = run !== null && (run.status === "running" || steps.some((step) => step.url !== undefined && step.state === "running"));
+    const published = release !== null && newest;
+    const running = run !== null && (run.status === "running" || going);
+    // GitHub not answering is no news, not an ended run: keep asking.
+    const unknown = githubProblem !== null && !published;
     const done = (...keys: string[]): boolean => steps.some((step) => keys.includes(step.key) && step.state === "ok");
     const publish = steps.find((step) => step.key === "release");
     // Only the step running now can be waiting on a login: a URL an earlier
@@ -163,19 +166,21 @@ export class ReleasesController extends ApplicationController {
         problem,
         runsProblem,
         run,
-        badge: run === null ? null : runBadge(run, published, steps),
+        badge: run === null ? null : runBadge(run, published, steps, going),
         pr,
         agents: facts.agents,
         // Each is linked once it exists, and said to be still to come until then.
         tagged: release !== null || done("release-tag", "tag"),
         publishUrl: publish?.url ?? null,
         publishing: release !== null || (publish !== undefined && publish.state !== "pending"),
+        // Whether anything that could say so was read.
+        followed: logProblem === null && githubProblem === null && newest,
         githubProblem,
-        liveStatus: running ? "running" : (run?.status ?? null),
+        liveStatus: logProblem !== null || unknown ? null : running ? "running" : (run?.status ?? null),
         steps,
         links: waiting ? loginLinks(waiting.tail) : [],
         logProblem,
-        refreshMs: running ? RELEASES_REFRESH_MS : null,
+        refreshMs: running || unknown ? RELEASES_REFRESH_MS : null,
       },
     });
   }
@@ -218,6 +223,8 @@ export class ReleasesController extends ApplicationController {
     problem: string | null;
     statsProblem: string | null;
     npmNote: string | null;
+    /** Packages npm did not give, so no release here lists them. */
+    unread: string[];
   }> {
     const [catalog, prs] = await Promise.allSettled([npmCatalog(wanted), releasePullRequests()]);
     const statsProblem = !hasStatsDatabase()
@@ -226,7 +233,7 @@ export class ReleasesController extends ApplicationController {
         ? `the stats database is unreadable: ${(prs.reason as Error).message}`
         : null;
     if (catalog.status === "rejected") {
-      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null };
+      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null, unread: [] };
     }
     const { unread, staleSince } = catalog.value;
     const notes = [
@@ -238,6 +245,7 @@ export class ReleasesController extends ApplicationController {
       problem: null,
       statsProblem,
       npmNote: notes.length === 0 ? null : notes.join("; "),
+      unread,
     };
   }
 

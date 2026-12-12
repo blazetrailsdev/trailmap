@@ -25,5 +25,6 @@
       <span class="muted"><code>main</code>'s CI unknown: <%= plan.ci.problem %></span>
     <% } %>
   </li>
+  <% if (npmNote !== null) { %><li class="muted"><%= npmNote %></li><% } %>
 </ul>
 <% if (blocked !== "") { %><p class="field-note deploy-err"><%= blocked %></p><% } %>
