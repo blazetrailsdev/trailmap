@@ -23,6 +23,11 @@ describe("describeAction", () => {
     expect(describeAction(row("story_pages", "top_queue", { id: "s1" }))).toEqual(expected);
   });
 
+  it("says which way release notifications were switched", () => {
+    expect(describeAction(row("release_subscriptions", "create")).verb).toBe("Turned on release notifications in a browser");
+    expect(describeAction(row("release_subscriptions", "destroy")).verb).toBe("Turned off release notifications in a browser");
+  });
+
   it("names the keys pressed, which arrive as an array", () => {
     expect(describeAction(row("fleet", "keys", { id: "3", keys: ["Enter"] })).verb).toBe("Pressed Enter in");
     expect(describeAction(row("fleet", "keys", { id: "3", keys: ["C-c", "Enter"] })).verb).toBe("Pressed C-c Enter in");

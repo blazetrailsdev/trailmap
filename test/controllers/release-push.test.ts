@@ -110,6 +110,14 @@ describe.skipIf(!hasHubTestDatabase())("release pushes", () => {
     expect(await event(EVENT)).toEqual({ status: 202, body: { queued: 0 } });
   });
 
+  it("finds a subscription by its signer and its endpoint's digest", async () => {
+    const { id } = await stored();
+    await PushSubscription.subscribe({ ...SUBSCRIPTION, endpoint: `${SUBSCRIPTION.endpoint}2` }, "OLDKEY");
+    expect((await PushSubscription.signedBy("PUBLICKEY").toArray()).map((row) => row.id)).toEqual([id]);
+    expect((await PushSubscription.withDigest("PUBLICKEY", DIGEST).toArray()).map((row) => row.id)).toEqual([id]);
+    expect(await PushSubscription.withDigest("OLDKEY", DIGEST).count()).toBe(0);
+  });
+
   it("refuses an endpoint that is not a push service", async () => {
     const { status, body } = await subscription("post", { ...SUBSCRIPTION, endpoint: "https://btwhooks.web/control" });
     expect([status, body.message]).toEqual([422, "btwhooks.web is not a push service trailmap knows."]);

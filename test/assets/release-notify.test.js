@@ -34,6 +34,12 @@ function browser({ held = false, stored = false, permission = "granted", postSta
   };
 }
 
+describe("endpointDigest", () => {
+  it("is the endpoint's SHA-256 in hex, as Postgres computes it", async () => {
+    expect(await endpointDigest("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  });
+});
+
 describe("wireNotify", () => {
   let button;
   let status;

@@ -22,6 +22,11 @@ class LogsHelperTest < ActionView::TestCase
     end
   end
 
+  test "says which way release notifications were switched" do
+    assert_equal "Turned on release notifications in a browser", describe_action(row("release_subscriptions", "create")).verb
+    assert_equal "Turned off release notifications in a browser", describe_action(row("release_subscriptions", "destroy")).verb
+  end
+
   test "names the keys pressed, which arrive as an array" do
     assert_equal "Pressed Enter in", describe_action(row("fleet", "keys", { "id" => "3", "keys" => [ "Enter" ] })).verb
     assert_equal "Pressed C-c Enter in", describe_action(row("fleet", "keys", { "id" => "3", "keys" => [ "C-c", "Enter" ] })).verb

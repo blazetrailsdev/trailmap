@@ -101,6 +101,14 @@ class ReleasePushTest < ActionDispatch::IntegrationTest
     assert_equal({ queued: 0 }, answer)
   end
 
+  test "finds a subscription by its signer and its endpoint's digest" do
+    id = stored!.id
+    PushSubscription.subscribe(SUBSCRIPTION.merge(endpoint: "#{SUBSCRIPTION[:endpoint]}2"), "OLDKEY")
+    assert_equal [ id ], PushSubscription.signed_by("PUBLICKEY").ids
+    assert_equal [ id ], PushSubscription.with_digest("PUBLICKEY", DIGEST).ids
+    assert_empty PushSubscription.with_digest("OLDKEY", DIGEST)
+  end
+
   test "refuses an endpoint that is not a push service" do
     post "/releases/subscription", params: SUBSCRIPTION.merge(endpoint: "https://btwhooks.web/control"), as: :json
     assert_response 422
