@@ -76,6 +76,7 @@ const HUB_TABLES = [
   // wrong, and the hub test database is shared.
   "parity_days",
   "ui_actions",
+  "push_subscriptions",
 ] as const;
 
 /**

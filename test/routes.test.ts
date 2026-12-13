@@ -37,6 +37,10 @@ describe("config/routes", () => {
     recognizes({ controller: "releases", action: "screen" }, "/releases/screen");
     recognizes({ controller: "releases", action: "log" }, "/releases/log");
     recognizes({ controller: "releases", action: "plan" }, "/releases/plan");
+    recognizes({ controller: "release_subscriptions", action: "show" }, "/releases/subscription");
+    recognizes({ controller: "release_subscriptions", action: "create" }, "/releases/subscription", "POST");
+    recognizes({ controller: "release_subscriptions", action: "destroy" }, "/releases/subscription", "DELETE");
+    recognizes({ controller: "release_events", action: "create", ...json }, "/releases/events", "POST");
   });
 
   it("routes the dashboard root to home#index", () => {

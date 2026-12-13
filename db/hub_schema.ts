@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { PostgreSQLAdapter } from "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 
-await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_12_10_000009 }, async (ctx) => {
+await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_12_13_000010 }, async (ctx) => {
   // These are extensions that must be enabled in order to support this database
   await ctx.enableExtension("pg_catalog.plpgsql");
 
@@ -44,6 +44,16 @@ await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_12_10_000009 }, as
     t.checkConstraint("matched <= total", { name: "parity_days_matched_within_total" });
     t.checkConstraint("percent >= 0::numeric AND percent <= 100::numeric", { name: "parity_days_percent_is_a_percentage" });
     t.checkConstraint("total >= 0 AND matched >= 0", { name: "parity_days_counts_are_not_negative" });
+  });
+
+  await ctx.createTable("push_subscriptions", { force: "cascade" }, (t) => {
+    t.text("endpoint", { null: false });
+    t.string("p256dh", { null: false });
+    t.string("auth", { null: false });
+    t.string("public_key", { null: false });
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
+    t.index(["endpoint"], { name: "index_push_subscriptions_on_endpoint", unique: true });
   });
 
   await ctx.createTable("repositories", { force: "cascade" }, (t) => {

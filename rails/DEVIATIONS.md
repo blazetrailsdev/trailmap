@@ -256,6 +256,11 @@ What differs between the twins because of it:
 - `config/fleet.ts` `FLEET_CONTROLS` allows `release/start` and `release/tag`;
   `rails/lib/fleet.rb` `CONTROLS` does not, since no Rails page has the buttons.
 - The trails layout's nav has a "Releases" link; `application.html.erb` does not.
+- "Notify me" is on the trails page only. What is behind it is in both apps:
+  `PushSubscription`, `/releases/subscription`, `POST /releases/events` and
+  `ReleasePushJob`. The two apps share the hub but not a VAPID pair, and a
+  subscription can be pushed to only with the key it was made with, so each app
+  reads only its own (`signed_by`).
 - Both reserve `releases` as an owner name (`config/owner-names.ts`,
   `Owner::RESERVED_NAMES`), so the URL space stays the same in both.
 

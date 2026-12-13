@@ -63,6 +63,8 @@ module LogsHelper
       repo = [ log_text(p["owner"]), log_text(p["repo"]) ].reject(&:empty?).join("/")
       ActionDescription.new(verb: "Changed the settings of", subject: repo.empty? ? nil : Subject.new(repo, "/#{repo}/settings"))
     when "push_tests#deliver" then ActionDescription.new(verb: "Sent a test push notification")
+    when "release_subscriptions#create" then ActionDescription.new(verb: "Turned on release notifications in a browser")
+    when "release_subscriptions#destroy" then ActionDescription.new(verb: "Turned off release notifications in a browser")
     when "mail_tests#deliver" then ActionDescription.new(verb: "Sent a test email")
     when "mail_tests#enqueue" then ActionDescription.new(verb: "Enqueued a job that fails, to test the failure mail")
     else ActionDescription.new(verb: "#{row.controller}##{row.action}", quote: log_said(p, "text", "message", "reason"))

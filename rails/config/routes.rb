@@ -42,6 +42,12 @@ Rails.application.routes.draw do
   get "deploys/log", to: "deploys#log", as: :deploys_log
   get "deploys/screen", to: "deploys#screen", as: :deploys_screen
 
+  # The stored push subscriptions behind the trails app's /releases, which has
+  # no page here (DEVIATIONS.md).
+  get "releases/subscription", to: "release_subscriptions#show", as: :release_subscription
+  post "releases/subscription", to: "release_subscriptions#create"
+  delete "releases/subscription", to: "release_subscriptions#destroy"
+
   get "log", to: "logs#index", as: :log
   get "sessions", to: "sessions#index", as: :sessions
   get "sessions/file", to: "sessions#file", as: :sessions_file
@@ -102,6 +108,8 @@ Rails.application.routes.draw do
     get "index", to: "read_models#index"
     get "events", to: "read_models#events"
 
+    # ringo's release runner: a release needs its operator.
+    post "releases/events", to: "release_events#create"
     post "rfc-refines", to: "rfc_refines#create"
     get "rfc-refines", to: "rfc_refines#index"
     post "audits", to: "audit_reports#create"

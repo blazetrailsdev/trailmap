@@ -146,6 +146,10 @@ export const LogsHelper = {
       }
       case "push_tests#deliver":
         return { verb: "Sent a test push notification", subject: null, quote: null };
+      case "release_subscriptions#create":
+        return { verb: "Turned on release notifications in a browser", subject: null, quote: null };
+      case "release_subscriptions#destroy":
+        return { verb: "Turned off release notifications in a browser", subject: null, quote: null };
       case "mail_tests#deliver":
         return { verb: "Sent a test email", subject: null, quote: null };
       case "mail_tests#enqueue":
