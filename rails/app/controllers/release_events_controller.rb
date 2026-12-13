@@ -18,7 +18,7 @@ class ReleaseEventsController < ApiController
     event = KINDS[kind]
     return refuse("kind must be one of #{KINDS.keys.join(", ")}", :unprocessable_entity) if event.nil?
     return refuse("version must be a release version", :unprocessable_entity) unless version.match?(VERSION)
-    return refuse("url must be an https URL", :unprocessable_entity) unless url.match?(%r{\Ahttps://[^\s/]+/\S*\z})
+    return refuse("url must be an https URL", :unprocessable_entity) unless url.match?(%r{\Ahttps://[!-.0-~]+/[!-~]*\z})
     keys = PushConfig.vapid
     return refuse("VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set", :service_unavailable) unless keys&.fetch(:subject)
 

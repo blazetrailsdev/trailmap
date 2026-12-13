@@ -11,7 +11,8 @@ const TIMEOUT = 5;
  * Push one release notification to one subscription. `notification` is the
  * JSON `public/service-worker.js` reads, and `ttl` how many seconds the push
  * service keeps it for a browser that is away. A subscription the push service
- * says is gone is deleted. Any other failure is retried, then mailed.
+ * says is gone is deleted, and one the server's key no longer signs for is
+ * skipped. Any other failure is retried, then mailed.
  */
 export class ReleasePushJob extends ApplicationJob {
   static {
@@ -19,10 +20,10 @@ export class ReleasePushJob extends ApplicationJob {
   }
 
   async perform(subscriptionId: number, notification: string, ttl: number): Promise<void> {
-    const subscription = (await PushSubscription.findBy({ id: subscriptionId })) as PushSubscription | null;
-    if (subscription === null) return;
     const keys = vapid();
     if (keys?.subject == null) throw new Error("VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set");
+    const subscription = (await PushSubscription.signedBy(keys.publicKey).findBy({ id: subscriptionId })) as PushSubscription | null;
+    if (subscription === null) return;
     try {
       await WebPush.payloadSend({
         message: notification,

@@ -29,7 +29,8 @@ export class ReleaseEventsController extends ApiController {
     const event = KINDS.get(kind);
     if (event === undefined) return this._refuse(`kind must be one of ${[...KINDS.keys()].join(", ")}`, 422);
     if (!VERSION_RE.test(version)) return this._refuse("version must be a release version", 422);
-    if (!/^https:\/\/[^\s/]+\/\S*$/.test(url)) return this._refuse("url must be an https URL", 422);
+    // ASCII by name: `\s` is Unicode in JavaScript and not in Ruby, and the twin must refuse the same urls.
+    if (!/^https:\/\/[!-.0-~]+\/[!-~]*$/.test(url)) return this._refuse("url must be an https URL", 422);
     const keys = vapid();
     if (keys?.subject == null) return this._refuse("VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set", 503);
 

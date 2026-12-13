@@ -52,7 +52,7 @@ describe("POST /releases/events, before it reads a subscription", () => {
   it("refuses an unknown kind, a version that is not one, and a url that is not https", async () => {
     expect(await event({ ...EVENT, kind: "published" })).toEqual({ status: 422, body: { error: "kind must be one of npm-auth, ready-to-merge" } });
     expect(await event({ ...EVENT, version: "latest" })).toEqual({ status: 422, body: { error: "version must be a release version" } });
-    for (const url of ["", "javascript:alert(1)", "http://www.npmjs.com/x"]) {
+    for (const url of ["", "javascript:alert(1)", "http://www.npmjs.com/x", "https:///x", "https://a.com/ ", "https://a.com/\u00a0", "https://a.com/\u00e9", "https://a.com/\n"]) {
       expect(await event({ ...EVENT, url })).toEqual({ status: 422, body: { error: "url must be an https URL" } });
     }
   });
@@ -164,6 +164,14 @@ describe.skipIf(!hasHubTestDatabase())("release pushes", () => {
       await perform(id);
     }
     expect(payloadSend).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips a subscription made with another VAPID key than it would sign with", async () => {
+    const { id } = await stored();
+    setX("webPush", "publicKey", "NEWKEY");
+    await perform(id);
+    expect(payloadSend).not.toHaveBeenCalled();
+    expect(await PushSubscription.count()).toBe(1);
   });
 
   it("keeps the subscription and retries on any other failure", async () => {

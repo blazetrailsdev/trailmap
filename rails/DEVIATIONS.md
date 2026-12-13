@@ -260,7 +260,8 @@ What differs between the twins because of it:
   `PushSubscription`, `/releases/subscription`, `POST /releases/events` and
   `ReleasePushJob`. The two apps share the hub but not a VAPID pair, and a
   subscription can be pushed to only with the key it was made with, so each app
-  reads only its own (`signed_by`).
+  reads only its own (`signed_by`). `/push-test` warns that Unsubscribe turns
+  "Notify me" off on the trails page only, too: the twin is another origin.
 - Both reserve `releases` as an owner name (`config/owner-names.ts`,
   `Owner::RESERVED_NAMES`), so the URL space stays the same in both.
 

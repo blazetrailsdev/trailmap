@@ -428,7 +428,13 @@ different origin, so no browser subscription is shared between the two.
 `/releases` uses the same pair for "Notify me", which needs all three settings:
 the pushes are sent by the `worker` process, which has no request to take an
 origin from. Pressing it stores the browser's subscription in the hub
-(`push_subscriptions`), and ringo's release runner posts an event from the box:
+(`push_subscriptions`).
+
+The events come from ringo's release watch loop (btwhooks `webhook/releases.go`),
+in the `btwhooks.web` container. It posts to `http://trailmap.web:8080` over the
+`fleet` network with `Host: 127.0.0.1`, as all of ringo's API calls do
+(`webhook/trailmap.go`): the API answers 404 to the `trailmap.web` host name.
+The same request by hand, from the box:
 
 ```sh
 curl -X POST http://127.0.0.1:<port>/releases/events -H 'Content-Type: application/json' \
@@ -440,6 +446,10 @@ curl -X POST http://127.0.0.1:<port>/releases/events -H 'Content-Type: applicati
 Like the rest of the API it answers loopback only, with a 404 to anything that
 came through nginx or carries an `Origin`. A subscription the push service says
 is gone is deleted.
+
+A browser has one push subscription per origin, so `/push-test` and `/releases`
+share it: unsubscribing on `/push-test` also ends release notifications, and the
+stored row goes when the next push to it is refused.
 
 `/push-test` itself stores nothing. Its subscription stays in the browser, and each "Send"
 posts it back to `POST /push-test`, which pushes to it synchronously and

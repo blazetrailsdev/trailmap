@@ -61,7 +61,7 @@ class ReleasePushTest < ActionDispatch::IntegrationTest
     event(version: "latest")
     assert_response 422
     assert_equal "version must be a release version", answer[:error]
-    [ "", "javascript:alert(1)", "http://www.npmjs.com/x" ].each do |url|
+    [ "", "javascript:alert(1)", "http://www.npmjs.com/x", "https:///x", "https://a.com/ ", "https://a.com/\u00a0", "https://a.com/\u00e9", "https://a.com/\n" ].each do |url|
       event(url: url)
       assert_response 422
       assert_equal "url must be an https URL", answer[:error]
@@ -74,6 +74,11 @@ class ReleasePushTest < ActionDispatch::IntegrationTest
     assert_response 503
     post "/releases/subscription", params: SUBSCRIPTION, as: :json
     assert_response 503
+  end
+
+  test "keeps a subscription out of the request log" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal({ endpoint: "[FILTERED]", p256dh: "[FILTERED]", auth: "[FILTERED]", author: "dean" }, filter.filter(SUBSCRIPTION.merge(author: "dean")))
   end
 
   test "stores a subscription once, says it is stored, and forgets it" do
@@ -139,6 +144,14 @@ class ReleasePushTest < ActionDispatch::IntegrationTest
       assert_equal 0, PushSubscription.count
     end
     assert_equal 2, @sent.size
+  end
+
+  test "skips a subscription made with another VAPID key than it would sign with" do
+    id = stored!.id
+    @x.public_key = "NEWKEY"
+    sending { ReleasePushJob.perform_now(id, "{}", 600) }
+    assert_empty @sent
+    assert_equal 1, PushSubscription.count
   end
 
   test "keeps the subscription and retries on any other failure" do
