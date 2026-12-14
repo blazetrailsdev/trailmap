@@ -98,6 +98,10 @@ Trails.application!.routes().draw(function () {
   this.get("releases/plan", { to: "releases#plan", as: "releases_plan" });
   this.get("releases/log", { to: "releases#log", as: "releases_log" });
   this.get("releases/screen", { to: "releases#screen", as: "releases_screen" });
+  // "Notify me" on /releases: this browser's stored push subscription.
+  this.get("releases/subscription", { to: "release_subscriptions#show", as: "release_subscription" });
+  this.post("releases/subscription", { to: "release_subscriptions#create" });
+  this.delete("releases/subscription", { to: "release_subscriptions#destroy" });
   this.get("releases/:version", { to: "releases#show", constraints: { version: /[0-9A-Za-z.-]+/ }, as: "release" });
 
   // The session archive, relayed read-only from ringo (SessionsController):
@@ -226,6 +230,8 @@ Trails.application!.routes().draw(function () {
     // one. Ids travel in the JSON body, never in the path, because every batch
     // verb takes a list.
     // A refine agent's report, stored for the RFC page's Refinements tab.
+    // ringo's release runner: a release needs its operator.
+    this.post("releases/events", { to: "release_events#create" });
     this.post("rfc-refines", { to: "rfc_refines#create" });
     this.get("rfc-refines", { to: "rfc_refines#index" });
     // An audit agent's report. Its own controller: AuditsController serves the

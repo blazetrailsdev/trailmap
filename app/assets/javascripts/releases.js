@@ -14,6 +14,7 @@
  * "Tag & push by hand" posts ringo's `release/tag`.
  */
 import { pageLife } from "./page-life.js";
+import { wireNotify } from "./release-notify.js";
 import { mountReleasePane, patchHead, patchLive, pollAction, tickElapsed, toBottom } from "./release-live.js";
 
 const life = pageLife();
@@ -190,6 +191,8 @@ async function refresh(ms) {
 }
 
 wireNewRelease();
+const notify = document.getElementById("notifyMe");
+if (notify) wireNotify(notify, document.getElementById("notifyStatus"));
 wireTag(document);
 wireStepLogs(document);
 const card = wireTerminal();

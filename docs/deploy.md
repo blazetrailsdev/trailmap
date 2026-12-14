@@ -425,7 +425,33 @@ origin. Without the two keys the page says so and its buttons stay off.
 `trailmap-rails` takes the same three settings, and a pair of its own: it is a
 different origin, so no browser subscription is shared between the two.
 
-Nothing is stored. The subscription stays in the browser, and each "Send"
+`/releases` uses the same pair for "Notify me", which needs all three settings:
+the pushes are sent by the `worker` process, which has no request to take an
+origin from. Pressing it stores the browser's subscription in the hub
+(`push_subscriptions`).
+
+The events come from ringo's release watch loop (btwhooks `webhook/releases.go`),
+in the `btwhooks.web` container. It posts to `http://trailmap.web:8080` over the
+`fleet` network with `Host: 127.0.0.1`, as all of ringo's API calls do
+(`webhook/trailmap.go`): the API answers 404 to the `trailmap.web` host name.
+The same request by hand, from the box:
+
+```sh
+curl -X POST http://127.0.0.1:<port>/releases/events -H 'Content-Type: application/json' \
+  -d '{"kind":"npm-auth","version":"0.1.0-alpha0.13","url":"https://www.npmjs.com/auth/cli/..."}'
+```
+
+`kind` is `npm-auth` or `ready-to-merge`. The answer is 202 `{"queued":N}`, one
+`ReleasePushJob` per subscription, and tapping the notification opens `url`.
+Like the rest of the API it answers loopback only, with a 404 to anything that
+came through nginx or carries an `Origin`. A subscription the push service says
+is gone is deleted.
+
+A browser has one push subscription per origin, so `/push-test` and `/releases`
+share it: unsubscribing on `/push-test` also ends release notifications, and the
+stored row goes when the next push to it is refused.
+
+`/push-test` itself stores nothing. Its subscription stays in the browser, and each "Send"
 posts it back to `POST /push-test`, which pushes to it synchronously and
 answers with what the push service said. The endpoint in that POST comes from
 the browser, so the app refuses any host that is not one of the push services
@@ -1067,7 +1093,7 @@ the thing under review:
 | `settings`                              | emptied in the clone after import. It is where an operator points trailmap at something outside itself (today `ringo_base`, production's fleet), and every outbound call the application makes resolves through it. It is emptied again after the release task, because a PR's migration may seed a row, and then checked; a preview still holding one is stopped. With no row and no `RINGO_BASE`, the fleet relay, deploys and sessions pages have nothing to call |
 | ringo                                   | `RINGO_BASE=http://ringo-readonly.web:8080`, a GET-only proxy (below); never the `fleet` network |
 | Mail, `GH_TOKEN`                        | not configured                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Web push                                | a VAPID key pair of the preview's own, made by `scripts/vapid-keys.sh` on the first deploy and kept (`VAPID_SUBJECT` is the preview's URL). Never production's pair, so a preview cannot sign a push to a browser that subscribed to production. `/push-test` works there: it posts only to the browser push services in `config/web-push.ts`, and stores nothing |
+| Web push                                | a VAPID key pair of the preview's own, made by `scripts/vapid-keys.sh` on the first deploy and kept (`VAPID_SUBJECT` is the preview's URL). Never production's pair, so a preview cannot sign a push to a browser that subscribed to production. `/push-test` works there: it posts only to the browser push services in `config/web-push.ts`, and stores nothing. Production's `push_subscriptions` come with the cloned hub, but release events are pushed only to subscriptions made with the app's own public key, so a preview reaches none of them |
 
 **Migrations are tested, and data is kept otherwise.** Each copy is keyed on
 one migration directory's git tree id at the PR's head: the hub, with

@@ -126,6 +126,7 @@ describe("connectToHubDatabase", () => {
         expect(await missingHubTables()).toEqual([
           "owners",
           "parity_days",
+          "push_subscriptions",
           "repositories",
           "repository_collaborators",
           "repository_settings",

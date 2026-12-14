@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_10_000009) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_13_000010) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -41,6 +41,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_000009) do
     t.check_constraint "matched <= total", name: "parity_days_matched_within_total"
     t.check_constraint "percent >= 0::numeric AND percent <= 100::numeric", name: "parity_days_percent_is_a_percentage"
     t.check_constraint "total >= 0 AND matched >= 0", name: "parity_days_counts_are_not_negative"
+  end
+
+  create_table "push_subscriptions", force: :cascade do |t|
+    t.text "endpoint", null: false
+    t.string "p256dh", null: false
+    t.string "auth", null: false
+    t.string "public_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["endpoint"], name: "index_push_subscriptions_on_endpoint", unique: true
   end
 
   create_table "repositories", force: :cascade do |t|

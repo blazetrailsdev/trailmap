@@ -1593,6 +1593,7 @@ body.audit-reading { overflow: hidden; }
 
 /* /releases (ReleasesController). */
 .releases-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.releases-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .releases table { width: 100%; border-collapse: collapse; }
 .releases th, .releases td { text-align: left; padding: 8px 16px; border-top: 1px solid var(--line); vertical-align: top; }
 .releases th { font-size: 12px; color: var(--ink-2); border-top: 0; }

@@ -3,6 +3,7 @@ import { ApplicationController } from "./application-controller.ts";
 import { ringoFailure } from "../../lib/ringo-failure.ts";
 import { Setting } from "../models/setting.ts";
 import { isPaneId } from "../../config/fleet.ts";
+import { vapid } from "../../config/web-push.ts";
 import { hasStatsDatabase } from "../../config/database.ts";
 import { PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES } from "./sessions-controller.ts";
 import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally } from "../models/deploy-log.ts";
@@ -50,8 +51,10 @@ export class ReleasesController extends ApplicationController {
     // Without npm's history there is no "next" version to propose, and a
     // guess from nothing (`0.1.0-alpha0.1`) is a version already published.
     const startProblem = problem !== null ? "the release history is unreadable, so no version can be proposed" : runsProblem;
+    const push = vapid();
     await this.render({
       locals: {
+        pushKey: push?.subject == null ? null : push.publicKey,
         releases,
         problem,
         statsProblem,

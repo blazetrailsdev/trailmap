@@ -9,6 +9,7 @@ import { ReleasesController } from "../../app/controllers/releases-controller.ts
 import { clearGithubCache } from "../../app/models/release-github.ts";
 import { clearNpmCache, type ReleaseRun } from "../../app/models/release.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
+import { setX } from "../support/config-x.ts";
 import { closedRingoBase } from "../support/closed-port.ts";
 
 const PACKUMENTS: Record<string, string[]> = {
@@ -139,6 +140,21 @@ async function get(action: string, params: Record<string, string> = {}) {
 }
 
 describe("ReleasesController#index", () => {
+  it("gives Notify me the server's key, or says why there is none", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", `${base}/ringo`);
+    const button = async () => /<button[^>]*id="notifyMe"[^>]*>/.exec((await get("index")).body)?.[0];
+    try {
+      setX("webPush", "publicKey", "PUBLICKEY");
+      setX("webPush", "privateKey", "PRIVATEKEY");
+      expect(await button()).toContain('data-public-key="" title="VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set"');
+      setX("webPush", "subject", "mailto:ops@example.com");
+      expect(await button()).toContain('data-path="/releases/subscription" data-public-key="PUBLICKEY">');
+    } finally {
+      for (const key of ["publicKey", "privateKey", "subject"]) setX("webPush", key, undefined);
+    }
+  });
+
   it("lists npm's releases newest first with their packages, and proposes the next alpha", async () => {
     setEnv("NPM_REGISTRY", `${base}/npm`);
     setEnv("RINGO_BASE", `${base}/ringo`);

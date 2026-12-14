@@ -7,4 +7,6 @@ import { Trails } from "@blazetrails/trailties";
 // See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Trails.application!.config.filterParameters = Trails.application!.config.filterParameters.concat([
   "passw", "email", "secret", "token", "_key", "crypt", "salt", "certificate", "otp", "ssn", "cvv", "cvc",
+  // A push subscription. Exact names: `auth` as a substring would also catch `author`.
+  /^(?:endpoint|p256dh|auth)$/,
 ]);

@@ -39,6 +39,10 @@ describe("PushTestsController", () => {
     setX("preview", "pr", undefined);
   });
 
+  it("warns that Unsubscribe also ends release notifications", async () => {
+    expect((await request("get", "show")).body).toContain("Unsubscribe also turns off its\n“Notify me”");
+  });
+
   it("renders the buttons, the public key for the script, and never the private key", async () => {
     const { status, body } = await request("get", "show");
     expect(status).toBe(200);

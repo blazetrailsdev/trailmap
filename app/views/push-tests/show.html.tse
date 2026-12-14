@@ -13,7 +13,9 @@ this browser.</p>
 </div>
 
 <h2>Subscribe</h2>
-<p class="muted">Asks for permission to notify, registers <code>/service-worker.js</code> and subscribes it.</p>
+<p class="muted">Asks for permission to notify, registers <code>/service-worker.js</code> and subscribes it. A
+browser has one subscription here, which <a href="/releases">Releases</a> shares: Unsubscribe also turns off its
+“Notify me”.</p>
 <p>
   <button type="button" class="btn btn-green btn-sm" id="pushTestSubscribe" disabled>Enable notifications</button>
   <button type="button" class="btn btn-sm" id="pushTestUnsubscribe" disabled>Unsubscribe</button>

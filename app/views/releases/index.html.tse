@@ -5,8 +5,12 @@
       <span class="muted">Every lockstep npm release of trails, newest first. A new release runs on ringo, in a tmux window, as a deploy does.</span>
     </div>
   </div>
-  <button type="button" class="btn btn-primary" id="newRelease"<% if (startProblem !== null) { %> disabled title="<%= startProblem %>"<% } %>>New release</button>
+  <div class="releases-actions">
+    <button type="button" class="btn" id="notifyMe" disabled data-path="<%= releaseSubscriptionPath() %>" data-public-key="<%= pushKey ?? "" %>"<% if (pushKey === null) { %> title="VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set"<% } %>>Notify me</button>
+    <button type="button" class="btn btn-primary" id="newRelease"<% if (startProblem !== null) { %> disabled title="<%= startProblem %>"<% } %>>New release</button>
+  </div>
 </div>
+<p class="field-note" id="notifyStatus" role="status" hidden></p>
 
 <% if (active !== null) { %>
   <div class="card release-active">
