@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_05_000001 }, async (ctx) => {
+await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_14_000001 }, async (ctx) => {
   await ctx.createTable("api_call_args_stats", { force: "cascade" }, (t) => {
     t.string("merge_commit_sha");
     t.integer("pr_number");
@@ -72,6 +72,11 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_05_000001 }, async
     t.index(["run_id"], { name: "index_check_annotations_on_run_id" });
   });
 
+  await ctx.createTable("checked_merge_commits", { primaryKey: "pr_number", force: "cascade" }, (t) => {
+    t.string("merge_commit_sha");
+    t.string("checked_at");
+  });
+
   await ctx.createTable("claude_md_sections", { force: "cascade" }, (t) => {
     t.string("merge_commit_sha");
     t.integer("pr_number");
@@ -87,6 +92,11 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_05_000001 }, async
     t.string("step_name");
     t.text("log_output");
     t.index(["merge_commit_sha", "step_name"], { name: "index_compare_logs_on_merge_commit_sha_and_step_name", unique: true });
+  });
+
+  await ctx.createTable("empty_job_annotations", { primaryKey: "job_id", force: "cascade" }, (t) => {
+    t.integer("pr_number");
+    t.string("checked_at");
   });
 
   await ctx.createTable("expired_job_logs", { primaryKey: "job_id", force: "cascade" }, (t) => {

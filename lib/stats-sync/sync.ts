@@ -21,12 +21,15 @@ import { ApiCallArgsStat } from "../../app/models/stats-sync/api-call-args-stat.
 import { CompareLog } from "../../app/models/stats-sync/compare-log.ts";
 import { RawJobLog } from "../../app/models/stats-sync/raw-job-log.ts";
 import { ExpiredJobLog } from "../../app/models/stats-sync/expired-job-log.ts";
+import { EmptyJobAnnotation } from "../../app/models/stats-sync/empty-job-annotation.ts";
+import { CheckedMergeCommit } from "../../app/models/stats-sync/checked-merge-commit.ts";
 import { SyncLog } from "../../app/models/stats-sync/sync-log.ts";
 import { parseTestCompareFromLogs } from "./parse-test-compare.ts";
 import { parseCallSummariesFromLogs } from "./parse-call-summaries.ts";
 import { classifyCompareStep } from "./classify-compare-step.ts";
 import { isTransientGhError } from "./gh-transient-error.ts";
 import { isExpiredJobLogError } from "./expired-job-log.ts";
+import { isSettledMerge } from "./settled-merge.ts";
 import { storePackageSummary, type PackageSummaryJson } from "./package-summary.ts";
 
 const REPO = "blazetrailsdev/trails";
@@ -808,11 +811,20 @@ async function syncPrReactions() {
   // (#2433 removed it) and let the `reactions_synced=0` rows backfill.
 }
 
-async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"): Promise<number> {
+/**
+ * Store the runs, jobs and steps of merge commits that lack them. A commit with
+ * no runs, or with a run cancelled before it had jobs, still lacks them after a
+ * good answer, so a settled one is recorded in `checked_merge_commits` and not
+ * asked about again. A failed call, an unfinished run or a recent merge is not.
+ */
+export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"): Promise<number> {
   const limitClause = latestLimit(mode);
   const missingRuns = await PullRequest.findBySql(`
-    SELECT DISTINCT merge_commit_sha, number FROM pull_requests
+    SELECT DISTINCT merge_commit_sha, number, merged_at FROM pull_requests
     WHERE merge_commit_sha IS NOT NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM checked_merge_commits cmc WHERE cmc.pr_number = pull_requests.number
+    )
     AND (
       merge_commit_sha NOT IN (SELECT head_sha FROM workflow_runs)
       OR EXISTS (
@@ -930,6 +942,13 @@ async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"): Promis
         }
 
         synced++;
+      }
+
+      if (isSettledMerge(row.readAttribute("merged_at") as string | null, resp.workflow_runs)) {
+        await CheckedMergeCommit.upsertAll(
+          [{ pr_number: number, merge_commit_sha: sha, checked_at: new Date().toISOString() }],
+          { uniqueBy: "pr_number" },
+        );
       }
     } catch (err) {
       if (stopsTheRun(err)) throw err;
@@ -1052,18 +1071,27 @@ export function parseApiCompareFromLogs(logs: string) {
   return results;
 }
 
-async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfill") {
+/**
+ * Store the annotations of finished jobs. A job with none is recorded in
+ * `empty_job_annotations` and not asked about again; a failed call records
+ * nothing. A skipped job never ran, so it has none and is never asked about.
+ */
+export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfill") {
   const limitClause = latestLimit(mode);
   const jobsToSync = (
     await (
       await StatsSyncRecord.leaseConnection()
     ).selectAll(`
-    SELECT wj.id as job_id, wr.id as run_id
+    SELECT wj.id as job_id, wr.id as run_id, wr.pr_number
     FROM workflow_jobs wj
     JOIN workflow_runs wr ON wr.id = wj.run_id
     WHERE wj.conclusion IS NOT NULL
+    AND wj.conclusion <> 'skipped'
     AND NOT EXISTS (
       SELECT 1 FROM check_annotations ca WHERE ca.job_id = wj.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM empty_job_annotations eja WHERE eja.job_id = wj.id
     )
     ORDER BY wr.pr_number DESC, wj.id
     ${limitClause}
@@ -1096,6 +1124,17 @@ async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfill") {
             message: a.message,
             title: a.title ?? null,
           })),
+        );
+      } else {
+        await EmptyJobAnnotation.upsertAll(
+          [
+            {
+              job_id: jobId,
+              pr_number: row.pr_number as number,
+              checked_at: new Date().toISOString(),
+            },
+          ],
+          { uniqueBy: "job_id" },
         );
       }
     } catch (err) {
