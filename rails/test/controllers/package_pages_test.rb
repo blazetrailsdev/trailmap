@@ -31,6 +31,11 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
     end
     rfc!("0124-arel-surfaced-deviations")
     rfc!("0023-surfaced-deviations", packages: %w[arel activerecord])
+    rfc!("0301-arel", status: "backlog")
+    rfc!("0125-arel")
+    story!("arel-package-draft", rfc_id: "0301-arel", status: "draft")
+    story!("arel-package-done", rfc_id: "0301-arel", status: "done")
+    story!("arel-named-active", rfc_id: "0125-arel")
     rfc!("0001-wide", packages: %w[arel activerecord])
     story!("arel-bucket-open", rfc_id: "0124-arel-surfaced-deviations")
     story!("arel-bucket-done", rfc_id: "0124-arel-surfaced-deviations", status: "done")
@@ -97,6 +102,14 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
     assert_includes body, 'href="/story/catch-all-arel"'
     assert_not_includes body, "arel-bucket-done"
     assert_not_includes body, 'catch-all-ar"'
+  end
+
+  test "lists the open stories of the package's backlog RFC beside the bucket's" do
+    body = page("/packages/arel/deviations")
+    assert_includes body, 'href="/story/arel-package-draft"'
+    assert_includes body, 'href="/story/arel-bucket-open"'
+    assert_not_includes body, "arel-package-done"
+    assert_not_includes body, "arel-named-active"
   end
 
   test "rounds a sparkline's half-pixel boundary the same way" do

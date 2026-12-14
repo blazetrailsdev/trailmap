@@ -461,8 +461,9 @@ export class PackagesController extends ApplicationController {
   /**
    * `/packages/:name/deviations` — where the package differs from Rails on
    * purpose: receipt counts drillable to their sites, marks with their trend,
-   * parked tests by the section they cite, open surfaced-deviations stories,
-   * and the cited `CLAUDE.md` sections.
+   * parked tests by the section they cite, open stories from the package's
+   * `backlog` RFC and its surfaced-deviations bucket, and the cited
+   * `CLAUDE.md` sections.
    */
   async deviations(): Promise<void> {
     const name = String(this.params.get("name") ?? "");
@@ -507,7 +508,12 @@ export class PackagesController extends ApplicationController {
     const buckets = (await Rfc.where("id LIKE ?", "%-surfaced-deviations").pluck("id"))
       .map(String)
       .filter((id) => /^\d{4}-/.test(id) && id.slice(5) === bucket);
-    const bucketStories = await Story.where({ rfc_id: buckets, status: OPEN_STORY_STATUSES }).order("id").toArray();
+    const packageRfcs = (await Rfc.where({ status: "backlog" }).pluck("id"))
+      .map(String)
+      .filter((id) => /^\d{4}-/.test(id) && id.slice(5) === name);
+    const bucketStories = await Story.where({ rfc_id: [...buckets, ...packageRfcs], status: OPEN_STORY_STATUSES })
+      .order("id")
+      .toArray();
     const catchAll = (await Story.touchingPackage(name)).filter(
       (story) => story.rfc_id === CATCH_ALL_BUCKET && OPEN_STORY_STATUSES.includes(story.status ?? ""),
     );
