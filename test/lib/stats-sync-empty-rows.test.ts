@@ -87,7 +87,9 @@ afterEach(async () => {
 
 describe("syncCheckAnnotations", () => {
   const asked = (sync: () => Promise<unknown>) =>
-    callsOf(sync).then((calls) => calls.map((c) => Number(/check-runs\/(\d+)\//.exec(c)![1])));
+    callsOf(sync).then((calls) =>
+      calls.flatMap((c) => /check-runs\/(\d+)\//.exec(c)?.[1] ?? []).map(Number),
+    );
 
   it("drops a job with no annotations from the queue, and keeps one whose fetch failed", async () => {
     await execute("INSERT INTO workflow_runs (id, head_sha, pr_number) VALUES (1, 'abc', 7)");
