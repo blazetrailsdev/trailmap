@@ -292,5 +292,5 @@ What differs: a trails page controller that answers through `rescueFrom` would
 log the exception's status, not the handler's. No trails page controller does
 today (`rescueFrom` appears only on the loopback API, which is not logged), so
 the rows are the same. A trails story:
-`0141-actionpack-surfaced-deviations/override-of-process-action-is-listed-as-an-action`.
+`0291-actionpack/override-of-process-action-is-listed-as-an-action`.
 When it lands, the trails side moves to `processAction` and this entry goes away.
