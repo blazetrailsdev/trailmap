@@ -63,7 +63,12 @@ beforeEach(async () => {
   }
   await Rfc.create({ id: "0124-arel-surfaced-deviations", status: "active" });
   await Rfc.create({ id: "0023-surfaced-deviations", status: "active", packages: ["arel", "activerecord"] });
+  await Rfc.create({ id: "0301-arel", status: "backlog" });
+  await Rfc.create({ id: "0125-arel", status: "active" });
   for (const [id, rfc, status, pkg] of [
+    ["arel-package-draft", "0301-arel", "draft", null],
+    ["arel-package-done", "0301-arel", "done", null],
+    ["arel-named-active", "0125-arel", "ready", null],
     ["arel-bucket-open", "0124-arel-surfaced-deviations", "ready", null],
     ["arel-bucket-done", "0124-arel-surfaced-deviations", "done", null],
     ["catch-all-arel", "0023-surfaced-deviations", "ready", "arel"],
@@ -126,6 +131,14 @@ describe("PackagesController#deviations", () => {
     expect(body).toContain('href="/story/catch-all-arel"');
     expect(body).not.toContain("arel-bucket-done");
     expect(body).not.toContain("catch-all-ar\"");
+  });
+
+  it("lists the open stories of the package's backlog RFC beside the bucket's", async () => {
+    const body = await page("deviations", { name: "arel" });
+    expect(body).toContain('href="/story/arel-package-draft"');
+    expect(body).toContain('href="/story/arel-bucket-open"');
+    expect(body).not.toContain("arel-package-done");
+    expect(body).not.toContain("arel-named-active");
   });
 
   it("rounds a sparkline's half-pixel boundary the same way", async () => {

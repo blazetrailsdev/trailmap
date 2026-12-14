@@ -167,8 +167,9 @@ class PackagesController < ApplicationController
   end
 
   # `/packages/:name/deviations` — receipt counts drillable to their sites,
-  # marks with their trend, parked tests by cited section, open
-  # surfaced-deviations stories, and the cited CLAUDE.md sections.
+  # marks with their trend, parked tests by cited section, open stories from
+  # the package's `backlog` RFC and its surfaced-deviations bucket, and the
+  # cited CLAUDE.md sections.
   def deviations
     @name = params[:name].to_s
     @sha = latest_meta(@name).merge_commit_sha
@@ -190,7 +191,8 @@ class PackagesController < ApplicationController
 
     buckets = Rfc.where("id LIKE ?", "%-surfaced-deviations").pluck(:id)
                  .select { |id| id.match?(/\A\d{4}-/) && id[5..] == "#{@name}-surfaced-deviations" }
-    @surfaced = Story.where(rfc_id: buckets, status: Ranking::OPEN_STORY_STATUSES).order(:id).to_a +
+    package_rfcs = Rfc.where(status: "backlog").pluck(:id).select { |id| id.match?(/\A\d{4}-/) && id[5..] == @name }
+    @surfaced = Story.where(rfc_id: buckets + package_rfcs, status: Ranking::OPEN_STORY_STATUSES).order(:id).to_a +
       Story.touching_package(@name).select { |story| story.rfc_id == CATCH_ALL_BUCKET && Ranking::OPEN_STORY_STATUSES.include?(story.status) }
   end
 
