@@ -24,6 +24,10 @@ module LogsHelper
     "reviewer/drain-claude" => "Drained the Claude reviewers",
     "pause" => "Toggled the spawn loop's pause",
     "refresh-usage" => "Refreshed usage",
+    "agent/setup" => "Set up the agent",
+    "claude-status" => "Rechecked status.claude.com",
+    "github-status" => "Rechecked githubstatus.com",
+    "codex-status" => "Rechecked status.openai.com",
     "spawnloop/rfc-batch-spawn" => "Spawned a batch worker for",
     "spawnloop/rfc-refine" => "Started a refine of",
     "spawnloop/dashboard-spawn" => "Spawned a worker from the dashboard",
@@ -135,6 +139,7 @@ module LogsHelper
               (owner_repo.all?(&:present?) ? Subject.new(owner_repo.join("/"), nil) : nil) ||
               (branch.present? ? Subject.new(branch, nil) : nil) ||
               (log_text(params["agent"]).present? ? Subject.new(log_text(params["agent"]), nil) : nil) ||
+              (path == "agent/setup" && log_text(params["name"]).present? ? Subject.new(log_text(params["name"]), nil) : nil) ||
               (version.present? ? Subject.new(version, "/releases/#{ERB::Util.url_encode(version)}") : nil)
     ActionDescription.new(verb: verb, subject: subject, quote: log_said(params, "text", "message", "answer", "note", "focus"))
   end

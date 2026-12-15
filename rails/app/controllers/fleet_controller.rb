@@ -30,7 +30,13 @@ class FleetController < ApplicationController
     path = params[:path].to_s
     return render plain: "Not a fleet control", status: :not_found unless Fleet::CONTROLS.include?(path)
     return unless require_ringo
-    response = Fleet::Relay.post("#{@base}/#{path}", body: request.raw_post, content_type: request.content_type,
+    query = ""
+    if path == "agent/setup"
+      name = request.query_parameters[:name]
+      query = Fleet.agent_setup_query(name.is_a?(String) ? name : "")
+      return render plain: "name is required", status: :bad_request if query.empty?
+    end
+    response = Fleet::Relay.post("#{@base}/#{path}#{query}", body: request.raw_post, content_type: request.content_type,
                                  timeout: CONTROL_TIMEOUT)
     render plain: response.body, status: response.code.to_i
   rescue Fleet::Relay::Failure => e

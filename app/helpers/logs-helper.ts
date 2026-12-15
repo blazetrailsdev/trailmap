@@ -54,6 +54,10 @@ const FLEET_CONTROL_VERBS: Readonly<Record<string, string>> = {
   "reviewer/drain-claude": "Drained the Claude reviewers",
   pause: "Toggled the spawn loop's pause",
   "refresh-usage": "Refreshed usage",
+  "agent/setup": "Set up the agent",
+  "claude-status": "Rechecked status.claude.com",
+  "github-status": "Rechecked githubstatus.com",
+  "codex-status": "Rechecked status.openai.com",
   "spawnloop/rfc-batch-spawn": "Spawned a batch worker for",
   "spawnloop/rfc-refine": "Started a refine of",
   "spawnloop/dashboard-spawn": "Spawned a worker from the dashboard",
@@ -86,6 +90,7 @@ function fleetControl(params: Record<string, unknown>): ActionDescription {
     (text(params.owner) && text(params.repo) ? { label: `${text(params.owner)}/${text(params.repo)}`, href: null } : null) ??
     (text(params.branch) ? { label: text(params.branch), href: null } : null) ??
     (text(params.agent) ? { label: text(params.agent), href: null } : null) ??
+    (path === "agent/setup" && text(params.name) ? { label: text(params.name), href: null } : null) ??
     (text(params.version) ? { label: text(params.version), href: `/releases/${encodeURIComponent(text(params.version))}` } : null);
   return {
     verb: path === "spawnloop/rfc-refine" && mode === "sunset" ? "Started a sunset of" : verb,

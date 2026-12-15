@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setX } from "../support/config-x.ts";
 import { setEnv } from "@blazetrails/ruby-compat";
-import { FLEET_CONTROLS, FLEET_PANE_PATH, FLEET_REVIEWERS_PATH, SCREEN_HASH_MAX, fleetRepos, isPaneId, isScreenHash, PANE_KEYS_MAX, PANE_MESSAGE_MAX_BYTES, paneKeysProblem, paneMessageProblem } from "../../config/fleet.ts";
+import { agentSetupQuery, FLEET_CONTROLS, FLEET_PANE_PATH, FLEET_REVIEWERS_PATH, SCREEN_HASH_MAX, fleetRepos, isPaneId, isScreenHash, PANE_KEYS_MAX, PANE_MESSAGE_MAX_BYTES, paneKeysProblem, paneMessageProblem } from "../../config/fleet.ts";
 
 /**
  * The dashboard's two configured pieces, unit-tested rather than only through
@@ -69,15 +69,19 @@ describe("fleetRepos", () => {
 describe("FLEET_CONTROLS", () => {
   it("lists exactly the endpoints the page has a button for", () => {
     expect([...FLEET_CONTROLS].sort()).toEqual([
+      "agent/setup",
       "api/pr-trust",
       "ask/answer",
       "broadcast",
       "cancel-cleanup",
       "ci-fixer/spawn",
+      "claude-status",
+      "codex-status",
       "drain",
       "drain-one",
       "external-review/forward",
       "external-review/start",
+      "github-status",
       "merge-pr",
       "pause",
       "poke-stalled",
@@ -154,5 +158,13 @@ describe("paneKeysProblem", () => {
     expect(paneKeysProblem("Enter")).toBe("no keys given");
     expect(paneKeysProblem(Array(PANE_KEYS_MAX + 1).fill("Up"))).toBe("at most 16 keys at a time");
     expect(paneKeysProblem(["Up", "C-c"])).toBe("key C-c is not one of Enter, Up, Down, Left, Right, Escape, Tab");
+  });
+});
+
+describe("agentSetupQuery", () => {
+  it("forwards a bare agent name and nothing else", () => {
+    expect(agentSetupQuery("conductor")).toBe("?name=conductor");
+    expect(agentSetupQuery("usage_scraper-2")).toBe("?name=usage_scraper-2");
+    for (const bad of ["", "../x", "a b", "a&b=c", "x".repeat(65)]) expect(agentSetupQuery(bad)).toBe("");
   });
 });

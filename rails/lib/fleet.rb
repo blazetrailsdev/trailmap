@@ -19,7 +19,10 @@ module Fleet
     "external-prs" => "api/external-prs",
     "external-review" => "api/external-reviews",
     "pr-trust" => "api/pr-trust",
-    "external-on-trusted" => "api/external-on-trusted"
+    "external-on-trusted" => "api/external-on-trusted",
+    "claude-status" => "claude-status",
+    "github-status" => "github-status",
+    "codex-status" => "codex-status"
   }.freeze
 
   # The reads that take `?repo=` alone.
@@ -50,7 +53,14 @@ module Fleet
     poke-stalled cancel-cleanup ask/answer reviewer/drain-codex reviewer/drain-claude pause refresh-usage
     spawnloop/rfc-batch-spawn spawnloop/rfc-refine spawnloop/story-spawn spawnloop/dashboard-spawn
     external-review/start api/pr-trust external-review/forward
+    claude-status github-status codex-status agent/setup
   ].freeze
+
+  # The query `agent/setup` forwards: `?name=<agent>`, or "" when it is not a bare agent name.
+  def self.agent_setup_query(name)
+    return "" unless name.match?(/\A[A-Za-z0-9_-]{1,64}\z/)
+    "?name=#{name}"
+  end
 
   SCREEN_HASH_MAX = 128
 

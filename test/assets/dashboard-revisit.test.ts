@@ -22,8 +22,13 @@ let pageHtml = "";
 
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
+let feedDown = false;
+
 function answer(url: string): Response {
   asked.push(url);
+  if (url === "/fleet/control/github-status") return json({ state: "incident", title: "Incident with Actions" });
+  if (url === "/fleet/control/claude-status") return json({ state: "operational" });
+  if (url.startsWith("/fleet/read/github-status") && feedDown) return new Response("ringo did not answer", { status: 502 });
   if (url.startsWith("/fleet/read/usage")) return json({ queue: [] });
   if (url.startsWith("/fleet/read/asks")) return json({ pending: [] });
   if (url.startsWith("/fleet/read/broadcast-targets")) return json({ all: 1 });
@@ -69,7 +74,7 @@ beforeAll(async () => {
   );
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   await import("../../app/assets/javascripts/dashboard.js");
-  await vi.waitFor(() => expect(memory.answers.size).toBe(6));
+  await vi.waitFor(() => expect(memory.answers.size).toBe(9));
   await vi.waitFor(() => expect(memory.reviewersAt).toBeGreaterThan(0));
   // Turbo's progress bar asked for one when Turbo loaded; only the page's own count.
   frames.length = 0;
@@ -144,5 +149,72 @@ describe("a revisit", () => {
     await settle(30_000);
     expect(count("/fleet/reviewers")).toBe(2);
     expect(count("/fleet/read/usage")).toBe(1);
+  });
+});
+
+describe("the Status box's provider feeds", () => {
+  const github = () => document.getElementById("feedPill-github-status")!;
+
+  it("keeps a recheck's answer, so a revisit draws it and not the older poll's", async () => {
+    github().querySelector("button")!.click();
+    await settle();
+    expect(github().querySelector(".label a")!.textContent).toBe("Incident with Actions");
+
+    endAll();
+    freshBody();
+    await import("../../app/assets/javascripts/dashboard.js?turbo=3");
+    expect(github().querySelector(".label a")!.textContent).toBe("Incident with Actions");
+  });
+
+  it("goes red when the relay cannot read a feed, rather than staying green", async () => {
+    feedDown = true;
+    await settle(60_000);
+    expect(github().classList.contains("ok")).toBe(false);
+    expect(github().querySelector(".connected")!.className).toBe("connected off");
+    expect(github().title).toBe("githubstatus.com: trailmap could not read it from ringo");
+    feedDown = false;
+  });
+});
+
+describe("the Status box's summary line", () => {
+  const summary = (): string => document.getElementById("statusSummary")!.textContent ?? "";
+
+  it("names each provider by its site, and leaves out a pill nothing has answered yet", () => {
+    // events has had no socket open yet; the incident is named by its provider.
+    expect(document.getElementById("eventsPill")!.dataset.pending).toBe("");
+    expect(summary()).toBe("5 need attention: usage scraper, status.claude.com, githubstatus.com, status.openai.com, ringo");
+    expect(summary()).not.toContain("events");
+    expect(summary()).not.toContain("Incident with Actions");
+  });
+
+  it("follows a repaint, and leaves out a hidden pill", async () => {
+    document.getElementById("watchPill")!.style.display = "none";
+    // A ⟳ whose answer says operational repaints its pill, and the line with it.
+    document.querySelector<HTMLButtonElement>("#feedPill-claude-status button")!.click();
+    await settle();
+    expect(summary()).toBe("3 need attention: githubstatus.com, status.openai.com, ringo");
+    // An incident's pill shows its title; the line still names the provider.
+    document.querySelector<HTMLButtonElement>("#feedPill-github-status button")!.click();
+    await settle();
+    expect(document.querySelector("#feedPill-github-status .label")!.textContent).toBe("Incident with Actions");
+    expect(summary()).toBe("3 need attention: githubstatus.com, status.openai.com, ringo");
+  });
+});
+
+describe("a Back to a cached snapshot", () => {
+  it("reuses the painted pills rather than drawing a second set, and puts back a ⟳ left busy", async () => {
+    const button = document.querySelector<HTMLButtonElement>("#feedPill-github-status button")!;
+    button.dataset.busy = "1";
+    button.textContent = "\u2026";
+    const snapshot = document.body.cloneNode(true) as HTMLElement;
+
+    endAll();
+    document.body.replaceChildren(...snapshot.childNodes);
+    await import("../../app/assets/javascripts/dashboard.js?turbo=4");
+
+    expect(document.querySelectorAll('[id^="feedPill-"]')).toHaveLength(3);
+    const reused = document.querySelector<HTMLButtonElement>("#feedPill-github-status button")!;
+    expect(reused.dataset.busy).toBeUndefined();
+    expect(reused.textContent).toBe("\u27f3");
   });
 });

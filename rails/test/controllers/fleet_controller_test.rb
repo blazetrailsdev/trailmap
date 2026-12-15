@@ -119,6 +119,33 @@ class FleetControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "#{StandInRingo::BASE}/spawnloop/dashboard-spawn", "x=1" ] ], posted
   end
 
+  test "control forwards agent/setup with the agent's name, and refuses one without a bare name" do
+    posted = []
+    relay = lambda do |url, body:, content_type:, timeout:|
+      posted << url
+      Net::HTTPOK.new("1.1", "200", "").tap { |r| r.instance_variable_set(:@body, "ok"); r.instance_variable_set(:@read, true) }
+    end
+    with_ringo({}) do
+      Fleet::Relay.stub(:post, relay) do
+        post "/fleet/control/agent/setup?name=conductor"
+        assert_response :success
+        post "/fleet/control/agent/setup?name=../x"
+        assert_response :bad_request
+        assert_equal "name is required", response.body
+        post "/fleet/control/agent/setup"
+        assert_response :bad_request
+        post "/fleet/control/agent/setup?name[]=conductor"
+        assert_response :bad_request
+      end
+    end
+    assert_equal [ "#{StandInRingo::BASE}/agent/setup?name=conductor" ], posted
+  end
+
+  test "control says no ringo is configured before it looks at agent/setup's name" do
+    post "/fleet/control/agent/setup?name=../x"
+    assert_response :service_unavailable
+  end
+
   test "message forwards one line to ringo's send endpoint and passes refusals through" do
     posted = []
     answers = { "/pane/42/send" => [ 204, "" ], "/pane/7/send" => [ 410, "pane %7 has exited; nothing was sent" ] }

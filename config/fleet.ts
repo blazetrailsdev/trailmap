@@ -98,6 +98,10 @@ export const FLEET_READS: Readonly<Record<string, string>> = {
   // take `repo` alone (`repoQuery`).
   "pr-trust": "api/pr-trust",
   "external-on-trusted": "api/external-on-trusted",
+  // The Status box's provider feeds: ringo's cached RSS read of each status page.
+  "claude-status": "claude-status",
+  "github-status": "github-status",
+  "codex-status": "codex-status",
 };
 
 /** The reads that take `?repo=` alone, checked by `repoQuery`. */
@@ -117,6 +121,14 @@ export function externalReviewQuery(repo: string, pr: string): string {
   const query = repoQuery(repo);
   if (query === "" || !/^[0-9]{1,10}$/.test(pr)) return "";
   return `${query}&pr=${pr}`;
+}
+
+/**
+ * The query `agent/setup` forwards: `?name=<agent>`, or "" when it is not a
+ * bare agent name. ringo refuses a name it has no agent for.
+ */
+export function agentSetupQuery(name: string): string {
+  return /^[A-Za-z0-9_-]{1,64}$/.test(name) ? `?name=${name}` : "";
 }
 
 /** The prefix of the pane-screen relay; the pane page polls `<prefix>/<n>/screen`. */
@@ -209,6 +221,12 @@ export const FLEET_CONTROLS: readonly string[] = [
   "reviewer/drain-claude",
   "pause",
   "refresh-usage",
+  // The Status box: re-read a provider's status page now, and set up or re-arm
+  // a long-lived agent's pane (`agent/setup`, which takes `?name=`, `agentSetupQuery`).
+  "claude-status",
+  "github-status",
+  "codex-status",
+  "agent/setup",
   // /rfc/<id>'s dispatches: "Spawn batch", and "Sunset" (rfc-refine, mode sunset).
   "spawnloop/rfc-batch-spawn",
   "spawnloop/rfc-refine",

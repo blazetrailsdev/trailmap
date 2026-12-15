@@ -42,6 +42,10 @@ import {
   spawnLoopView,
   strandedAgents,
   usageScraperPill,
+  STATUS_FEEDS,
+  statusFeedPill,
+  statusSummary,
+  agentPill,
   usageSummary,
   visibleSpawns,
 } from "./fleet-format.js";
@@ -365,24 +369,83 @@ function updatePullFail(failures) {
   pill.title = pullFailTitle(failures);
 }
 
-/** One pill per configured long-lived agent, built once and updated in place. */
+/**
+ * One pill per configured long-lived agent, built once and updated in place.
+ * A pill that is not fully detected is a control: a click asks ringo to set
+ * the agent up (`data-refresh`, handled with the Status box's other pills).
+ */
 function updateAgents(agents) {
   const host = byId("agentPills");
   (agents || []).forEach((a) => {
-    const detected = !!(a.state || {}).detected;
+    const shown = agentPill(a);
     let pill = byId("agentPill-" + a.name);
     if (!pill) {
-      pill = document.createElement("span");
+      pill = document.createElement("button");
+      pill.type = "button";
       pill.className = "pill";
       pill.id = "agentPill-" + a.name;
-      pill.innerHTML = '<span class="connected off"></span><span class="label"></span>';
+      pill.dataset.refresh = "agent/setup?name=" + encodeURIComponent(a.name);
+      pill.innerHTML = '<span class="connected off"></span><span class="label"></span><span class="action" aria-hidden="true">&#10227;</span>';
       pill.querySelector(".label").textContent = a.name;
       host.appendChild(pill);
     }
-    pill.querySelector(".connected").className = "connected " + (detected ? "on" : "off");
-    pill.classList.toggle("ok", detected);
-    pill.title = detected ? a.name + " pane (" + (a.dir || "") + ")" : "no " + a.name + " pane";
+    pill.querySelector(".connected").className = "connected " + (shown.detected ? "on" : "off");
+    pill.querySelector(".action").hidden = shown.detected;
+    pill.classList.toggle("ok", shown.detected);
+    pill.setAttribute("aria-disabled", String(shown.detected));
+    pill.title = shown.title;
   });
+}
+
+/** A provider status pill: its label, linked to the incident while there is one. */
+function paintFeed(feed, answer) {
+  const shown = statusFeedPill(feed, answer);
+  const pill = byId("feedPill-" + feed.name);
+  delete pill.dataset.pending;
+  pill.classList.toggle("ok", shown.ok);
+  pill.querySelector(".connected").className = "connected " + shown.state;
+  pill.title = shown.title;
+  const label = pill.querySelector(".label");
+  label.replaceChildren();
+  if (shown.href) {
+    const link = document.createElement("a");
+    link.href = shown.href;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = shown.label;
+    label.appendChild(link);
+  } else label.textContent = shown.label;
+  syncStatusSummary();
+}
+
+/*
+ * Built once per page. Turbo's Back renders the snapshot it cached, and this
+ * script runs again over it: the pills are already there, so they are reused,
+ * and a ⟳ pressed just before leaving is put back as it was.
+ */
+for (const busy of document.querySelectorAll("#statusGroup [data-busy]")) {
+  delete busy.dataset.busy;
+  const mark = busy.classList.contains("action") ? busy : busy.querySelector(".action");
+  if (mark) mark.textContent = "\u27f3";
+}
+for (const feed of STATUS_FEEDS) {
+  if (byId("feedPill-" + feed.name)) continue;
+  const pill = document.createElement("span");
+  pill.className = "pill";
+  // The summary names the provider, not an incident's title; and a pill not
+  // yet answered is left out of it.
+  pill.dataset.name = feed.site;
+  pill.dataset.pending = "";
+  pill.id = "feedPill-" + feed.name;
+  pill.title = feed.site;
+  pill.innerHTML = '<span class="connected off"></span><span class="label"></span><button type="button" class="action"></button>';
+  pill.querySelector(".label").textContent = feed.site;
+  const button = pill.querySelector("button");
+  button.dataset.refresh = feed.name;
+  button.dataset.reads = feed.name;
+  button.textContent = "\u27f3";
+  button.setAttribute("aria-label", "Check " + feed.site + " now");
+  byId("statusFeedPills").appendChild(pill);
 }
 
 // ---------------------------------------------------------------------------
@@ -460,14 +523,18 @@ function paint(envelope) {
 
   setDot("tmuxDot", !!envelope.tmuxConnected);
   byId("tmuxPill").classList.toggle("ok", !!envelope.tmuxConnected);
+  delete byId("tmuxPill").dataset.pending;
   updateMainCI(envelope.mainCIFailures);
   updatePullFail(envelope.pullFailures);
   updateAgents(envelope.agents);
+  syncStatusSummary();
 }
 
 function setConnected(on) {
   setDot("eventsDot", on);
   byId("eventsPill").classList.toggle("ok", on);
+  delete byId("eventsPill").dataset.pending;
+  syncStatusSummary();
 }
 
 function connect(attempt) {
@@ -716,7 +783,8 @@ function showUsage(id, html, stale) {
  */
 const usageStale = (id) => () => byId(id).classList.add("stale");
 
-poll("usage", 60_000, (u) => {
+const answers = {};
+answers.usage = (u) => {
   showUsage("usageBar", claudeUsage(u), !!u.stale);
   byId("usageSummary").textContent = usageSummary(u);
   const pill = usageScraperPill(u);
@@ -724,6 +792,7 @@ poll("usage", 60_000, (u) => {
   byId("watchDot").className = "connected " + pill.state;
   byId("watchPill").classList.toggle("ok", pill.state === "on");
   byId("watchPill").title = pill.title;
+  syncStatusSummary();
   const held = JSON.stringify(u.queue || []);
   if (held === JSON.stringify(queue) && byId("queueSection").dataset.drawn) return;
   queue = u.queue || [];
@@ -731,7 +800,58 @@ poll("usage", 60_000, (u) => {
   byId("queueSection").style.display = queue.length ? "" : "none";
   byId("queueSection").innerHTML = queueCard(queue);
   requestPaint();
-}, usageStale("usageBar"));
+};
+poll("usage", 60_000, answers.usage, usageStale("usageBar"));
+
+for (const feed of STATUS_FEEDS) {
+  answers[feed.name] = (s) => paintFeed(feed, s);
+  // ringo's own page reads its feeds in-process and cannot fail to; here a
+  // relay sits between, and a pill must not stay green on an answer it lost.
+  poll(feed.name, 60_000, answers[feed.name], () => paintFeed(feed, { state: "unknown", lastError: "trailmap could not read it from ringo" }));
+}
+
+/*
+ * The Status box's summary, from the pills as drawn. Every painter of a pill
+ * calls it once it has painted.
+ */
+function syncStatusSummary() {
+  const pills = [...document.querySelectorAll("#statusGroup .status-group .pill")]
+    .filter((pill) => pill.style.display !== "none" && !("pending" in pill.dataset))
+    .map((pill) => ({ ok: pill.classList.contains("ok"), label: pill.dataset.name ?? pill.querySelector(".label")?.textContent ?? "" }));
+  const text = statusSummary(pills);
+  if (byId("statusSummary").textContent !== text) byId("statusSummary").textContent = text;
+}
+syncStatusSummary();
+
+/*
+ * The Status box's controls: a pill (or its ⟳) with a `data-refresh` names
+ * the ringo control it posts. ringo answers the usage and feed refreshes with
+ * the fresh status, drawn at once; an agent's pill follows on the stream.
+ */
+life.listen(document, "click", async (event) => {
+  const button = event.target instanceof Element ? event.target.closest("button[data-refresh]") : null;
+  if (!button || button.getAttribute("aria-disabled") === "true" || button.dataset.busy) return;
+  event.preventDefault();
+  const mark = button.classList.contains("action") ? button : button.querySelector(".action");
+  const was = mark ? mark.textContent : "";
+  button.dataset.busy = "1";
+  if (mark) mark.textContent = "\u2026";
+  const result = await send({ path: "/" + button.dataset.refresh, body: null });
+  delete button.dataset.busy;
+  if (mark) mark.textContent = was;
+  if (result.ok && answers[button.dataset.reads]) {
+    try {
+      const body = JSON.parse(result.text);
+      // Kept as a poll's answer is, so a revisit draws this one and not the older poll's.
+      memory.answers.set(button.dataset.reads, { body, started: performance.now(), at: Date.now() });
+      answers[button.dataset.reads](body);
+    } catch {
+      // Not ringo's status: the next poll draws it.
+    }
+  } else if (!result.ok) {
+    window.alert("Failed: " + (result.error || result.text));
+  }
+});
 
 poll("codex-usage", 60_000, (u) => showUsage("codexUsageBar", codexUsage(u), !!u.stale), usageStale("codexUsageBar"));
 
@@ -1261,11 +1381,11 @@ life.listen(document, "keydown", (event) => {
 });
 
 // ---------------------------------------------------------------------------
-// The shell: Usage and Loop folding on a phone.
+// The shell: Status, Usage and Loop folding on a phone.
 // ---------------------------------------------------------------------------
 
 /*
- * Usage and Loop are always open on a wide page, their summary out of the tab
+ * Status, Usage and Loop are always open on a wide page, their summary out of the tab
  * order, and fold to that summary line below 700px, opening on tap. Crossing
  * 700px either way puts both back.
  */

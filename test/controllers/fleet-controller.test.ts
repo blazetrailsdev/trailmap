@@ -167,8 +167,9 @@ describe("FleetController in a preview", () => {
   });
 });
 
-async function control(path: string, body?: unknown) {
+async function control(path: string, body?: unknown, query = "") {
   const tc = await controllerTestCase(FleetController);
+  if (query) tc.request.setHeader("QUERY_STRING", query);
   await tc.post("control", {
     params: { path },
     ...(body === undefined ? {} : { body: JSON.stringify(body), as: "json" }),
@@ -187,6 +188,21 @@ describe("FleetController#control", () => {
     expect(received[0]!.url).toBe("/merge-pr");
     expect(received[0]!.contentType).toContain("application/json");
     expect(JSON.parse(received[0]!.body)).toEqual({ owner: "o", repo: "r", pr: 7 });
+  });
+
+  it("forwards agent/setup with the agent's name, and refuses one without a bare name", async () => {
+    setEnv("RINGO_BASE", ringoBaseUrl);
+
+    expect((await control("agent/setup", undefined, "name=conductor")).status).toBe(200);
+    expect(received.map((r) => r.url)).toEqual(["/agent/setup?name=conductor"]);
+    expect(await control("agent/setup", undefined, "name=..%2Fx")).toEqual({ status: 400, body: "name is required" });
+    expect(await control("agent/setup")).toEqual({ status: 400, body: "name is required" });
+    expect(await control("agent/setup", undefined, "name[]=conductor")).toEqual({ status: 400, body: "name is required" });
+    expect(received).toHaveLength(1);
+  });
+
+  it("says no ringo is configured before it looks at agent/setup's name, as the Rails twin does", async () => {
+    expect((await control("agent/setup", undefined, "name=..%2Fx")).status).toBe(503);
   });
 
   it("passes a refusal through, so the button can say why", async () => {

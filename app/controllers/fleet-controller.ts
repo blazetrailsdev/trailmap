@@ -1,7 +1,7 @@
 import { ringoFailure } from "../../lib/ringo-failure.ts";
 import { cachedRingoRead, clearRingoReadCache } from "../../lib/ringo-read-cache.ts";
 import { ApplicationController } from "./application-controller.ts";
-import { externalReviewQuery, FLEET_CONTROLS, FLEET_READS, REPO_READS, repoQuery, isPaneId, isScreenHash, paneKeysProblem, paneMessageProblem } from "../../config/fleet.ts";
+import { agentSetupQuery, externalReviewQuery, FLEET_CONTROLS, FLEET_READS, REPO_READS, repoQuery, isPaneId, isScreenHash, paneKeysProblem, paneMessageProblem } from "../../config/fleet.ts";
 import { Setting } from "../models/setting.ts";
 import { isWebSocketRequest, relayEvents, type RelaySocket } from "../../lib/fleet-relay.ts";
 import {
@@ -118,10 +118,20 @@ export class FleetController extends ApplicationController {
       return;
     }
 
+    let query = "";
+    if (path === "agent/setup") {
+      const name = this.request.queryParameters.name;
+      query = agentSetupQuery(typeof name === "string" ? name : "");
+      if (query === "") {
+        await this.render({ plain: "name is required", status: 400 });
+        return;
+      }
+    }
+
     const body = this.request.rawPost;
     const contentType = this.request.getHeader("CONTENT_TYPE");
     try {
-      const response = await fetch(`${base}/${path}`, {
+      const response = await fetch(`${base}/${path}${query}`, {
         method: "POST",
         signal: AbortSignal.timeout(CONTROL_TIMEOUT_MS),
         // rawPost is bytes for a binary body (trails#9191); fetch takes either.

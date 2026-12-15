@@ -73,6 +73,15 @@ class LogsHelperTest < ActionView::TestCase
     assert_equal "Pressed “something-new”", describe_action(row("fleet", "control", { "path" => "something-new" })).verb
   end
 
+  test "names the agent a setup was for, and the status page a recheck read" do
+    setup = describe_action(row("fleet", "control", { "path" => "agent/setup", "name" => "conductor" }))
+    assert_equal "Set up the agent", setup.verb
+    assert_equal "conductor", setup.subject.label
+    assert_equal "Rechecked githubstatus.com", describe_action(row("fleet", "control", { "path" => "github-status" })).verb
+    assert_equal "Rechecked status.claude.com", describe_action(row("fleet", "control", { "path" => "claude-status" })).verb
+    assert_equal "Rechecked status.openai.com", describe_action(row("fleet", "control", { "path" => "codex-status" })).verb
+  end
+
   test "falls back to controller#action for an action with no sentence" do
     d = describe_action(row("widgets", "frob", { "text" => "x" }))
     assert_equal [ "widgets#frob", nil, "x" ], [ d.verb, d.subject, d.quote ]

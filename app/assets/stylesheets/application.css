@@ -618,7 +618,6 @@ ul { margin: 0 0 10px 20px; }
  * The dashboard, in GitHub's vocabulary (docs/style-guide.md): status labels,
  * two boxes with a grey header, a list toolbar, and one box of rows per repo.
  */
-.fleet-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 
 /* The list's toolbar: the search field, then the actions. */
 .list-toolbar { display: flex; align-items: center; gap: 8px; margin: 8px 0 16px; }
@@ -671,7 +670,12 @@ ul { margin: 0 0 10px 20px; }
 /* Failures sort ahead of the healthy pills, so what needs attention reads first. */
 .status-group .pill { order: -1; }
 .status-group .pill.ok { order: 1; }
-.status-group #mainCIPills { display: contents; }
+.status-group #mainCIPills, .status-group #statusFeedPills, .status-group #agentPills { display: contents; }
+.status-group .pill .label a { color: inherit; }
+.status-group .pill button.action { border: 0; padding: 0; background: none; font: inherit; cursor: pointer; }
+.status-group .pill button.action:hover { color: var(--ink); }
+.status-group button.pill[aria-disabled="true"] { cursor: default; }
+.status-group button.pill[aria-disabled="true"]:hover { background: var(--surface); }
 .connected { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
 .connected.on { background: var(--green); }
 .connected.off { background: var(--red); }
@@ -1050,6 +1054,7 @@ kbd {
 @media (max-width: 700px) {
   .top-pair { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-inline: -24px; }
   .top-pair > .card { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+  #statusGroup { margin: 0 -24px 8px; border-radius: 0; border-inline: 0; }
   details.card.fold > summary.card-head { border-radius: 0; cursor: pointer; }
   details.fold > summary .field-note::after { content: " ›"; }
   details.card.fold:not([open]) { padding-bottom: 0; }
@@ -1073,7 +1078,7 @@ kbd {
   .palette-x { display: none; }
 }
 @media (max-width: 640px) {
-  .top-pair, .sessions { margin-inline: -16px; }
+  .top-pair, .sessions, #statusGroup { margin-inline: -16px; }
 }
 
 /*
