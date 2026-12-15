@@ -671,12 +671,6 @@ ul { margin: 0 0 10px 20px; }
 .status-group .pill { order: -1; }
 .status-group .pill.ok { order: 1; }
 .status-group #mainCIPills, .status-group #statusFeedPills, .status-group #agentPills { display: contents; }
-/* The Status box: a box with the grey header Usage and Loop have. */
-.health-box { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 0 0 4px; margin-bottom: 16px; }
-.health-box > .card-head {
-  margin: 0 0 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; background: var(--surface-2);
-}
-.health-box > .status-group { margin: 0 16px 8px; }
 .status-group .pill .label a { color: inherit; }
 .status-group .pill button.action { border: 0; padding: 0; background: none; font: inherit; cursor: pointer; }
 .status-group .pill button.action:hover { color: var(--ink); }
@@ -1060,8 +1054,7 @@ kbd {
 @media (max-width: 700px) {
   .top-pair { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-inline: -24px; }
   .top-pair > .card { border-radius: 0; border-inline: 0; margin-bottom: 0; }
-  .health-box { margin: 0 -24px 8px; border-radius: 0; border-inline: 0; }
-  .health-box > .card-head { border-radius: 0; }
+  #statusGroup { margin: 0 -24px 8px; border-radius: 0; border-inline: 0; }
   details.card.fold > summary.card-head { border-radius: 0; cursor: pointer; }
   details.fold > summary .field-note::after { content: " ›"; }
   details.card.fold:not([open]) { padding-bottom: 0; }
@@ -1085,7 +1078,7 @@ kbd {
   .palette-x { display: none; }
 }
 @media (max-width: 640px) {
-  .top-pair, .sessions, .health-box { margin-inline: -16px; }
+  .top-pair, .sessions, #statusGroup { margin-inline: -16px; }
 }
 
 /*

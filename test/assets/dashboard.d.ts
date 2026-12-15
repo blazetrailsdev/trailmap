@@ -22,6 +22,7 @@ declare module "*/app/assets/javascripts/fleet-memory.js" {
 
 // dashboard.js under a Drive render's fresh query: the same page code, run again.
 declare module "*/app/assets/javascripts/dashboard.js?turbo=2" {}
+declare module "*/app/assets/javascripts/dashboard.js?turbo=3" {}
 
 // page-life.js: the revisit test ends a run as a Drive render does, and
 // parity-draw.test.ts ends one while the chart's data is in flight.

@@ -44,6 +44,7 @@ import {
   usageScraperPill,
   STATUS_FEEDS,
   statusFeedPill,
+  statusSummary,
   agentPill,
   usageSummary,
   visibleSpawns,
@@ -788,6 +789,23 @@ for (const feed of STATUS_FEEDS) {
 }
 
 /*
+ * The Status box's summary, from the pills as drawn: every painter above
+ * changes them, so it follows the box rather than each painter.
+ */
+const statusGroup = document.querySelector("#statusGroup .status-group");
+function syncStatusSummary() {
+  const pills = [...statusGroup.querySelectorAll(".pill")]
+    .filter((pill) => pill.style.display !== "none")
+    .map((pill) => ({ ok: pill.classList.contains("ok"), label: pill.querySelector(".label")?.textContent ?? "" }));
+  const text = statusSummary(pills);
+  if (byId("statusSummary").textContent !== text) byId("statusSummary").textContent = text;
+}
+const statusWatch = new MutationObserver(syncStatusSummary);
+statusWatch.observe(statusGroup, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"] });
+life.onEnd(() => statusWatch.disconnect());
+syncStatusSummary();
+
+/*
  * The Status box's controls: a pill (or its ⟳) with a `data-refresh` names
  * the ringo control it posts. ringo answers the usage and feed refreshes with
  * the fresh status, drawn at once; an agent's pill follows on the stream.
@@ -1345,11 +1363,11 @@ life.listen(document, "keydown", (event) => {
 });
 
 // ---------------------------------------------------------------------------
-// The shell: Usage and Loop folding on a phone.
+// The shell: Status, Usage and Loop folding on a phone.
 // ---------------------------------------------------------------------------
 
 /*
- * Usage and Loop are always open on a wide page, their summary out of the tab
+ * Status, Usage and Loop are always open on a wide page, their summary out of the tab
  * order, and fold to that summary line below 700px, opening on tap. Crossing
  * 700px either way puts both back.
  */

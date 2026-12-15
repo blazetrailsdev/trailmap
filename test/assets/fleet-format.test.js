@@ -22,6 +22,7 @@ import {
   usageScraperPill,
   STATUS_FEEDS,
   statusFeedPill,
+  statusSummary,
   agentPill,
   controlOutcome,
   controlRequest,
@@ -1517,5 +1518,14 @@ describe("askAnswers", () => {
       focus: "f", says: "ask-hint-q", hint: "Question 2 still needs an answer",
     });
     expect(controlRequest("answer-ask", { id: "q", answer: "a\nb" }).body).toEqual({ id: "q", answer: "a\nb" });
+  });
+});
+
+describe("the Status box's summary line", () => {
+  it("names what needs attention, or says all is healthy", () => {
+    expect(statusSummary([])).toBe("");
+    expect(statusSummary([{ ok: true, label: "events" }, { ok: true, label: "tmux" }])).toBe("all 2 healthy");
+    expect(statusSummary([{ ok: true, label: "events" }, { ok: false, label: "ringo" }])).toBe("1 needs attention: ringo");
+    expect(statusSummary([{ ok: false, label: "ringo" }, { ok: false, label: "usage scraper" }])).toBe("2 need attention: ringo, usage scraper");
   });
 });

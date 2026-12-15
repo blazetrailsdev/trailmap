@@ -1597,3 +1597,14 @@ export function agentPill(a) {
   else title = a.name + " claude running but remote control off — click to re-arm (/rc)";
   return { detected: false, title };
 }
+
+/**
+ * The Status box's summary line, which is all a folded box shows on a phone:
+ * what needs attention by name, or that everything shown is healthy.
+ */
+export function statusSummary(pills) {
+  const bad = pills.filter((p) => !p.ok).map((p) => p.label);
+  if (!pills.length) return "";
+  if (!bad.length) return "all " + pills.length + " healthy";
+  return bad.length + " need" + (bad.length === 1 ? "s" : "") + " attention: " + bad.join(", ");
+}
