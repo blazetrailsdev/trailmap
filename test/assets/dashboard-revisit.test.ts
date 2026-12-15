@@ -22,8 +22,12 @@ let pageHtml = "";
 
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
+let feedDown = false;
+
 function answer(url: string): Response {
   asked.push(url);
+  if (url === "/fleet/control/github-status") return json({ state: "incident", title: "Incident with Actions" });
+  if (url.startsWith("/fleet/read/github-status") && feedDown) return new Response("ringo did not answer", { status: 502 });
   if (url.startsWith("/fleet/read/usage")) return json({ queue: [] });
   if (url.startsWith("/fleet/read/asks")) return json({ pending: [] });
   if (url.startsWith("/fleet/read/broadcast-targets")) return json({ all: 1 });
@@ -144,5 +148,29 @@ describe("a revisit", () => {
     await settle(30_000);
     expect(count("/fleet/reviewers")).toBe(2);
     expect(count("/fleet/read/usage")).toBe(1);
+  });
+});
+
+describe("the Status box's provider feeds", () => {
+  const github = () => document.getElementById("feedPill-github-status")!;
+
+  it("keeps a recheck's answer, so a revisit draws it and not the older poll's", async () => {
+    github().querySelector("button")!.click();
+    await settle();
+    expect(github().querySelector(".label a")!.textContent).toBe("Incident with Actions");
+
+    endAll();
+    freshBody();
+    await import("../../app/assets/javascripts/dashboard.js?turbo=3");
+    expect(github().querySelector(".label a")!.textContent).toBe("Incident with Actions");
+  });
+
+  it("goes red when the relay cannot read a feed, rather than staying green", async () => {
+    feedDown = true;
+    await settle(60_000);
+    expect(github().classList.contains("ok")).toBe(false);
+    expect(github().querySelector(".connected")!.className).toBe("connected off");
+    expect(github().title).toBe("githubstatus.com: trailmap could not read it from ringo");
+    feedDown = false;
   });
 });
