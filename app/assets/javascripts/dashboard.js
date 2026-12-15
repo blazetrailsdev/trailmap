@@ -782,7 +782,9 @@ poll("usage", 60_000, answers.usage, usageStale("usageBar"));
 
 for (const feed of STATUS_FEEDS) {
   answers[feed.name] = (s) => paintFeed(feed, s);
-  poll(feed.name, 60_000, answers[feed.name]);
+  // ringo's own page reads its feeds in-process and cannot fail to; here a
+  // relay sits between, and a pill must not stay green on an answer it lost.
+  poll(feed.name, 60_000, answers[feed.name], () => paintFeed(feed, { state: "unknown", lastError: "trailmap could not read it from ringo" }));
 }
 
 /*
@@ -803,7 +805,10 @@ life.listen(document, "click", async (event) => {
   if (mark) mark.textContent = was;
   if (result.ok && answers[button.dataset.reads]) {
     try {
-      answers[button.dataset.reads](JSON.parse(result.text));
+      const body = JSON.parse(result.text);
+      // Kept as a poll's answer is, so a revisit draws this one and not the older poll's.
+      memory.answers.set(button.dataset.reads, { body, started: performance.now(), at: Date.now() });
+      answers[button.dataset.reads](body);
     } catch {
       // Not ringo's status: the next poll draws it.
     }

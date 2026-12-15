@@ -134,9 +134,16 @@ class FleetControllerTest < ActionDispatch::IntegrationTest
         assert_equal "name is required", response.body
         post "/fleet/control/agent/setup"
         assert_response :bad_request
+        post "/fleet/control/agent/setup?name[]=conductor"
+        assert_response :bad_request
       end
     end
     assert_equal [ "#{StandInRingo::BASE}/agent/setup?name=conductor" ], posted
+  end
+
+  test "control says no ringo is configured before it looks at agent/setup's name" do
+    post "/fleet/control/agent/setup?name=../x"
+    assert_response :service_unavailable
   end
 
   test "message forwards one line to ringo's send endpoint and passes refusals through" do

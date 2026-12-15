@@ -22,6 +22,18 @@ const ENVELOPE = {
   prs: [PR, { ...PR, pr: 8, pane: "%4" }, { ...PR, pr: 9, pane: "%11" }],
   spawns: [{ story_id: "a-story", branch: "b-branch", status: "failed" }],
   fixers: [{ owner: "o", repo: "r", consecutive_red: 1, red_sha: "abc1234" }],
+  // conductor is up, so its pill is inert; ringo's window has no claude, so a click sets it up.
+  agents: [
+    { name: "conductor", dir: "/w/c", state: { window: true, claude: true, named: true, rc: true, detected: true } },
+    { name: "ringo", dir: "/w/r", state: { window: true, claude: false, detected: false } },
+  ],
+};
+// ringo's provider feeds: GET reads its cache, POST refetches. githubstatus.com
+// turns out to be in an incident when it is rechecked.
+const FEEDS: Record<string, Record<string, unknown>> = {
+  "/claude-status": { state: "operational" },
+  "/github-status": { state: "operational" },
+  "/codex-status": { state: "unknown", lastError: "fetch status.openai.com: timeout" },
 };
 const ANSWERS: Record<string, [number, string]> = {
   "/merge-pr": [200, "merged"],
@@ -61,6 +73,7 @@ const READS: Record<string, () => unknown> = {
   "/broadcast/targets": () => ({ all: 3, "ci-red": ciRed }),
   "/usage-status": () => usage,
   "/ask/list": () => ASKS,
+  ...Object.fromEntries(Object.entries(FEEDS).map(([path, feed]) => [path, () => feed])),
 };
 const posts: Array<[string, unknown]> = [];
 const PANE_SCREEN = { exists: true, html: "<span>$ </span>", hash: "h1", cwd: "/w/r", lines: 1, status: "idle" };
@@ -120,6 +133,9 @@ const ringo = (await getHttpAsync()).createServer((req, res) => {
       if (path === "/pause") usage.manualPause = sent.paused;
       if (path === "/refresh-usage") usage.watchConnected = true;
       let [status, text] = ANSWERS[path] ?? [404, "not a ringo endpoint"];
+      if (path === "/github-status") FEEDS[path] = { state: "incident", title: "Incident with Actions" };
+      if (FEEDS[path]) [status, text] = [200, JSON.stringify(FEEDS[path])];
+      if (path === "/agent/setup?name=ringo") [status, text] = [200, "set up"];
       // ringo types a line into a live pane, and refuses one for a pane that went meanwhile.
       if (path === "/pane/5/send") [status, text] = sent.text === "too late" ? [410, PANE_GONE] : [204, ""];
       if (path === "/pane/4/send" || path === "/pane/4/keys" || path === "/pane/11/send") [status, text] = [204, ""];
@@ -258,6 +274,11 @@ const CASES: Array<{ name: string; on: string; act?: string; post: [string, unkn
       `[...document.querySelectorAll('#s-pr-o-r-8 .events .log-you .log-text')].some((t) => t.textContent === "please rebase")` },
   { name: "refresh usage from the scraper pill", on: byId("watchPill"), post: ["/refresh-usage", null],
     after: `!b.disabled && ${byId("watchDot")}.className === "connected on"` },
+  { name: "recheck a provider's status page from its pill", on: `document.querySelector("#feedPill-github-status button")`, post: ["/github-status", null],
+    after: `b.textContent === "\u27f3" && b.closest(".pill").querySelector(".label a")?.textContent === "Incident with Actions" && ` +
+      `b.closest(".pill").querySelector(".label a").href === "https://www.githubstatus.com/"` },
+  { name: "set up an agent from its pill", on: byId("agentPill-ringo"), post: ["/agent/setup?name=ringo", null],
+    after: `!b.dataset.busy && b.querySelector(".action").textContent === "\u27f3"` },
   // Last, because a reviewer's refresh repaints the rows: the `+` gives way to the pane.
   { name: "add reviewer", on: button("add-reviewer", "7"),
     post: ["/reviewer/assign", { owner: "o", repo: "r", pr: 7, agent: "codex", respawn: false }],
@@ -286,6 +307,19 @@ await until("both rows expanded, the second by a click on the row", () =>
   evaluate(`!!${button("add-worker")} && !!${button("add-reviewer", "8")} && !!document.querySelector('#s-pr-o-r-8 .term-prompt')`),
 );
 console.log("ok  expand and collapse, and every pane control in the expanded card");
+
+// The Status box: each feed drawn from its read, and a detected agent's pill inert.
+await until("the status feeds and agents to draw", () =>
+  evaluate(
+    `${byId("feedPill-claude-status")}.classList.contains("ok") && ${byId("feedPill-codex-status")}.title === "status.openai.com: fetch status.openai.com: timeout" && ` +
+      `${byId("agentPill-conductor")}.getAttribute("aria-disabled") === "true" && ${byId("agentPill-ringo")}.getAttribute("aria-disabled") === "false"`,
+  ),
+);
+const inertBefore = posts.length;
+await evaluate(`${byId("agentPill-conductor")}.click(); true`);
+await new Promise((resolve) => setTimeout(resolve, 500));
+if (posts.length !== inertBefore) throw new Error(`dashboard-e2e: a detected agent's pill posted ${JSON.stringify(posts[inertBefore])}`);
+console.log("ok  the provider feeds drawn, and a detected agent's pill inert");
 
 // The loop's toggle cannot know which way to go until ringo has said whether
 // the loop runs: it is held, and says why, until the first read answers.

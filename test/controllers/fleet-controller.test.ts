@@ -197,7 +197,12 @@ describe("FleetController#control", () => {
     expect(received.map((r) => r.url)).toEqual(["/agent/setup?name=conductor"]);
     expect(await control("agent/setup", undefined, "name=..%2Fx")).toEqual({ status: 400, body: "name is required" });
     expect(await control("agent/setup")).toEqual({ status: 400, body: "name is required" });
+    expect(await control("agent/setup", undefined, "name[]=conductor")).toEqual({ status: 400, body: "name is required" });
     expect(received).toHaveLength(1);
+  });
+
+  it("says no ringo is configured before it looks at agent/setup's name, as the Rails twin does", async () => {
+    expect((await control("agent/setup", undefined, "name=..%2Fx")).status).toBe(503);
   });
 
   it("passes a refusal through, so the button can say why", async () => {

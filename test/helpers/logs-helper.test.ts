@@ -72,6 +72,15 @@ describe("describeAction", () => {
     expect(describeAction(row("fleet", "control", { path: "something-new" })).verb).toBe("Pressed “something-new”");
   });
 
+  it("names the agent a setup was for, and the status page a recheck read", () => {
+    expect(describeAction(row("fleet", "control", { path: "agent/setup", name: "conductor" }))).toEqual({
+      verb: "Set up the agent", subject: { label: "conductor", href: null }, quote: null,
+    });
+    expect(describeAction(row("fleet", "control", { path: "github-status" })).verb).toBe("Rechecked githubstatus.com");
+    expect(describeAction(row("fleet", "control", { path: "claude-status" })).verb).toBe("Rechecked status.claude.com");
+    expect(describeAction(row("fleet", "control", { path: "codex-status" })).verb).toBe("Rechecked status.openai.com");
+  });
+
   it("falls back to controller#action for an action with no sentence", () => {
     expect(describeAction(row("widgets", "frob", { text: "x" }))).toEqual({ verb: "widgets#frob", subject: null, quote: "x" });
   });

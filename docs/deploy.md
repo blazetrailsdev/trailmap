@@ -1213,6 +1213,7 @@ configured by `config/ringo-readonly/default.conf`.
   | `/spawnloop/config`, `/reviewer/config` | `SpawnLoop.HandleConfig`, `ReviewerStore.HandleReviewerConfig` | GET reads; only POST writes |
   | `/api/external-prs`, `/api/external-reviews` | `ExternalInbox.HandlePRs`, `ExternalReviews.HandleDrafts` | read the inbox and a draft file |
   | `/api/pr-trust`, `/api/external-on-trusted` | `PRTrustGrants.HandleGrants`, `Handler.HandleOnTrusted` | GET reads; only POST grants |
+  | `/claude-status`, `/github-status`, `/codex-status` | inline in `main.go` | GET reads the cached feed; only POST fetches |
 
   A path added to the list is audited the same way, and the commit named here.
 - **The application says so too.** With `TRAILMAP_PREVIEW` set, both apps
