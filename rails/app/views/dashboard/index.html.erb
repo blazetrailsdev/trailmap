@@ -13,16 +13,22 @@
   </div>
 <% end %>
 
-<div class="fleet-header">
-  <div class="status-group" title="Connection status">
+<!-- The Status box: the page's own connections, ringo's watchers, the
+     provider status pages, main CI and the long-lived agents. A pill that can
+     act is a button naming its ringo control (`data-refresh`); healthy pills
+     sort after the ones that need attention. -->
+<section class="health-box" aria-labelledby="statusTitle">
+  <div class="card-head"><span class="card-title" id="statusTitle">Status</span></div>
+  <div class="status-group">
     <span class="pill" id="eventsPill" title="Dashboard event stream"><span class="connected off" id="eventsDot"></span><span class="label">events</span></span>
     <span class="pill" id="tmuxPill" title="tmux socket to agent panes"><span class="connected off" id="tmuxDot"></span><span class="label">tmux</span></span>
     <span id="mainCIPills"></span>
-    <button type="button" class="pill" id="watchPill" data-action="refresh-usage" title="claude.ai usage scraper (local browser watch)" style="display:none"><span class="connected off" id="watchDot"></span><span class="label">usage scraper</span><span class="action">&#10227;</span></button>
+    <button type="button" class="pill" id="watchPill" data-refresh="refresh-usage" data-reads="usage" title="claude.ai usage scraper (local browser watch)" style="display:none"><span class="connected off" id="watchDot"></span><span class="label">usage scraper</span><span class="action" aria-hidden="true">&#10227;</span></button>
+    <span id="statusFeedPills"></span>
     <span class="pill" id="pullFailPill" style="display:none"><span class="connected off" id="pullFailDot"></span><span class="label" id="pullFailLabel">pull failed</span></span>
     <span id="agentPills"></span>
   </div>
-</div>
+</section>
 
 <!-- Usage and Loop fold to their summary line below 700px; on a wide page
      dashboard.js keeps them open and their summary out of the tab order. -->

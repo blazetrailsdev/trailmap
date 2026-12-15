@@ -618,7 +618,6 @@ ul { margin: 0 0 10px 20px; }
  * The dashboard, in GitHub's vocabulary (docs/style-guide.md): status labels,
  * two boxes with a grey header, a list toolbar, and one box of rows per repo.
  */
-.fleet-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 
 /* The list's toolbar: the search field, then the actions. */
 .list-toolbar { display: flex; align-items: center; gap: 8px; margin: 8px 0 16px; }
@@ -671,7 +670,18 @@ ul { margin: 0 0 10px 20px; }
 /* Failures sort ahead of the healthy pills, so what needs attention reads first. */
 .status-group .pill { order: -1; }
 .status-group .pill.ok { order: 1; }
-.status-group #mainCIPills { display: contents; }
+.status-group #mainCIPills, .status-group #statusFeedPills, .status-group #agentPills { display: contents; }
+/* The Status box: a box with the grey header Usage and Loop have. */
+.health-box { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 0 0 4px; margin-bottom: 16px; }
+.health-box > .card-head {
+  margin: 0 0 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; background: var(--surface-2);
+}
+.health-box > .status-group { margin: 0 16px 8px; }
+.status-group .pill .label a { color: inherit; }
+.status-group .pill button.action { border: 0; padding: 0; background: none; font: inherit; cursor: pointer; }
+.status-group .pill button.action:hover { color: var(--ink); }
+.status-group button.pill[aria-disabled="true"] { cursor: default; }
+.status-group button.pill[aria-disabled="true"]:hover { background: var(--surface); }
 .connected { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
 .connected.on { background: var(--green); }
 .connected.off { background: var(--red); }
@@ -1050,6 +1060,8 @@ kbd {
 @media (max-width: 700px) {
   .top-pair { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-inline: -24px; }
   .top-pair > .card { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+  .health-box { margin: 0 -24px 8px; border-radius: 0; border-inline: 0; }
+  .health-box > .card-head { border-radius: 0; }
   details.card.fold > summary.card-head { border-radius: 0; cursor: pointer; }
   details.fold > summary .field-note::after { content: " ›"; }
   details.card.fold:not([open]) { padding-bottom: 0; }
@@ -1073,7 +1085,7 @@ kbd {
   .palette-x { display: none; }
 }
 @media (max-width: 640px) {
-  .top-pair, .sessions { margin-inline: -16px; }
+  .top-pair, .sessions, .health-box { margin-inline: -16px; }
 }
 
 /*

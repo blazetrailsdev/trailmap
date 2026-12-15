@@ -69,7 +69,7 @@ beforeAll(async () => {
   );
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   await import("../../app/assets/javascripts/dashboard.js");
-  await vi.waitFor(() => expect(memory.answers.size).toBe(6));
+  await vi.waitFor(() => expect(memory.answers.size).toBe(9));
   await vi.waitFor(() => expect(memory.reviewersAt).toBeGreaterThan(0));
   // Turbo's progress bar asked for one when Turbo loaded; only the page's own count.
   frames.length = 0;

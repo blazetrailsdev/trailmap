@@ -430,8 +430,6 @@ export function controlRequest(action, data, page = {}) {
     }
     // `refreshUsageNow`: the scraper pill's click. ringo answers with the
     // fresh status, which the re-read draws.
-    case "refresh-usage":
-      return { path: "/refresh-usage", body: null, keep: true, refresh: "usage", errorAlert: (message) => "Usage refresh failed: " + message, failureAlert: (text) => "Usage refresh failed: " + text };
     case "merge": {
       const pr = Number(data.pr);
       return {
@@ -739,11 +737,6 @@ export function controlOutcome(request, result, label) {
   if (request.says) {
     if (!succeeded) return { disabled: false, say: "Error: " + (answered ? result.text : result.error) };
     return { disabled: false, say: "Spawned: " + result.text, clear: request.clears, closeSpawn: true };
-  }
-  // A control that stays where it is: it comes back, and says nothing on itself.
-  if (request.keep) {
-    const alert = answered ? request.failureAlert : request.errorAlert;
-    return { ...outcome, disabled: false, ...(!succeeded && alert ? { alert: alert(answered ? result.text : result.error) } : {}) };
   }
   if (request.state) {
     if (succeeded) return stateOutcome(result.text);
@@ -1558,3 +1551,49 @@ export const pullFailTitle = (failures) =>
       String(f.error || "git pull failed").replace(/\n/g, "\n  "),
     )
     .join("\n");
+
+/**
+ * The provider status pages ringo watches (`renderClaudeStatus`,
+ * `renderGithubStatus`, `renderCodexStatus` in `dashboard.go`), by the read
+ * and control name both answer to. Only OpenAI's feed carries its own link:
+ * ringo filters it to Codex incidents, so the link names the one it kept.
+ */
+export const STATUS_FEEDS = [
+  { name: "claude-status", site: "status.claude.com", href: "https://status.claude.com" },
+  { name: "github-status", site: "githubstatus.com", href: "https://www.githubstatus.com" },
+  { name: "codex-status", site: "status.openai.com", href: "https://status.openai.com", linked: true, scope: "Codex" },
+];
+
+/**
+ * One feed's pill for ringo's answer `{ state, title, link, fetchedAt, lastError }`:
+ * on and quiet while operational, amber with the incident's title linked to
+ * its page during an incident, red with ringo's error when the feed could not
+ * be read.
+ */
+export function statusFeedPill(feed, s, now = Date.now()) {
+  if (s.state === "operational") {
+    const checked = s.fetchedAt ? " (checked " + timeAgo(s.fetchedAt, now) + ")" : "";
+    return { state: "on", ok: true, label: feed.site, href: null, title: feed.site + " — " + (feed.scope ? feed.scope + " " : "") + "operational" + checked };
+  }
+  if (s.state === "incident") {
+    const link = feed.linked && /^https:\/\//.test(s.link || "") ? s.link : feed.href;
+    return { state: "stale", ok: false, label: s.title || feed.site, href: link, title: feed.site + " incident — open the title for details" };
+  }
+  return { state: "off", ok: false, label: feed.site, href: null, title: feed.site + ": " + (s.lastError || "status unknown") };
+}
+
+/**
+ * A long-lived agent's pill (ringo's `updateAgents`): green and inert when
+ * fully detected; otherwise a control that sets the agent up, with the reason
+ * it is not. ringo decides between a fresh window and re-arming the live pane.
+ */
+export function agentPill(a) {
+  const st = a.state || {};
+  if (st.detected) return { detected: true, title: a.name + " pane (" + (a.dir || "") + ")" };
+  let title;
+  if (!st.window) title = "no " + a.name + " pane — click to set up";
+  else if (!st.claude) title = a.name + " window found but no live claude — click to set up";
+  else if (!st.named) title = a.name + " claude running but session not named — click to re-arm (/rename, /rc)";
+  else title = a.name + " claude running but remote control off — click to re-arm (/rc)";
+  return { detected: false, title };
+}

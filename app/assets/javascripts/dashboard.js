@@ -42,6 +42,9 @@ import {
   spawnLoopView,
   strandedAgents,
   usageScraperPill,
+  STATUS_FEEDS,
+  statusFeedPill,
+  agentPill,
   usageSummary,
   visibleSpawns,
 } from "./fleet-format.js";
@@ -365,24 +368,66 @@ function updatePullFail(failures) {
   pill.title = pullFailTitle(failures);
 }
 
-/** One pill per configured long-lived agent, built once and updated in place. */
+/**
+ * One pill per configured long-lived agent, built once and updated in place.
+ * A pill that is not fully detected is a control: a click asks ringo to set
+ * the agent up (`data-refresh`, handled with the Status box's other pills).
+ */
 function updateAgents(agents) {
   const host = byId("agentPills");
   (agents || []).forEach((a) => {
-    const detected = !!(a.state || {}).detected;
+    const shown = agentPill(a);
     let pill = byId("agentPill-" + a.name);
     if (!pill) {
-      pill = document.createElement("span");
+      pill = document.createElement("button");
+      pill.type = "button";
       pill.className = "pill";
       pill.id = "agentPill-" + a.name;
-      pill.innerHTML = '<span class="connected off"></span><span class="label"></span>';
+      pill.dataset.refresh = "agent/setup?name=" + encodeURIComponent(a.name);
+      pill.innerHTML = '<span class="connected off"></span><span class="label"></span><span class="action" aria-hidden="true">&#10227;</span>';
       pill.querySelector(".label").textContent = a.name;
       host.appendChild(pill);
     }
-    pill.querySelector(".connected").className = "connected " + (detected ? "on" : "off");
-    pill.classList.toggle("ok", detected);
-    pill.title = detected ? a.name + " pane (" + (a.dir || "") + ")" : "no " + a.name + " pane";
+    pill.querySelector(".connected").className = "connected " + (shown.detected ? "on" : "off");
+    pill.querySelector(".action").hidden = shown.detected;
+    pill.classList.toggle("ok", shown.detected);
+    pill.setAttribute("aria-disabled", String(shown.detected));
+    pill.title = shown.title;
   });
+}
+
+/** A provider status pill: its label, linked to the incident while there is one. */
+function paintFeed(feed, answer) {
+  const shown = statusFeedPill(feed, answer);
+  const pill = byId("feedPill-" + feed.name);
+  pill.classList.toggle("ok", shown.ok);
+  pill.querySelector(".connected").className = "connected " + shown.state;
+  pill.title = shown.title;
+  const label = pill.querySelector(".label");
+  label.replaceChildren();
+  if (shown.href) {
+    const link = document.createElement("a");
+    link.href = shown.href;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = shown.label;
+    label.appendChild(link);
+  } else label.textContent = shown.label;
+}
+
+for (const feed of STATUS_FEEDS) {
+  const pill = document.createElement("span");
+  pill.className = "pill";
+  pill.id = "feedPill-" + feed.name;
+  pill.title = feed.site;
+  pill.innerHTML = '<span class="connected off"></span><span class="label"></span><button type="button" class="action"></button>';
+  pill.querySelector(".label").textContent = feed.site;
+  const button = pill.querySelector("button");
+  button.dataset.refresh = feed.name;
+  button.dataset.reads = feed.name;
+  button.textContent = "\u27f3";
+  button.setAttribute("aria-label", "Check " + feed.site + " now");
+  byId("statusFeedPills").appendChild(pill);
 }
 
 // ---------------------------------------------------------------------------
@@ -716,7 +761,8 @@ function showUsage(id, html, stale) {
  */
 const usageStale = (id) => () => byId(id).classList.add("stale");
 
-poll("usage", 60_000, (u) => {
+const answers = {};
+answers.usage = (u) => {
   showUsage("usageBar", claudeUsage(u), !!u.stale);
   byId("usageSummary").textContent = usageSummary(u);
   const pill = usageScraperPill(u);
@@ -731,7 +777,40 @@ poll("usage", 60_000, (u) => {
   byId("queueSection").style.display = queue.length ? "" : "none";
   byId("queueSection").innerHTML = queueCard(queue);
   requestPaint();
-}, usageStale("usageBar"));
+};
+poll("usage", 60_000, answers.usage, usageStale("usageBar"));
+
+for (const feed of STATUS_FEEDS) {
+  answers[feed.name] = (s) => paintFeed(feed, s);
+  poll(feed.name, 60_000, answers[feed.name]);
+}
+
+/*
+ * The Status box's controls: a pill (or its ⟳) with a `data-refresh` names
+ * the ringo control it posts. ringo answers the usage and feed refreshes with
+ * the fresh status, drawn at once; an agent's pill follows on the stream.
+ */
+life.listen(document, "click", async (event) => {
+  const button = event.target instanceof Element ? event.target.closest("button[data-refresh]") : null;
+  if (!button || button.getAttribute("aria-disabled") === "true" || button.dataset.busy) return;
+  event.preventDefault();
+  const mark = button.classList.contains("action") ? button : button.querySelector(".action");
+  const was = mark ? mark.textContent : "";
+  button.dataset.busy = "1";
+  if (mark) mark.textContent = "\u2026";
+  const result = await send({ path: "/" + button.dataset.refresh, body: null });
+  delete button.dataset.busy;
+  if (mark) mark.textContent = was;
+  if (result.ok && answers[button.dataset.reads]) {
+    try {
+      answers[button.dataset.reads](JSON.parse(result.text));
+    } catch {
+      // Not ringo's status: the next poll draws it.
+    }
+  } else if (!result.ok) {
+    window.alert("Failed: " + (result.error || result.text));
+  }
+});
 
 poll("codex-usage", 60_000, (u) => showUsage("codexUsageBar", codexUsage(u), !!u.stale), usageStale("codexUsageBar"));
 

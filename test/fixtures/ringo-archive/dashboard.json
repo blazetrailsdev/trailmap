@@ -1,5 +1,10 @@
 {
   "events": {
+    "tmuxConnected": true,
+    "agents": [
+      { "name": "conductor", "dir": "/home/dev/conductor", "state": { "window": true, "claude": true, "named": true, "rc": true, "detected": true } },
+      { "name": "ringo", "dir": "/home/dev/ringo", "state": { "window": true, "claude": false, "detected": false } }
+    ],
     "prs": [
       { "owner": "blazetrailsdev", "repo": "trails", "pr": 9001, "title": "fix: a red build", "branch": "red-build", "ciStatus": "failure", "pane": "%11", "reviewCycles": 1 },
       { "owner": "blazetrailsdev", "repo": "trails", "pr": 9002, "title": "feat: findings open", "branch": "findings-open", "ciStatus": "success", "openFindings": 2, "pane": "%12" },
@@ -15,6 +20,9 @@
   ],
   "/reviewer/config": { "next_reviewer": "codex" },
   "/broadcast/targets": { "all": 4, "ci-red": 1 },
+  "/claude-status": { "state": "operational", "fetchedAt": "2026-12-15T12:00:00Z" },
+  "/github-status": { "state": "incident", "title": "Incident with Actions", "fetchedAt": "2026-12-15T12:00:00Z" },
+  "/codex-status": { "state": "unknown", "lastError": "fetch status.openai.com: timeout" },
   "/usage-status": { "manualPause": false, "watchConnected": false, "lastCheckTime": "" },
   "/ask/list": { "pending": [] },
   "/pane/11/screen": {"exists": true, "html": "● Pushed red-build; CI is running.\n\n<span style=\"color:#5c6370;\">────────────────────────────────────────────────────────────</span>\n&gt;&nbsp;<span style=\"opacity:.65;\">check</span> <span style=\"opacity:.65;\">the</span> <span style=\"opacity:.65;\">CI</span> <span style=\"opacity:.65;\">run</span> <span style=\"opacity:.65;\">and</span> <span style=\"opacity:.65;\">fix</span> <span style=\"opacity:.65;\">what</span> <span style=\"opacity:.65;\">failed</span>\n<span style=\"color:#5c6370;\">────────────────────────────────────────────────────────────</span>\n<span style=\"opacity:.65;\">  ? for shortcuts</span>", "hash": "stub-11", "lines": 6, "cwd": "/w/red-build"},

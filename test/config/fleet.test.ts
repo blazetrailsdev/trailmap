@@ -69,15 +69,19 @@ describe("fleetRepos", () => {
 describe("FLEET_CONTROLS", () => {
   it("lists exactly the endpoints the page has a button for", () => {
     expect([...FLEET_CONTROLS].sort()).toEqual([
+      "agent/setup",
       "api/pr-trust",
       "ask/answer",
       "broadcast",
       "cancel-cleanup",
       "ci-fixer/spawn",
+      "claude-status",
+      "codex-status",
       "drain",
       "drain-one",
       "external-review/forward",
       "external-review/start",
+      "github-status",
       "merge-pr",
       "pause",
       "poke-stalled",

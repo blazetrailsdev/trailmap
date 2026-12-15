@@ -20,6 +20,9 @@ import {
   broadcastKey,
   broadcastButtons,
   usageScraperPill,
+  STATUS_FEEDS,
+  statusFeedPill,
+  agentPill,
   controlOutcome,
   controlRequest,
   REV_EMOJI,
@@ -1402,13 +1405,43 @@ describe("the usage-scraper pill", () => {
     expect(usageScraperPill(u, now).title).toBe(base + " — last check 5m ago — error: paywall");
   });
 
-  it("refreshes usage on a click, and alerts when that fails", () => {
-    const request = controlRequest("refresh-usage", {});
-    expect(request.path).toBe("/refresh-usage");
-    expect(request.body).toBeNull();
-    expect(controlOutcome(request, { ok: true, text: "{}" }, "")).toEqual({ disabled: false, refresh: "usage" });
-    expect(controlOutcome(request, { ok: false, text: "not configured" }, "").alert).toBe("Usage refresh failed: not configured");
-    expect(controlOutcome(request, { error: "offline" }, "").alert).toBe("Usage refresh failed: offline");
+});
+
+describe("a provider status pill", () => {
+  const now = Date.parse("2026-10-15T12:00:00Z");
+  const [claude, , codex] = STATUS_FEEDS;
+
+  it("is on and quiet while operational", () => {
+    expect(statusFeedPill(claude, { state: "operational", fetchedAt: "2026-10-15T11:58:00Z" }, now)).toEqual({
+      state: "on", ok: true, label: "status.claude.com", href: null, title: "status.claude.com — operational (checked 2m ago)",
+    });
+    expect(statusFeedPill(codex, { state: "operational" }, now).title).toBe("status.openai.com — Codex operational");
+  });
+
+  it("names an incident and links it to the status page", () => {
+    const shown = statusFeedPill(claude, { state: "incident", title: "Elevated errors", link: "https://evil.example" }, now);
+    expect(shown).toMatchObject({ state: "stale", ok: false, label: "Elevated errors", href: "https://status.claude.com" });
+    expect(statusFeedPill(codex, { state: "incident", title: "Codex slow", link: "https://status.openai.com/incidents/1" }, now).href)
+      .toBe("https://status.openai.com/incidents/1");
+    expect(statusFeedPill(codex, { state: "incident", title: "x", link: "javascript:alert(1)" }, now).href).toBe("https://status.openai.com");
+  });
+
+  it("is red with ringo's error when the feed could not be read", () => {
+    expect(statusFeedPill(claude, { state: "unknown", lastError: "timeout" }, now)).toMatchObject({ state: "off", ok: false, title: "status.claude.com: timeout" });
+  });
+});
+
+describe("a long-lived agent's pill", () => {
+  it("is inert when fully detected", () => {
+    expect(agentPill({ name: "conductor", dir: "/w", state: { detected: true } })).toEqual({ detected: true, title: "conductor pane (/w)" });
+  });
+
+  it("says what a click will do in every other state", () => {
+    const title = (state) => agentPill({ name: "ringo", state }).title;
+    expect(title({})).toBe("no ringo pane — click to set up");
+    expect(title({ window: true })).toBe("ringo window found but no live claude — click to set up");
+    expect(title({ window: true, claude: true })).toBe("ringo claude running but session not named — click to re-arm (/rename, /rc)");
+    expect(title({ window: true, claude: true, named: true })).toBe("ringo claude running but remote control off — click to re-arm (/rc)");
   });
 });
 
