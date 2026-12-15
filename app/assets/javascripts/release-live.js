@@ -78,6 +78,22 @@ export function patchLive(live, fresh) {
   }
 }
 
+/** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. */
+export async function loadPlan(plan, start, fetch) {
+  start.disabled = true;
+  plan.textContent = "Checking main…";
+  try {
+    const response = await fetch(plan.dataset.src, { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    plan.innerHTML = await response.text();
+  } catch (error) {
+    plan.textContent = "What would ship could not be read: " + error.message;
+  }
+  const blocked = plan.querySelector("[data-blocked]")?.dataset.blocked ?? "";
+  start.disabled = blocked !== "";
+  start.title = blocked;
+}
+
 /** `seconds` as `DeploysHelper.deployDuration` writes it. */
 export const duration = (seconds) => (seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + (seconds % 60) + "s");
 
@@ -86,11 +102,7 @@ export function patchHead(head, fresh) {
   if (head && fresh && head.innerHTML !== fresh.innerHTML) head.innerHTML = fresh.innerHTML;
 }
 
-/**
- * Count the header's elapsed time up between polls. The count starts from the
- * seconds the server rendered, not from a start time, so a reader's wrong
- * clock cannot show.
- */
+/** Count the elapsed time up between polls, from the seconds the server rendered, so a reader's wrong clock cannot show. */
 export function tickElapsed(head, now = () => performance.now()) {
   let from = null;
   return () => {
