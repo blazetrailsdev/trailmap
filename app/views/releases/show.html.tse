@@ -4,7 +4,7 @@
     <div class="page-subhead muted" id="releaseHead">
       <% if (run !== null && badge !== null) { %>
         <span class="badge s-deploy-<%= badge.status %>"><%= badge.text %></span>
-        started <%= releaseTime(run.started) %> · <span<% if (run.status === "running") { %> data-elapsed="<%= run.seconds %>"<% } %>><%= deployDuration(run.seconds) %></span>
+        started <%= releaseTime(run.started) %> · <span<% if (liveStatus === "running") { %> data-elapsed="<%= seconds %>"<% } %>><%= deployDuration(seconds) %></span>
         <% if (pr !== null) { %> · <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a><% } %>
       <% } %>
       <% if (release !== null) { %>

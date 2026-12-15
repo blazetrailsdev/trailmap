@@ -145,31 +145,52 @@ function stateOf(run: WorkflowRun): RunStep["state"] {
   return run.conclusion === "success" ? "ok" : "failed";
 }
 
+/** A commit's check runs as the CI step's state: running until every one finishes, then ok unless one failed. */
+function checksOf(runs: WorkflowRun[]): { state: RunStep["state"]; red: boolean } {
+  const red = runs.some((run) => run.status === "completed" && !["success", "skipped", "neutral"].includes(run.conclusion ?? ""));
+  if (red) return { state: "running", red };
+  return { state: runs.length > 0 && runs.every((run) => run.status === "completed") ? "ok" : "running", red };
+}
+
 /**
- * `steps` with what GitHub says of the steps ringo's log has no end for, once
- * ringo has stopped watching (at `endedAt`): the merge, from the PR; Tag, from
- * the release-tag.yml run on the merge commit; Publish, from the release.yml
- * run on the `v<version>` tag. A step the log ended is the log's.
+ * `steps` with what GitHub says once ringo has stopped watching (at `endedAt`).
+ * The release PR decides the status: open, its CI step is the head commit's
+ * checks and the release is going; closed unmerged, the merge failed; merged,
+ * CI is ok and Tag (release-tag.yml on the merge commit) and Publish
+ * (release.yml on the `v<version>` tag) follow. A Tag or Publish the log ended
+ * is the log's.
  *
- * `going` is whether the release is still moving: a workflow is running, or the
- * next one is due and has not appeared within `WORKFLOW_WAIT_MS`.
+ * `going` is whether the release is still moving: the PR is open, a workflow is
+ * running, or the next one is due and has not appeared within
+ * `WORKFLOW_WAIT_MS`. `endedAt` is when it stopped: the PR closed, or publish
+ * finished; null while it is going or when nothing says.
  */
 export async function followOnGithub(
   steps: RunStep[],
   version: string,
   known: { sha: string | null; pr: number | null; endedAt: number },
-): Promise<{ steps: RunStep[]; going: boolean }> {
+): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null }> {
   const open = (key: string): boolean => steps.some((step) => step.key === key && !step.ended);
-  const still = { steps, going: false };
-  if (!open("release-tag") && !open("release")) return still;
+  const set = (from: RunStep[], key: string, change: Partial<RunStep>): RunStep[] => from.map((step) => (step.key === key ? { ...step, ...change } : step));
+  if (!open("release-tag") && !open("release")) return { steps, going: false, endedAt: null };
   let { sha, endedAt: movedAt } = known;
-  if (sha === null) {
-    if (known.pr === null) return still;
-    const pull = await github<{ merged: boolean; merge_commit_sha: string | null; merged_at: string | null }>(`pulls/${known.pr}`);
-    if (!pull.merged || pull.merge_commit_sha === null) return still;
-    sha = pull.merge_commit_sha;
+  if (known.pr !== null && (sha === null || steps.some((step) => step.key === "checks" && step.state !== "ok"))) {
+    const pull = await github<{ state: string; merged: boolean; merge_commit_sha: string | null; merged_at: string | null; closed_at: string | null; head: { sha: string } }>(
+      `pulls/${known.pr}`,
+    );
+    if (!pull.merged) {
+      if (pull.state === "closed") return { steps: set(steps, "merge", { state: "failed", note: "the PR was closed unmerged" }), going: false, endedAt: Date.parse(pull.closed_at ?? "") || null };
+      const checks = await github<{ check_runs: WorkflowRun[] }>(`commits/${encodeURIComponent(pull.head.sha)}/check-runs?per_page=100`);
+      const { state, red } = checksOf(checks.check_runs);
+      const followed = set(steps, "checks", { state, note: red ? "red, being worked" : "the release PR's checks" });
+      return { steps: set(followed, "merge", { state: "pending" }), going: true, endedAt: null };
+    }
+    steps = set(steps, "checks", { state: "ok", note: "the release PR's checks" });
+    steps = set(steps, "merge", { state: "ok" });
+    sha ??= pull.merge_commit_sha;
     movedAt = Math.max(movedAt, Date.parse(pull.merged_at ?? "") || 0);
   }
+  if (sha === null) return { steps, going: false, endedAt: null };
   const runsOf = async (workflow: string, query: string): Promise<WorkflowRun | undefined> =>
     (await github<{ workflow_runs: WorkflowRun[] }>(`actions/workflows/${workflow}/runs?${query}&per_page=1`)).workflow_runs[0];
   const [tag, publish] = await Promise.all([
@@ -186,7 +207,8 @@ export async function followOnGithub(
   const running = [tag, publish].some((run) => run !== undefined && run.status !== "completed");
   const tagFailed = followed.some((step) => (step.key === "release-tag" || step.key === "tag") && step.state === "failed" && (step.ended || step.url !== undefined));
   const due = open("release") && publish === undefined && !tagFailed && Date.now() - movedAt < WORKFLOW_WAIT_MS;
-  return { steps: followed, going: running || due };
+  const endedAt = publish?.status === "completed" ? Date.parse(publish.updated_at) || null : null;
+  return { steps: followed, going: running || due, endedAt };
 }
 
 /** The module's constant, as the autoloader names it from the file. */

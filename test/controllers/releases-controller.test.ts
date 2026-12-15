@@ -336,7 +336,7 @@ describe("ReleasesController#show", () => {
     at("ringo");
     github = merged([workflowRun], [{ ...workflowRun, status: "in_progress", conclusion: null }]);
     const going = (await get("show", { version: "0.1.0-alpha0.11" })).body;
-    expect(going).toContain('data-step="checks" data-state="failed"');
+    expect(going).toContain('data-step="checks" data-state="ok"');
     for (const step of ["merge", "release-tag"]) expect(going).toContain(`data-step="${step}" data-state="ok"`);
     expect(going).toContain('data-step="release" data-state="running"');
     expect(going).toContain('<span class="badge s-deploy-running">running</span>');
@@ -369,11 +369,18 @@ describe("ReleasesController#show", () => {
 
   it("leaves the log's own states alone while the PR is not merged, and says when GitHub cannot be read", async () => {
     at("ringo");
-    github = { "pulls/11360": { merged: false, merge_commit_sha: "c".repeat(40) } };
+    github = {
+      "pulls/11360": { state: "open", merged: false, merge_commit_sha: null, head: { sha: "h" } },
+      "commits/h/check-runs?per_page=100": { check_runs: [{ status: "completed", conclusion: "failure" }] },
+    };
 
     const open = (await get("show", { version: "0.1.0-alpha0.11" })).body;
-    expect(open).toContain('<span class="badge s-deploy-failed">failed at CI</span>');
+    expect(open).toContain('<span class="badge s-deploy-running">running</span>');
+    expect(open).toContain('data-step="checks" data-state="running"');
+    expect(open).toContain("red, being worked");
     expect(open).toContain('data-step="merge" data-state="pending"');
+    expect(open).toContain('id="releaseConfig"');
+    expect((await get("index")).body).toContain('<span class="badge s-deploy-running">running</span> <a href="/releases/0.1.0-alpha0.11?run=release-11">');
     expect(open).toContain('<a href="https://github.com/blazetrailsdev/trails/pull/11360">trails#11360</a>');
 
     clearGithubCache();

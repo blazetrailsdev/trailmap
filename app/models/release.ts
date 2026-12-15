@@ -312,6 +312,7 @@ export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, st
   // ringo is done, but the release is still moving on GitHub (`followOnGithub`).
   if (going) return { status: "running", text: "running" };
   const failed = steps.filter((step) => step.state === "failed").at(-1);
+  if (failed !== undefined && ["release-tag", "tag", "release"].includes(failed.key)) return { status: "failed", text: `needs attention: ${failed.label} failed` };
   if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };
   return { status: run.status, text: run.status };
 }

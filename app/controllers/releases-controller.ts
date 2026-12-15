@@ -52,6 +52,23 @@ export class ReleasesController extends ApplicationController {
     // guess from nothing (`0.1.0-alpha0.1`) is a version already published.
     const startProblem = problem !== null ? "the release history is unreadable, so no version can be proposed" : runsProblem;
     const push = vapid();
+    // The newest run of a version npm has is the one that published it; an
+    // unpublished one with a release PR is what its PR says (`followOnGithub`).
+    const badges = new Map(
+      await Promise.all(
+        runs.map(async (run) => {
+          const newest = runs.find((r) => r.version === run.version) === run;
+          const published = releases.some((r) => r.version === run.version) && newest;
+          if (!newest || published || run.status === "running" || typeof run.pr !== "number") return [run.id, runBadge(run, published)] as const;
+          try {
+            const { steps, going } = await followOnGithub(runSteps("", run.status, run.kind), run.version, { sha: null, pr: run.pr, endedAt: Date.parse(run.started) + run.seconds * 1000 });
+            return [run.id, runBadge(run, published, steps, going)] as const;
+          } catch {
+            return [run.id, runBadge(run, published)] as const;
+          }
+        }),
+      ),
+    );
     await this.render({
       locals: {
         pushKey: push?.subject == null ? null : push.publicKey,
@@ -60,13 +77,7 @@ export class ReleasesController extends ApplicationController {
         statsProblem,
         npmNote,
         runs,
-        // The newest run of a version npm has is the one that published it.
-        badges: new Map(
-          runs.map((run) => [
-            run.id,
-            runBadge(run, releases.some((r) => r.version === run.version) && runs.find((r) => r.version === run.version) === run),
-          ]),
-        ),
+        badges,
         runsProblem,
         startProblem,
         active,
@@ -141,11 +152,12 @@ export class ReleasesController extends ApplicationController {
     // ones before it, and can share their PR): what followed is that run's.
     let githubProblem: string | null = null;
     let going = false;
+    let endedAt: number | null = null;
     const newest = run !== null && run === ofVersion[0];
     if (newest && run.status !== "running") {
       const sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
       try {
-        ({ steps, going } = await followOnGithub(steps, version, { sha, pr, endedAt: Date.parse(run.started) + run.seconds * 1000 }));
+        ({ steps, going, endedAt } = await followOnGithub(steps, version, { sha, pr, endedAt: Date.parse(run.started) + run.seconds * 1000 }));
       } catch (error) {
         githubProblem = (error as Error).message;
       }
@@ -168,6 +180,7 @@ export class ReleasesController extends ApplicationController {
         run,
         badge: run === null ? null : runBadge(run, published, steps, going),
         pr,
+        seconds: run === null ? 0 : going || endedAt !== null ? Math.max(run.seconds, Math.round(((endedAt ?? Date.now()) - Date.parse(run.started)) / 1000)) : run.seconds,
         agents: facts.agents,
         // Each is linked once it exists, and said to be still to come until then.
         tagged: release !== null || done("release-tag", "tag"),
