@@ -401,6 +401,7 @@ function updateAgents(agents) {
 function paintFeed(feed, answer) {
   const shown = statusFeedPill(feed, answer);
   const pill = byId("feedPill-" + feed.name);
+  delete pill.dataset.pending;
   pill.classList.toggle("ok", shown.ok);
   pill.querySelector(".connected").className = "connected " + shown.state;
   pill.title = shown.title;
@@ -414,11 +415,27 @@ function paintFeed(feed, answer) {
     link.textContent = shown.label;
     label.appendChild(link);
   } else label.textContent = shown.label;
+  syncStatusSummary();
 }
 
+/*
+ * Built once per page. Turbo's Back renders the snapshot it cached, and this
+ * script runs again over it: the pills are already there, so they are reused,
+ * and a ⟳ pressed just before leaving is put back as it was.
+ */
+for (const busy of document.querySelectorAll("#statusGroup [data-busy]")) {
+  delete busy.dataset.busy;
+  const mark = busy.classList.contains("action") ? busy : busy.querySelector(".action");
+  if (mark) mark.textContent = "\u27f3";
+}
 for (const feed of STATUS_FEEDS) {
+  if (byId("feedPill-" + feed.name)) continue;
   const pill = document.createElement("span");
   pill.className = "pill";
+  // The summary names the provider, not an incident's title; and a pill not
+  // yet answered is left out of it.
+  pill.dataset.name = feed.site;
+  pill.dataset.pending = "";
   pill.id = "feedPill-" + feed.name;
   pill.title = feed.site;
   pill.innerHTML = '<span class="connected off"></span><span class="label"></span><button type="button" class="action"></button>';
@@ -506,14 +523,18 @@ function paint(envelope) {
 
   setDot("tmuxDot", !!envelope.tmuxConnected);
   byId("tmuxPill").classList.toggle("ok", !!envelope.tmuxConnected);
+  delete byId("tmuxPill").dataset.pending;
   updateMainCI(envelope.mainCIFailures);
   updatePullFail(envelope.pullFailures);
   updateAgents(envelope.agents);
+  syncStatusSummary();
 }
 
 function setConnected(on) {
   setDot("eventsDot", on);
   byId("eventsPill").classList.toggle("ok", on);
+  delete byId("eventsPill").dataset.pending;
+  syncStatusSummary();
 }
 
 function connect(attempt) {
@@ -771,6 +792,7 @@ answers.usage = (u) => {
   byId("watchDot").className = "connected " + pill.state;
   byId("watchPill").classList.toggle("ok", pill.state === "on");
   byId("watchPill").title = pill.title;
+  syncStatusSummary();
   const held = JSON.stringify(u.queue || []);
   if (held === JSON.stringify(queue) && byId("queueSection").dataset.drawn) return;
   queue = u.queue || [];
@@ -789,20 +811,16 @@ for (const feed of STATUS_FEEDS) {
 }
 
 /*
- * The Status box's summary, from the pills as drawn: every painter above
- * changes them, so it follows the box rather than each painter.
+ * The Status box's summary, from the pills as drawn. Every painter of a pill
+ * calls it once it has painted.
  */
-const statusGroup = document.querySelector("#statusGroup .status-group");
 function syncStatusSummary() {
-  const pills = [...statusGroup.querySelectorAll(".pill")]
-    .filter((pill) => pill.style.display !== "none")
-    .map((pill) => ({ ok: pill.classList.contains("ok"), label: pill.querySelector(".label")?.textContent ?? "" }));
+  const pills = [...document.querySelectorAll("#statusGroup .status-group .pill")]
+    .filter((pill) => pill.style.display !== "none" && !("pending" in pill.dataset))
+    .map((pill) => ({ ok: pill.classList.contains("ok"), label: pill.dataset.name ?? pill.querySelector(".label")?.textContent ?? "" }));
   const text = statusSummary(pills);
   if (byId("statusSummary").textContent !== text) byId("statusSummary").textContent = text;
 }
-const statusWatch = new MutationObserver(syncStatusSummary);
-statusWatch.observe(statusGroup, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"] });
-life.onEnd(() => statusWatch.disconnect());
 syncStatusSummary();
 
 /*
