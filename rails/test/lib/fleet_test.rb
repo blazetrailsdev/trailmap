@@ -283,4 +283,10 @@ class FleetLibTest < ActiveSupport::TestCase
     assert viewer.ended_at
     assert_equal 0, Fleet::SharedStream.reads("http://127.0.0.1:1/events")
   end
+
+  test "agent_setup_query forwards a bare agent name and nothing else" do
+    assert_equal "?name=conductor", Fleet.agent_setup_query("conductor")
+    assert_equal "?name=usage_scraper-2", Fleet.agent_setup_query("usage_scraper-2")
+    [ "", "../x", "a b", "a&b=c", "x" * 65 ].each { |bad| assert_equal "", Fleet.agent_setup_query(bad) }
+  end
 end
