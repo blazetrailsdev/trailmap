@@ -31,7 +31,7 @@ class FleetController < ApplicationController
     return render plain: "Not a fleet control", status: :not_found unless Fleet::CONTROLS.include?(path)
     query = ""
     if path == "agent/setup"
-      query = Fleet.agent_setup_query(params[:name].to_s)
+      query = Fleet.agent_setup_query(request.query_parameters[:name].to_s)
       return render plain: "name is required", status: :bad_request if query.empty?
     end
     return unless require_ringo

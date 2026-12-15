@@ -120,7 +120,7 @@ export class FleetController extends ApplicationController {
 
     let query = "";
     if (path === "agent/setup") {
-      query = agentSetupQuery(String(this.params.get("name") ?? ""));
+      query = agentSetupQuery(String(this.request.queryParameters.name ?? ""));
       if (query === "") {
         await this.render({ plain: "name is required", status: 400 });
         return;
