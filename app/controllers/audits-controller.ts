@@ -30,6 +30,22 @@ import { sliceOf, pageHolding, pagerFor, requestedPage } from "../models/concern
  */
 export class AuditsController extends ApplicationController {
   /**
+   * The list and an audit's page are HTML, whatever the id's extension says.
+   * Rails 8.1 registers `text/markdown` as `:md`, and with no `format` param
+   * (the route says `format: false`) a request takes its format from the
+   * path's extension: `/audits/a.md` would otherwise look for an `md`
+   * template. `raw` ends in `/raw`, so it never sees the id's extension.
+   */
+  static {
+    this.beforeAction(
+      function (this: AuditsController) {
+        this.request.format = "html";
+      },
+      { only: ["index", "show"] },
+    );
+  }
+
+  /**
    * The list, with the newest audit on the requested page open on its latest
    * pass: `?page=3` opens that page's first audit, so the open audit is
    * always a row of the list beside it.

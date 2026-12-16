@@ -6,6 +6,11 @@
 # (repo, slug). The list has one row per audit, which opens its latest pass;
 # the open audit lists its passes, and an earlier one keeps its own url.
 class AuditsController < ApplicationController
+  # HTML whatever the id's extension says: Rails 8.1 registers :md, and with
+  # `format: false` a request takes its format from the path's extension, so
+  # `/audits/a.md` would look for an `md` template. `raw` ends in `/raw`.
+  before_action -> { request.format = :html }, only: %i[index show]
+
   # `?page=3` opens that page's first audit, so the open audit is always a
   # row of the list beside it.
   def index
