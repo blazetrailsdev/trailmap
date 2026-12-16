@@ -11,62 +11,62 @@ importers:
   .:
     dependencies:
       '@blazetrails/actionmailer':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
       '@blazetrails/actionpack':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
       '@blazetrails/actionview':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
       '@blazetrails/activejob':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
       '@blazetrails/activemodel':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
       '@blazetrails/activerecord':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
       '@blazetrails/activestorage':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
       '@blazetrails/activesupport':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
       '@blazetrails/date':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14
       '@blazetrails/geared-pagination':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
       '@blazetrails/pg':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(pg@8.23.1)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(pg@8.23.1)
       '@blazetrails/rack':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14
       '@blazetrails/ruby-compat':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14
       '@blazetrails/solid-queue':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
       '@blazetrails/sqlite3':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(better-sqlite3@13.0.3)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(better-sqlite3@13.0.3)
       '@blazetrails/trailties':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
       '@blazetrails/vite-assets':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/vite-trails@0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/vite-trails@0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))
       '@blazetrails/vite-trails':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
       '@blazetrails/web-push':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14
       '@hotwired/turbo':
         specifier: 8.0.23
         version: 8.0.23
@@ -84,11 +84,11 @@ importers:
         version: 0.7.4
     devDependencies:
       '@blazetrails/activerecord-cli':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.8)(better-sqlite3@13.0.3)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.14)(better-sqlite3@13.0.3)
       '@blazetrails/trails-tsc':
-        specifier: 0.1.0-alpha0.8
-        version: 0.1.0-alpha0.8(@blazetrails/actionpack@0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/activerecord-cli@0.1.0-alpha0.8)(@blazetrails/nokogiri@0.1.0-alpha0.8)
+        specifier: 0.1.0-alpha0.14
+        version: 0.1.0-alpha0.14(@blazetrails/actionpack@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/activerecord-cli@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)
       eslint:
         specifier: ^10.0.3
         version: 10.0.3
@@ -119,15 +119,15 @@ importers:
 
 packages:
 
-  '@blazetrails/actionmailer@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-2DoeHw9GaeosWwga8NJrdgkevySdQNvhfJfuiM04krPRKm5YXw/JD0w9kA5eYAyb79CD78Aj8/uVXC+D5WyCqw==}
+  '@blazetrails/actionmailer@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-dpvo3FdoFhrPXXkPcnTflQrc7DmVGfRiZlyeJ/eRjrVsfr4U1kqeAUdx3ZXFBB0uRf2A8a2rnmrTQpfW8WNRBg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/actionpack@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-ATIvrEGdMiroqdLVYYPUkX0nlRsO7ShOW673wmsBw8b8UhuliIt+5qnhNuJZl7nnGe2kv9OViG6uwPPRxaeyaA==}
+  '@blazetrails/actionpack@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-d2pdZf+qRKHuhxCCq0kSBzU+hZK48byxiakSlH09U09h0m+kgGIt5kDhNt1pLqGjHVARy1WYls4vMnwZdwK1gw==}
     engines: {node: '>=26'}
     peerDependencies:
-      '@blazetrails/rack-cache': 0.1.0-alpha0.8
+      '@blazetrails/rack-cache': 0.1.0-alpha0.14
       playwright: '>=1.40.0'
       vite: '>=7.0.0'
       vitest: '>=3.0.0'
@@ -141,41 +141,40 @@ packages:
       vitest:
         optional: true
 
-  '@blazetrails/actionview@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-GzQ8hD8MUkoTiUOIuv9h7cpybjNyo6PCN19Vj34U48bBxO9Ci2qfBcrLMRp6gNtF/n3NDdzhqjCHbDJlb7bjxw==}
+  '@blazetrails/actionview@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-h28UjceHgoopgp2FyDNBNqMmwP2S8z6Q1hCkwnqEkOVWB69c0Eksf1G2h1q0rvkthwRMQHIqqSYb8nxIMs9V+g==}
     engines: {node: '>=26'}
 
-  '@blazetrails/activejob@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-mqaC81R36jfAZTj5rU0f25+YkDQzN91B0r+/ZjwAVcbRxQmx2csm/xKKfR7qTEP68yDqXJkp8q3SwxbCPmp0Yw==}
+  '@blazetrails/activejob@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-HSsMhjv/y81pnLCgw5fkxGGR5LVVBIzRy/KY9Nx1uGt9l5fR4XJMvvjTBAfRWf/twtVPY9LmfN3BZZglftSE7A==}
     engines: {node: '>=26'}
 
-  '@blazetrails/activemodel@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-3Na6adGTaejsI4PwUrKQjT2a9uzcJm3nvdJrPn+L/rWOuAS7msCgKp7SD7rqanunXl9H12vq9CsVyMdaEgZ7tA==}
+  '@blazetrails/activemodel@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-Ow2R6mLTn+4jsOSV2T72KXJE9FbkGjed02criUrAS3HKtkYRr4QQQytIhlnIx75fceQ9kTWjilW/7VJNnqYvyg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/activerecord-cli@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-Z6t2zvS4lC8zYetV/5+h9tWQEJfNPTBGtPtk389r3ZSPnPrj9tKZ/ak+niP6W7qJICSdUS5S8Cj6L2qp94fgUg==}
+  '@blazetrails/activerecord-cli@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-BykItpQpRBK1043J8itIJLv9ltT67pyS4q/rmWVLxfhfjn4tQ9fPNUJ5e07dJ0bbwXB20l7eT3SxODDw36jlkw==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
-      '@blazetrails/trails-tsc': 0.1.0-alpha0.8
+      '@blazetrails/trails-tsc': 0.1.0-alpha0.14
     peerDependenciesMeta:
       '@blazetrails/trails-tsc':
         optional: true
 
-  '@blazetrails/activerecord@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-tKPiP9BTJ/W5SEC6tayofRP8i8DsXti5JUDpOoNSfePXodpxA2BisgARYU9/FAIVJ3uWeM7xUZ+Hha0D6j85Tg==}
+  '@blazetrails/activerecord@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-oTLK2Bt70zKnKtgkVxeahL3EtOUWwB4Slw2RUMM6j1l0zQUvW4k86QHNcW58ZiImXaf1mjMkpPzTBaxuiu+e3A==}
     engines: {node: '>=26'}
     peerDependencies:
-      '@blazetrails/activejob': 0.1.0-alpha0.8
-      '@blazetrails/msgpack': 0.1.0-alpha0.8
-      '@blazetrails/mysql2': 0.1.0-alpha0.8
-      '@blazetrails/pg': 0.1.0-alpha0.8
-      '@blazetrails/sqlite3': 0.1.0-alpha0.8
+      '@blazetrails/activejob': 0.1.0-alpha0.14
+      '@blazetrails/msgpack': 0.1.0-alpha0.14
+      '@blazetrails/mysql2': 0.1.0-alpha0.14
+      '@blazetrails/pg': 0.1.0-alpha0.14
+      '@blazetrails/sqlite3': 0.1.0-alpha0.14
       better-sqlite3: ^13.0.3
       expo-sqlite: ^15.0.0 || ^16.0.0 || ^58.0.0
       libsql: ^0.5.29
-      mysql2: ^3.18.2
     peerDependenciesMeta:
       '@blazetrails/activejob':
         optional: true
@@ -193,19 +192,15 @@ packages:
         optional: true
       libsql:
         optional: true
-      mysql2:
-        optional: true
 
-  '@blazetrails/activestorage@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-Ag1SNdlp2cixKr1+aglZofXUHcNUkdjYxUnNbWYSYTiAOTAwqD4dxs5v84jbNM7wm3MdNyZjCGn/uen0G1ZXJg==}
+  '@blazetrails/activestorage@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-47Wv+jetXPmrl0NOi2np5kfTBODl46w61KPPikt4tjSPzU3esjwdvLWk4jwsaWqmOOd7yMljHezqV6dtDWIO+Q==}
     engines: {node: '>=26'}
     peerDependencies:
       '@aws-sdk/client-s3': ^3.1161.0
       '@aws-sdk/lib-storage': ^3.1161.0
       '@aws-sdk/s3-request-presigner': ^3.1161.0
-      '@azure/identity': ^4.14.1
-      '@azure/storage-blob': ^12.34.0
-      '@blazetrails/image-processing': 0.1.0-alpha0.8
+      '@blazetrails/image-processing': 0.1.0-alpha0.14
       '@google-cloud/storage': ^8.4.0
     peerDependenciesMeta:
       '@aws-sdk/client-s3':
@@ -214,28 +209,25 @@ packages:
         optional: true
       '@aws-sdk/s3-request-presigner':
         optional: true
-      '@azure/identity':
-        optional: true
-      '@azure/storage-blob':
-        optional: true
       '@blazetrails/image-processing':
         optional: true
       '@google-cloud/storage':
         optional: true
 
-  '@blazetrails/activesupport@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-7K9Ok+DYlXuSsGrdyXBFnS9jC6BbbQzWwvbS6Ab5cbxqRRqs9WshX6YedqxKyDRKi/Gk7LJemk5bq3C7oN+H0A==}
+  '@blazetrails/activesupport@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-GK97pjcWJeFA323SSmxfEVLt3QTojBdJcslEplVXLxgSeyY7Op1eYDI3cXhNKUFfTKSes6nO0NL9l3aTSGhYSQ==}
     engines: {node: '>=26'}
     peerDependencies:
-      '@blazetrails/libxml-ruby': 0.1.0-alpha0.8
-      '@blazetrails/listen': 0.1.0-alpha0.8
-      '@blazetrails/msgpack': 0.1.0-alpha0.8
-      '@blazetrails/nokogiri': 0.1.0-alpha0.8
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      generic-pool: '>=3.9.0'
-      ioredis: '>=6.0.0'
-      memjs: ^1.3.2
+      '@blazetrails/dalli': 0.1.0-alpha0.14
+      '@blazetrails/libxml-ruby': 0.1.0-alpha0.14
+      '@blazetrails/listen': 0.1.0-alpha0.14
+      '@blazetrails/msgpack': 0.1.0-alpha0.14
+      '@blazetrails/nokogiri': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/redis': 0.1.0-alpha0.14
     peerDependenciesMeta:
+      '@blazetrails/dalli':
+        optional: true
       '@blazetrails/libxml-ruby':
         optional: true
       '@blazetrails/listen':
@@ -246,83 +238,96 @@ packages:
         optional: true
       '@blazetrails/rack':
         optional: true
-      generic-pool:
-        optional: true
-      ioredis:
-        optional: true
-      memjs:
+      '@blazetrails/redis':
         optional: true
 
-  '@blazetrails/addressable@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-9ujyMkBegYTa5lokUv/vzKoLTWfCEHuI44s2cwMYCTGjUk31TJX7Ez4U0uPv1tcs/5lgAB2FaESD68rt9ZTJ1g==}
+  '@blazetrails/addressable@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-OTKtyPox4YX/imzREzBcmjlEyozn8lJljXtCCQIiU9n4RlyBWMH7J+xc7QqhAWvhNj6pMvHn0mxNjvR9aZKXdg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/arel@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-TpG8c4XDeFBrlolfYduWDmVPmbzdpeK71tIN3e1+AwUasbkS/GCfMEUwi3Ec21ZTiqsT5wfxDMmH98P3TZn4ig==}
+  '@blazetrails/arel@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-GC85FngaSN01A0d/LF6LTG3CITReO75hDkNYTg/LNVBwYtgvP/cCLeD5F0yydS1fotvKUt1pj52PLkFaDrvKrg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/builder@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-DHMqDYN7+BoRn+MXV6riouq9niCNEw6oRDwZjxtzoAg9YbumWfzkZETayuHVT0NF1yTTYTLsfL74HlD0/vnrJA==}
+  '@blazetrails/builder@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-6xbWT2W2F3aJWIpCmHStiqskGOkpeCMJPycRID3xAl/bQfjLygS3Doeul68aJurx0MrRb6s7tclE3bbc0m69wA==}
     engines: {node: '>=26'}
 
-  '@blazetrails/date@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-mzBkUQKgGHUahYwu8eTATVpmX/YT1+g0KgYqmgeFupG3ZxBVjCupWisLJ8EJX8yju+71rFHHQJL4Fdr9LdJylg==}
+  '@blazetrails/connection-pool@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-gOlPfiDXOR/60dzInHGAeuMQJ4kqC1r0aayEc9uIE/tYtrdnZaIgA0DpqAvlNu3laq7nkBZaFTcahC+w3UKs2g==}
     engines: {node: '>=26'}
 
-  '@blazetrails/did-you-mean@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-TYup1Zq9kUlj9j72/UQPxoBOW+bR7dm1GIba+GWGrr5uQGgNdG/T1V/NGqBaebAcHBJZyTkhO4gEf1/XwTTD3g==}
+  '@blazetrails/date@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-aWxqn+iXI533oYaCQv4NHKRwMyK/mSYRtPEH/4uvEiBN4JVL5lTTduBmrZLysXtzqVyGoGynqdKCvHjuCUiTMg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/et-orbi@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-ojLvrZjMXBdnXBn0h5a8hSArP6Sy+7O3toyBsDEwrdbRYaLipuIgXuYkk6vfxDRo9Su/6hR7Z9+VZfces2uRHA==}
+  '@blazetrails/did-you-mean@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-RcakSk4lj3dGybsXxFE2cTrgPtQastn4ju5GVzuJpDFmG61t6yTrtEIa8IhQPLrLRU6f56/VCBikY1fi5xIimw==}
     engines: {node: '>=26'}
 
-  '@blazetrails/fugit@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-3zAbtpIu7px1FbyhsuEwu9JKel2qWiiGWpcjgEmNGIJab4MHj5Q6U8psdzH8chDDWNVpMRBNHqK/YhC06OwJ+Q==}
+  '@blazetrails/et-orbi@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-VqCdg1lSoEqTjZlnuHd2JSBnH/UpJ9Amw7ZjmNkk8QT3P395vMw3NwEqqrNAR0Z1FAYQH+rPpUxRXoCb+2clKg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/geared-pagination@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-umVb5KdPPtvj3SkH1PqfnFx8bfsYSrEe+puOTZjGtLWQnLihyLyhXIM95rNiYx7wq2glYs67Tj5DFbi/fxl+rA==}
+  '@blazetrails/fugit@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-WAb+2K9Mxt7ijtcx1SbdTxEqyECKk36oRhCxEtd/efWTuCRAajENDxAC3tvEvHv9SB13YSjQBmuZDyF6tTBiZQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/globalid@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-F4NxHRWvFUoD1vPF+IHZ6BXnKoYXFKgMzGpC6p+kzbsZJmx4LjFQ4yfucQcfnStrXk8gpe2xm016EnowiUFzfg==}
+  '@blazetrails/geared-pagination@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-va53kKPd4GpltV/+A0DTuNTkis5xtAmzKd/w1UJkmmW2vODsUaRPjm55RRw1uU6s5NrFW3Hq4gtVuHlARcIQ2w==}
     engines: {node: '>=26'}
 
-  '@blazetrails/html-sanitizer@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-5eLQbJh2FHxplS9lKM5cr50+uRA3EwdTgkQ2Oat4Pbx41L7hKbhX/s0EE8pUO8GrwqDkKmSuve3cLIecaiQFuQ==}
+  '@blazetrails/globalid@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-LKdYtvomkveOXdhQIQfhrx3O7UhfYuQFSb1ltDoWO0nrn2/qNBv/oOs6wBav866SfaOwstF0HvjiJfIeBOtmFg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/i18n@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-u/8Em8PCV78cQoy3tt6IqiVdGgAeHv+Ppom7bcKEzN3V9DH5KRvUt+q47Ds8mMEMWGAM5hCpnTyDOCakCErPGQ==}
+  '@blazetrails/html-sanitizer@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-+Ey0D/iEblNV51Dmm17EOecJvV56sYE3m0ctMM5o1kj77yE1/HbFsMycERK9T7Ycc8y5f3Syjs2v3trjtFaNDQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/jwt@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-YL7ZpZK7xbM/ZbNvP6GlE5WU9CDaHrtk6egJEMpJ5YEyYtPIjqhQXPcITEcDyw/aR7Bf/C0EuxQXmhkVH2EoQg==}
+  '@blazetrails/i18n@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-QTa5+/Y1/cnnbXiSkW58bJ/J81FDgYZWQm/zlI7nuoqZ42z3jjA7j065yByRCiZaNW+bjR3KQdz9G6RlmUuZlQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/mail@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-8OKBwTqWSXPXcRVUtlSfmY9NG4TzZOA7KSMhOoGrwGg0cuqy9ZGeSraoC0dXPUz1pD3w8OE+izx5rJOWSPcxOA==}
+  '@blazetrails/jbuilder@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-yfGuaAldbQydZnKU/SBS4v3JpN5btDjivrXUtvRiO4IuUyXRnlwHf6bIF6xpZuf2qJuvsDI42EJcpgXOAMU5hg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/marcel@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-LgIQS6SRljwgIPXQgQf+2u9eRddjvqEz2pI4mdEvzozpSMa8cKzdMjNeg36r60b1HxQcQhqYzmuuq7SUfCBCHg==}
+  '@blazetrails/jwt@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-7jXxFjL5tDb2idfkAfE9o2o4VoVBpd+7XqMiAabpagQFFhtRH1HCD7XVNfeGMMObEVJp0gS1i9HmZxvN78nIsQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/mini-mime@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-Fl8OT34ABx3hNfEP4QFYfAXaVApe4z6dWYYk388wewkY8FrgA8lv1qzsyvctabbxCC3xF1eaP2PXRr582IoDjw==}
+  '@blazetrails/listen@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-fQbGc0QpMjN3EAMBMo0wLQ+QL+3O/bcNbBpVEvm3GECu2/rCX2FMgctpw3MrQShqEgVOHlUw7GleIX9jLLJvVw==}
+    engines: {node: '>=26'}
+    peerDependencies:
+      '@parcel/watcher': 2.6.0
+    peerDependenciesMeta:
+      '@parcel/watcher':
+        optional: true
+
+  '@blazetrails/mail@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-kV4WqOx+ws+i5wCSW8Vh0zi4rQ74CLz5cOYt/jXmgZpMdqXNYZKPAU0AmPZSmcP6TD0idNhdpHYXg8jVY0z0Og==}
     engines: {node: '>=26'}
 
-  '@blazetrails/net-smtp@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-N3vPulaGSlWVuH+22jTAuqPsn7Ch+ZDaU5rY1LLZdbhMZoIXzIH7nJFdge2jvr9ipoB8tVYkQvR8rEF8e8lexQ==}
+  '@blazetrails/marcel@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-oddcgpIlaqaiP/yPg0cHk9Ey+K4rfBim/9tyzS7otLZZdfrl210cP1i0ObDl0dQc7c4jz2J6R/gTSMJf08WSMw==}
     engines: {node: '>=26'}
 
-  '@blazetrails/nokogiri@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-acQ/qBVMLxY3ggZhNUeT8BRDs9LMgvte7ME2srIwmTDrUUthImBFcTkdu+RRaH3b65PVpOIMpSyK9H6POMmz/w==}
+  '@blazetrails/mini-mime@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-XhGmYg7dz43HIX9OeiuMp+IYLW8TZrFZVZmHGhzz5CybOOAVNw/XTR+qoB2Xv8KHKgNdqZBK08JHLkysgcc7WQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/pg@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-WM87xxkFECg19/wtuuPZzm3iJTQYoHNx9KStRD3kpPufSDaOpjFUQFs17L991z0bEAT6CvshVLUpQNVyjsI0vQ==}
+  '@blazetrails/net-smtp@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-UZ7oqypIcw2BO7vb3JetOS35sPJt/lxXEKjekqJ7udPqtIoiZoz2n4Zw988v/wRK3J7HE8J+khhZFQASrS9sYg==}
+    engines: {node: '>=26'}
+
+  '@blazetrails/nokogiri@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-pu1CO72SqCJMH+tnGpbyrRXDPKwmJTUdr5xGmrg2pEjpnJEQerThZEp2ybeNHPZT2vP53v4D9s0Nwps7M9XZuw==}
+    engines: {node: '>=26'}
+
+  '@blazetrails/pg@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-I9BT9RpJzMIEkDhhjvvWpXcg7LKcIGof7MaQB3bnVtqvtk+baJ9DeiykPDqFixcm+aA8tIiggfDO1LmotwcRXg==}
     engines: {node: '>=26'}
     peerDependencies:
       pg: ^8.19.0
@@ -330,46 +335,46 @@ packages:
       pg:
         optional: true
 
-  '@blazetrails/raabro@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-Dj6SSPEtsMMreKE9itJrRoRl6QwBtycXr8ZwUAEsHDa4qBS5wqWrmGj1KvKXe3uovX7Ac2izfMpRQcAM9RexFw==}
+  '@blazetrails/raabro@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-pSPgGwf/FP6xhQFRNwdeVQ2okYGz2SiVkKFAhy+KQDOHnoO3UaSw3S8+6tXXY7i38TG+IISkHThDf4qtB64hsg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/rack-proxy@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-jf0yzXrKWDiA5xFL3MC66ps2vM76DMo936qbpHqYSq7or16uOc0zWEbX5o4qu1oErqPrk1okFTAmCpESBqsJew==}
+  '@blazetrails/rack-proxy@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-fjqfKtif4jO+cpvFPaex/nKXRjyE5cVAuLtjiC8h/Ij+qK8qy6dxO7HdEL9LRB+PwHYw88AKhbw9svO6B2Qrog==}
     engines: {node: '>=26'}
 
-  '@blazetrails/rack-session@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-Jhde2m02jX2mPlWzKPamqNpqx49qA0E/FS41WDE8VNKIXPmorOdUjgFY69nqUkmvOcmza5yxvO0Y67I15w/dqA==}
+  '@blazetrails/rack-session@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-qqYHcspYlGr7cr6whIfpnPq99HD+MxM2x7pPp78SBFABjva3lqO9mxx2N7trbWBobRmdeyBCz2oPifSgb+h8QA==}
     engines: {node: '>=26'}
 
-  '@blazetrails/rack-test@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-8fd9GFL7hiueghu07uj3oRemHY/AMVcEuq+yhT8KYWbEQ80YpnYfNbAPjSFSgl5v0DrTaW2oDff32WE9kNqGtg==}
+  '@blazetrails/rack-test@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-fipV34rIs1LLfAthJfYkKJTSmvgsCKlon1yFC3r17zz9Rsn53LIZeZIwjsHziLATppkEqBV6AVYg9/Z8+ERwLQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/rack@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-OXGSxtFpQLgPk9DhsLjfTuwbiAHSpOCNBYSQb5gxjlP6IMdAwVFQi0uMFFgwMmGLwfMIkfb1U2M+HXSUW8toNA==}
+  '@blazetrails/rack@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-UgKalm4jzDLeGZ5Hv+N3i5UV+qsFz3zSyNmZ5tTsu3JoCQeqkB00dpo2JCQJRZI5MvssbKGRGGtL71lgtuc9sQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/rackup@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-5jooIN66kfn5rko+dooj34whb5Hl9aSZcDsM+OFxMNaH7pvcWo7mf2ZEJCRj3o4sRiM97ONyFqtZ1Ks/eXVuZg==}
-    engines: {node: '>=26'}
-    hasBin: true
-
-  '@blazetrails/rake@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-7uGDbWQmOs1KyfIKn5wwCnikFcv2nvN6VEDlO+W+lP1ig7VhSx0agJfZFxOaeXkk4+nUPIANPPYpdm5K6jz5/Q==}
+  '@blazetrails/rackup@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-6DTEUykF3YeJTKOcXi+Y5p2UarC5FpKwRpVotZLt9UJ/qkUFejlpne3sP3bf9NUeyjwMVYvWKpUjsoHhLn4Bvw==}
     engines: {node: '>=26'}
     hasBin: true
 
-  '@blazetrails/ruby-compat@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-01gP9bJa/YdAuNALU5yRUr+3I7afzCEXIphvKlPaMqqvz2D+ZF2RkEFG7M7g3AmVvALCzvZvlUdbLUQS6fv2Rw==}
+  '@blazetrails/rake@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-FXJ9DLxvzGw6Pq3ytJX5KLr2H+mC0FhgSFDeWQEOf6huPdZ6H1dCq7qxV/iDurQFs9RllTZhl9JjJ0v6fj+3aA==}
+    engines: {node: '>=26'}
+    hasBin: true
+
+  '@blazetrails/ruby-compat@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-mhfHB9a3J4uLRGGNCfxZ6155OfxuKOhUnxXKQeHVIxSesc3FBOBzPv3m9wJYggqXUzX1tpmq1y7hbKLadDPnow==}
     engines: {node: '>=26'}
 
-  '@blazetrails/solid-queue@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-4itRFMg//XZYxIw2tVqgJTgTv3y1mxLYb6q913S2aDXqnJOP9Z0g2ceykNfbvLwAb3xeIE265mlroSGARFGjjg==}
+  '@blazetrails/solid-queue@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-rwTVKgK3waUXimglrjVCqALsVzrpFRDpVATDIgWOlGNtjS5RLbgD6mvEjUc4kws07ni4fu+1tkrLrljMfG/e/Q==}
     engines: {node: '>=26'}
 
-  '@blazetrails/sqlite3@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-CepGvDGG2wZvoDOHhaM8f3a6BSS+GiT+1rZS2GFXu+mTJk2D+pqYlVV0vAZEicR+wk2rfnOPxrZneJxgBt9FiQ==}
+  '@blazetrails/sqlite3@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-nRDwhiXAonHuy0c9kEvvmVQqVoBMtpJEOyPG61JNKY7BJCXJJ+xYBelyMKE3Mdl3GP5QpwfyhbeecKDnyRPRHw==}
     engines: {node: '>=26'}
     peerDependencies:
       better-sqlite3: ^13.0.3
@@ -383,32 +388,33 @@ packages:
       libsql:
         optional: true
 
-  '@blazetrails/thor@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-19SHDlzIrjGO7KHSEc2jvonZzKZgmVg6yOe2/aj/7kFJV320+pXLUfxnA4amem6hYqlkjqDBxdjgfVFm3uL7wg==}
+  '@blazetrails/thor@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-zBehNBeqQPQ9J88rIH4TlHwSucvF+W1hpnTnwpIMYuaaIh7ri4dILlcWiv++B0/v0VVWgEl/hGmi/cjf5yLbpg==}
     engines: {node: '>=26'}
 
-  '@blazetrails/trails-tsc@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-K0BGWts9zOvoYz2Kgwt9UHtz5S2MPi84NVm0+gTuGEPKUd2YdnixPv/TqnoEuoIXV2XOUlNrHcTF4NxKcrBSEg==}
+  '@blazetrails/trails-tsc@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-3DVP5Yy3FLT2T7E0aPtBLhZBM0whPn10R9XvfynMQxzKzJKnj/bSB1BGXNNrAKkWiWdRujLLR8DgqGb78Tj/fg==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
-      '@blazetrails/actionpack': 0.1.0-alpha0.8
-      '@blazetrails/actionview': 0.1.0-alpha0.8
-      '@blazetrails/activerecord-cli': 0.1.0-alpha0.8
+      '@blazetrails/actionpack': 0.1.0-alpha0.14
+      '@blazetrails/actionview': 0.1.0-alpha0.14
+      '@blazetrails/activerecord-cli': 0.1.0-alpha0.14
+      '@blazetrails/jbuilder': 0.1.0-alpha0.14
     peerDependenciesMeta:
       '@blazetrails/activerecord-cli':
         optional: true
 
-  '@blazetrails/trailties@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-1q9Dyta8OdBTuQ2N3qxrLCDKuYqllRCld1Apex1YCa0zeEGc0E1LJIHUVAWT1A4LXTid5n+Iz1V9cve6R88taQ==}
+  '@blazetrails/trailties@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-XMAQwTnwT6AejsVbZrAaux68nYhPMfM6sf4iTEyLUrg36YZB74zavZr6MggNQhgS1wD9d4KH2aFwMtw7o9MPCA==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
-      '@blazetrails/actioncable': 0.1.0-alpha0.8
-      '@blazetrails/actionmailbox': 0.1.0-alpha0.8
-      '@blazetrails/actiontext': 0.1.0-alpha0.8
-      '@blazetrails/activestorage': 0.1.0-alpha0.8
-      '@blazetrails/rack-cache': 0.1.0-alpha0.8
+      '@blazetrails/actioncable': 0.1.0-alpha0.14
+      '@blazetrails/actionmailbox': 0.1.0-alpha0.14
+      '@blazetrails/actiontext': 0.1.0-alpha0.14
+      '@blazetrails/activestorage': 0.1.0-alpha0.14
+      '@blazetrails/rack-cache': 0.1.0-alpha0.14
     peerDependenciesMeta:
       '@blazetrails/actioncable':
         optional: true
@@ -421,37 +427,41 @@ packages:
       '@blazetrails/rack-cache':
         optional: true
 
-  '@blazetrails/tsc-core@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-+sLm2OwX0U4OSnLE2JBe6jJoLmKabYaSJ95NJwG6YRCPfX9PEPKXIxb8ZXypks6og8uSnp+9gCsphUjqxeyadw==}
+  '@blazetrails/tsc-core@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-06enxSYy4Qb7ZH7Djkj13JCa6V4A9pnN5lmmje22Ti+VHxc8gFc4NCaeLKrM5mtIf0hzLkuaed4m4RQhWB3csQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/tse-compiler@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-HF4hO8GANSeHkL7SqnWbwPzf8x/FSEIzuiEZAfgsZpADtAUV5dZprI7I1hvmvwP5jC9+NJsxM8NG4LT5isbqwg==}
+  '@blazetrails/tse-compiler@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-j0uwHo5/eoaiDz43t15tSOC3Cj0/i4o6paPap+orQrXlDcnT442QLunSbU6qF9Z4OyOz2UXGpHqsbu3QiSgEnQ==}
     engines: {node: '>=26'}
 
-  '@blazetrails/tzinfo@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-AL5c4T3xRuNkED9rAd7DfNI4WSxharbNqwyKiNBQSEFpokjrjZ3ow7Dqb+qaYHmtriIlreDjvcD2pmvqT9bp4Q==}
+  '@blazetrails/tzinfo@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-AmcJgDJmnPn8L2nk965YwYvot7T2nP4dfQPpcaAoDkv+USk3uyRLXp/W2Skk5wpg1rrfvMer/RuqOZ/hKzuUcw==}
     engines: {node: '>=26'}
 
-  '@blazetrails/vite-assets@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-xrmQzbRRNGZTQF2oMSiPNJ35a/7za1oLC2ktvL39LGz9mUej/G4rcPWoThhopWCBe45n77Vv2xawFet3Y4pX4g==}
+  '@blazetrails/useragent@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-j119y32Tsm4uDbjOnNflEf11M++JK9mVvMe1jDa0A39mTsAqn5w/AJNevErCQfgv0B3AF5L9iNbwArpYeyd2YQ==}
+    engines: {node: '>=26'}
+
+  '@blazetrails/vite-assets@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-zVpGhFL06qvkGvRsV8DyduQEoMXmO0nKBCqewJnkMmX66vxocZNoJbFcJgA4B4Chy8VXN6Rs9erznYFZUDjYHw==}
     engines: {node: '>=26'}
     peerDependencies:
-      '@blazetrails/vite-trails': 0.1.0-alpha0.8
+      '@blazetrails/vite-trails': 0.1.0-alpha0.14
     peerDependenciesMeta:
       '@blazetrails/vite-trails':
         optional: true
 
-  '@blazetrails/vite-trails@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-fcUkwVJ8NZ5gUJ66SkgedXeuuMWcNSUuttz8pUUG4fF8ZwFjqnFvy9+AmPG+iRnMh6BGRf8hTtSu7ARcYopDeg==}
+  '@blazetrails/vite-trails@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-6/ZSu8dPeWQU6IvoVZOppce5uhBDghszor5Yl+1B4xXzJU2HvNmp9mqO5tqiBA0hcaSm42qfVgJ/B1j4JZpfRw==}
     engines: {node: '>=26'}
 
-  '@blazetrails/web-push@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-05n3DgY8AWn1dTOLmnQ+8fwDdjM6TejDIn+NI3DczPli8kG2np3LIA4BI+V03mdvt38OouxBa6Y0qpCad/PjRg==}
+  '@blazetrails/web-push@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-WiH6fyv3wssbZw0YIn8Ar55z34ztFSrvpWS5yjY43nokoIwgbdNBbzz8MLWYoMttGYMpM7RvxYGXYHIh27hK2w==}
     engines: {node: '>=26'}
 
-  '@blazetrails/zeitwerk@0.1.0-alpha0.8':
-    resolution: {integrity: sha512-K25LZr8Vw490lq9ORB73R05f6Gtj9zCeRrZg55J0PaziZf9It+Eq60XY1JT2jp2N/oZHjp9OQyyHZAzriXxWqA==}
+  '@blazetrails/zeitwerk@0.1.0-alpha0.14':
+    resolution: {integrity: sha512-QtTqp35ht3gypDYl78O5GXs65WHyXQ1GEunKV12F3TQrvW7hdf78pXDfNPSlV/z/cb2WT79BC6Eka/axca3hww==}
     engines: {node: '>=26'}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -971,8 +981,26 @@ packages:
     resolution: {integrity: sha512-zm6xx8UT/Xy2oSr2ZXD0pZo7Jx2XsCoID2IUh9YSTFRu7z+WdwYTRk6LhUftm1crwqbuoF6I8zAFeCMw0YjwDg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@typescript/typescript-aix-ppc64@7.1.1-rc':
+    resolution: {integrity: sha512-A4w6SXmeiCvQ634pXF0uOkSy71F+sox5D/gLaZSkvVi7bhaV8DF+lygrYx4VqFZCnK1mlK2VPUJsLAjix3MhIA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [aix]
+
+  '@typescript/typescript-android-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-4ApWgFCkpkxVg5LSJqR0DUvstN71Cx2nkdkREougUsycuURmfmDvgQD5zcEzBHAJKAHWuP1hhDak6Sz6ga7rVQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+
   '@typescript/typescript-darwin-arm64@7.1.0-dev.20260920.1':
     resolution: {integrity: sha512-0KZLj5/VP1f77InjhsIou9wok+bCxZCr4r/SkyQF4GRxl9DqMTLGfEt91Zy5SbjusgZ0QComiqfrdWZY5Z4axw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@typescript/typescript-darwin-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-tDIUuPQ93gwgsbuihcx9P+at7hERjA2GzD6UTDcWr866htKfXPlsNP1ZFk5gupy7VqV2NOgRU9ySLkYUoV12Zw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
@@ -983,8 +1011,32 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  '@typescript/typescript-darwin-x64@7.1.1-rc':
+    resolution: {integrity: sha512-AvI90uGM3PU/N/dRiMxx4ptQB22p0/GNFzKRhGqj1hKB4bSFghaFbiWbYYQwD/PW7iWsenrAiivAu0/TWpgYcA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-jMSdYpmNcSZXowveJgfbwvW2b9QTfi3Ceb4M2Yej9KKc2iJSK2Wrn/5juBA7xmYXFSEaWtxazXV2Pw+BCwjbYQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [freebsd]
+
+  '@typescript/typescript-freebsd-x64@7.1.1-rc':
+    resolution: {integrity: sha512-SfIXX+6hwJ63gU7Vv27lwNKOsshaXd4+pcv7UQzC4ztdDnYwKZI7P4NziiJ/ltibJ0fohL01ElhieggC0mYvLg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [freebsd]
+
   '@typescript/typescript-linux-arm64@7.1.0-dev.20260920.1':
     resolution: {integrity: sha512-yoURYqZHC3Tlk02D/tC3DJQH49M+iOVN6krqZDE57fmX0WbD/7/yE4LSR/7wx31lyJbWKSYM/psxNzh6U7b7MA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@typescript/typescript-linux-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-ErmrZiVDmcGamESqbZlT5LzazOY7BGrgb11pwFOdB03fkb8bAAsodxSqvGhzHvVy1J2egPU1ioGLSFgIwm3TBQ==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [linux]
@@ -995,11 +1047,83 @@ packages:
     cpu: [arm]
     os: [linux]
 
+  '@typescript/typescript-linux-arm@7.1.1-rc':
+    resolution: {integrity: sha512-dz1xJhzb1PW1JDxUh8FTfZx866dimt+hmgVS/3MuWhDEjGN/6SwbW7LGXaMzh6fYbwmzetoFtMqb4Szi/KvUfw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm]
+    os: [linux]
+
+  '@typescript/typescript-linux-loong64@7.1.1-rc':
+    resolution: {integrity: sha512-HG6dsMWtAKJGuGE7paSIHaPr86ZgVxqvmsphpXhaSlayjmfYykZajUOxc1WTGLN2aVqOtgFu6+gOqszlYj0pyg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [loong64]
+    os: [linux]
+
+  '@typescript/typescript-linux-mips64el@7.1.1-rc':
+    resolution: {integrity: sha512-+p0bdIkkO5ZbMOf6miW5qMYf4+TnFqubl3g0NGcW0mzqe4S9uh0MeeeWo6pFVD3wnHr9YSGsuHUaJ+CBDoMdYQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [mips64el]
+    os: [linux]
+
+  '@typescript/typescript-linux-ppc64@7.1.1-rc':
+    resolution: {integrity: sha512-QX6q4gS0+rUkLecprR6IgifQJWfqlD1ykEEoPFDVxxR+EwyWeg3zAujSAYXpZvqdqcVVkFYkwELpQCHfPZvEug==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [linux]
+
+  '@typescript/typescript-linux-riscv64@7.1.1-rc':
+    resolution: {integrity: sha512-PEFoeMgDQNQJ3h8H8b87VGoPv7d4Ui24nZlkSkhNkiofrmm/Cych1w+EFHU75fIuEpB17pfnwT5PnNRX+halZA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [riscv64]
+    os: [linux]
+
+  '@typescript/typescript-linux-s390x@7.1.1-rc':
+    resolution: {integrity: sha512-lPgkut29s/0qf4pMgEMhmMZUtDd/tEgLGTaj9UT7LN+/OmEXuyOmFhcvdPRETvMGE9eN6Ta0pIrqg+V4Jreq6w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [s390x]
+    os: [linux]
+
   '@typescript/typescript-linux-x64@7.1.0-dev.20260920.1':
     resolution: {integrity: sha512-V300mgrCdnyFn37jmM97+m9Pb5pUzV/AxBGMZF3UIV3y9meU9ov3QbiOb/qkxF0W4DJZEziod2ID7fPOcfSM2w==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
+
+  '@typescript/typescript-linux-x64@7.1.1-rc':
+    resolution: {integrity: sha512-LNBMfa46T4ENnklipKrmutbPK+oUaU0f9zf35z+9xNy3eT9OGUyNP0ggDk2pEvBXxn/JkH3GsxPL0BPHarhuXg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+
+  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-gtOtQe0F5ZmKrGK8fM0SIl+LB/Au2ERlRK5iUOH8dUW2+TvkMpJvy+7Jc3r0sPNc9v6ESL6TUQsEorGVFD3lIA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [netbsd]
+
+  '@typescript/typescript-netbsd-x64@7.1.1-rc':
+    resolution: {integrity: sha512-6Y0jfH6JBr4aPajy2tj+XaEUmpAFICa5yiFIgWOXKaGI75LzOAtr2Zi3XsMYHT7hfQ1SHP3SxmBxQN6lCxtoQw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-BL5QTLuMuFbfcQAOfICnceIre/LM9w0eHzUVWifgfvAYucBoXHxD/lmHXl0Qw45JlDR6sacafiwwRTBVOGsHuw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [openbsd]
+
+  '@typescript/typescript-openbsd-x64@7.1.1-rc':
+    resolution: {integrity: sha512-OruZLHTYZZ5hZMnVvt5YtI1CXybAMBgLjLKhBXm/xZIiF+84BvTvgg+ev5Qzb9ZDTJFqR6xx2PXeBycZixTgqg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [openbsd]
+
+  '@typescript/typescript-sunos-x64@7.1.1-rc':
+    resolution: {integrity: sha512-75crwI/S0hLmu3IXKosIm05tlWfKtkekE5O96b/fiRzATg5o7pFGJtbR2U28vAaBFcKk61M5JVs+e77iNI55ig==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [sunos]
 
   '@typescript/typescript-win32-arm64@7.1.0-dev.20260920.1':
     resolution: {integrity: sha512-VG4RUrdKvFXkoDhRejF4VFJBL08oOqOQMYCkjBnwe5Ze7gqv3++pMYs+iC1qUESTNGADcHVKLDUJYB0FjYb62A==}
@@ -1007,8 +1131,20 @@ packages:
     cpu: [arm64]
     os: [win32]
 
+  '@typescript/typescript-win32-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-5eXVf7hOBk2irt5TEXkGP5FZ4utPgyNo8MVXNroByNp2DyzQbs5YvgONR6N5rvIrgovtsV8iXm6be3kKPlfdmg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
   '@typescript/typescript-win32-x64@7.1.0-dev.20260920.1':
     resolution: {integrity: sha512-LoBcpahjQK9AnWoA/s3C1vz1TYxdttG+jm4ndiD3YYwWjNaLURnGLbUvek164SUvEI1y+KH45gL/FqbOZbU9kg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
+
+  '@typescript/typescript-win32-x64@7.1.1-rc':
+    resolution: {integrity: sha512-iahyJSETEqURiPK5066Y3oruzTRMvnwvr0mFB/AiJoaPJ1SE2lop2dtHWxUzJ1JaAdmow0fdSV1AzDWFxfKPCw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
@@ -1109,9 +1245,6 @@ packages:
 
   deep-is@0.1.4:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
-
-  detect-europe-js@0.1.2:
-    resolution: {integrity: sha512-lgdERlL3u0aUdHocoouzT10d9I89VVhk0qNRmll7mXdGfJT1/wqZ2ZLA4oJAjeACPY5fT1wsbq2AT+GkuInsow==}
 
   entities@8.1.0:
     resolution: {integrity: sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==}
@@ -1257,9 +1390,6 @@ packages:
   is-glob@4.0.3:
     resolution: {integrity: sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg==}
     engines: {node: '>=0.10.0'}
-
-  is-standalone-pwa@0.1.1:
-    resolution: {integrity: sha512-9Cbovsa52vNQCjdXOzeQq5CnCbAcRk05aU62K20WO372NrTv0NxibLFCK6lQ4/iZEFdEA3p3t2VNOn8AJ53F5g==}
 
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
@@ -1562,11 +1692,9 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
-  ua-is-frozen@0.1.2:
-    resolution: {integrity: sha512-RwKDW2p3iyWn4UbaxpP2+VxwqXh0jpvdxsYpZ5j/MLLiQOfbsV5shpgQiw93+KMYQPcteeMQ289MaAFzs3G9pw==}
-
-  ua-parser-js@2.0.10:
-    resolution: {integrity: sha512-t+3Ktbq0Ies2vaSezfOaWiolH4OigQIO1dk+1xDpOydB1COVPocVYOrEV5rqZ0kFY9XYG1v9LutCyMgYBpABcw==}
+  typescript@7.1.1-rc:
+    resolution: {integrity: sha512-8GBeyPI2xalJAR8T1dyYUyU026yDCUXBxPzApVh4lihpeeNZ2Co5IXx3Wzx8PTwzscvKs/w6akFPJHOXAqjVjA==}
+    engines: {node: '>=16.20.0'}
     hasBin: true
 
   undici-types@6.21.0:
@@ -1694,121 +1822,117 @@ packages:
 
 snapshots:
 
-  '@blazetrails/actionmailer@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
+  '@blazetrails/actionmailer@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/actionpack': 0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
-      '@blazetrails/actionview': 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activejob': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/i18n': 0.1.0-alpha0.8
-      '@blazetrails/mail': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/actionpack': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/actionview': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activejob': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/i18n': 0.1.0-alpha0.14
+      '@blazetrails/mail': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
       - '@blazetrails/rack'
       - '@blazetrails/rack-cache'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
       - playwright
       - vite
       - vitest
 
-  '@blazetrails/actionpack@0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
+  '@blazetrails/actionpack@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/actionview': 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activemodel': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/did-you-mean': 0.1.0-alpha0.8
-      '@blazetrails/i18n': 0.1.0-alpha0.8
-      '@blazetrails/nokogiri': 0.1.0-alpha0.8
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/rack-session': 0.1.0-alpha0.8
-      '@blazetrails/rack-test': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)
-      '@blazetrails/rackup': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      ua-parser-js: 2.0.10
+      '@blazetrails/actionview': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activemodel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/did-you-mean': 0.1.0-alpha0.14
+      '@blazetrails/i18n': 0.1.0-alpha0.14
+      '@blazetrails/nokogiri': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/rack-session': 0.1.0-alpha0.14
+      '@blazetrails/rack-test': 0.1.0-alpha0.14
+      '@blazetrails/rackup': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/useragent': 0.1.0-alpha0.14
     optionalDependencies:
       vite: 7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0)
       vitest: 3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/actionview@0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/actionview@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/builder': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/did-you-mean': 0.1.0-alpha0.8
-      '@blazetrails/html-sanitizer': 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/nokogiri': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/tse-compiler': 0.1.0-alpha0.8
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/builder': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/did-you-mean': 0.1.0-alpha0.14
+      '@blazetrails/html-sanitizer': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/nokogiri': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/tse-compiler': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/globalid': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/i18n': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/globalid': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/i18n': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/activemodel@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/activemodel@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/i18n': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/i18n': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/activerecord-cli@0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.8)(better-sqlite3@13.0.3)':
+  '@blazetrails/activerecord-cli@0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.14)(better-sqlite3@13.0.3)':
     dependencies:
-      '@blazetrails/activerecord': 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/thor': 0.1.0-alpha0.8
-      '@blazetrails/tsc-core': 0.1.0-alpha0.8
-      typescript: 7.1.0-dev.20260920.1
+      '@blazetrails/activerecord': 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/thor': 0.1.0-alpha0.14
+      '@blazetrails/tsc-core': 0.1.0-alpha0.14
+      typescript: 7.1.1-rc
     optionalDependencies:
-      '@blazetrails/trails-tsc': 0.1.0-alpha0.8(@blazetrails/actionpack@0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/activerecord-cli@0.1.0-alpha0.8)(@blazetrails/nokogiri@0.1.0-alpha0.8)
+      '@blazetrails/trails-tsc': 0.1.0-alpha0.14(@blazetrails/actionpack@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/activerecord-cli@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)
     transitivePeerDependencies:
       - '@blazetrails/activejob'
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
@@ -1816,59 +1940,58 @@ snapshots:
       - '@blazetrails/nokogiri'
       - '@blazetrails/pg'
       - '@blazetrails/rack'
+      - '@blazetrails/redis'
       - '@blazetrails/sqlite3'
       - better-sqlite3
       - expo-sqlite
-      - generic-pool
-      - ioredis
       - libsql
-      - memjs
-      - mysql2
 
-  '@blazetrails/activerecord@0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)':
+  '@blazetrails/activerecord@0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)':
     dependencies:
-      '@blazetrails/activemodel': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/arel': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/did-you-mean': 0.1.0-alpha0.8
-      '@blazetrails/globalid': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/i18n': 0.1.0-alpha0.8
-      '@blazetrails/rake': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/activemodel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/arel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/did-you-mean': 0.1.0-alpha0.14
+      '@blazetrails/globalid': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/i18n': 0.1.0-alpha0.14
+      '@blazetrails/rake': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     optionalDependencies:
-      '@blazetrails/activejob': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/pg': 0.1.0-alpha0.8(pg@8.23.1)
-      '@blazetrails/sqlite3': 0.1.0-alpha0.8(better-sqlite3@13.0.3)
+      '@blazetrails/activejob': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/pg': 0.1.0-alpha0.14(pg@8.23.1)
+      '@blazetrails/sqlite3': 0.1.0-alpha0.14(better-sqlite3@13.0.3)
       better-sqlite3: 13.0.3
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/nokogiri'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)':
+  '@blazetrails/activestorage@0.1.0-alpha0.14(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/actionpack': 0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
-      '@blazetrails/actionview': 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activejob': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activerecord': 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/globalid': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/marcel': 0.1.0-alpha0.8
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/rack-test': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)
-      '@blazetrails/rake': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/trailties': 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+      '@blazetrails/actionpack': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/actionview': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activejob': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activemodel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activerecord': 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/globalid': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/marcel': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/rack-test': 0.1.0-alpha0.14
+      '@blazetrails/rake': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/trailties': 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
       - '@blazetrails/actioncable'
       - '@blazetrails/actionmailbox'
       - '@blazetrails/actiontext'
+      - '@blazetrails/dalli'
+      - '@blazetrails/jbuilder'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
@@ -1876,112 +1999,105 @@ snapshots:
       - '@blazetrails/nokogiri'
       - '@blazetrails/pg'
       - '@blazetrails/rack-cache'
+      - '@blazetrails/redis'
       - '@blazetrails/sqlite3'
-      - '@types/node'
+      - '@parcel/watcher'
       - better-sqlite3
       - expo-sqlite
-      - generic-pool
-      - ioredis
-      - jiti
-      - less
       - libsql
-      - lightningcss
-      - memjs
-      - mysql2
       - playwright
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
       - vite
       - vitest
-      - yaml
 
-  '@blazetrails/activesupport@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/activesupport@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/i18n': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/tse-compiler': 0.1.0-alpha0.8
-      '@blazetrails/tzinfo': 0.1.0-alpha0.8
+      '@blazetrails/connection-pool': 0.1.0-alpha0.14
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/i18n': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/tse-compiler': 0.1.0-alpha0.14
+      '@blazetrails/tzinfo': 0.1.0-alpha0.14
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@blazetrails/nokogiri': 0.1.0-alpha0.8
-      '@blazetrails/rack': 0.1.0-alpha0.8
+      '@blazetrails/listen': 0.1.0-alpha0.14
+      '@blazetrails/nokogiri': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
 
-  '@blazetrails/addressable@0.1.0-alpha0.8':
+  '@blazetrails/addressable@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/arel@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/arel@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/activemodel': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/activemodel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/builder@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/builder@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/date@0.1.0-alpha0.8':
+  '@blazetrails/connection-pool@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+
+  '@blazetrails/date@0.1.0-alpha0.14':
+    dependencies:
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
       '@js-temporal/polyfill': 0.5.1
 
-  '@blazetrails/did-you-mean@0.1.0-alpha0.8':
+  '@blazetrails/did-you-mean@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/et-orbi@0.1.0-alpha0.8':
+  '@blazetrails/et-orbi@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/tzinfo': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/tzinfo': 0.1.0-alpha0.14
 
-  '@blazetrails/fugit@0.1.0-alpha0.8':
+  '@blazetrails/fugit@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/et-orbi': 0.1.0-alpha0.8
-      '@blazetrails/raabro': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/tzinfo': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/et-orbi': 0.1.0-alpha0.14
+      '@blazetrails/raabro': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/tzinfo': 0.1.0-alpha0.14
 
-  '@blazetrails/geared-pagination@0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)':
+  '@blazetrails/geared-pagination@0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/actionpack': 0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
-      '@blazetrails/activerecord': 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/addressable': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/trailties': 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+      '@blazetrails/actionpack': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/activerecord': 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/addressable': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/trailties': 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
       - '@blazetrails/actioncable'
       - '@blazetrails/actionmailbox'
       - '@blazetrails/actiontext'
       - '@blazetrails/activejob'
       - '@blazetrails/activestorage'
+      - '@blazetrails/dalli'
+      - '@blazetrails/jbuilder'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
@@ -1990,168 +2106,181 @@ snapshots:
       - '@blazetrails/pg'
       - '@blazetrails/rack'
       - '@blazetrails/rack-cache'
+      - '@blazetrails/redis'
       - '@blazetrails/sqlite3'
-      - '@types/node'
+      - '@parcel/watcher'
       - better-sqlite3
       - expo-sqlite
-      - generic-pool
-      - ioredis
-      - jiti
-      - less
       - libsql
-      - lightningcss
-      - memjs
-      - mysql2
       - playwright
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
       - vite
       - vitest
-      - yaml
 
-  '@blazetrails/globalid@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/globalid@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/html-sanitizer@0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)':
+  '@blazetrails/html-sanitizer@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/nokogiri': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/nokogiri': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/rack'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/i18n@0.1.0-alpha0.8':
+  '@blazetrails/i18n@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/jwt@0.1.0-alpha0.8':
+  '@blazetrails/jbuilder@0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/actionpack': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/actionview': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/trailties': 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+    transitivePeerDependencies:
+      - '@blazetrails/actioncable'
+      - '@blazetrails/actionmailbox'
+      - '@blazetrails/actiontext'
+      - '@blazetrails/activestorage'
+      - '@blazetrails/dalli'
+      - '@blazetrails/libxml-ruby'
+      - '@blazetrails/listen'
+      - '@blazetrails/msgpack'
+      - '@blazetrails/mysql2'
+      - '@blazetrails/nokogiri'
+      - '@blazetrails/pg'
+      - '@blazetrails/rack'
+      - '@blazetrails/rack-cache'
+      - '@blazetrails/redis'
+      - '@blazetrails/sqlite3'
+      - '@parcel/watcher'
+      - better-sqlite3
+      - expo-sqlite
+      - libsql
+      - playwright
+      - vite
+      - vitest
 
-  '@blazetrails/mail@0.1.0-alpha0.8':
+  '@blazetrails/jwt@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/mini-mime': 0.1.0-alpha0.8
-      '@blazetrails/net-smtp': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/marcel@0.1.0-alpha0.8':
+  '@blazetrails/listen@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/mini-mime@0.1.0-alpha0.8':
+  '@blazetrails/mail@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/mini-mime': 0.1.0-alpha0.14
+      '@blazetrails/net-smtp': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/net-smtp@0.1.0-alpha0.8':
+  '@blazetrails/marcel@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+
+  '@blazetrails/mini-mime@0.1.0-alpha0.14':
+    dependencies:
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+
+  '@blazetrails/net-smtp@0.1.0-alpha0.14':
+    dependencies:
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
       nodemailer: 10.3.1
 
-  '@blazetrails/nokogiri@0.1.0-alpha0.8':
+  '@blazetrails/nokogiri@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
       libxml2-wasm: 0.7.2
       parse5: 8.0.1
 
-  '@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1)':
+  '@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1)':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     optionalDependencies:
       pg: 8.23.1
 
-  '@blazetrails/raabro@0.1.0-alpha0.8':
+  '@blazetrails/raabro@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/rack-proxy@0.1.0-alpha0.8':
+  '@blazetrails/rack-proxy@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/rack-session@0.1.0-alpha0.8':
+  '@blazetrails/rack-session@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/rack-test@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)':
+  '@blazetrails/rack-test@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-    transitivePeerDependencies:
-      - '@blazetrails/libxml-ruby'
-      - '@blazetrails/listen'
-      - '@blazetrails/msgpack'
-      - '@blazetrails/nokogiri'
-      - generic-pool
-      - ioredis
-      - memjs
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/rack@0.1.0-alpha0.8':
+  '@blazetrails/rack@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/rackup@0.1.0-alpha0.8':
+  '@blazetrails/rackup@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/rake@0.1.0-alpha0.8':
+  '@blazetrails/rake@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/did-you-mean': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/did-you-mean': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/ruby-compat@0.1.0-alpha0.8':
+  '@blazetrails/ruby-compat@0.1.0-alpha0.14':
     optionalDependencies:
       yaml: 2.9.0
 
-  '@blazetrails/solid-queue@0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)':
+  '@blazetrails/solid-queue@0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/activejob': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activemodel': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activerecord': 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/arel': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/fugit': 0.1.0-alpha0.8
-      '@blazetrails/globalid': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/rackup': 0.1.0-alpha0.8
-      '@blazetrails/rake': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/thor': 0.1.0-alpha0.8
-      '@blazetrails/trailties': 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+      '@blazetrails/activejob': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activemodel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activerecord': 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/arel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/fugit': 0.1.0-alpha0.14
+      '@blazetrails/globalid': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/rackup': 0.1.0-alpha0.14
+      '@blazetrails/rake': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/thor': 0.1.0-alpha0.14
+      '@blazetrails/trailties': 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
       - '@blazetrails/actioncable'
       - '@blazetrails/actionmailbox'
       - '@blazetrails/actiontext'
       - '@blazetrails/activestorage'
+      - '@blazetrails/dalli'
+      - '@blazetrails/jbuilder'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
@@ -2160,164 +2289,148 @@ snapshots:
       - '@blazetrails/pg'
       - '@blazetrails/rack'
       - '@blazetrails/rack-cache'
+      - '@blazetrails/redis'
       - '@blazetrails/sqlite3'
-      - '@types/node'
+      - '@parcel/watcher'
       - better-sqlite3
       - expo-sqlite
-      - generic-pool
-      - ioredis
-      - jiti
-      - less
       - libsql
-      - lightningcss
-      - memjs
-      - mysql2
       - playwright
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
+      - vite
       - vitest
-      - yaml
 
-  '@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3)':
+  '@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3)':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
     optionalDependencies:
       better-sqlite3: 13.0.3
 
-  '@blazetrails/thor@0.1.0-alpha0.8':
+  '@blazetrails/thor@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/did-you-mean': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/did-you-mean': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/trails-tsc@0.1.0-alpha0.8(@blazetrails/actionpack@0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/activerecord-cli@0.1.0-alpha0.8)(@blazetrails/nokogiri@0.1.0-alpha0.8)':
+  '@blazetrails/trails-tsc@0.1.0-alpha0.14(@blazetrails/actionpack@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/activerecord-cli@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)':
     dependencies:
-      '@blazetrails/actionpack': 0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
-      '@blazetrails/actionview': 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/tsc-core': 0.1.0-alpha0.8
-      '@blazetrails/tse-compiler': 0.1.0-alpha0.8
-      '@blazetrails/zeitwerk': 0.1.0-alpha0.8
+      '@blazetrails/actionpack': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/actionview': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/jbuilder': 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/listen': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/tsc-core': 0.1.0-alpha0.14
+      '@blazetrails/tse-compiler': 0.1.0-alpha0.14
+      '@blazetrails/zeitwerk': 0.1.0-alpha0.14
       ts-json-schema-generator: 2.10.0
       typescript-5: typescript@5.9.3
     optionalDependencies:
-      '@blazetrails/activerecord-cli': 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.8)(better-sqlite3@13.0.3)
+      '@blazetrails/activerecord-cli': 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.14)(better-sqlite3@13.0.3)
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
-      - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
+      - '@parcel/watcher'
 
-  '@blazetrails/trailties@0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)':
+  '@blazetrails/trailties@0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/actionmailer': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
-      '@blazetrails/actionpack': 0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
-      '@blazetrails/actionview': 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activejob': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activemodel': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/activerecord': 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
-      '@blazetrails/activerecord-cli': 0.1.0-alpha0.8(@blazetrails/activejob@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.8)(better-sqlite3@13.0.3)
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/did-you-mean': 0.1.0-alpha0.8
-      '@blazetrails/globalid': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/html-sanitizer': 0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/mail': 0.1.0-alpha0.8
-      '@blazetrails/nokogiri': 0.1.0-alpha0.8
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/rackup': 0.1.0-alpha0.8
-      '@blazetrails/rake': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/thor': 0.1.0-alpha0.8
-      '@blazetrails/trails-tsc': 0.1.0-alpha0.8(@blazetrails/actionpack@0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.8(@blazetrails/rack@0.1.0-alpha0.8))(@blazetrails/activerecord-cli@0.1.0-alpha0.8)(@blazetrails/nokogiri@0.1.0-alpha0.8)
-      '@blazetrails/tse-compiler': 0.1.0-alpha0.8
-      '@blazetrails/tzinfo': 0.1.0-alpha0.8
-      '@blazetrails/zeitwerk': 0.1.0-alpha0.8
-      typescript: 7.1.0-dev.20260920.1
-      vite: 7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0)
+      '@blazetrails/actionmailer': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/actionpack': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/actionview': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activejob': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activemodel': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/activerecord': 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)
+      '@blazetrails/activerecord-cli': 0.1.0-alpha0.14(@blazetrails/activejob@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(@blazetrails/trails-tsc@0.1.0-alpha0.14)(better-sqlite3@13.0.3)
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/did-you-mean': 0.1.0-alpha0.14
+      '@blazetrails/globalid': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/html-sanitizer': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/mail': 0.1.0-alpha0.14
+      '@blazetrails/nokogiri': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/rackup': 0.1.0-alpha0.14
+      '@blazetrails/rake': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/thor': 0.1.0-alpha0.14
+      '@blazetrails/trails-tsc': 0.1.0-alpha0.14(@blazetrails/actionpack@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))(@blazetrails/actionview@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14))(@blazetrails/activerecord-cli@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)
+      '@blazetrails/tse-compiler': 0.1.0-alpha0.14
+      '@blazetrails/tzinfo': 0.1.0-alpha0.14
+      '@blazetrails/zeitwerk': 0.1.0-alpha0.14
+      typescript: 7.1.1-rc
     optionalDependencies:
-      '@blazetrails/activestorage': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+      '@blazetrails/activestorage': 0.1.0-alpha0.14(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
+      - '@blazetrails/jbuilder'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/mysql2'
       - '@blazetrails/pg'
+      - '@blazetrails/redis'
       - '@blazetrails/sqlite3'
-      - '@types/node'
+      - '@parcel/watcher'
       - better-sqlite3
       - expo-sqlite
-      - generic-pool
-      - ioredis
-      - jiti
-      - less
       - libsql
-      - lightningcss
-      - memjs
-      - mysql2
       - playwright
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
+      - vite
       - vitest
-      - yaml
 
-  '@blazetrails/tsc-core@0.1.0-alpha0.8':
+  '@blazetrails/tsc-core@0.1.0-alpha0.14':
     dependencies:
       typescript-5: typescript@5.9.3
 
-  '@blazetrails/tse-compiler@0.1.0-alpha0.8':
+  '@blazetrails/tse-compiler@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/tzinfo@0.1.0-alpha0.8':
+  '@blazetrails/tzinfo@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/date': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/vite-assets@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/vite-trails@0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))':
+  '@blazetrails/useragent@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/rack': 0.1.0-alpha0.8
-      '@blazetrails/rack-proxy': 0.1.0-alpha0.8
-      '@blazetrails/rake': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/thor': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+
+  '@blazetrails/vite-assets@0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/vite-trails@0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))':
+    dependencies:
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/date': 0.1.0-alpha0.14
+      '@blazetrails/rack': 0.1.0-alpha0.14
+      '@blazetrails/rack-proxy': 0.1.0-alpha0.14
+      '@blazetrails/rake': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/thor': 0.1.0-alpha0.14
     optionalDependencies:
-      '@blazetrails/vite-trails': 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
+      '@blazetrails/vite-trails': 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
+      - '@blazetrails/dalli'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
       - '@blazetrails/nokogiri'
-      - generic-pool
-      - ioredis
-      - memjs
+      - '@blazetrails/redis'
 
-  '@blazetrails/vite-trails@0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)':
+  '@blazetrails/vite-trails@0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))':
     dependencies:
-      '@blazetrails/actionpack': 0.1.0-alpha0.8(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
-      '@blazetrails/activesupport': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/rack@0.1.0-alpha0.8)
-      '@blazetrails/rake': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
-      '@blazetrails/trailties': 0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0)
-      '@blazetrails/vite-assets': 0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/vite-trails@0.1.0-alpha0.8(@blazetrails/activestorage@0.1.0-alpha0.8(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))(@blazetrails/nokogiri@0.1.0-alpha0.8)(@blazetrails/pg@0.1.0-alpha0.8(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.8)(@blazetrails/sqlite3@0.1.0-alpha0.8(better-sqlite3@13.0.3))(@types/node@20.19.43)(better-sqlite3@13.0.3)(tsx@4.23.13)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))(yaml@2.9.0))
+      '@blazetrails/actionpack': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/activesupport': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/rack@0.1.0-alpha0.14)
+      '@blazetrails/rake': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
+      '@blazetrails/trailties': 0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0))
+      '@blazetrails/vite-assets': 0.1.0-alpha0.14(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/vite-trails@0.1.0-alpha0.14(@blazetrails/activestorage@0.1.0-alpha0.14)(@blazetrails/jbuilder@0.1.0-alpha0.14)(@blazetrails/listen@0.1.0-alpha0.14)(@blazetrails/nokogiri@0.1.0-alpha0.14)(@blazetrails/pg@0.1.0-alpha0.14(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.14)(@blazetrails/sqlite3@0.1.0-alpha0.14(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@7.3.6(@types/node@20.19.43)(tsx@4.23.13)(yaml@2.9.0))(vitest@3.2.7(@types/node@20.19.43)(happy-dom@20.0.10)(tsx@4.23.13)(yaml@2.9.0)))
     transitivePeerDependencies:
       - '@blazetrails/actioncable'
       - '@blazetrails/actionmailbox'
       - '@blazetrails/actiontext'
       - '@blazetrails/activestorage'
+      - '@blazetrails/dalli'
+      - '@blazetrails/jbuilder'
       - '@blazetrails/libxml-ruby'
       - '@blazetrails/listen'
       - '@blazetrails/msgpack'
@@ -2326,37 +2439,24 @@ snapshots:
       - '@blazetrails/pg'
       - '@blazetrails/rack'
       - '@blazetrails/rack-cache'
+      - '@blazetrails/redis'
       - '@blazetrails/sqlite3'
-      - '@types/node'
+      - '@parcel/watcher'
       - better-sqlite3
       - expo-sqlite
-      - generic-pool
-      - ioredis
-      - jiti
-      - less
       - libsql
-      - lightningcss
-      - memjs
-      - mysql2
       - playwright
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
       - vite
       - vitest
-      - yaml
 
-  '@blazetrails/web-push@0.1.0-alpha0.8':
+  '@blazetrails/web-push@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/jwt': 0.1.0-alpha0.8
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/jwt': 0.1.0-alpha0.14
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
-  '@blazetrails/zeitwerk@0.1.0-alpha0.8':
+  '@blazetrails/zeitwerk@0.1.0-alpha0.14':
     dependencies:
-      '@blazetrails/ruby-compat': 0.1.0-alpha0.8
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.14
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -2776,25 +2876,88 @@ snapshots:
       '@typescript-eslint/types': 8.57.0
       eslint-visitor-keys: 5.0.1
 
+  '@typescript/typescript-aix-ppc64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-android-arm64@7.1.1-rc':
+    optional: true
+
   '@typescript/typescript-darwin-arm64@7.1.0-dev.20260920.1':
+    optional: true
+
+  '@typescript/typescript-darwin-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-darwin-x64@7.1.0-dev.20260920.1':
     optional: true
 
+  '@typescript/typescript-darwin-x64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-freebsd-x64@7.1.1-rc':
+    optional: true
+
   '@typescript/typescript-linux-arm64@7.1.0-dev.20260920.1':
+    optional: true
+
+  '@typescript/typescript-linux-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-arm@7.1.0-dev.20260920.1':
     optional: true
 
+  '@typescript/typescript-linux-arm@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-linux-loong64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-linux-mips64el@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-linux-ppc64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-linux-riscv64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-linux-s390x@7.1.1-rc':
+    optional: true
+
   '@typescript/typescript-linux-x64@7.1.0-dev.20260920.1':
+    optional: true
+
+  '@typescript/typescript-linux-x64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-netbsd-x64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-openbsd-x64@7.1.1-rc':
+    optional: true
+
+  '@typescript/typescript-sunos-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-win32-arm64@7.1.0-dev.20260920.1':
     optional: true
 
+  '@typescript/typescript-win32-arm64@7.1.1-rc':
+    optional: true
+
   '@typescript/typescript-win32-x64@7.1.0-dev.20260920.1':
+    optional: true
+
+  '@typescript/typescript-win32-x64@7.1.1-rc':
     optional: true
 
   '@vitest/expect@3.2.7':
@@ -2893,8 +3056,6 @@ snapshots:
   deep-eql@5.0.2: {}
 
   deep-is@0.1.4: {}
-
-  detect-europe-js@0.1.2: {}
 
   entities@8.1.0: {}
 
@@ -3067,8 +3228,6 @@ snapshots:
   is-glob@4.0.3:
     dependencies:
       is-extglob: 2.1.1
-
-  is-standalone-pwa@0.1.1: {}
 
   isexe@2.0.0: {}
 
@@ -3357,13 +3516,29 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.1.0-dev.20260920.1
       '@typescript/typescript-win32-x64': 7.1.0-dev.20260920.1
 
-  ua-is-frozen@0.1.2: {}
-
-  ua-parser-js@2.0.10:
-    dependencies:
-      detect-europe-js: 0.1.2
-      is-standalone-pwa: 0.1.1
-      ua-is-frozen: 0.1.2
+  typescript@7.1.1-rc:
+    optionalDependencies:
+      '@typescript/typescript-aix-ppc64': 7.1.1-rc
+      '@typescript/typescript-android-arm64': 7.1.1-rc
+      '@typescript/typescript-darwin-arm64': 7.1.1-rc
+      '@typescript/typescript-darwin-x64': 7.1.1-rc
+      '@typescript/typescript-freebsd-arm64': 7.1.1-rc
+      '@typescript/typescript-freebsd-x64': 7.1.1-rc
+      '@typescript/typescript-linux-arm': 7.1.1-rc
+      '@typescript/typescript-linux-arm64': 7.1.1-rc
+      '@typescript/typescript-linux-loong64': 7.1.1-rc
+      '@typescript/typescript-linux-mips64el': 7.1.1-rc
+      '@typescript/typescript-linux-ppc64': 7.1.1-rc
+      '@typescript/typescript-linux-riscv64': 7.1.1-rc
+      '@typescript/typescript-linux-s390x': 7.1.1-rc
+      '@typescript/typescript-linux-x64': 7.1.1-rc
+      '@typescript/typescript-netbsd-arm64': 7.1.1-rc
+      '@typescript/typescript-netbsd-x64': 7.1.1-rc
+      '@typescript/typescript-openbsd-arm64': 7.1.1-rc
+      '@typescript/typescript-openbsd-x64': 7.1.1-rc
+      '@typescript/typescript-sunos-x64': 7.1.1-rc
+      '@typescript/typescript-win32-arm64': 7.1.1-rc
+      '@typescript/typescript-win32-x64': 7.1.1-rc
 
   undici-types@6.21.0: {}
 
