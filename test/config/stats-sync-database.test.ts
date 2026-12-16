@@ -8,6 +8,6 @@ describe("config/initializers/stats-sync-database", () => {
     expect(constantize("StatsSync::StatsSyncRecord")).toBe(StatsSyncRecord);
     expect(constantize("StatsSync::PrComment")).toBe(PrComment);
     expect(Object.getPrototypeOf(PrComment)).toBe(StatsSyncRecord);
-    expect(PrComment.connectionSpecificationName).toBe("StatsSyncRecord");
+    expect(PrComment.connectionSpecificationName).toBe("StatsSync::StatsSyncRecord");
   });
 });
