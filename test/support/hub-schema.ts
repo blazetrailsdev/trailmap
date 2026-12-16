@@ -42,20 +42,20 @@ export function hubTestUrl(): string | null {
 }
 
 /**
- * The worker's own copy of the hub test database, `<name>-<n>`: the database
+ * The worker's own copy of the hub test database, `<name>_<n>`: the database
  * `TestDatabases.createAndLoadSchema` (test/test-helper.ts) rebuilds for worker
  * `n` from `db/hub_schema.ts`, as Rails' `parallelize` does for every
  * configured database. Reading the shared one instead let a file that never
  * takes the lock below (the dashboard reads `Repository`) see another
  * worker's rows mid-turn.
  *
- * The naming rule is TestDatabases' (`${database}-${i}`), re-spelled here only
+ * The naming rule is TestDatabases' (`${database}_${i}`, Rails 8.1's spelling), re-spelled here only
  * because `Hub` is not a `connectsTo` class yet; it goes with the workaround in
  * test/test-helper.ts. Story: hub-and-stats-connect-through-connects-to.
  */
 export function workerDatabaseUrl(url: string, worker: number): string {
   const parsed = new URL(url);
-  parsed.pathname = `${parsed.pathname}-${worker}`;
+  parsed.pathname = `${parsed.pathname}_${worker}`;
   return parsed.toString();
 }
 

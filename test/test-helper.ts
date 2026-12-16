@@ -20,7 +20,7 @@ const { TestCase } = await import("@blazetrails/activesupport/test-case");
 TestCase.fixtures(":all");
 
 // Rails' `parallelize_setup`: each worker gets its own copy of every test
-// database, `storage/test.sqlite3-<n>`, rebuilt from db/schema.ts.
+// database, `storage/test.sqlite3_<n>`, rebuilt from db/schema.ts.
 //
 // No `parallelize(workers: :number_of_processors)` line: vitest's pool IS the
 // parallelizer here, forking its workers before this file runs, and
@@ -48,7 +48,7 @@ try {
 setEnv(prepared, "1");
 
 // TEMPORARY, agreed in trailmap#171's review. Rails' `create_and_load_schema`
-// renames every configuration's database to `<db>-<n>` and reconnects, so a
+// renames every configuration's database to `<db>_<n>` and reconnects, so a
 // `connects_to` class lands on its worker copy with no app code. Here `Hub`
 // does not go through the configurations: app/models/hub.ts establishes it by
 // hand from `HUB_DATABASE_URL`, so the rename never reaches it and it would
@@ -73,7 +73,7 @@ await loadAttachedModelSchemas();
 
 // Close this file's connections when it finishes: vitest runs the next file in
 // the same worker, and a connection left open here would hold
-// `storage/test.sqlite3-<n>` locked. `test/global-setup.ts`'s teardown, per file.
+// `storage/test.sqlite3_<n>` locked. `test/global-setup.ts`'s teardown, per file.
 afterAll(async () => {
   const { Base } = await import("@blazetrails/activerecord");
   await Base.connectionHandler.clearAllConnectionsBang("all");

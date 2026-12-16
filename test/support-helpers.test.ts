@@ -6,7 +6,7 @@ import { workerDatabaseUrl } from "./support/hub-schema.ts";
 describe("workerDatabaseUrl", () => {
   it("names the worker's own copy, keeping the credentials and query", () => {
     expect(workerDatabaseUrl("postgres://u:p@10.0.0.1:5432/trailmap_hub_test?sslmode=disable", 3)).toBe(
-      "postgres://u:p@10.0.0.1:5432/trailmap_hub_test-3?sslmode=disable",
+      "postgres://u:p@10.0.0.1:5432/trailmap_hub_test_3?sslmode=disable",
     );
   });
 });
