@@ -58,6 +58,7 @@
             <div class="rs-head">
               <b><%= step.label %></b> <span class="muted"><% if (step.note !== "") { %>· <%= step.note %> <% } %>· <%= step.state %></span>
               <% if (step.key === "pr" && pr !== null) { %> <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a><% } %>
+              <% if ((step.key === "bump" || step.key === "consumer") && consumer !== null) { %> <a href="<%= trailmapPrUrl(consumer) %>">trailmap#<%= consumer %></a> · <a href="<%= trailmapPrUrl(consumer) %>/checks">checks</a><% } %>
               <% if (step.url) { %> <a href="<%= step.url %>">workflow run</a><% } %>
               <% if ((step.key === "release-tag" || step.key === "tag") && step.state === "failed") { %>
                 <button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button>

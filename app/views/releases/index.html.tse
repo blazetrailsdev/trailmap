@@ -41,7 +41,7 @@
 <dialog id="newReleaseDialog" class="release-dialog">
   <form method="dialog" id="newReleaseForm">
     <h2>New release</h2>
-    <p class="muted">ringo runs <code>release:bootstrap</code> on <code>main</code>, opens the release PR, follows its CI, then your merge, the tag and the npm publish.</p>
+    <p class="muted">ringo runs <code>release:bootstrap</code> on <code>main</code>, opens the release PR, follows its CI (red checks start an agent, or wait for <code>main</code> when it is red too), then your merge, the tag and the npm publish.</p>
     <%# releases/plan, loaded each time the dialog opens. %>
     <div id="releasePlan" data-src="<%= releasesPlanPath() %>"></div>
     <p class="release-needs"><b>You will be needed</b> to approve each new package on npm (a login or passkey link on the run's page), and to merge the release PR on GitHub.</p>

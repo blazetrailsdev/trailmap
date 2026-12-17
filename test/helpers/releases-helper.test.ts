@@ -32,6 +32,7 @@ describe("ReleasesHelper", () => {
 
   it("links trails PRs and commits on GitHub", () => {
     expect(h.trailsPrUrl(11126)).toBe("https://github.com/blazetrailsdev/trails/pull/11126");
+    expect(h.trailmapPrUrl(7)).toBe("https://github.com/blazetrailsdev/trailmap/pull/7");
     expect(h.trailsCommitUrl("87f7f0e")).toBe("https://github.com/blazetrailsdev/trails/commit/87f7f0e");
   });
 });
