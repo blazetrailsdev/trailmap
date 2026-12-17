@@ -221,7 +221,6 @@ export const RELEASE_STEPS = [
   ["consumer", "trailmap", "trailmap's bump PR re-pinned to the release, marked ready, and its checks"],
 ] as const;
 
-/** A "Tag & push by hand" run's one step, and the publish its tag starts. */
 /**
  * The steps only ringo's own script moves, which nothing follows on GitHub once
  * it ends, and which a run without a trailmap checkout (or from before ringo
@@ -229,6 +228,7 @@ export const RELEASE_STEPS = [
  */
 const RINGO_ONLY_STEPS = new Set(["rc-publish", "bump", "consumer"]);
 
+/** A "Tag & push by hand" run's one step, and the publish its tag starts. */
 export const TAG_STEPS = [
   ["tag", "Tag", "ringo tags the merge commit and pushes the tag"],
   ["release", "Publish", "release.yml publishes to npm"],
@@ -332,6 +332,10 @@ export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, st
   if (consumer?.state === "running") return { status: "running", text: `published; ${consumer.label} running` };
   if (published && run.status !== "running") return { status: "success", text: "published" };
   if (steps.some((step) => step.key === "release" && step.state === "ok")) return { status: "success", text: "published" };
+  // A re-pin ringo logged as failed ended the run, though the release PR it
+  // left open still moves on GitHub.
+  const repin = steps.find((step) => (step.key === "rc-publish" || step.key === "bump") && step.state === "failed" && step.ended);
+  if (repin !== undefined) return { status: "failed", text: `failed at ${repin.label}` };
   // ringo is done, but the release is still moving on GitHub (`followOnGithub`).
   if (going) return { status: "running", text: "running" };
   // A step that logged its own fail outranks one the run only stopped in: ringo

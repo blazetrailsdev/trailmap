@@ -147,6 +147,9 @@ describe("runBadge", () => {
   it("fails the run at a re-pin that failed inside Merge, not at Merge", () => {
     const log = ["checks start", "checks ok", "merge start", "rc-publish start", "rc-publish fail"].map((m) => `::release-step ${m}\n`).join("");
     expect(runBadge({ status: "failed" }, false, runSteps(log, "failed"))).toEqual({ status: "failed", text: "failed at Release candidate" });
+    // ringo has ended, and the release PR it left open is still going on GitHub.
+    expect(runBadge({ status: "failed" }, false, runSteps(log, "failed"), true)).toEqual({ status: "failed", text: "failed at Release candidate" });
+    expect(runBadge({ status: "failed" }, false, runSteps("::release-step checks start\n", "failed"), true)).toEqual({ status: "running", text: "running" });
   });
 
   it("follows trailmap's re-pin after the publish", () => {
