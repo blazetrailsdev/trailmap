@@ -51,6 +51,7 @@ const merged = (tag: unknown[], publish: unknown[]) => ({
 });
 
 const RUN_LOG = [
+  "::release-consumer https://github.com/blazetrailsdev/trailmap/pull/7",
   "::release-step bootstrap-dry-run start",
   "Not on npm: @blazetrails/kredis",
   "::release-step bootstrap-dry-run ok",
@@ -278,6 +279,9 @@ describe("ReleasesController#show", () => {
     expect(body).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(body).not.toContain("<script>alert(1)</script>");
     expect(body).toContain("trails#11180");
+    // trailmap's bump PR, and its checks, on the bump and consumer steps.
+    expect(body).toContain('<a href="https://github.com/blazetrailsdev/trailmap/pull/7/checks">checks</a>');
+    expect(body.split("trailmap#7").length - 1).toBe(2);
     expect(body).toContain('<div class="release-live" data-run-status="running" data-shape=');
     // The run's own pane is a live terminal.
     expect(body).toContain('data-pane="%41" data-screen-path="/fleet/pane/41/screen"');
