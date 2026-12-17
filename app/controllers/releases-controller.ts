@@ -182,6 +182,7 @@ export class ReleasesController extends ApplicationController {
         pr,
         seconds: run === null ? 0 : going || endedAt !== null ? Math.max(run.seconds, Math.round(((endedAt ?? Date.now()) - Date.parse(run.started)) / 1000)) : run.seconds,
         agents: facts.agents,
+        consumer: facts.consumer,
         // Each is linked once it exists, and said to be still to come until then.
         tagged: release !== null || done("release-tag", "tag"),
         publishUrl: publish?.url ?? null,

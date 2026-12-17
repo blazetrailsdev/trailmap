@@ -73,7 +73,7 @@ describe("runSteps", () => {
     expect(steps.map((s) => s.label)).toEqual([...of("ok"), ...of("failed"), ...of("pending")]);
     expect(of("ok")).toEqual(["Checkout", "Install", "Pre-flight", "Bootstrap", "Version", "Commit", "Push", "Release PR"]);
     expect(of("failed")).toEqual(["CI"]);
-    expect(of("pending")).toEqual(["Merge", "Tag", "Publish"]);
+    expect(of("pending")).toEqual(["Release candidate", "trailmap bump", "Merge", "Tag", "Publish", "trailmap"]);
   });
 
   it("follows the log when its order is not the script's, and draws a step it has no label for", () => {
@@ -113,10 +113,15 @@ describe("runSteps", () => {
 
 describe("runFacts", () => {
   it("reads the PR, the merge commit and the agents, and not the script the pane echoes", async () => {
-    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [] });
+    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [], consumer: null });
     const sha = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
     const echoed = 'echo "::release-pr $pr"\n    echo "::release-agent ${pane}"\n';
-    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"] });
+    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"], consumer: null });
+  });
+
+  it("reads trailmap's bump PR, the last one named", () => {
+    const bump = (n: number) => `::release-consumer https://github.com/blazetrailsdev/trailmap/pull/${n}\r\n`;
+    expect(runFacts(`    echo "::release-consumer $bump"\n${bump(7)}${bump(8)}`).consumer).toBe(8);
   });
 });
 

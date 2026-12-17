@@ -44,6 +44,11 @@ export const ReleasesHelper = {
     return `https://github.com/blazetrailsdev/trails/pull/${pr}`;
   },
 
+  /** A trailmap PR's URL. */
+  trailmapPrUrl(pr: number): string {
+    return `https://github.com/blazetrailsdev/trailmap/pull/${pr}`;
+  },
+
   /** The release's `v<version>` tag on GitHub. */
   trailsTagUrl(version: string): string {
     return `https://github.com/blazetrailsdev/trails/tree/v${encodeURIComponent(version)}`;

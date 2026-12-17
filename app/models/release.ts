@@ -212,10 +212,13 @@ export const RELEASE_STEPS = [
   ["commit", "Commit", "the version commit"],
   ["push", "Push", "to the release/v<version> branch"],
   ["pr", "Release PR", "gh pr create"],
-  ["checks", "CI", "the release PR's checks"],
+  ["rc-publish", "Release candidate", "release.yml publishes the release branch's head as an rc"],
+  ["bump", "trailmap bump", "trailmap's draft bump PR, pinned to the rc"],
+  ["checks", "CI", "the release PR's checks; red starts an agent on the PR, or waits for main when main is red too"],
   ["merge", "Merge", "you merge the PR on GitHub"],
   ["release-tag", "Tag", "release-tag.yml tags the merge commit"],
   ["release", "Publish", "release.yml publishes to npm"],
+  ["consumer", "trailmap", "trailmap's bump PR re-pinned to the release, marked ready, and its checks"],
 ] as const;
 
 /** A "Tag & push by hand" run's one step, and the publish its tag starts. */
@@ -288,16 +291,17 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
 }
 
 /**
- * What a run's log says it made: the PR, the merge commit, and the panes of the
- * agents started on the PR. The pane echoes ringo's script too, so a marker
- * counts only at the start of a line.
+ * What a run's log says it made: the PR, the merge commit, the panes of the
+ * agents started on the PR, and trailmap's bump PR (the last one named). The
+ * pane echoes ringo's script too, so a marker counts only at the start of a line.
  */
-export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[] } {
+export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[]; consumer: number | null } {
   const text = log.replace(ANSI, "");
   const pr = /^::release-pr https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)\s*$/m.exec(text);
   const sha = /^::release-sha ([0-9a-f]{40})\s*$/m.exec(text);
   const agents = [...text.matchAll(/^::release-agent (%\d+)\s*$/gm)].map((match) => match[1]!);
-  return { pr: pr ? Number(pr[1]) : null, sha: sha?.[1] ?? null, agents: [...new Set(agents)] };
+  const consumer = [...text.matchAll(/^::release-consumer https:\/\/github\.com\/blazetrailsdev\/trailmap\/pull\/(\d+)\s*$/gm)].at(-1);
+  return { pr: pr ? Number(pr[1]) : null, sha: sha?.[1] ?? null, agents: [...new Set(agents)], consumer: consumer ? Number(consumer[1]) : null };
 }
 
 /**
