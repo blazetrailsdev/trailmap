@@ -291,8 +291,11 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
   // or once the log has reached a step after it.
   const order = [...known.keys()];
   const reached = Math.max(-1, ...[...states.keys()].map((key) => order.indexOf(key)));
+  // A run with no trailmap checkout skips the bump, and so never re-pins it.
+  const noTrailmap = states.get("bump") === "skipped";
   const toCome = order.filter(
-    (key, i) => !states.has(key) && !(RINGO_ONLY_STEPS.has(key) && (runStatus !== "running" || i < reached)),
+    (key, i) =>
+      !states.has(key) && !(RINGO_ONLY_STEPS.has(key) && (runStatus !== "running" || i < reached || (key === "consumer" && noTrailmap))),
   );
   const keys = [...states.keys(), ...toCome];
   return keys.map((key) => {
@@ -333,14 +336,16 @@ export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, st
   if (published && run.status !== "running") return { status: "success", text: "published" };
   if (steps.some((step) => step.key === "release" && step.state === "ok")) return { status: "success", text: "published" };
   // A re-pin ringo logged as failed ended the run, though the release PR it
-  // left open still moves on GitHub.
-  const repin = steps.find((step) => (step.key === "rc-publish" || step.key === "bump") && step.state === "failed" && step.ended);
+  // left open still moves on GitHub, until that PR merges.
+  const merged = steps.some((step) => step.key === "merge" && step.state === "ok");
+  const repin = merged ? undefined : steps.find((step) => (step.key === "rc-publish" || step.key === "bump") && step.state === "failed" && step.ended);
   if (repin !== undefined) return { status: "failed", text: `failed at ${repin.label}` };
   // ringo is done, but the release is still moving on GitHub (`followOnGithub`).
   if (going) return { status: "running", text: "running" };
   // A step that logged its own fail outranks one the run only stopped in: ringo
   // re-pins trailmap inside Merge, and a failed re-pin leaves Merge started.
-  const failedSteps = steps.filter((step) => step.state === "failed");
+  // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
+  const failedSteps = steps.filter((step) => step.state === "failed" && !(merged && (step.key === "rc-publish" || step.key === "bump")));
   const failed = failedSteps.filter((step) => step.ended).at(-1) ?? failedSteps.at(-1);
   if (failed !== undefined && ["release-tag", "tag", "release"].includes(failed.key)) return { status: "failed", text: `needs attention: ${failed.label} failed` };
   if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };

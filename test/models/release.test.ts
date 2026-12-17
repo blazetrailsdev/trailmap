@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { clearNpmCache, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime } from "../../app/models/release.ts";
+import { type StepState, clearNpmCache, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -113,7 +113,9 @@ describe("runSteps", () => {
 
   it("drops an unlogged ringo-only step a running run has passed, and keeps one still ahead", () => {
     const steps = runSteps("::release-step pr start\n::release-step pr ok\n::release-step bump skip\n::release-step checks start\n", "running");
-    expect(steps.map((s) => s.key)).toEqual(["pr", "bump", "checks", "checkout", "install", "bootstrap-dry-run", "bootstrap", "version", "commit", "push", "merge", "release-tag", "release", "consumer"]);
+    // bump skipped: no trailmap checkout, so no re-pin is still to come either.
+    expect(steps.map((s) => s.key)).toEqual(["pr", "bump", "checks", "checkout", "install", "bootstrap-dry-run", "bootstrap", "version", "commit", "push", "merge", "release-tag", "release"]);
+    expect(runSteps("::release-step pr ok\n::release-step rc-publish start\n", "running").at(-1)!.key).toBe("consumer");
   });
 
   it("reads skip and fail markers", () => {
@@ -150,6 +152,13 @@ describe("runBadge", () => {
     // ringo has ended, and the release PR it left open is still going on GitHub.
     expect(runBadge({ status: "failed" }, false, runSteps(log, "failed"), true)).toEqual({ status: "failed", text: "failed at Release candidate" });
     expect(runBadge({ status: "failed" }, false, runSteps("::release-step checks start\n", "failed"), true)).toEqual({ status: "running", text: "running" });
+    // Once the release PR merges, the re-pin no longer says how the release ends.
+    const merged = (tag: StepState, release: StepState) =>
+      runSteps(log, "failed").map((step) =>
+        step.key === "merge" ? { ...step, state: "ok" as const } : step.key === "release-tag" ? { ...step, state: tag } : step.key === "release" ? { ...step, state: release } : step,
+      );
+    expect(runBadge({ status: "failed" }, false, merged("ok", "running"), true)).toEqual({ status: "running", text: "running" });
+    expect(runBadge({ status: "failed" }, false, merged("failed", "pending"))).toEqual({ status: "failed", text: "needs attention: Tag failed" });
   });
 
   it("follows trailmap's re-pin after the publish", () => {
