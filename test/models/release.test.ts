@@ -73,7 +73,7 @@ describe("runSteps", () => {
     expect(steps.map((s) => s.label)).toEqual([...of("ok"), ...of("failed"), ...of("pending")]);
     expect(of("ok")).toEqual(["Checkout", "Install", "Pre-flight", "Bootstrap", "Version", "Commit", "Push", "Release PR"]);
     expect(of("failed")).toEqual(["CI"]);
-    expect(of("pending")).toEqual(["Release candidate", "trailmap bump", "Merge", "Tag", "Publish", "trailmap"]);
+    expect(of("pending")).toEqual(["Merge", "Tag", "Publish"]);
   });
 
   it("follows the log when its order is not the script's, and draws a step it has no label for", () => {
@@ -103,6 +103,19 @@ describe("runSteps", () => {
     expect(stepOf(runSteps(LOG, "failed"), "bootstrap").state).toBe("failed");
   });
 
+  it("draws no ringo-only step a complete old-style run never logged", () => {
+    const keys = ["checkout", "install", "bootstrap-dry-run", "bootstrap", "version", "commit", "push", "pr", "checks", "merge", "release-tag", "release"];
+    const log = keys.map((k) => `::release-step ${k} start\n::release-step ${k} ok\n`).join("");
+    const steps = runSteps(log, "success");
+    expect(steps.map((s) => s.key)).toEqual(keys);
+    expect(steps.every((s) => s.state === "ok")).toBe(true);
+  });
+
+  it("drops an unlogged ringo-only step a running run has passed, and keeps one still ahead", () => {
+    const steps = runSteps("::release-step pr start\n::release-step pr ok\n::release-step bump skip\n::release-step checks start\n", "running");
+    expect(steps.map((s) => s.key)).toEqual(["pr", "bump", "checks", "checkout", "install", "bootstrap-dry-run", "bootstrap", "version", "commit", "push", "merge", "release-tag", "release", "consumer"]);
+  });
+
   it("reads skip and fail markers", () => {
     const steps = runSteps("::release-step bootstrap skip\n::release-step pr start\nboom\n::release-step pr fail\n", "failed");
     expect(stepOf(steps, "bootstrap").state).toBe("skipped");
@@ -129,6 +142,18 @@ describe("runBadge", () => {
   it("fails the run at its failed step, though ringo still calls it running", () => {
     const steps = runSteps("::release-step bootstrap start\n::release-step bootstrap fail\n", "running");
     expect(runBadge({ status: "running" }, false, steps)).toEqual({ status: "failed", text: "failed at Bootstrap" });
+  });
+
+  it("fails the run at a re-pin that failed inside Merge, not at Merge", () => {
+    const log = ["checks start", "checks ok", "merge start", "rc-publish start", "rc-publish fail"].map((m) => `::release-step ${m}\n`).join("");
+    expect(runBadge({ status: "failed" }, false, runSteps(log, "failed"))).toEqual({ status: "failed", text: "failed at Release candidate" });
+  });
+
+  it("follows trailmap's re-pin after the publish", () => {
+    const log = (end: string) => `::release-step release start\n::release-step release ok\n::release-step consumer start\n${end}`;
+    expect(runBadge({ status: "running" }, true, runSteps(log(""), "running"))).toEqual({ status: "running", text: "published; trailmap running" });
+    expect(runBadge({ status: "failed" }, true, runSteps(log("::release-step consumer fail\n"), "failed"))).toEqual({ status: "failed", text: "published; needs attention: trailmap failed" });
+    expect(runBadge({ status: "success" }, true, runSteps(log("::release-step consumer ok\n"), "success"))).toEqual({ status: "success", text: "published" });
   });
 
   it("calls a run published once npm has its version, however ringo's watch ended", () => {

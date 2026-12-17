@@ -222,6 +222,13 @@ export const RELEASE_STEPS = [
 ] as const;
 
 /** A "Tag & push by hand" run's one step, and the publish its tag starts. */
+/**
+ * The steps only ringo's own script moves, which nothing follows on GitHub once
+ * it ends, and which a run without a trailmap checkout (or from before ringo
+ * had them) never logs.
+ */
+const RINGO_ONLY_STEPS = new Set(["rc-publish", "bump", "consumer"]);
+
 export const TAG_STEPS = [
   ["tag", "Tag", "ringo tags the merge commit and pushes the tag"],
   ["release", "Publish", "release.yml publishes to npm"],
@@ -280,7 +287,14 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
   }
   const known = new Map<string, readonly [string, string, string]>((kind === "tag" ? TAG_STEPS : RELEASE_STEPS).map((step) => [step[0], step]));
   // A Map keeps its first insertion's place, so `states` is already in the log's order.
-  const keys = [...states.keys(), ...[...known.keys()].filter((key) => !states.has(key))];
+  // A ringo-only step not logged is not still to come once the run has ended,
+  // or once the log has reached a step after it.
+  const order = [...known.keys()];
+  const reached = Math.max(-1, ...[...states.keys()].map((key) => order.indexOf(key)));
+  const toCome = order.filter(
+    (key, i) => !states.has(key) && !(RINGO_ONLY_STEPS.has(key) && (runStatus !== "running" || i < reached)),
+  );
+  const keys = [...states.keys(), ...toCome];
   return keys.map((key) => {
     const [, label, note] = known.get(key) ?? [key, key, ""];
     const marked = states.get(key) ?? "pending";
@@ -311,11 +325,19 @@ export function runFacts(log: string): { pr: number | null; sha: string | null; 
  * ringo gave up on. An older run of that version did fail, and says so.
  */
 export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, steps: RunStep[] = [], going = false): { status: string; text: string } {
+  // After the publish, the run still re-pins trailmap's bump PR: that step says
+  // whether the release is done.
+  const consumer = steps.find((step) => step.key === "consumer");
+  if (consumer?.state === "failed") return { status: "failed", text: `published; needs attention: ${consumer.label} failed` };
+  if (consumer?.state === "running") return { status: "running", text: `published; ${consumer.label} running` };
   if (published && run.status !== "running") return { status: "success", text: "published" };
   if (steps.some((step) => step.key === "release" && step.state === "ok")) return { status: "success", text: "published" };
   // ringo is done, but the release is still moving on GitHub (`followOnGithub`).
   if (going) return { status: "running", text: "running" };
-  const failed = steps.filter((step) => step.state === "failed").at(-1);
+  // A step that logged its own fail outranks one the run only stopped in: ringo
+  // re-pins trailmap inside Merge, and a failed re-pin leaves Merge started.
+  const failedSteps = steps.filter((step) => step.state === "failed");
+  const failed = failedSteps.filter((step) => step.ended).at(-1) ?? failedSteps.at(-1);
   if (failed !== undefined && ["release-tag", "tag", "release"].includes(failed.key)) return { status: "failed", text: `needs attention: ${failed.label} failed` };
   if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };
   return { status: run.status, text: run.status };
