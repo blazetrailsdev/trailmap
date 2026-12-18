@@ -1,7 +1,7 @@
 /** `app/models/release-github.ts` against a stubbed fetch. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env, setEnv } from "@blazetrails/ruby-compat";
-import { clearGithubCache, followOnGithub, mainCiFrom, releasePlan, WORKFLOW_WAIT_MS } from "../../app/models/release-github.ts";
+import { clearGithubCache, commitSummary, followOnGithub, mainCiFrom, releasePlan, WORKFLOW_WAIT_MS } from "../../app/models/release-github.ts";
 import { runBadge, runSteps } from "../../app/models/release.ts";
 
 const run = (id: number, conclusion: string | null, head_sha = `sha${id}`, event = "push") =>
@@ -44,6 +44,16 @@ describe("mainCiFrom", () => {
 
   it("ignores a fork's pull_request run on a branch named main", () => {
     expect(mainCiFrom([run(3, "failure", "head", "pull_request"), run(2, "success")], "head")).toMatchObject({ state: "running", redStreak: 0 });
+  });
+});
+
+describe("commitSummary", () => {
+  it("counts feat and fix subjects, and lists scopes by how many commits touched them", () => {
+    expect(commitSummary(["feat(arel): a\n\nbody fix(x): no", "fix(pg,arel)!: b", "fix: c", "chore(ci): d", "Merge branch main"])).toEqual({
+      feats: 1,
+      fixes: 2,
+      packages: ["arel", "ci", "pg"],
+    });
   });
 });
 

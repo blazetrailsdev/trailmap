@@ -607,3 +607,11 @@ describe("withPrNumber", () => {
     expect("pr" in withPrNumber(run)).toBe(false);
   });
 });
+
+describe("seenAt", () => {
+  it("dates a thing by the first time it was seen, and keeps that date", async () => {
+    const { seenAt } = await import("../../app/controllers/releases-controller.ts");
+    expect(seenAt("seen-at-test", 1000)).toBe(1000);
+    expect(seenAt("seen-at-test", 5000)).toBe(1000);
+  });
+});

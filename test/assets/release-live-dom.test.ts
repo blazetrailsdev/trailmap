@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { duration, loadPlan, mountReleasePane, patchHead, patchLive, patchStep, pollAction, tickElapsed } from "../../app/assets/javascripts/release-live.js";
+import { duration, loadPlan, mountReleasePane, patchHead, patchLive, patchStep, pollAction, tickClocks, tickElapsed } from "../../app/assets/javascripts/release-live.js";
 import { DeploysHelper } from "../../app/helpers/deploys-helper.ts";
 import { pageLife } from "../../app/assets/javascripts/page-life.js";
 
@@ -198,5 +198,32 @@ describe("mountReleasePane", () => {
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.every((b) => b.disabled)).toBe(true);
     life.end();
+  });
+});
+
+describe("tickClocks", () => {
+  it("counts a step's time up and an npm link's time down, and says when the link expired", () => {
+    const root = html('<div><span data-since="1000"></span><span data-expires="200000"></span></div>');
+    tickClocks(root, () => 126_000);
+    expect(root.querySelector("[data-since]")!.textContent).toBe("2m 5s");
+    expect(root.querySelector("[data-expires]")!.textContent).toBe("1m 14s");
+    tickClocks(root, () => 300_000);
+    expect(root.querySelector("[data-expires]")!.textContent).toContain("expired");
+  });
+});
+
+describe("loadPlan with a version", () => {
+  it("asks the plan about the version typed, and disables Start with the reason", async () => {
+    const plan = html('<div data-src="/releases/plan"></div>');
+    const start = document.createElement("button");
+    const asked: string[] = [];
+    const fetch = async (url: string) => {
+      asked.push(url);
+      return new Response('<ul class="release-plan" data-blocked="v1.0.0 is already on npm."></ul>');
+    };
+    await loadPlan(plan, start, fetch, "1.0.0");
+    expect(asked).toEqual(["/releases/plan?version=1.0.0"]);
+    expect(start.disabled).toBe(true);
+    expect(start.title).toBe("v1.0.0 is already on npm.");
   });
 });
