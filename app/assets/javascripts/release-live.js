@@ -91,6 +91,11 @@ export function patchLive(live, fresh) {
 /** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. */
 const planAsks = new WeakMap();
 
+/** Make every plan answer still on its way stale: the version it was asked about is no longer the one in the box. */
+export function supersedePlan(plan) {
+  planAsks.set(plan, (planAsks.get(plan) ?? 0) + 1);
+}
+
 export async function loadPlan(plan, start, fetch, version = "") {
   const ask = (planAsks.get(plan) ?? 0) + 1;
   planAsks.set(plan, ask);

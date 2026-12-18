@@ -42,6 +42,7 @@ const RUNS: ReleaseRun[] = [
 const MERGE_SHA = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
 /** The stand-in GitHub's answers, by path and query after the repo. */
 let github: Record<string, unknown> = {};
+let preflightLog = "";
 const workflowRun = { status: "completed", conclusion: "success", html_url: "https://github.com/blazetrailsdev/trails/actions/runs/48913744581", updated_at: new Date().toISOString() };
 /** trails#11360 merged just now, with these workflow runs. */
 const merged = (tag: unknown[], publish: unknown[]) => ({
@@ -115,6 +116,19 @@ beforeAll(async () => {
       return res.end(
         "::release-step bootstrap-dry-run start\nTrusted Publisher not yet confirmed for: @blazetrails/arel @blazetrails/pagy\n::release-step bootstrap-dry-run ok\n::release-step commit start\nnothing to commit\n::release-step commit fail\n",
       );
+    }
+    // A failed try two days ago, and one whose log is gone.
+    if (url.pathname === "/ringo-failed-old/api/releases") {
+      return json([{ id: "release-9o", version: "0.1.0-alpha0.9", status: "failed", started: new Date(Date.now() - 48 * 3_600_000).toISOString(), seconds: 30, error: "old failure" }]);
+    }
+    if (url.pathname === "/ringo-failed-nolog/api/releases") {
+      return json([{ id: "release-9n", version: "0.1.0-alpha0.9", status: "failed", started: new Date(Date.now() - 3_600_000).toISOString(), seconds: 30, error: "push rejected" }]);
+    }
+    // The newest run's log is whatever the test sets.
+    if (url.pathname === "/ringo-pf/api/releases") return json([{ id: "release-8p", version: "0.1.0-alpha0.8", status: "success", started: "2026-12-04T23:00:00Z", seconds: 60 }]);
+    if (url.pathname === "/ringo-pf/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end(preflightLog);
     }
     if (url.pathname === "/ringo-two/api/releases") return json([RUNS[0]]);
     if (url.pathname === "/ringo-nolog/api/releases") return json([RUNS[0]]);
@@ -531,6 +545,39 @@ describe("ReleasesController#plan", () => {
     expect(body).toContain("at <b>Commit</b>: git commit failed");
     // pagy is new and named once; arel is the Trusted Publisher Pre-flight left unconfirmed.
     expect(body).toContain("to approve publishing pagy, and to approve checking the Trusted Publisher of arel");
+  });
+
+  it("warns of no failed run older than a day, and names a recent one whose log is gone by its error", async () => {
+    github = world([ciRun(9, "success", SHA)]);
+    at("ringo-failed-old");
+    expect((await get("plan")).body).not.toContain("A run of v0.1.0-alpha0.9");
+    at("ringo-failed-nolog");
+    const body = (await get("plan")).body;
+    expect(body).toContain('A run of v0.1.0-alpha0.9 <a href="/releases/0.1.0-alpha0.9?run=release-9n">failed');
+    expect(body).toContain(": push rejected");
+  });
+
+  it("reads Trusted Publishers only from a Pre-flight that finished, and clears them once that run's Bootstrap did", async () => {
+    at("ringo-pf");
+    github = { ...world([ciRun(9, "success", SHA)]), [`contents/packages?ref=${SHA}`]: [{ name: "trails", type: "dir" }] };
+    const listed = "::release-step bootstrap-dry-run start\nTrusted Publisher not yet confirmed for: @blazetrails/arel\n::release-step bootstrap-dry-run ok\n";
+
+    preflightLog = "::release-step bootstrap-dry-run start\nThe registry did not answer 200 or 404 for:\n::release-step bootstrap-dry-run fail\n";
+    expect((await get("plan")).body).toContain("Whether npm will ask to check a Trusted Publisher is unknown");
+    preflightLog = listed;
+    expect((await get("plan")).body).toContain("to approve checking the Trusted Publisher of arel");
+    preflightLog = listed + "::release-step bootstrap start\nChecking Trusted Publishers (npm asks for 2FA)...\n::release-step bootstrap ok\n";
+    const cleared = (await get("plan")).body;
+    expect(cleared).not.toContain("Trusted Publisher of arel");
+    expect(cleared).not.toContain("is unknown");
+  });
+
+  it("does not call nothing new when the new packages could not be read", async () => {
+    at("ringo-idle");
+    github = { ...world([ciRun(9, "success", SHA)]), [`contents/packages?ref=${SHA}`]: undefined };
+    const body = (await get("plan")).body;
+    expect(body).toContain("New packages unknown");
+    expect(body).not.toContain("No package is new");
   });
 
   it("refuses a version npm has, or that is already a tag", async () => {

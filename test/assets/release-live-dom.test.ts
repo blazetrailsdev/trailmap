@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { duration, loadPlan, mountReleasePane, patchHead, patchLive, patchStep, pollAction, serverClock, tickClocks, tickElapsed } from "../../app/assets/javascripts/release-live.js";
+import { duration, loadPlan, mountReleasePane, patchHead, patchLive, patchStep, pollAction, serverClock, supersedePlan, tickClocks, tickElapsed } from "../../app/assets/javascripts/release-live.js";
 import { DeploysHelper } from "../../app/helpers/deploys-helper.ts";
 import { pageLife } from "../../app/assets/javascripts/page-life.js";
 
@@ -241,6 +241,24 @@ describe("loadPlan with a version", () => {
     expect(asked).toEqual(["/releases/plan?version=1.0.0"]);
     expect(start.disabled).toBe(true);
     expect(start.title).toBe("v1.0.0 is already on npm.");
+  });
+
+  it("drops an answer that lands after the version was edited, before any newer ask", async () => {
+    const plan = html('<div data-src="/releases/plan"></div>');
+    const start = document.createElement("button");
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    const fetch = async () => {
+      await slow;
+      return new Response('<ul class="release-plan" data-blocked=""></ul>');
+    };
+    const older = loadPlan(plan, start, fetch, "1.0.0");
+    supersedePlan(plan);
+    plan.textContent = "Not a release version.";
+    release();
+    await older;
+    expect(plan.textContent).toBe("Not a release version.");
+    expect(start.disabled).toBe(true);
   });
 
   it("drops an older answer that arrives after a newer one", async () => {

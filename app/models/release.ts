@@ -452,7 +452,7 @@ export interface NpmPrompt {
  * the prompt around the link, and bootstrap-packages.sh's `with_approval`
  * asking again.
  */
-const NOT_ANSWERED = /^npm (?:error|ERR!|notice|warn)\b|^E[A-Z0-9]+\b|Press ENTER|^(?:Login at|Authenticate your account at):?$|^approval \d+ expired|^npm approval expired/i;
+const NOT_ANSWERED = /^npm (?:ERR!|(?:error|notice|warn)\b)|^E[A-Z0-9]{2,}$|^E[A-Z0-9]{2,}\s|Press ENTER|^(?:Login at|Authenticate your account at):?$|^approval \d+ expired|^npm approval expired/;
 
 /**
  * The lines of the log since `step`'s last start marker, as a terminal leaves

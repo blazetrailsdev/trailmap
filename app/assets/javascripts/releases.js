@@ -15,7 +15,7 @@
  */
 import { pageLife } from "./page-life.js";
 import { wireNotify } from "./release-notify.js";
-import { loadPlan, mountReleasePane, patchHead, patchLive, pollAction, serverClock, tickClocks, tickElapsed, toBottom } from "./release-live.js";
+import { loadPlan, mountReleasePane, patchHead, patchLive, pollAction, serverClock, supersedePlan, tickClocks, tickElapsed, toBottom } from "./release-live.js";
 
 const life = pageLife();
 
@@ -61,6 +61,7 @@ function wireNewRelease() {
   let typing = null;
   input.addEventListener("input", () => {
     clearTimeout(typing);
+    supersedePlan(plan);
     start.disabled = true;
     if (!input.checkValidity()) {
       plan.textContent = "Not a release version.";

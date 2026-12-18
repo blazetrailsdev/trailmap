@@ -401,9 +401,15 @@ export class ReleasesController extends ApplicationController {
     if (run === undefined) return null;
     const read = await this._readLog(run);
     if ("problem" in read) return null;
-    const lines = stepLines(new TextDecoder().decode(read.bytes), "bootstrap-dry-run");
-    if (lines.length === 0) return null;
-    const named = lines.map((line) => /^Trusted Publisher not yet confirmed for: (.+)$/.exec(line.trim())).find((match) => match !== null);
+    const log = new TextDecoder().decode(read.bytes);
+    const steps = runSteps(log, run.status, run.kind);
+    // A Pre-flight that failed or is still probing says nothing either way.
+    if (steps.find((step) => step.key === "bootstrap-dry-run")?.state !== "ok") return null;
+    // That run's Bootstrap checked the Trusted Publishers Pre-flight listed.
+    if (steps.find((step) => step.key === "bootstrap")?.state === "ok") return { names: [], run };
+    const named = stepLines(log, "bootstrap-dry-run")
+      .map((line) => /^Trusted Publisher not yet confirmed for: (.+)$/.exec(line.trim()))
+      .find((match) => match !== null);
     return { names: named ? named[1]!.split(/\s+/).map((name) => name.replace(/^@blazetrails\//, "")) : [], run };
   }
 

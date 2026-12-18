@@ -308,6 +308,12 @@ describe("npmPrompt", () => {
     log.push("+ @blazetrails/pagy@1.0.0");
     expect(npmPrompt(stepLines(log.join("\n"), "bootstrap"))).toMatchObject({ approved: true });
     expect(npmPrompt(["no links here"])).toBeNull();
+    // npm's older error prefix, and a bare code, are not answers either.
+    expect(npmPrompt(["https://www.npmjs.com/auth/cli/c-3", "npm ERR! code E404", "EOTP"])).toMatchObject({ approved: false });
+  });
+
+  it("reads trust-dist-tags' line after the 2FA approval as the answer it is", () => {
+    expect(npmPrompt(["https://www.npmjs.com/auth/cli/c-3", "Every package's Trusted Publisher may move dist-tags."])).toMatchObject({ approved: true });
   });
 
   it("reads the whole step, so links past the step's tail still count and an approval lasts until the next marker", () => {

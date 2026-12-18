@@ -46,6 +46,7 @@ declare module "*/app/assets/javascripts/release-live.js" {
   export const duration: (seconds: number) => string;
   export function patchHead(head: Element | null, fresh: Element | null): void;
   export function tickElapsed(head: Element, now?: () => number): () => void;
+  export function supersedePlan(plan: HTMLElement): void;
   export function tickClocks(root: ParentNode, serverNow: () => number): void;
   export function serverClock(serverNow: number, now?: () => number): (() => number) & { at(server: number): void };
   export function mountReleasePane(
