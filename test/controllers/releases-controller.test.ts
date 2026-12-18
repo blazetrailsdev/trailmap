@@ -629,7 +629,7 @@ describe("ReleasesController#plan", () => {
     github = world([ciRun(9, "success", SHA)]);
     const body = (await get("plan")).body;
     expect(body).toContain("1 new package, published for the first time");
-    expect(body).toContain(" · Whether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs");
+    expect(body).toContain(" · whether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs");
   });
 
   it("folds the packages the commits touched", async () => {
