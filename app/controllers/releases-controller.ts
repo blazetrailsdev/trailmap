@@ -143,6 +143,7 @@ export class ReleasesController extends ApplicationController {
       locals: {
         plan,
         untrusted,
+        taken: onNpm ? "already on npm" : plan.tagged.value === true ? "already a tag" : null,
         blocked,
         npmNote,
         version,

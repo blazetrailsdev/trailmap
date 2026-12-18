@@ -507,13 +507,14 @@ describe("ReleasesController#plan", () => {
     expect(body).toContain("1 new package, published for the first time");
     expect(body).toContain('<span class="badge s-deploy-success">pagy</span>');
     expect(body).not.toContain("website");
-    expect(body).toContain('<a class="badge s-deploy-success" href="https://github.com/blazetrailsdev/trails/actions/runs/9"');
+    expect(body).toContain('<li class="rp-ok">');
+    expect(body).toContain('<a href="https://github.com/blazetrailsdev/trails/actions/runs/9" target="_blank" rel="noopener">green</a>');
     expect(body).toContain('data-blocked=""');
     expect(body).not.toContain("<html");
-    expect(body).toContain("1 feat, 2 fix");
+    expect(body).toContain("1 feat · 2 fix");
     expect(body).toContain("(of the first 4)");
     expect(body).toContain('<span class="badge">arel</span> <span class="badge">pagy</span> </div>');
-    expect(body).toContain("to approve publishing pagy.");
+    expect(body).toContain("on npm to approve publishing 1 new package (a link on the run's page), then to merge the release PR");
   });
 
   it("names the last finished run while main's CI is running", async () => {
@@ -521,8 +522,9 @@ describe("ReleasesController#plan", () => {
     github = world([{ ...ciRun(9, "success", SHA), status: "in_progress", conclusion: null }, ciRun(8, "success", "e".repeat(40))]);
 
     const body = (await get("plan")).body;
-    expect(body).toContain('<a class="badge s-deploy-running" href="https://github.com/blazetrailsdev/trails/actions/runs/9"');
-    expect(body).toContain('(last completed: <a href="https://github.com/blazetrailsdev/trails/actions/runs/8" target="_blank" rel="noopener">green at <code>eeeeeee</code></a>');
+    expect(body).toContain('<li class="rp-wait">');
+    expect(body).toContain('<a href="https://github.com/blazetrailsdev/trails/actions/runs/9" target="_blank" rel="noopener">running</a>');
+    expect(body).toContain('last completed <a href="https://github.com/blazetrailsdev/trails/actions/runs/8" target="_blank" rel="noopener">green at <code>eeeeeee</code></a>');
     expect(body).toContain('data-blocked=""');
   });
 
@@ -533,7 +535,7 @@ describe("ReleasesController#plan", () => {
     const body = (await get("plan")).body;
     expect(body).toContain("No new packages");
     expect(body).not.toContain("You will be needed</b> on npm");
-    expect(body).toContain("Whether npm will ask to check a Trusted Publisher is unknown");
+    expect(body).toContain("whether npm will ask to check a Trusted Publisher is unknown");
   });
 
   it("shows a recent failed run of the version with its failing step, and the Trusted Publishers its Pre-flight left to check", async () => {
@@ -542,9 +544,11 @@ describe("ReleasesController#plan", () => {
 
     const body = (await get("plan")).body;
     expect(body).toContain('A run of v0.1.0-alpha0.9 <a href="/releases/0.1.0-alpha0.9?run=release-9f">failed');
-    expect(body).toContain("at <b>Commit</b>: git commit failed");
+    expect(body).toContain('at <b>Commit</b><span class="muted">: git commit failed');
     // pagy is new and named once; arel is the Trusted Publisher Pre-flight left unconfirmed.
-    expect(body).toContain("to approve publishing pagy, and to approve checking the Trusted Publisher of arel");
+    expect(body).toContain("to approve publishing 1 new package and checking 1 Trusted Publisher");
+    expect(body).toContain('<span class="badge s-deploy-success">pagy</span>');
+    expect(body).toContain('<span class="badge">arel</span>');
   });
 
   it("warns of no failed run older than a day, and names a recent one whose log is gone by its error", async () => {
@@ -563,12 +567,12 @@ describe("ReleasesController#plan", () => {
     const listed = "::release-step bootstrap-dry-run start\nTrusted Publisher not yet confirmed for: @blazetrails/arel\n::release-step bootstrap-dry-run ok\n";
 
     preflightLog = "::release-step bootstrap-dry-run start\nThe registry did not answer 200 or 404 for:\n::release-step bootstrap-dry-run fail\n";
-    expect((await get("plan")).body).toContain("Whether npm will ask to check a Trusted Publisher is unknown");
+    expect((await get("plan")).body).toContain("whether npm will ask to check a Trusted Publisher is unknown");
     preflightLog = listed;
-    expect((await get("plan")).body).toContain("to approve checking the Trusted Publisher of arel");
+    expect((await get("plan")).body).toContain("to approve checking 1 Trusted Publisher");
     preflightLog = listed + "::release-step bootstrap start\nChecking Trusted Publishers (npm asks for 2FA)...\n::release-step bootstrap ok\n";
     const cleared = (await get("plan")).body;
-    expect(cleared).not.toContain("Trusted Publisher of arel");
+    expect(cleared).not.toContain("Trusted Publisher (a link");
     expect(cleared).not.toContain("is unknown");
   });
 
@@ -577,7 +581,7 @@ describe("ReleasesController#plan", () => {
     github = { ...world([ciRun(9, "success", SHA)]), [`contents/packages?ref=${SHA}`]: undefined };
     const body = (await get("plan")).body;
     expect(body).toContain("New packages unknown");
-    expect(body).not.toContain("No package is new");
+    expect(body).not.toContain("No new packages");
   });
 
   it("refuses a version npm has, or that is already a tag", async () => {
@@ -594,8 +598,8 @@ describe("ReleasesController#plan", () => {
     github = world([ciRun(9, "failure", SHA), ciRun(8, "cancelled"), ciRun(7, "failure"), ciRun(6, "success"), ciRun(5, "failure")]);
 
     const red = (await get("plan")).body;
-    expect(red).toContain('<a class="badge s-deploy-failed"');
-    expect(red).toContain("2 red runs in a row");
+    expect(red).toContain('<li class="rp-bad">');
+    expect(red).toContain("2 red in a row");
     expect(red).toContain('data-blocked="main is red');
   });
 
@@ -619,7 +623,7 @@ describe("ReleasesController#plan", () => {
   it("says what it could not read, and leaves Start alone", async () => {
     at("ringo-idle");
     const body = (await get("plan")).body;
-    expect(body).toContain("CI unknown: GitHub answered 404 for actions/workflows/ci.yml/runs");
+    expect(body).toContain("unknown: GitHub answered 404 for actions/workflows/ci.yml/runs");
     expect(body).toContain('data-blocked=""');
   });
 });
