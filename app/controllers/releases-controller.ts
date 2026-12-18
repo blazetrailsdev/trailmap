@@ -385,13 +385,6 @@ export class ReleasesController extends ApplicationController {
   }
 
   /**
-   * The run's log bytes, or why there are none. A capture that is not there
-   * comes back from ringo, and from `readDeployLogBytes`, as a 200 whose text
-   * is ringo's `(pane log unreadable: …)`: that is a problem here, not a log,
-   * or the timeline would draw it as a run with every step pending. A local
-   * miss falls back to asking ringo, which may still have the file.
-   */
-  /**
    * The packages whose Trusted Publisher bootstrap-packages.sh had not
    * confirmed, as the newest run's Pre-flight printed them: the confirmations
    * live on ringo, so its own dry run is the only one that can say. Null when
@@ -413,6 +406,13 @@ export class ReleasesController extends ApplicationController {
     return { names: named ? named[1]!.split(/\s+/).map((name) => name.replace(/^@blazetrails\//, "")) : [], run };
   }
 
+  /**
+   * The run's log bytes, or why there are none. A capture that is not there
+   * comes back from ringo, and from `readDeployLogBytes`, as a 200 whose text
+   * is ringo's `(pane log unreadable: …)`: that is a problem here, not a log,
+   * or the timeline would draw it as a run with every step pending. A local
+   * miss falls back to asking ringo, which may still have the file.
+   */
   private async _readLog(run: ReleaseRun): Promise<{ bytes: Uint8Array } | { problem: string; status: number }> {
     if (deployLogsDir() !== "" && run.logFile && readsDeployLogLocally(run.logFile)) {
       const bytes = await readDeployLogBytes(run.logFile);
