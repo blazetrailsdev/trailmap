@@ -584,13 +584,61 @@ describe("ReleasesController#plan", () => {
     expect(body).not.toContain("No new packages");
   });
 
+  it("calls a version free only when npm and the tags were both read", async () => {
+    at("ringo-idle");
+    github = world([ciRun(9, "success", SHA)]);
+    expect((await get("plan")).body).toContain('<li class="rp-ok">\n      <span class="rp-dot" aria-hidden="true"></span><span class="rp-label">Version</span>');
+    expect((await get("plan")).body).toContain("free on npm and tags");
+
+    github = { ...world([ciRun(9, "success", SHA)]), "git/ref/tags/v0.1.0-alpha0.12": undefined };
+    const tagUnknown = (await get("plan", { version: "0.1.0-alpha0.12" })).body;
+    expect(tagUnknown).not.toContain("free on npm and tags");
+    expect(tagUnknown).toContain("not on npm; tag unknown:");
+
+    at("ringo-idle", "npm-none");
+    github = world([ciRun(9, "success", SHA)]);
+    const npmUnknown = (await get("plan", { version: "0.1.0-alpha0.12" })).body;
+    expect(npmUnknown).not.toContain("free on npm and tags");
+    expect(npmUnknown).toContain("npm unknown: npm is unreadable");
+  });
+
+  it("folds the packages the commits touched", async () => {
+    at("ringo-idle");
+    github = world([ciRun(9, "success", SHA)]);
+    expect((await get("plan")).body).toContain('<details class="rp-more"><summary>2 packages touched</summary>');
+  });
+
+  it("names the Trusted Publishers to check even when the new packages could not be read", async () => {
+    at("ringo-pf");
+    preflightLog = "::release-step bootstrap-dry-run start\nTrusted Publisher not yet confirmed for: @blazetrails/arel\n::release-step bootstrap-dry-run ok\n";
+    github = { ...world([ciRun(9, "success", SHA)]), [`contents/packages?ref=${SHA}`]: undefined };
+    const body = (await get("plan")).body;
+    expect(body).toContain("New packages unknown");
+    expect(body).toContain("1 Trusted Publisher to check");
+    expect(body).toContain('<span class="badge">arel</span>');
+    expect(body).toContain("v0.1.0-alpha0.8's Pre-flight</a>");
+  });
+
+  it("draws no npm row when Pre-flight would ask npm nothing", async () => {
+    at("ringo-pf");
+    preflightLog = "::release-step bootstrap-dry-run start\n::release-step bootstrap-dry-run ok\n";
+    github = { ...world([ciRun(9, "success", SHA)]), [`contents/packages?ref=${SHA}`]: [{ name: "trails", type: "dir" }] };
+    const body = (await get("plan")).body;
+    expect(body).not.toContain('<span class="rp-label">npm</span>');
+    expect(body).toContain("You will be needed</b> to merge the release PR");
+  });
+
   it("refuses a version npm has, or that is already a tag", async () => {
     at("ringo-idle");
     github = world([ciRun(9, "success", SHA)]);
-    expect((await get("plan", { version: "0.1.0-alpha0.8" })).body).toContain('data-blocked="v0.1.0-alpha0.8 is already on npm."');
+    const onNpm = (await get("plan", { version: "0.1.0-alpha0.8" })).body;
+    expect(onNpm).toContain('data-blocked="v0.1.0-alpha0.8 is already on npm."');
+    expect(onNpm).toContain('<span class="deploy-err">already on npm</span>');
 
     github = { ...world([ciRun(9, "success", SHA)]), "git/ref/tags/v0.1.0-alpha0.12": { ref: "refs/tags/v0.1.0-alpha0.12" } };
-    expect((await get("plan", { version: "0.1.0-alpha0.12" })).body).toContain('data-blocked="v0.1.0-alpha0.12 is already a tag on trails."');
+    const tagged = (await get("plan", { version: "0.1.0-alpha0.12" })).body;
+    expect(tagged).toContain('data-blocked="v0.1.0-alpha0.12 is already a tag on trails."');
+    expect(tagged).toContain('<span class="deploy-err">already a tag</span>');
   });
 
   it("refuses a start while main is red, with the streak's length", async () => {

@@ -111,7 +111,7 @@ export class ReleasesController extends ApplicationController {
   /** The fragment the "New release" dialog loads: what would ship, `main`'s CI, and why Start is refused. */
   async plan(): Promise<void> {
     this.noStore();
-    const [{ releases, problem, npmNote, unread }, { runs }] = await Promise.all([this._history(), this._runs()]);
+    const [{ releases, problem, npmNote, unread, staleSince }, { runs }] = await Promise.all([this._history(), this._runs()]);
     const asked = String(this.params.get("version") ?? "").trim();
     const version = VERSION_RE.test(asked) ? asked : problem === null ? nextVersion(releases[0]?.version ?? null) : null;
     const plan = await releasePlan(releases[0]?.version ?? null, new Set([...releases.flatMap((release) => release.packages), ...unread]), version);
@@ -144,6 +144,8 @@ export class ReleasesController extends ApplicationController {
         plan,
         untrusted,
         taken: onNpm ? "already on npm" : plan.tagged.value === true ? "already a tag" : null,
+        npmProblem: problem,
+        staleSince,
         blocked,
         npmNote,
         version,
@@ -311,6 +313,8 @@ export class ReleasesController extends ApplicationController {
     problem: string | null;
     statsProblem: string | null;
     npmNote: string | null;
+    /** When npm could not be read now, the time of the cached read used instead. */
+    staleSince: string | null;
     /** Packages npm did not give, so no release here lists them. */
     unread: string[];
   }> {
@@ -321,7 +325,7 @@ export class ReleasesController extends ApplicationController {
         ? `the stats database is unreadable: ${(prs.reason as Error).message}`
         : null;
     if (catalog.status === "rejected") {
-      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null, unread: [] };
+      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null, unread: [], staleSince: null };
     }
     const { unread, staleSince } = catalog.value;
     const notes = [
@@ -334,6 +338,7 @@ export class ReleasesController extends ApplicationController {
       statsProblem,
       npmNote: notes.length === 0 ? null : notes.join("; "),
       unread,
+      staleSince,
     };
   }
 

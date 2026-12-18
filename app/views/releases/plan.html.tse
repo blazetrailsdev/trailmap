@@ -15,9 +15,15 @@
     </span>
   </li>
   <% if (version !== null) { %>
-    <li class="rp-<%= taken !== null ? "bad" : plan.tagged.problem !== null ? "unknown" : "ok" %>">
+    <%# Free only when both npm and the tags were read now. %>
+    <% const versionState = taken !== null ? "bad" : npmProblem !== null || staleSince !== null || plan.tagged.problem !== null ? "unknown" : "ok"; %>
+    <li class="rp-<%= versionState %>">
       <span class="rp-dot" aria-hidden="true"></span><span class="rp-label">Version</span>
-      <span class="rp-value"><code>v<%= version %></code> <% if (taken !== null) { %><span class="deploy-err"><%= taken %></span><% } else if (plan.tagged.problem !== null) { %><span class="muted">tag unknown: <%= plan.tagged.problem %></span><% } else { %><span class="muted">free on npm and tags</span><% } %></span>
+      <span class="rp-value"><code>v<%= version %></code>
+        <% if (taken !== null) { %><span class="deploy-err"><%= taken %></span>
+        <% } else if (versionState === "ok") { %><span class="muted">free on npm and tags</span>
+        <% } else { %><span class="muted"><% if (npmProblem !== null) { %>npm unknown: <%= npmProblem %><% } else if (staleSince !== null) { %>not on npm as of its read of <%= releaseTime(staleSince) %><% } else { %>not on npm<% } %>; <% if (plan.tagged.problem !== null) { %>tag unknown: <%= plan.tagged.problem %><% } else { %>not a tag<% } %></span><% } %>
+      </span>
     </li>
   <% } %>
   <% if (failure !== null) { %>
@@ -40,23 +46,25 @@
       <% } %>
     </span>
   </li>
-  <li class="rp-<%= addedProblem !== null ? "unknown" : added.length > 0 || unconfirmed.length > 0 ? "you" : untrusted === null ? "unknown" : "ok" %>">
-    <span class="rp-dot" aria-hidden="true"></span><span class="rp-label">npm</span>
-    <span class="rp-value">
-      <% if (addedProblem !== null) { %>
-        <span class="muted">New packages unknown: <%= addedProblem %></span>
-      <% } else if (added.length === 0 && unconfirmed.length === 0) { %>
-        No new packages<% if (untrusted === null) { %><span class="muted"> · whether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs</span><% } else { %><span class="muted"> · npm asks nothing</span><% } %>
-      <% } else { %>
-        <% if (added.length > 0) { %><%= added.length %> new package<% if (added.length !== 1) { %>s<% } %>, published for the first time<% } %><% if (added.length > 0 && unconfirmed.length > 0) { %> · <% } %><% if (unconfirmed.length > 0) { %><%= unconfirmed.length %> Trusted Publisher<% if (unconfirmed.length !== 1) { %>s<% } %> to check<% } %>
-        <details class="rp-more"><summary>which</summary><div class="release-chips">
-          <% for (const name of added) { %><span class="badge s-deploy-success"><%= name %></span> <% } %>
-          <% for (const name of unconfirmed) { %><span class="badge"><%= name %></span> <% } %>
-        </div><% if (unconfirmed.length > 0) { %><span class="muted">Trusted Publishers as <a href="<%= releaseRunPath(untrusted!.run) %>">v<%= untrusted!.run.version %>'s Pre-flight</a> left them.</span><% } %></details>
-      <% } %>
-      <% if (npmNote !== null) { %><div class="muted"><%= npmNote %></div><% } %>
-    </span>
-  </li>
+  <%# The npm row is there when Pre-flight would ask npm for something, or when what it would ask cannot be told. %>
+  <% if (addedProblem !== null || added.length > 0 || unconfirmed.length > 0 || untrusted === null) { %>
+    <li class="rp-<%= added.length > 0 || unconfirmed.length > 0 ? "you" : "unknown" %>">
+      <span class="rp-dot" aria-hidden="true"></span><span class="rp-label">npm</span>
+      <span class="rp-value">
+        <% const parts = [addedProblem !== null ? null : added.length > 0 ? `${added.length} new package${added.length === 1 ? "" : "s"}, published for the first time` : null, unconfirmed.length > 0 ? `${unconfirmed.length} Trusted Publisher${unconfirmed.length === 1 ? "" : "s"} to check` : null].filter((part) => part !== null); %>
+        <%= parts.join(" · ") %>
+        <% if (addedProblem !== null) { %><div class="muted">New packages unknown: <%= addedProblem %></div><% } %>
+        <% if (addedProblem === null && added.length === 0 && untrusted === null) { %><span class="muted">No new packages · whether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs</span><% } %>
+        <% if (added.length > 0 || unconfirmed.length > 0) { %>
+          <details class="rp-more"><summary>which</summary><div class="release-chips">
+            <% for (const name of added) { %><span class="badge s-deploy-success"><%= name %></span> <% } %>
+            <% for (const name of unconfirmed) { %><span class="badge"><%= name %></span> <% } %>
+          </div><% if (unconfirmed.length > 0) { %><span class="muted">Trusted Publishers as <a href="<%= releaseRunPath(untrusted!.run) %>">v<%= untrusted!.run.version %>'s Pre-flight</a> left them.</span><% } %></details>
+        <% } %>
+      </span>
+    </li>
+  <% } %>
+  <% if (npmNote !== null) { %><li class="rp-unknown"><span class="rp-dot" aria-hidden="true"></span><span class="rp-label">npm read</span><span class="rp-value muted"><%= npmNote %></span></li><% } %>
 </ul>
 <% const asks = [added.length > 0 ? `publishing ${added.length} new package${added.length === 1 ? "" : "s"}` : "", unconfirmed.length > 0 ? `checking ${unconfirmed.length} Trusted Publisher${unconfirmed.length === 1 ? "" : "s"}` : ""].filter((ask) => ask !== ""); %>
 <p class="release-needs"><b>You will be needed</b> <% if (asks.length > 0) { %>on npm to approve <%= asks.join(" and ") %> (a link on the run's page), then <% } %>to merge the release PR on GitHub.</p>
