@@ -3,11 +3,11 @@
  * the history from npm, a run's timeline and login link from its log, and
  * what each page says when a source is missing.
  */
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFs, getHttpAsync, setEnv, type HttpServer } from "@blazetrails/ruby-compat";
 import { ReleasesController } from "../../app/controllers/releases-controller.ts";
 import { clearGithubCache } from "../../app/models/release-github.ts";
-import { clearNpmCache, type ReleaseRun } from "../../app/models/release.ts";
+import { clearNpmCache, NPM_CACHE_MS, type ReleaseRun } from "../../app/models/release.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 import { setX } from "../support/config-x.ts";
 import { closedRingoBase } from "../support/closed-port.ts";
@@ -43,6 +43,7 @@ const MERGE_SHA = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
 /** The stand-in GitHub's answers, by path and query after the repo. */
 let github: Record<string, unknown> = {};
 let preflightLog = "";
+let npmDown = false;
 const workflowRun = { status: "completed", conclusion: "success", html_url: "https://github.com/blazetrailsdev/trails/actions/runs/48913744581", updated_at: new Date().toISOString() };
 /** trails#11360 merged just now, with these workflow runs. */
 const merged = (tag: unknown[], publish: unknown[]) => ({
@@ -76,6 +77,10 @@ beforeAll(async () => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
+    if (npmDown && url.pathname.startsWith("/npm/")) {
+      res.writeHead(503);
+      return res.end("down");
+    }
     // The same registry, refusing one package.
     if (url.pathname.startsWith("/npm-partial/") && !req.url!.includes("kredis")) {
       url.pathname = url.pathname.replace("/npm-partial/", "/npm/");
@@ -600,6 +605,31 @@ describe("ReleasesController#plan", () => {
     const npmUnknown = (await get("plan", { version: "0.1.0-alpha0.12" })).body;
     expect(npmUnknown).not.toContain("free on npm and tags");
     expect(npmUnknown).toContain("npm unknown: npm is unreadable");
+  });
+
+  it("does not call a version free from a stale npm read", async () => {
+    at("ringo-idle");
+    github = world([ciRun(9, "success", SHA)]);
+    expect((await get("plan", { version: "0.1.0-alpha0.12" })).body).toContain("free on npm and tags");
+    npmDown = true;
+    const later = Date.now() + NPM_CACHE_MS + 1000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    try {
+      const body = (await get("plan", { version: "0.1.0-alpha0.12" })).body;
+      expect(body).not.toContain("free on npm and tags");
+      expect(body).toContain("not on npm as of its read of");
+    } finally {
+      clock.mockRestore();
+      npmDown = false;
+    }
+  });
+
+  it("says the Trusted Publisher checks are unknown beside new packages, when no Pre-flight has finished", async () => {
+    at("ringo-idle");
+    github = world([ciRun(9, "success", SHA)]);
+    const body = (await get("plan")).body;
+    expect(body).toContain("1 new package, published for the first time");
+    expect(body).toContain(" · Whether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs");
   });
 
   it("folds the packages the commits touched", async () => {

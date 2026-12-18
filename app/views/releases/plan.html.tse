@@ -54,7 +54,7 @@
         <% const parts = [addedProblem !== null ? null : added.length > 0 ? `${added.length} new package${added.length === 1 ? "" : "s"}, published for the first time` : null, unconfirmed.length > 0 ? `${unconfirmed.length} Trusted Publisher${unconfirmed.length === 1 ? "" : "s"} to check` : null].filter((part) => part !== null); %>
         <%= parts.join(" · ") %>
         <% if (addedProblem !== null) { %><div class="muted">New packages unknown: <%= addedProblem %></div><% } %>
-        <% if (addedProblem === null && added.length === 0 && untrusted === null) { %><span class="muted">No new packages · whether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs</span><% } %>
+        <% if (untrusted === null) { %><span class="muted"><% if (addedProblem === null && added.length === 0) { %>No new packages · w<% } else { %><% if (parts.length > 0) { %> · <% } %>W<% } %>hether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs</span><% } %>
         <% if (added.length > 0 || unconfirmed.length > 0) { %>
           <details class="rp-more"><summary>which</summary><div class="release-chips">
             <% for (const name of added) { %><span class="badge s-deploy-success"><%= name %></span> <% } %>
