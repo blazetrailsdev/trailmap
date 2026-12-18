@@ -142,6 +142,25 @@ function wireTag(root) {
   }
 }
 
+/** "Retry v<version>": a new run of a failed run's version, whose page it opens. */
+function wireRetry(root) {
+  for (const button of root.querySelectorAll("[data-release-retry]")) {
+    button.addEventListener("click", async () => {
+      const status = document.getElementById("releaseRetryStatus");
+      const version = button.dataset.releaseRetry;
+      button.disabled = true;
+      show(status, `Asking ringo to start v${version} again…`, false);
+      try {
+        await control("release/start", { version });
+        location.href = `/releases/${encodeURIComponent(version)}`;
+      } catch (error) {
+        show(status, String(error.message || error), true);
+        button.disabled = false;
+      }
+    });
+  }
+}
+
 /** Each step log shows its newest lines when drawn and whenever it is opened. */
 function wireStepLogs(root) {
   for (const details of root.querySelectorAll("details.rs-log")) {
@@ -179,6 +198,7 @@ wireNewRelease();
 const notify = document.getElementById("notifyMe");
 if (notify) wireNotify(notify, document.getElementById("notifyStatus"));
 wireTag(document);
+wireRetry(document);
 wireStepLogs(document);
 const card = wireTerminal();
 const screen = document.getElementById("releasePane");

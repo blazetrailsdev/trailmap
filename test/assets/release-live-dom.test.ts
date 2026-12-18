@@ -131,7 +131,7 @@ describe("the header", () => {
   });
 
   it("writes a duration as the server does, and leaves a finished run's alone", () => {
-    for (const seconds of [0, 59, 60, 4356]) expect(duration(seconds)).toBe(DeploysHelper.deployDuration(seconds));
+    for (const seconds of [0, 59, 60, 4356, 8976]) expect(duration(seconds)).toBe(DeploysHelper.deployDuration(seconds));
     const head = html("<div><span>72m 36s</span></div>");
     tickElapsed(head)();
     expect(head.textContent).toBe("72m 36s");

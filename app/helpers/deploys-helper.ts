@@ -32,8 +32,9 @@ export const DeploysHelper = {
     }
   },
 
-  /** A run's length as ringo's page writes it: `42s`, `2m 5s`. */
+  /** A run's length: `42s`, `2m 5s`, and from an hour on `2h 29m`. */
   deployDuration(seconds: number): string {
+    if (seconds >= 3600) return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
     return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
   },
 };

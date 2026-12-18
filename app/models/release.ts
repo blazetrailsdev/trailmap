@@ -46,6 +46,9 @@ export interface ReleaseRun {
   error?: string;
   /** The run's tmux pane while it runs, which the page drives as a terminal. */
   pane?: string;
+  /** How ringo's runner exited, once it has. */
+  exitCode?: number;
+  finished?: string;
 }
 
 export const RELEASE_SCOPE = "@blazetrails";
@@ -250,11 +253,25 @@ export interface RunStep {
 }
 
 const STEP_TAIL = 30;
-const MARKER = /^::release-step ([\w-]+) (start|ok|fail|skip)\b/;
+/** A marker anywhere in a line: ringo's own may be glued to the end of a spinner frame. */
+const MARKER = /::release-step ([\w-]+) (start|ok|fail|skip)\b/;
+/** Any ringo marker, which a step's log never shows. */
+const ANY_MARKER = /::release-[\w-]+(?: \S+)*/g;
 const STATE: Record<string, StepState> = { start: "running", ok: "ok", fail: "failed", skip: "skipped" };
 // An OSC sequence ends at BEL or ST (ESC \\) and never runs past its line, so
 // an unterminated one cannot swallow the markers after it.
-const ANSI = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)?|\r/g;
+const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)?|\x1b[()#][0-9A-Za-z]|\x1b[=>78DEHMNOZc]/g;
+/** npm's spinner: braille frames, which carry no text. */
+const SPINNER = /[\u2800-\u28ff]/g;
+
+/**
+ * One line of the log as a terminal would leave it: escape sequences gone, a
+ * `\r` redraw collapsed to its last segment, and spinner frames dropped.
+ */
+export function cleanLine(raw: string): string {
+  const segments = raw.replace(ANSI, "").split("\r").filter((segment) => segment.trim() !== "");
+  return (segments.at(-1) ?? "").replace(SPINNER, "").trimEnd();
+}
 
 /**
  * The timeline of a run from its log. ringo's script prints
@@ -272,18 +289,25 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
   const states = new Map<string, StepState>();
   const lines = new Map<string, string[]>();
   let current: string | null = null;
-  for (const raw of log.replace(ANSI, "").split("\n")) {
-    const marker = MARKER.exec(raw.trim());
-    if (marker) {
-      states.set(marker[1]!, STATE[marker[2]!]!);
-      current = marker[2] === "start" ? marker[1]! : null;
-      continue;
-    }
-    if (current === null) continue;
+  const keep = (text: string): void => {
+    const line = cleanLine(text.replace(ANY_MARKER, ""));
+    if (current === null || line.trim() === "") return;
     let tail = lines.get(current);
     if (tail === undefined) lines.set(current, (tail = []));
-    tail.push(raw);
+    tail.push(line);
     if (tail.length > STEP_TAIL) tail.shift();
+  };
+  for (const raw of log.replace(ANSI, "").split("\n")) {
+    // A marker is read before the line's redraws collapse: a spinner frame
+    // drawn over it after a `\r` does not hide it.
+    let rest = raw;
+    for (let marker = MARKER.exec(rest); marker !== null; marker = MARKER.exec(rest)) {
+      keep(rest.slice(0, marker.index));
+      states.set(marker[1]!, STATE[marker[2]!]!);
+      current = marker[2] === "start" ? marker[1]! : null;
+      rest = rest.slice(marker.index + marker[0].length);
+    }
+    keep(rest);
   }
   const known = new Map<string, readonly [string, string, string]>((kind === "tag" ? TAG_STEPS : RELEASE_STEPS).map((step) => [step[0], step]));
   // A Map keeps its first insertion's place, so `states` is already in the log's order.
@@ -309,16 +333,27 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
 
 /**
  * What a run's log says it made: the PR, the merge commit, the panes of the
- * agents started on the PR, and trailmap's bump PR (the last one named). The
- * pane echoes ringo's script too, so a marker counts only at the start of a line.
+ * agents started on the PR, trailmap's bump PR (the last one named), and the
+ * last `::release-error`. A marker counts anywhere in a line, since one can be
+ * glued to a spinner frame; the pane's echo of ringo's script names a shell
+ * variable (`$pr`), never a URL or a pane, so it does not match, and quotes an
+ * error.
  */
-export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[]; consumer: number | null } {
-  const text = log.replace(ANSI, "");
-  const pr = /^::release-pr https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)\s*$/m.exec(text);
-  const sha = /^::release-sha ([0-9a-f]{40})\s*$/m.exec(text);
-  const agents = [...text.matchAll(/^::release-agent (%\d+)\s*$/gm)].map((match) => match[1]!);
-  const consumer = [...text.matchAll(/^::release-consumer https:\/\/github\.com\/blazetrailsdev\/trailmap\/pull\/(\d+)\s*$/gm)].at(-1);
-  return { pr: pr ? Number(pr[1]) : null, sha: sha?.[1] ?? null, agents: [...new Set(agents)], consumer: consumer ? Number(consumer[1]) : null };
+export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[]; consumer: number | null; error: string | null } {
+  const text = log.replace(ANSI, "").replace(/\r/g, "\n");
+  const pr = /::release-pr https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)\b/.exec(text);
+  const sha = /::release-sha ([0-9a-f]{40})\b/.exec(text);
+  const agents = [...text.matchAll(/::release-agent (%\d+)\b/g)].map((match) => match[1]!);
+  const consumer = [...text.matchAll(/::release-consumer https:\/\/github\.com\/blazetrailsdev\/trailmap\/pull\/(\d+)\b/g)].at(-1);
+  // The pane's echo of the script quotes its error: `echo "::release-error …"`.
+  const error = [...text.matchAll(/(?<!")::release-error ([^\n]+)/g)].at(-1);
+  return {
+    pr: pr ? Number(pr[1]) : null,
+    sha: sha?.[1] ?? null,
+    agents: [...new Set(agents)],
+    consumer: consumer ? Number(consumer[1]) : null,
+    error: error ? error[1]!.trim() : null,
+  };
 }
 
 /**
@@ -351,6 +386,42 @@ export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, st
   return { status: run.status, text: run.status };
 }
 
+/** A stack trace's frame, which never says why a step failed. */
+const STACK_FRAME = /^\s+at\s|^\s*at .+:\d+:\d+\)?$/;
+
+/**
+ * Why a failed run failed, for its header: the log's last `::release-error`,
+ * else the failed step's last line that is not a stack frame. Null for a run
+ * no step of which failed.
+ */
+export function failureCause(steps: RunStep[], error: string | null): string | null {
+  const failed = steps.filter((step) => step.state === "failed").at(-1);
+  if (failed === undefined) return null;
+  if (error !== null) return error;
+  return failed.tail.split("\n").filter((line) => line.trim() !== "" && !STACK_FRAME.test(line)).at(-1)?.trim() ?? null;
+}
+
+/**
+ * Whether ringo's error is about a release candidate the release PR's head has
+ * moved past: it names `-rc.g<sha>`, and the head is another commit.
+ */
+export function isSuperseded(error: string, head: string | null): boolean {
+  const rc = /-rc\.g([0-9a-f]{7,40})\b/.exec(error);
+  return rc !== null && head !== null && !head.startsWith(rc[1]!);
+}
+
+/**
+ * ringo's runner, apart from the PR it opened: null while it runs, else where
+ * and when it stopped and with what code.
+ */
+export function runnerState(run: Pick<ReleaseRun, "status" | "exitCode" | "finished">, steps: RunStep[]): string | null {
+  if (run.status === "running") return null;
+  const at = steps.filter((step) => step.state === "failed").at(-1) ?? steps.filter((step) => step.ended).at(-1);
+  const when = run.finished === undefined ? "" : ` ${utcTime(run.finished)}`;
+  const code = run.exitCode === undefined ? "" : ` (exit ${run.exitCode})`;
+  return `runner stopped${at === undefined ? "" : ` at ${at.label}`}${when}${code}`;
+}
+
 /** `iso` in UTC, to the minute: ringo sends its host's local time with an offset. */
 export function utcTime(iso: string): string {
   const at = new Date(iso);
@@ -365,4 +436,4 @@ export function loginLinks(log: string): string[] {
 }
 
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks };
+export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks };

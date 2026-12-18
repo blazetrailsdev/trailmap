@@ -95,7 +95,12 @@ export async function loadPlan(plan, start, fetch) {
 }
 
 /** `seconds` as `DeploysHelper.deployDuration` writes it. */
-export const duration = (seconds) => (seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + (seconds % 60) + "s");
+export const duration = (seconds) =>
+  seconds >= 3600
+    ? Math.floor(seconds / 3600) + "h " + Math.floor((seconds % 3600) / 60) + "m"
+    : seconds < 60
+      ? seconds + "s"
+      : Math.floor(seconds / 60) + "m " + (seconds % 60) + "s";
 
 /** Bring the page's header line (badge, elapsed time, links) up to date from a poll's. */
 export function patchHead(head, fresh) {
