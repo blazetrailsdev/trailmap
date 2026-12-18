@@ -106,6 +106,15 @@ beforeAll(async () => {
         "::release-step bootstrap start\nhttps://www.npmjs.com/auth/cli/old-1\n::release-step bootstrap ok\n::release-step checks start\nwaiting on checks\n::release-agent %77\n",
       );
     }
+    // alpha0.14's third run: the trailmap bump failed under rc g12e7c23.
+    const alpha14 = { id: "release-14", version: "0.1.0-alpha0.14", status: "failed", started: "2026-12-16T11:40:05-05:00", finished: "2026-12-16T11:54:37-05:00", exitCode: 1, seconds: 872, error: "trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23" };
+    if (url.pathname === "/ringo-14/api/releases") return json([alpha14]);
+    if (url.pathname === "/ringo-14pr/api/releases") return json([{ ...alpha14, pr: 11500 }]);
+    if (url.pathname === "/ringo-14/releases/output" || url.pathname === "/ringo-14pr/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      getFs().readFile("test/fixtures/release-0.1.0-alpha0.14-bump.log", "utf8").then((log) => res.end(log));
+      return;
+    }
     if (url.pathname === "/ringo-two/api/releases") return json([RUNS[0]]);
     if (url.pathname === "/ringo-nolog/api/releases") return json([RUNS[0]]);
     // ringo's answer for a capture that is gone: 200, with the reason as the text.
@@ -354,6 +363,7 @@ describe("ReleasesController#show", () => {
     expect(done).toContain('<span class="badge s-deploy-success">published</span>');
     expect(done).toContain('<a href="https://github.com/blazetrailsdev/trails/actions/runs/48913744581">release.yml run</a>');
     expect(done).not.toContain('id="releaseConfig"');
+    expect(done).not.toContain("data-release-retry");
 
     // The first try shares the PR, but what followed was the second's.
     const first = (await get("show", { version: "0.1.0-alpha0.11", run: "release-11a" })).body;
@@ -384,6 +394,9 @@ describe("ReleasesController#show", () => {
     expect(open).toContain('<span class="badge s-deploy-running">running</span>');
     expect(open).toContain('data-step="checks" data-state="running"');
     expect(open).toContain("red, no agent is on it");
+    expect(open).toContain("runner stopped at CI");
+    expect(open).toContain("The rest is yours: merge when green; tag and publish follow on GitHub.");
+    expect(open).toContain('href="/releases/0.1.0-alpha0.11?run=release-11a"');
     expect(open).toContain('data-step="merge" data-state="pending"');
     expect(open).toContain('id="releaseConfig"');
     expect((await get("index")).body).toContain('<span class="badge s-deploy-running">running</span> <a href="/releases/0.1.0-alpha0.11?run=release-11">');
@@ -415,7 +428,7 @@ describe("ReleasesController#show", () => {
     const body = (await get("show", { version: "0.1.0-alpha0.10" })).body;
     expect(body).not.toContain("release-auth");
     expect(body).not.toContain('href="https://www.npmjs.com/auth/cli/old-1"');
-    expect(body).toContain('being worked by the agent in <a href="/panes/77">pane %77</a>');
+    expect(body).toContain('agent started in <a href="/panes/77">pane %77</a>');
   });
 
   it("offers every login URL the running step is waiting on, the newest as the primary button", async () => {
@@ -542,6 +555,37 @@ describe("ReleasesController#screen", () => {
     const response = await get("screen", { id: "release-9" });
     expect(response.status).toBe(502);
     expect(response.body).toContain("ringo is unreachable");
+  });
+});
+
+describe("ReleasesController#show on a failed run", () => {
+  it("names the failure in the header and offers a retry", async () => {
+    at("ringo-14");
+    const body = (await get("show", { version: "0.1.0-alpha0.14" })).body;
+    expect(body).toContain('failed at trailmap bump</span> <span class="deploy-err">trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23</span>');
+    expect(body).toContain('data-release-retry="0.1.0-alpha0.14"');
+    expect(body).toContain("runner stopped at trailmap bump 2026-12-16 16:54 UTC (exit 1)");
+    expect(body).not.toContain("Superseded");
+  });
+
+  it("marks the error superseded once the PR head is past its rc", async () => {
+    at("ringo-14pr");
+    github = {
+      "pulls/11500": { state: "open", merged: false, merge_commit_sha: null, head: { sha: "16ebd7d0" } },
+      "commits/16ebd7d0/check-runs?per_page=100": { check_runs: [{ status: "completed", conclusion: "success" }] },
+    };
+    const body = (await get("show", { version: "0.1.0-alpha0.14" })).body;
+    expect(body).toContain("Superseded: trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23.");
+    expect(body).not.toContain('<span class="deploy-err">trailmap could not install');
+  });
+});
+
+describe("ReleasesController#index run durations", () => {
+  it("shows each recent run's duration and ringo's error", async () => {
+    at("ringo-14");
+    const body = (await get("index")).body;
+    expect(body).toContain("14m 32s");
+    expect(body).toContain("trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23");
   });
 });
 

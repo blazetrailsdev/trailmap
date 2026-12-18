@@ -49,12 +49,13 @@
     <% if (githubProblem !== null) { %><div class="card"><div class="field-note">Tag and Publish may be out of date: <%= githubProblem %></div></div><% } %>
     <% if (runner !== null) { %>
       <div class="card"><div class="field-note">
-        <%= runner %><% if (run.error && !superseded) { %> (<%= run.error %>)<% } %>
+        <%= runner %><% if (run.error && run.error !== superseded) { %> (<%= run.error %>)<% } %>
         <% if (prOpen && pr !== null) { %> · <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a> open, CI <%= steps.find((step) => step.key === "checks")?.state === "ok" ? "green" : steps.find((step) => step.key === "checks")?.note.startsWith("red") ? "red" : "running" %>.
           The rest is yours: merge when green; tag and publish follow on GitHub.<% } %>
       </div></div>
     <% } %>
-    <% if (run.error && superseded) { %><div class="card"><div class="field-note muted">Superseded: <%= run.error %>. The release PR's head has moved past that release candidate.</div></div><% } else if (run.error && runner === null) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
+    <% if (superseded !== null) { %><div class="card"><div class="field-note muted">Superseded: <%= superseded %>. The release PR's head has moved past that release candidate.</div></div><% } %>
+    <% if (run.error && runner === null && run.error !== superseded) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
     <p class="field-note" id="releaseRetryStatus" hidden></p>
   </div>
 
@@ -75,7 +76,7 @@
                 <button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button>
               <% } %>
               <% if (step.key === "checks") { %>
-                <% for (const pane of agents) { %><div class="field-note">CI went red: being worked by the agent in <a href="<%= paneLink(pane) %>">pane <%= pane %></a></div><% } %>
+                <% for (const pane of agents) { %><div class="field-note">CI went red: agent started in <a href="<%= paneLink(pane) %>">pane <%= pane %></a></div><% } %>
               <% } %>
             </div>
             <details class="rs-log"<% if (step.tail === "") { %> hidden<% } %><% if (step.state === "running" || step.state === "failed") { %> open<% } %>><summary>log</summary><pre class="terminal"><%= step.tail %></pre></details>
@@ -102,6 +103,15 @@
   </details>
 <% } %>
 </div>
+
+<% if (earlier.length > 0) { %>
+  <div class="card release-runs">
+    <div class="card-head"><span class="card-title">Other runs of v<%= version %></span></div>
+    <ul class="release-run-list">
+      <% for (const other of earlier) { %><li><a href="<%= releaseRunPath(other) %>"><%= other.kind === "tag" ? "tag run" : "run" %> started <%= releaseTime(other.started) %></a> <span class="muted">· <%= other.status %> · <%= deployDuration(other.seconds) %></span></li><% } %>
+    </ul>
+  </div>
+<% } %>
 
 <% if (release !== null) { %>
   <div class="card">

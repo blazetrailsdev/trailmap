@@ -140,11 +140,17 @@ describe("followOnGithub on the release PR", () => {
     expect(await badgeOf()).toEqual({ status: "running", text: "running" });
   });
 
-  it("says no agent is on a red the log names none for", async () => {
+  it("says a red is being worked only by an agent started for the current head", async () => {
     answers = { "pulls/7": pull("open", false), [checkRuns]: { check_runs: [run(1, "failure")] } };
-    const { steps, head } = await followOnGithub(runSteps(redLog, "failed"), "1.0.0", { sha: null, pr: 7, endedAt: 0, worked: false });
-    expect(steps.find((s) => s.key === "checks")!.note).toBe("red, no agent is on it");
-    expect(head).toBe("head");
+    const note = async (agentHeads: string[]) => {
+      clearGithubCache();
+      const { steps, head } = await followOnGithub(runSteps(redLog, "failed"), "1.0.0", { sha: null, pr: 7, endedAt: 0, agentHeads });
+      expect(head).toBe("head");
+      return steps.find((s) => s.key === "checks")!.note;
+    };
+    expect(await note([])).toBe("red, no agent is on it");
+    expect(await note(["old1234"])).toBe("red, no agent is on it");
+    expect(await note(["hea"])).toBe("red, being worked");
   });
 
   it("shows an open PR's green checks as ok", async () => {

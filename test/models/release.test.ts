@@ -128,10 +128,10 @@ describe("runSteps", () => {
 
 describe("runFacts", () => {
   it("reads the PR, the merge commit and the agents, and not the script the pane echoes", async () => {
-    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [], consumer: null, error: null });
+    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [], agentHeads: [], consumer: null });
     const sha = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
     const echoed = 'echo "::release-pr $pr"\n    echo "::release-agent ${pane}"\n';
-    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"], consumer: null, error: null });
+    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"], agentHeads: [], consumer: null });
   });
 
   it("reads trailmap's bump PR, the last one named", () => {
@@ -150,6 +150,7 @@ describe("cleanLine", () => {
     expect(cleanLine("Compressing objects:   0% (1/175)\rCompressing objects: 100% (175/175), done.\r")).toBe("Compressing objects: 100% (175/175), done.");
     expect(cleanLine("\u2819\x1b[1G\x1b[0K\u2839\x1b[1G\x1b[0K")).toBe("");
     expect(cleanLine("\x1b]133;A;click_events=1\x07\x1b[32mok\x1b[39m")).toBe("ok");
+    expect(cleanLine("abc\r\u2819")).toBe("abc");
   });
 });
 
@@ -173,17 +174,27 @@ describe("runSteps on alpha0.14's logs", () => {
     for (const step of steps) expect(step.tail).not.toMatch(/::release-|[\u2800-\u28ff]|\x1b|\r/);
   });
 
-  it("names the failure from ::release-error, and not from the script the pane echoes", async () => {
-    const log = await alpha14Bump();
-    const { error } = runFacts(log);
-    expect(error).toBe("trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23");
-    expect(failureCause(runSteps(log, "failed"), error)).toBe(error);
+  it("names the failure from the failed step's ::release-error, and not from the script the pane echoes", async () => {
+    expect(failureCause(runSteps(await alpha14Bump(), "failed"))).toBe("trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23");
+  });
+
+  it("names a failure without ::release-error by the error its stack trace traces", async () => {
+    expect(failureCause(runSteps(await alpha14Commit(), "failed"))).toMatch(/^staged: this commit changes the input of a generated file/);
+  });
+
+  it("does not blame a later failure on an earlier step's error", () => {
+    const log = "::release-step bump start\n::release-error rc x was not published\n::release-step bump fail\n::release-step checks start\nmain stayed red\n::release-step checks fail\n";
+    expect(failureCause(runSteps(log, "failed"))).toBe("main stayed red");
+  });
+
+  it("ties an agent to the rc head the log named before it", () => {
+    expect(runFacts("bump to 0.1.0-rc.g12e7c23\n::release-agent %5\n").agentHeads).toEqual(["12e7c23"]);
   });
 
   it("falls back to the failed step's last line that is not a stack frame", () => {
-    const steps = runSteps("::release-step commit start\nstaged: this commit changes a generated file\n    at main (x.ts:1:2)\n::release-step commit fail\n", "failed");
-    expect(failureCause(steps, null)).toBe("staged: this commit changes a generated file");
-    expect(failureCause(runSteps("::release-step commit ok\n", "success"), null)).toBeNull();
+    const steps = runSteps("::release-step commit start\nError: staged: this commit changes a generated file\n    at main (x.ts:1:2)\n::release-step commit fail\n", "failed");
+    expect(failureCause(steps)).toBe("staged: this commit changes a generated file");
+    expect(failureCause(runSteps("::release-step commit ok\n", "success"))).toBeNull();
   });
 });
 
@@ -192,6 +203,9 @@ describe("runnerState", () => {
     const steps = runSteps("::release-step bump start\n::release-step bump fail\n", "failed");
     expect(runnerState({ status: "running" }, steps)).toBeNull();
     expect(runnerState({ status: "failed", exitCode: 1, finished: "2026-12-16T11:54:37-05:00" }, steps)).toBe("runner stopped at trailmap bump 2026-12-16 16:54 UTC (exit 1)");
+    expect(runnerState({ status: "success", exitCode: 0 }, steps)).toBeNull();
+    expect(runnerState({ status: "timeout", exitCode: 0 }, steps)).toBe("runner timed out at trailmap bump; its script may still be running");
+    expect(runnerState({ status: "error", exitCode: 0 }, steps)).toBe("runner ended at trailmap bump (error)");
   });
 });
 

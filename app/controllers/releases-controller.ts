@@ -146,6 +146,8 @@ export class ReleasesController extends ApplicationController {
     // An unread log is not a log of pending steps: draw none, and the run
     // page's poll treats this answer as no news (releases.js).
     let steps = run === null || logProblem !== null ? [] : runSteps(log, run.status, run.kind);
+    // Where the runner itself stopped is the log's to say, before GitHub moves the steps on.
+    const logSteps = steps;
     const facts = runFacts(log);
     const pr = facts.pr ?? (typeof run?.pr === "number" ? run.pr : null);
     // ringo has stopped watching: what became of the merge, the tag and the
@@ -165,7 +167,7 @@ export class ReleasesController extends ApplicationController {
           sha,
           pr,
           endedAt: Date.parse(run.started) + run.seconds * 1000,
-          worked: facts.agents.length > 0,
+          agentHeads: facts.agentHeads,
         }));
       } catch (error) {
         githubProblem = (error as Error).message;
@@ -184,7 +186,9 @@ export class ReleasesController extends ApplicationController {
     // The runner and the PR are told apart: a runner that exited leaves an open
     // PR's merge to the operator, and its error stands only until the PR's
     // head moves past the rc it names.
-    const runner = run === null ? null : runnerState(run, steps);
+    const runner = run === null || logProblem !== null ? null : runnerState(run, logSteps);
+    const cause = badge?.status === "failed" ? failureCause(steps) : null;
+    const merged = steps.some((step) => step.key === "merge" && step.state === "ok");
     await this.render({
       locals: {
         version,
@@ -193,11 +197,13 @@ export class ReleasesController extends ApplicationController {
         runsProblem,
         run,
         badge,
-        cause: badge?.status === "failed" ? failureCause(steps, facts.error ?? run?.error ?? null) : null,
+        cause: cause !== null && isSuperseded(cause, head ?? null) ? null : cause,
         runner,
-        prOpen: head !== undefined,
-        superseded: run?.error !== undefined && isSuperseded(run.error, head ?? null),
-        retry: badge?.status === "failed" && newest && run?.kind !== "tag",
+        prOpen: head !== undefined && !merged && !published,
+        superseded: [cause, run?.error].find((error) => error != null && isSuperseded(error, head ?? null)) ?? null,
+        // Only a run that never got its PR merged or its version published can be cut again.
+        retry: badge?.status === "failed" && newest && run?.kind !== "tag" && !published && !merged,
+        earlier: ofVersion.filter((r) => r !== run),
         pr,
         seconds: run === null ? 0 : going || endedAt !== null ? Math.max(run.seconds, Math.round(((endedAt ?? Date.now()) - Date.parse(run.started)) / 1000)) : run.seconds,
         agents: facts.agents,

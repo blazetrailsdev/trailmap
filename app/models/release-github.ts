@@ -160,8 +160,8 @@ function checksOf(runs: WorkflowRun[]): { state: RunStep["state"]; red: boolean 
  * (release.yml on the `v<version>` tag) follow. A Tag or Publish the log ended
  * is the log's.
  *
- * The CI step's red is "being worked" only when `known.worked`: the log
- * names an agent started on the PR. A runner that exited before it could start
+ * The CI step's red is "being worked" only when the log names an agent
+ * started for the PR's current head (`known.agentHeads`, short shas). A runner that exited before it could start
  * one leaves the red to the operator, and says so.
  *
  * `going` is whether the release is still moving: the PR is open, a workflow is
@@ -172,30 +172,33 @@ function checksOf(runs: WorkflowRun[]): { state: RunStep["state"]; red: boolean 
 export async function followOnGithub(
   steps: RunStep[],
   version: string,
-  known: { sha: string | null; pr: number | null; endedAt: number; worked?: boolean },
+  known: { sha: string | null; pr: number | null; endedAt: number; agentHeads?: string[] },
 ): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null; head?: string }> {
   const open = (key: string): boolean => steps.some((step) => step.key === key && !step.ended);
   const set = (from: RunStep[], key: string, change: Partial<RunStep>): RunStep[] => from.map((step) => (step.key === key ? { ...step, ...change } : step));
   if (!open("release-tag") && !open("release")) return { steps, going: false, endedAt: null };
   let { sha, endedAt: movedAt } = known;
+  let head: string | undefined;
   if (known.pr !== null && (sha === null || steps.some((step) => step.key === "checks" && step.state !== "ok"))) {
-    const pull = await github<{ state: string; merged: boolean; merge_commit_sha: string | null; merged_at: string | null; closed_at: string | null; head: { sha: string } }>(
+    const pull = await github<{ state: string; merged: boolean; merge_commit_sha: string | null; merged_at: string | null; closed_at: string | null; head?: { sha: string } }>(
       `pulls/${known.pr}`,
     );
     if (!pull.merged) {
       if (pull.state === "closed") return { steps: set(steps, "merge", { state: "failed", note: "the PR was closed unmerged" }), going: false, endedAt: Date.parse(pull.closed_at ?? "") || null };
-      const checks = await github<{ check_runs: WorkflowRun[] }>(`commits/${encodeURIComponent(pull.head.sha)}/check-runs?per_page=100`);
+      const checks = await github<{ check_runs: WorkflowRun[] }>(`commits/${encodeURIComponent(pull.head!.sha)}/check-runs?per_page=100`);
       const { state, red } = checksOf(checks.check_runs);
-      const note = !red ? "the release PR's checks" : known.worked === false ? "red, no agent is on it" : "red, being worked";
+      const worked = known.agentHeads === undefined || known.agentHeads.some((short) => pull.head!.sha.startsWith(short));
+      const note = !red ? "the release PR's checks" : worked ? "red, being worked" : "red, no agent is on it";
       const followed = set(steps, "checks", { state, note });
-      return { steps: set(followed, "merge", { state: "pending" }), going: true, endedAt: null, head: pull.head.sha };
+      return { steps: set(followed, "merge", { state: "pending" }), going: true, endedAt: null, head: pull.head!.sha };
     }
+    head = pull.head?.sha;
     steps = set(steps, "checks", { state: "ok", note: "the release PR's checks" });
     steps = set(steps, "merge", { state: "ok" });
     sha ??= pull.merge_commit_sha;
     movedAt = Math.max(movedAt, Date.parse(pull.merged_at ?? "") || 0);
   }
-  if (sha === null) return { steps, going: false, endedAt: null };
+  if (sha === null) return { steps, going: false, endedAt: null, ...(head === undefined ? {} : { head }) };
   const runsOf = async (workflow: string, query: string): Promise<WorkflowRun | undefined> =>
     (await github<{ workflow_runs: WorkflowRun[] }>(`actions/workflows/${workflow}/runs?${query}&per_page=1`)).workflow_runs[0];
   const [tag, publish] = await Promise.all([
@@ -213,7 +216,7 @@ export async function followOnGithub(
   const tagFailed = followed.some((step) => (step.key === "release-tag" || step.key === "tag") && step.state === "failed" && (step.ended || step.url !== undefined));
   const due = open("release") && publish === undefined && !tagFailed && Date.now() - movedAt < WORKFLOW_WAIT_MS;
   const endedAt = publish?.status === "completed" ? Date.parse(publish.updated_at) || null : null;
-  return { steps: followed, going: running || due, endedAt };
+  return { steps: followed, going: running || due, endedAt, ...(head === undefined ? {} : { head }) };
 }
 
 /** The module's constant, as the autoloader names it from the file. */

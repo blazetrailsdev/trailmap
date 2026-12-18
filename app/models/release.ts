@@ -250,6 +250,8 @@ export interface RunStep {
   url?: string;
   /** The step's own lines of the log, the last `STEP_TAIL` of them. */
   tail: string;
+  /** The last `::release-error` ringo printed inside this step. */
+  error?: string;
 }
 
 const STEP_TAIL = 30;
@@ -269,9 +271,12 @@ const SPINNER = /[\u2800-\u28ff]/g;
  * `\r` redraw collapsed to its last segment, and spinner frames dropped.
  */
 export function cleanLine(raw: string): string {
-  const segments = raw.replace(ANSI, "").split("\r").filter((segment) => segment.trim() !== "");
-  return (segments.at(-1) ?? "").replace(SPINNER, "").trimEnd();
+  const segments = raw.replace(ANSI, "").replace(SPINNER, "").split("\r").filter((segment) => segment.trim() !== "");
+  return (segments.at(-1) ?? "").trimEnd();
 }
+
+/** ringo's own error, and not the pane's echo of its script (`echo "::release-error …"`). */
+const ERROR = /(?<!")::release-error ([^\r]+)/;
 
 /**
  * The timeline of a run from its log. ringo's script prints
@@ -288,8 +293,11 @@ export function cleanLine(raw: string): string {
 export function runSteps(log: string, runStatus: string, kind = "release"): RunStep[] {
   const states = new Map<string, StepState>();
   const lines = new Map<string, string[]>();
+  const errors = new Map<string, string>();
   let current: string | null = null;
   const keep = (text: string): void => {
+    const error = ERROR.exec(text);
+    if (error !== null && current !== null) errors.set(current, error[1]!.trim());
     const line = cleanLine(text.replace(ANY_MARKER, ""));
     if (current === null || line.trim() === "") return;
     let tail = lines.get(current);
@@ -327,33 +335,36 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
     const marked = states.get(key) ?? "pending";
     const ended = marked !== "pending" && marked !== "running";
     const state = marked === "running" && runStatus !== "running" ? "failed" : marked;
-    return { key, label, note, state, ended, tail: (lines.get(key) ?? []).join("\n").trim() };
+    const error = errors.get(key);
+    return { key, label, note, state, ended, tail: (lines.get(key) ?? []).join("\n").trim(), ...(error === undefined ? {} : { error }) };
   });
 }
 
 /**
  * What a run's log says it made: the PR, the merge commit, the panes of the
- * agents started on the PR, trailmap's bump PR (the last one named), and the
- * last `::release-error`. A marker counts anywhere in a line, since one can be
- * glued to a spinner frame; the pane's echo of ringo's script names a shell
- * variable (`$pr`), never a URL or a pane, so it does not match, and quotes an
- * error.
+ * agents started on the PR and the heads they were started for, and
+ * trailmap's bump PR (the last one named). A marker counts anywhere in a line,
+ * since one can be glued to a spinner frame; the pane's echo of ringo's script
+ * names a shell variable (`$pr`), never a URL or a pane, so it does not match.
  */
-export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[]; consumer: number | null; error: string | null } {
+export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[]; agentHeads: string[]; consumer: number | null } {
   const text = log.replace(ANSI, "").replace(/\r/g, "\n");
   const pr = /::release-pr https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)\b/.exec(text);
   const sha = /::release-sha ([0-9a-f]{40})\b/.exec(text);
-  const agents = [...text.matchAll(/::release-agent (%\d+)\b/g)].map((match) => match[1]!);
+  const agents: string[] = [];
+  const agentHeads: string[] = [];
+  // An agent works the release branch's head when it started: the last rc
+  // the log named before it (`-rc.g<sha7>`, the head it was cut from).
+  let rc: string | null = null;
+  for (const match of text.matchAll(/-rc\.g([0-9a-f]{7,40})\b|::release-agent (%\d+)\b/g)) {
+    if (match[1] !== undefined) rc = match[1];
+    else {
+      agents.push(match[2]!);
+      if (rc !== null) agentHeads.push(rc);
+    }
+  }
   const consumer = [...text.matchAll(/::release-consumer https:\/\/github\.com\/blazetrailsdev\/trailmap\/pull\/(\d+)\b/g)].at(-1);
-  // The pane's echo of the script quotes its error: `echo "::release-error …"`.
-  const error = [...text.matchAll(/(?<!")::release-error ([^\n]+)/g)].at(-1);
-  return {
-    pr: pr ? Number(pr[1]) : null,
-    sha: sha?.[1] ?? null,
-    agents: [...new Set(agents)],
-    consumer: consumer ? Number(consumer[1]) : null,
-    error: error ? error[1]!.trim() : null,
-  };
+  return { pr: pr ? Number(pr[1]) : null, sha: sha?.[1] ?? null, agents: [...new Set(agents)], agentHeads: [...new Set(agentHeads)], consumer: consumer ? Number(consumer[1]) : null };
 }
 
 /**
@@ -390,14 +401,24 @@ export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, st
 const STACK_FRAME = /^\s+at\s|^\s*at .+:\d+:\d+\)?$/;
 
 /**
- * Why a failed run failed, for its header: the log's last `::release-error`,
- * else the failed step's last line that is not a stack frame. Null for a run
- * no step of which failed.
+ * Why a failed run failed, for its header: the `::release-error` ringo printed
+ * inside the failed step; else, when the step's log holds a stack trace, the
+ * error it traces (the message on or after its `Error:` line); else the step's
+ * last line that is not a stack frame. Null for a run no step of which failed.
  */
-export function failureCause(steps: RunStep[], error: string | null): string | null {
+export function failureCause(steps: RunStep[]): string | null {
   const failed = steps.filter((step) => step.state === "failed").at(-1);
   if (failed === undefined) return null;
-  if (error !== null) return error;
+  if (failed.error !== undefined) return failed.error;
+  const lines = failed.tail.split("\n");
+  // The last trace is the one that failed the step.
+  let frame = lines.length;
+  while (frame > 0 && !STACK_FRAME.test(lines[frame - 1]!)) frame--;
+  for (let i = frame - 1; i >= 0; i--) {
+    if (!/\bError:/.test(lines[i]!)) continue;
+    const message = lines[i]!.replace(/^.*?\bError:\s*/, "").trim() || lines[i + 1]?.trim();
+    if (message) return message;
+  }
   return failed.tail.split("\n").filter((line) => line.trim() !== "" && !STACK_FRAME.test(line)).at(-1)?.trim() ?? null;
 }
 
@@ -411,15 +432,19 @@ export function isSuperseded(error: string, head: string | null): boolean {
 }
 
 /**
- * ringo's runner, apart from the PR it opened: null while it runs, else where
- * and when it stopped and with what code.
+ * ringo's runner, apart from the PR it opened, from the log's own steps (not
+ * GitHub's): null while it runs or once it succeeded, else where and when it
+ * stopped. `exitCode` is the script's only on a `failed` run; a `timeout`
+ * leaves the script possibly still running, and an `error` is ringo's own.
  */
 export function runnerState(run: Pick<ReleaseRun, "status" | "exitCode" | "finished">, steps: RunStep[]): string | null {
-  if (run.status === "running") return null;
-  const at = steps.filter((step) => step.state === "failed").at(-1) ?? steps.filter((step) => step.ended).at(-1);
+  if (run.status === "running" || run.status === "success") return null;
+  const last = steps.filter((step) => step.state === "running" || (step.ended && step.state !== "skipped")).at(-1);
+  const at = last === undefined ? "" : ` at ${last.label}`;
   const when = run.finished === undefined ? "" : ` ${utcTime(run.finished)}`;
-  const code = run.exitCode === undefined ? "" : ` (exit ${run.exitCode})`;
-  return `runner stopped${at === undefined ? "" : ` at ${at.label}`}${when}${code}`;
+  if (run.status === "timeout") return `runner timed out${at}${when}; its script may still be running`;
+  if (run.status === "failed") return `runner stopped${at}${when}${run.exitCode === undefined ? "" : ` (exit ${run.exitCode})`}`;
+  return `runner ended${at}${when} (${run.status})`;
 }
 
 /** `iso` in UTC, to the minute: ringo sends its host's local time with an offset. */
