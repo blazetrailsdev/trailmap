@@ -79,11 +79,12 @@ export function patchLive(live, fresh) {
 }
 
 /** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. */
-export async function loadPlan(plan, start, fetch) {
+export async function loadPlan(plan, start, fetch, version = "") {
   start.disabled = true;
   plan.textContent = "Checking main…";
   try {
-    const response = await fetch(plan.dataset.src, { cache: "no-store" });
+    const src = version === "" ? plan.dataset.src : plan.dataset.src + "?version=" + encodeURIComponent(version);
+    const response = await fetch(src, { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     plan.innerHTML = await response.text();
   } catch (error) {
@@ -117,6 +118,19 @@ export function tickElapsed(head, now = () => performance.now()) {
     if (from?.el !== el) from = { el, at: now() };
     el.textContent = duration(Number(el.dataset.elapsed) + Math.floor((now() - from.at) / 1000));
   };
+}
+
+/**
+ * The alerts' clocks, counted from epoch milliseconds the server rendered:
+ * how long the current step has run (`data-since`) and how long the npm link
+ * has left (`data-expires`).
+ */
+export function tickClocks(root, now = () => Date.now()) {
+  for (const el of root.querySelectorAll("[data-since]")) el.textContent = duration(Math.max(0, Math.floor((now() - Number(el.dataset.since)) / 1000)));
+  for (const el of root.querySelectorAll("[data-expires]")) {
+    const left = Math.floor((Number(el.dataset.expires) - now()) / 1000);
+    el.textContent = left > 0 ? duration(left) : "now: the link has expired, npm will print a new one";
+  }
 }
 
 const SCREEN_KEYS = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Enter: "Enter", Escape: "Escape" };

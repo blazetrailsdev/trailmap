@@ -1,7 +1,11 @@
 <ul class="release-plan" data-blocked="<%= blocked %>">
   <li>
     <% if (plan.commits.value !== null) { %>
-      <a href="<%= plan.commits.value.url %>" target="_blank" rel="noopener"><%= plan.commits.value.count %> commit<% if (plan.commits.value.count !== 1) { %>s<% } %></a> since v<%= last %>
+      <% const commits = plan.commits.value; %>
+      <a href="<%= commits.url %>" target="_blank" rel="noopener"><%= commits.count %> commit<% if (commits.count !== 1) { %>s<% } %></a> since v<%= last %><% if (commits.read > 0) { %>:
+        <%= commits.feats %> feat, <%= commits.fixes %> fix<% if (commits.read < commits.count) { %> <span class="muted">(of the first <%= commits.read %>)</span><% } %>
+        <% if (commits.packages.length > 0) { %><div class="release-chips"><% for (const name of commits.packages.slice(0, 12)) { %><span class="badge"><%= name %></span> <% } %><% if (commits.packages.length > 12) { %><span class="muted">+<%= commits.packages.length - 12 %> more</span><% } %></div><% } %>
+      <% } %>
     <% } else { %>
       <span class="muted">Commits since the last release unknown: <%= plan.commits.problem %></span>
     <% } %>
@@ -20,11 +24,20 @@
     <% if (plan.ci.value !== null) { %>
       <% const ci = plan.ci.value; %>
       <code>main</code>'s CI is <a class="badge s-deploy-<%= { green: "success", red: "failed", running: "running", unknown: "cancelled" }[ci.state] %>" href="<%= ci.url %>" target="_blank" rel="noopener"><%= ci.state === "unknown" ? "cancelled" : ci.state %></a>
+      <% if (mainRunning && ci.last) { %>(last completed: <a href="<%= ci.last.url %>" target="_blank" rel="noopener"><%= ci.last.state %> at <code><%= ci.last.sha.slice(0, 7) %></code></a>, <%= deployDuration(lastAge) %> ago)<% } %>
       <% if (ci.redStreak > 0) { %><span class="deploy-err"><% if (ci.state !== "red") { %>after <% } %><%= ci.redStreak %> red run<% if (ci.redStreak !== 1) { %>s<% } %> in a row</span><% } %>
     <% } else { %>
       <span class="muted"><code>main</code>'s CI unknown: <%= plan.ci.problem %></span>
     <% } %>
   </li>
+  <% if (version !== null && plan.tagged.problem !== null) { %><li class="muted">Whether v<%= version %> is a tag unknown: <%= plan.tagged.problem %></li><% } %>
+  <% if (failure !== null) { %>
+    <li class="deploy-err">A run of v<%= version %> <a href="<%= releaseRunPath(failure.run) %>">failed <%= releaseTime(failure.run.started) %></a><% if (failure.step !== null) { %> at <b><%= failure.step %></b><% } %><% if (failure.cause !== null) { %>: <%= failure.cause %><% } %></li>
+  <% } %>
   <% if (npmNote !== null) { %><li class="muted"><%= npmNote %></li><% } %>
 </ul>
+<% if (addedProblem === null && plan.added.value!.length > 0) { %>
+  <p class="release-needs"><b>You will be needed</b> to approve the new package<% if (plan.added.value!.length !== 1) { %>s<% } %> <%= plan.added.value!.join(", ") %> on npm (a login or passkey link on the run's page).</p>
+<% } %>
+<p class="release-needs"><b>You will be needed</b> to merge the release PR on GitHub.</p>
 <% if (blocked !== "") { %><p class="field-note deploy-err"><%= blocked %></p><% } %>

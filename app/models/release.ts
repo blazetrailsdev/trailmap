@@ -428,12 +428,53 @@ export function utcTime(iso: string): string {
   return Number.isNaN(at.getTime()) ? iso : `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
-const LOGIN_URL = /https:\/\/www\.npmjs\.com\/(?:auth|login)\/[A-Za-z0-9/_?=&.%-]+/g;
+const LOGIN_URL = /https:\/\/www\.npmjs\.com\/(?:auth\/|login[/?])[A-Za-z0-9/_?=&.%-]+/g;
 
 /** Every npm login URL in `log`, first to last, each once. Given a step's tail, the ones it is waiting on. */
 export function loginLinks(log: string): string[] {
   return [...new Set(log.replace(ANSI, "").match(LOGIN_URL) ?? [])];
 }
 
+/** How long npm keeps a login or 2FA link good for. */
+export const NPM_LINK_MS = 5 * 60_000;
+
+export interface NpmPrompt {
+  kind: "login" | "2fa";
+  link: string;
+  /** Which approval of the step's this is, from 1. */
+  nth: number;
+  /** The link before it was never answered: npm let it expire and printed this one. */
+  replaced: boolean;
+  /** The log has moved past it: npm took the approval. */
+  approved: boolean;
+}
+
+/** A line printed while npm still waits on its link, or because the link failed: not an approval. */
+const STILL_WAITING = /Press ENTER|expired|timed out|ERR!|E401|^(?:Login at|Authenticate your account at):?$/i;
+
+/**
+ * What npm is asking of the operator in a step's tail: the newest login
+ * (`/login/cli/`) or 2FA (`/auth/cli/`) link, which of the step's it is,
+ * whether it replaced one npm let expire, and whether the log has gone past it.
+ */
+export function npmPrompt(tail: string): NpmPrompt | null {
+  const prompts: { link: string; answered: boolean }[] = [];
+  for (const line of tail.replace(ANSI, "").split("\n")) {
+    const link = line.match(LOGIN_URL)?.at(-1);
+    if (link !== undefined) prompts.push({ link, answered: false });
+    else if (prompts.length > 0 && line.trim() !== "" && !STILL_WAITING.test(line.trim())) prompts.at(-1)!.answered = true;
+  }
+  const last = prompts.at(-1);
+  if (last === undefined) return null;
+  const before = prompts.at(-2);
+  return {
+    kind: /\/login\/cli\//.test(last.link) ? "login" : "2fa",
+    link: last.link,
+    nth: new Set(prompts.map((p) => p.link)).size,
+    replaced: before !== undefined && !before.answered && before.link !== last.link,
+    approved: last.answered,
+  };
+}
+
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks };
+export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt };

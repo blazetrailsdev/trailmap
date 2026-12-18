@@ -59,7 +59,7 @@ async function ask(url: string, path: string): Promise<unknown> {
       ...(env.GH_TOKEN ? { authorization: `Bearer ${env.GH_TOKEN}` } : {}),
     },
   });
-  if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${path.split("?")[0]}`);
+  if (!response.ok) throw Object.assign(new Error(`GitHub answered ${response.status} for ${path.split("?")[0]}`), { status: response.status });
   return response.json();
 }
 
@@ -68,6 +68,8 @@ export interface MainCi {
   /** Finished runs in a row, newest first, that are red. `main` is red while this is above 0. */
   redStreak: number;
   url: string;
+  /** The newest finished run, which says more than "running" on a busy `main`. */
+  last?: { state: "green" | "red"; sha: string; url: string; at: string } | null;
 }
 
 /** `main`'s CI from ci.yml's runs, newest first. A cancelled run says nothing either way, as in ringo's `main_run`. */
@@ -80,7 +82,11 @@ export function mainCiFrom(runs: WorkflowRun[], head: string): MainCi {
   // A push whose run GitHub has not made yet is about to run.
   let state: MainCi["state"] = "running";
   if (own?.status === "completed") state = !finished.includes(own) ? "unknown" : own.conclusion === "success" ? "green" : "red";
-  return { state, redStreak, url: own?.html_url ?? `${WEB}/actions/workflows/ci.yml?query=branch%3Amain` };
+  const url = own?.html_url ?? `${WEB}/actions/workflows/ci.yml?query=branch%3Amain`;
+  if (state !== "running") return { state, redStreak, url };
+  const done = finished[0];
+  const last = done === undefined ? null : { state: done.conclusion === "success" ? ("green" as const) : ("red" as const), sha: done.head_sha, url: done.html_url, at: done.updated_at };
+  return { state, redStreak, url, last };
 }
 
 /** One answer, or why GitHub did not give it. */
@@ -94,10 +100,41 @@ async function read<T>(ask: Promise<T>): Promise<Read<T>> {
   }
 }
 
+export interface CommitSummary {
+  count: number;
+  url: string;
+  /** How many of the commits the summary read: GitHub's compare gives at most a page of them. */
+  read: number;
+  feats: number;
+  fixes: number;
+  /** The conventional-commit scopes, as the packages touched, most commits first. */
+  packages: string[];
+}
+
 export interface ReleasePlan {
-  commits: Read<{ count: number; url: string }>;
+  commits: Read<CommitSummary>;
   added: Read<string[]>;
   ci: Read<MainCi>;
+  /** Whether `v<version>` is already a tag; null when no version was asked about. */
+  tagged: Read<boolean | null>;
+}
+
+const SUBJECT = /^(\w+)(?:\(([^)]+)\))?!?:/;
+
+/** feat/fix counts and the scopes touched, from conventional-commit subjects. */
+export function commitSummary(messages: string[]): Pick<CommitSummary, "feats" | "fixes" | "packages"> {
+  const scopes = new Map<string, number>();
+  let feats = 0;
+  let fixes = 0;
+  for (const message of messages) {
+    const subject = SUBJECT.exec(message.split("\n")[0] ?? "");
+    if (subject === null) continue;
+    if (subject[1] === "feat") feats++;
+    if (subject[1] === "fix") fixes++;
+    for (const scope of (subject[2] ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "")) scopes.set(scope, (scopes.get(scope) ?? 0) + 1);
+  }
+  const packages = [...scopes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([scope]) => scope);
+  return { feats, fixes, packages };
 }
 
 /**
@@ -105,19 +142,30 @@ export interface ReleasePlan {
  * public packages no release has carried (`released` is the ones some release
  * has, scope dropped), and `main` head's CI.
  */
-export async function releasePlan(last: string | null, released: Set<string>): Promise<ReleasePlan> {
+export async function releasePlan(last: string | null, released: Set<string>, version: string | null = null): Promise<ReleasePlan> {
   const head = github<{ sha: string }>("commits/main").then((commit) => commit.sha);
   const commitsSince = async () => {
     if (last === null) throw new Error("no earlier release to count from");
-    const compare = await github<{ total_commits: number }>(`compare/v${encodeURIComponent(last)}...${await head}?per_page=1`);
-    return { count: compare.total_commits, url: `${WEB}/compare/v${encodeURIComponent(last)}...main` };
+    const compare = await github<{ total_commits: number; commits?: { commit: { message: string } }[] }>(`compare/v${encodeURIComponent(last)}...${await head}?per_page=100`);
+    const messages = (compare.commits ?? []).map((c) => c.commit.message);
+    return { count: compare.total_commits, url: `${WEB}/compare/v${encodeURIComponent(last)}...main`, read: messages.length, ...commitSummary(messages) };
+  };
+  const tagOf = async (): Promise<boolean | null> => {
+    if (version === null) return null;
+    try {
+      await github(`git/ref/tags/v${encodeURIComponent(version)}`);
+      return true;
+    } catch (error) {
+      if ((error as { status?: number }).status === 404) return false;
+      throw error;
+    }
   };
   const mainCi = async () => {
     const runs = await github<{ workflow_runs: WorkflowRun[] }>("actions/workflows/ci.yml/runs?branch=main&per_page=50");
     return mainCiFrom(runs.workflow_runs, await head);
   };
-  const [commits, added, ci] = await Promise.all([read(commitsSince()), read(head.then((sha) => newPackages(sha, released))), read(mainCi())]);
-  return { commits, added, ci };
+  const [commits, added, ci, tagged] = await Promise.all([read(commitsSince()), read(head.then((sha) => newPackages(sha, released))), read(mainCi()), read(tagOf())]);
+  return { commits, added, ci, tagged };
 }
 
 /** The public packages at `sha` that are not in `released`, by name, scope dropped. */
@@ -217,4 +265,4 @@ export async function followOnGithub(
 }
 
 /** The module's constant, as the autoloader names it from the file. */
-export const ReleaseGithub = { mainCiFrom, releasePlan, followOnGithub };
+export const ReleaseGithub = { mainCiFrom, releasePlan, followOnGithub, commitSummary };

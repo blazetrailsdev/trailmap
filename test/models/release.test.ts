@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime } from "../../app/models/release.ts";
+import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -258,6 +258,41 @@ describe("loginLinks", () => {
   it("finds each npm login URL once, without the terminal's colour codes", () => {
     expect(loginLinks(LOG + LOG)).toEqual(["https://www.npmjs.com/auth/cli/3b9e-77"]);
     expect(loginLinks("see https://evil.example/auth/cli/x")).toEqual([]);
+  });
+});
+
+describe("npmPrompt", () => {
+  // The alpha0.14 run's bootstrap step, cut where the page would have polled it.
+  const bootstrapTo = async (lines: number): Promise<string> => {
+    const log = (await alpha14Commit()).split("\n").slice(0, lines).join("\n");
+    return runSteps(log, "running").find((step) => step.key === "bootstrap")!.tail;
+  };
+
+  it("reads alpha0.14's npm login link as soon as it is printed, then its approval", async () => {
+    expect(npmPrompt(await bootstrapTo(93))).toEqual({
+      kind: "login",
+      link: "https://www.npmjs.com/login?next=/login/cli/15117aa6-d90f-4497-9aa2-3fab121e748d",
+      nth: 1,
+      replaced: false,
+      approved: false,
+    });
+    expect(npmPrompt(await bootstrapTo(97))).toMatchObject({ kind: "login", approved: true });
+  });
+
+  it("reads alpha0.14's 2FA link as the step's second approval, not a replacement", async () => {
+    expect(npmPrompt(await bootstrapTo(101))).toEqual({
+      kind: "2fa",
+      link: "https://www.npmjs.com/auth/cli/6140147c-37e2-4b71-8b12-90c97c6a032f",
+      nth: 2,
+      replaced: false,
+      approved: false,
+    });
+  });
+
+  it("calls a link printed over one never answered a replacement", () => {
+    const tail = "Authenticate your account at:\nhttps://www.npmjs.com/auth/cli/a-1\nPress ENTER to open in the browser...\nhttps://www.npmjs.com/auth/cli/b-2";
+    expect(npmPrompt(tail)).toMatchObject({ link: "https://www.npmjs.com/auth/cli/b-2", nth: 2, replaced: true, approved: false });
+    expect(npmPrompt("no links here")).toBeNull();
   });
 });
 

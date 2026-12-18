@@ -34,7 +34,11 @@ describe("mainCiFrom", () => {
   it("gives the head's own state, and the red streak of the runs that finished", () => {
     expect(mainCiFrom([run(3, "success", "head"), run(2, "failure")], "head")).toEqual({ state: "green", redStreak: 0, url: "https://github.test/runs/3" });
     expect(mainCiFrom([run(3, "failure", "head"), run(2, "cancelled"), run(1, "timed_out")], "head")).toMatchObject({ state: "red", redStreak: 2 });
-    expect(mainCiFrom([run(3, null, "head"), run(2, "failure"), run(1, "success")], "head")).toMatchObject({ state: "running", redStreak: 1 });
+    expect(mainCiFrom([run(3, null, "head"), run(2, "failure"), run(1, "success")], "head")).toMatchObject({
+      state: "running",
+      redStreak: 1,
+      last: { state: "red", sha: "sha2", url: "https://github.test/runs/2" },
+    });
     expect(mainCiFrom([run(3, "cancelled", "head"), run(2, "success")], "head")).toMatchObject({ state: "unknown", redStreak: 0 });
   });
 
@@ -47,11 +51,11 @@ describe("releasePlan", () => {
   it("keeps the parts it could read when another fails", async () => {
     answers = {
       "commits/main": { sha: "head" },
-      "compare/v1.0.0...head?per_page=1": { total_commits: 3 },
+      "compare/v1.0.0...head?per_page=100": { total_commits: 3 },
       "contents/packages?ref=head": Array.from({ length: 41 }, (_, i) => ({ name: `p${i}`, type: "dir" })),
     };
     const plan = await releasePlan("1.0.0", new Set());
-    expect(plan.commits.value).toEqual({ count: 3, url: "https://github.com/blazetrailsdev/trails/compare/v1.0.0...main" });
+    expect(plan.commits.value).toEqual({ count: 3, url: "https://github.com/blazetrailsdev/trails/compare/v1.0.0...main", read: 0, feats: 0, fixes: 0, packages: [] });
     // npm's list must be missing for that many to match nothing: not read one by one.
     expect(plan.added.problem).toBe("41 directories under packages/ match no released package");
     expect(plan.ci.problem).toBe("GitHub answered 404 for actions/workflows/ci.yml/runs");

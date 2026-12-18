@@ -15,7 +15,7 @@
  */
 import { pageLife } from "./page-life.js";
 import { wireNotify } from "./release-notify.js";
-import { loadPlan, mountReleasePane, patchHead, patchLive, pollAction, tickElapsed, toBottom } from "./release-live.js";
+import { loadPlan, mountReleasePane, patchHead, patchLive, pollAction, tickClocks, tickElapsed, toBottom } from "./release-live.js";
 
 const life = pageLife();
 
@@ -54,7 +54,15 @@ function wireNewRelease() {
     show(status, "", false);
     dialog.showModal();
     input.focus();
-    loadPlan(plan, start, life.fetch);
+    loadPlan(plan, start, life.fetch, input.value.trim());
+  });
+  // The plan checks the version against npm and the tags: ask again once typing stops.
+  let typing = null;
+  input.addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(() => {
+      if (input.checkValidity()) loadPlan(plan, start, life.fetch, input.value.trim());
+    }, 400);
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -211,6 +219,7 @@ if (config && head) {
   const tick = tickElapsed(head);
   (function again() {
     tick();
+    tickClocks(document.getElementById("releaseAlerts") ?? document);
     life.later(again, 1000);
   })();
 }

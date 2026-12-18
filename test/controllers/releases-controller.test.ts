@@ -271,8 +271,10 @@ describe("ReleasesController#show", () => {
     const body = response.body;
     expect(body).toContain('<li class="rs-ok" data-step="bootstrap-dry-run" data-state="ok">');
     expect(body).toContain('<li class="rs-run" data-step="bootstrap" data-state="running">');
-    expect(body).toContain('href="https://www.npmjs.com/auth/cli/3b9e-77"');
-    expect(body).toContain("Open npm login");
+    // The log went on past the link: npm took the approval, and the run continues.
+    expect(body).toContain("npm took the 2FA approval, continuing…");
+    expect(body).not.toContain('href="https://www.npmjs.com/auth/cli/3b9e-77"');
+    expect(body).toContain("Now: <b>Bootstrap</b>");
     // A running run's log is its live pane; the replay is drawn once it has ended.
     expect(body).not.toContain('data-src="/releases/screen?id=release-9"');
     expect(body).toContain('<div id="releaseConfig" hidden data-refresh-ms="5000"');
@@ -418,13 +420,16 @@ describe("ReleasesController#show", () => {
     expect(body).toContain('being worked by the agent in <a href="/panes/77">pane %77</a>');
   });
 
-  it("offers every login URL the running step is waiting on, the newest as the primary button", async () => {
+  it("announces a replaced link, and points the button at the newest", async () => {
     setEnv("NPM_REGISTRY", `${base}/npm`);
     setEnv("RINGO_BASE", `${base}/ringo-two`);
 
     const body = (await get("show", { version: "0.1.0-alpha0.9" })).body;
-    expect(body).toContain('<a class="btn" href="https://www.npmjs.com/auth/cli/a-1"');
+    expect(body).not.toContain('href="https://www.npmjs.com/auth/cli/a-1"');
     expect(body).toContain('<a class="btn btn-primary" href="https://www.npmjs.com/auth/cli/b-2"');
+    expect(body).toContain("Approval 2 of this step; <b>the previous link expired, this is a new one</b>");
+    expect(body).toContain("npm wants you to approve with your passkey (2FA).");
+    expect(body).toMatch(/expires in <span data-expires="\d+">[45]m /);
   });
 
   it("shows a published release's packages, each linking npm at that version", async () => {
@@ -457,7 +462,10 @@ describe("ReleasesController#plan", () => {
   const manifest = (body: object) => ({ content: btoa(JSON.stringify(body)) });
   const world = (runs: unknown[]) => ({
     "commits/main": { sha: SHA },
-    [`compare/v0.1.0-alpha0.8...${SHA}?per_page=1`]: { total_commits: 50 },
+    [`compare/v0.1.0-alpha0.8...${SHA}?per_page=100`]: {
+      total_commits: 50,
+      commits: ["feat(activesupport): a", "fix(activesupport): b", "fix(arel,pg): c", "chore: d"].map((message) => ({ commit: { message } })),
+    },
     [`contents/packages?ref=${SHA}`]: ["trails", "arel", "kredis", "pagy", "website"].map((name) => ({ name, type: "dir" })),
     [`contents/packages/pagy/package.json?ref=${SHA}`]: manifest({ name: "@blazetrails/pagy" }),
     [`contents/packages/website/package.json?ref=${SHA}`]: manifest({ name: "@blazetrails/website", private: true }),
@@ -477,6 +485,38 @@ describe("ReleasesController#plan", () => {
     expect(body).toContain('<a class="badge s-deploy-success" href="https://github.com/blazetrailsdev/trails/actions/runs/9"');
     expect(body).toContain('data-blocked=""');
     expect(body).not.toContain("<html");
+    expect(body).toContain("1 feat, 2 fix");
+    expect(body).toContain("(of the first 4)");
+    expect(body).toContain('<span class="badge">activesupport</span> <span class="badge">arel</span> <span class="badge">pg</span>');
+    expect(body).toContain("to approve the new package pagy on npm");
+  });
+
+  it("names the last finished run while main's CI is running", async () => {
+    at("ringo-idle");
+    github = world([{ ...ciRun(9, "success", SHA), status: "in_progress", conclusion: null }, ciRun(8, "success", "e".repeat(40))]);
+
+    const body = (await get("plan")).body;
+    expect(body).toContain('<a class="badge s-deploy-running" href="https://github.com/blazetrailsdev/trails/actions/runs/9"');
+    expect(body).toContain('(last completed: <a href="https://github.com/blazetrailsdev/trails/actions/runs/8" target="_blank" rel="noopener">green at <code>eeeeeee</code></a>');
+    expect(body).toContain('data-blocked=""');
+  });
+
+  it("asks npm for nothing when no package is new", async () => {
+    at("ringo-idle");
+    github = { ...world([ciRun(9, "success", SHA)]), [`contents/packages?ref=${SHA}`]: [{ name: "trails", type: "dir" }] };
+
+    const body = (await get("plan")).body;
+    expect(body).toContain("No new packages");
+    expect(body).not.toContain("on npm (a login");
+  });
+
+  it("refuses a version npm has, or that is already a tag", async () => {
+    at("ringo-idle");
+    github = world([ciRun(9, "success", SHA)]);
+    expect((await get("plan", { version: "0.1.0-alpha0.8" })).body).toContain('data-blocked="v0.1.0-alpha0.8 is already on npm."');
+
+    github = { ...world([ciRun(9, "success", SHA)]), "git/ref/tags/v0.1.0-alpha0.12": { ref: "refs/tags/v0.1.0-alpha0.12" } };
+    expect((await get("plan", { version: "0.1.0-alpha0.12" })).body).toContain('data-blocked="v0.1.0-alpha0.12 is already a tag on trails."');
   });
 
   it("refuses a start while main is red, with the streak's length", async () => {
