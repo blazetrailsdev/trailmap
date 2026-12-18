@@ -1611,6 +1611,10 @@ body.audit-reading { overflow: hidden; }
   background: var(--yellow-bg); border: 1px solid color-mix(in srgb, var(--yellow-ink) 40%, transparent); border-radius: 6px;
 }
 .release-auth p { margin: 0; flex: 1 1 280px; }
+/* What needs the reader now, and the step it is in, stay in sight while a log is read. */
+/* Below the sticky .nav, whose height releases.js keeps in --nav-h (it wraps at phone width). */
+.release-sticky { position: sticky; top: var(--nav-h, 56px); z-index: 40; background: var(--bg); padding-top: 4px; }
+.release-now { margin: 0 0 8px; }
 .release-timeline { list-style: none; margin: 0; padding: 0 0 0 8px; }
 .release-timeline li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; padding: 8px 0 8px 0; border-left: 2px solid var(--line); }
 .release-timeline li:last-child { border-left-color: transparent; }
@@ -1625,13 +1629,26 @@ body.audit-reading { overflow: hidden; }
 .release-timeline .rs-log pre { max-height: 220px; overflow: auto; margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .release-timeline .rs-log summary { font-size: 12px; color: var(--muted); cursor: pointer; }
 .release-log { max-height: 480px; overflow: auto; margin: 0; }
-.release-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; border: 1px solid var(--line); border-radius: 12px; padding: 20px; max-width: min(520px, 94vw); background: var(--surface); color: var(--ink); }
+.release-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: 90vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; width: min(520px, 94vw); background: var(--surface); color: var(--ink); box-shadow: 0 12px 40px rgba(1, 4, 9, .25); }
 .release-dialog::backdrop { background: rgba(1, 4, 9, .5); }
-.release-dialog h2 { margin: 0 0 4px; font-size: 16px; }
-.release-dialog label { display: block; font-weight: 600; margin: 12px 0 4px; }
+.release-dialog h2 { margin: 0 0 2px; font-size: 16px; }
+.release-dialog-sub { margin: 0 0 14px; font-size: 12px; }
+.release-dialog label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 0 0 4px; }
 .release-dialog .ctl { width: 100%; font-family: var(--font-mono); font-size: 16px; }
-.release-plan { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
-.release-needs { margin: 12px 0; }
+.release-plan { list-style: none; margin: 14px 0 12px; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
+.release-plan > li { display: grid; grid-template-columns: 10px 76px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 12px; font-size: 14px; }
+.release-plan > li + li { border-top: 1px solid var(--line); }
+.release-plan .rp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--line)); align-self: start; margin-top: 6px; }
+.release-plan .rp-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.release-plan .rp-value { min-width: 0; overflow-wrap: anywhere; }
+.release-plan .rp-ok { --c: var(--green); }
+.release-plan .rp-bad { --c: var(--red); }
+.release-plan .rp-wait, .release-plan .rp-you { --c: var(--yellow-ink); }
+.release-plan .rp-info { --c: var(--accent); }
+.release-plan .rp-more { margin-top: 4px; font-size: 12px; }
+.release-plan .rp-more summary { cursor: pointer; color: var(--muted); }
+.release-needs { margin: 0; font-size: 12px; color: var(--ink-2); }
+.release-blocked { margin: 10px 0 0; padding: 8px 12px; border-radius: 6px; font-size: 12px; color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
 .release-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 /* A phone: each release is a block, its cells on wrapping lines, no header row. */
 @media (max-width: 600px) {

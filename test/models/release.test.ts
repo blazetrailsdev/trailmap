@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime } from "../../app/models/release.ts";
+import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt, stepLines } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -258,6 +258,69 @@ describe("loginLinks", () => {
   it("finds each npm login URL once, without the terminal's colour codes", () => {
     expect(loginLinks(LOG + LOG)).toEqual(["https://www.npmjs.com/auth/cli/3b9e-77"]);
     expect(loginLinks("see https://evil.example/auth/cli/x")).toEqual([]);
+  });
+});
+
+describe("npmPrompt", () => {
+  // The alpha0.14 run's bootstrap step, cut where the page would have polled it.
+  const bootstrapTo = async (lines: number): Promise<string[]> => {
+    const log = (await alpha14Commit()).split("\n").slice(0, lines).join("\n");
+    return stepLines(log, "bootstrap");
+  };
+
+  it("reads alpha0.14's npm login link as soon as it is printed, then its approval", async () => {
+    expect(npmPrompt(await bootstrapTo(93))).toEqual({
+      kind: "login",
+      link: "https://www.npmjs.com/login?next=/login/cli/15117aa6-d90f-4497-9aa2-3fab121e748d",
+      nth: 1,
+      replaced: false,
+      approved: false,
+    });
+    expect(npmPrompt(await bootstrapTo(97))).toMatchObject({ kind: "login", approved: true });
+  });
+
+  it("reads alpha0.14's 2FA link as the step's second approval, not a replacement", async () => {
+    expect(npmPrompt(await bootstrapTo(101))).toEqual({
+      kind: "2fa",
+      link: "https://www.npmjs.com/auth/cli/6140147c-37e2-4b71-8b12-90c97c6a032f",
+      nth: 2,
+      replaced: false,
+      approved: false,
+    });
+  });
+
+  it("reads with_approval's expiry, npm's 404 on /-/v1/done and all, as a replaced link, never as an approval", () => {
+    const log = [
+      "::release-step bootstrap start",
+      "Publishing @blazetrails/pagy@1.0.0 (npm asks for 2FA: a code, or a browser link for a passkey).",
+      "Authenticate your account at:",
+      "https://www.npmjs.com/auth/cli/a-1",
+      "Press ENTER to open in the browser...",
+      "npm error code E404",
+      "npm error 404 Not Found - GET https://registry.npmjs.org/-/v1/done?authId=a-1",
+      "npm notice see the log",
+      "EOTP",
+      "approval 1 expired; asking again",
+    ];
+    expect(npmPrompt(stepLines(log.join("\n"), "bootstrap"))).toMatchObject({ link: "https://www.npmjs.com/auth/cli/a-1", approved: false });
+    log.push("Authenticate your account at:", "https://www.npmjs.com/auth/cli/b-2");
+    expect(npmPrompt(stepLines(log.join("\n"), "bootstrap"))).toMatchObject({ link: "https://www.npmjs.com/auth/cli/b-2", nth: 2, replaced: true, approved: false });
+    log.push("+ @blazetrails/pagy@1.0.0");
+    expect(npmPrompt(stepLines(log.join("\n"), "bootstrap"))).toMatchObject({ approved: true });
+    expect(npmPrompt(["no links here"])).toBeNull();
+    // npm's older error prefix, and a bare code, are not answers either.
+    expect(npmPrompt(["https://www.npmjs.com/auth/cli/c-3", "npm ERR! code E404", "EOTP"])).toMatchObject({ approved: false });
+  });
+
+  it("reads trust-dist-tags' line after the 2FA approval as the answer it is", () => {
+    expect(npmPrompt(["https://www.npmjs.com/auth/cli/c-3", "Every package's Trusted Publisher may move dist-tags."])).toMatchObject({ approved: true });
+  });
+
+  it("reads the whole step, so links past the step's tail still count and an approval lasts until the next marker", () => {
+    const filler = Array.from({ length: 40 }, (_, i) => `building ${i}`);
+    const log = ["::release-step bootstrap start", "https://www.npmjs.com/auth/cli/a-1", ...filler, "https://www.npmjs.com/auth/cli/b-2", ...filler].join("\n");
+    expect(npmPrompt(stepLines(log, "bootstrap"))).toMatchObject({ link: "https://www.npmjs.com/auth/cli/b-2", nth: 2, approved: true });
+    expect(stepLines(log + "\n::release-step bootstrap ok\nlater", "bootstrap").at(-1)).toBe("building 39");
   });
 });
 

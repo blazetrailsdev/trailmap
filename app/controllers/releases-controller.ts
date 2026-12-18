@@ -10,8 +10,9 @@ import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally 
 import {
   failureCause,
   isSuperseded,
-  loginLinks,
   nextVersion,
+  npmPrompt,
+  stepLines,
   npmCatalog,
   releasePullRequests,
   releasesFrom,
@@ -32,6 +33,24 @@ export const RELEASES_TIMEOUT_MS = 5_000;
  * patches them in place; the live terminal polls its own screen.
  */
 export const RELEASES_REFRESH_MS = 5_000;
+/** How recent a failed run of a version has to be for the dialog to warn of it. */
+export const RECENT_FAILURE_MS = 24 * 60 * 60_000;
+
+/**
+ * When this process first saw a thing in a run's log: an npm link, a step's
+ * start. The log carries no times, and the run page polls every few seconds,
+ * so the first poll to see it dates it.
+ */
+const firstSeen = new Map<string, number>();
+
+/** When `key` was first seen, now if never; forgets the oldest past a few hundred. */
+export function seenAt(key: string, now = Date.now()): number {
+  const at = firstSeen.get(key);
+  if (at !== undefined) return at;
+  if (firstSeen.size >= 500) firstSeen.delete(firstSeen.keys().next().value!);
+  firstSeen.set(key, now);
+  return now;
+}
 
 /**
  * `/releases` and `/releases/:version`: every trails release, and one
@@ -92,19 +111,51 @@ export class ReleasesController extends ApplicationController {
   /** The fragment the "New release" dialog loads: what would ship, `main`'s CI, and why Start is refused. */
   async plan(): Promise<void> {
     this.noStore();
-    const [{ releases, problem, npmNote, unread }, { runs }] = await Promise.all([this._history(), this._runs()]);
-    const plan = await releasePlan(releases[0]?.version ?? null, new Set([...releases.flatMap((release) => release.packages), ...unread]));
+    const [{ releases, problem, npmNote, unread, staleSince }, { runs }] = await Promise.all([this._history(), this._runs()]);
+    const asked = String(this.params.get("version") ?? "").trim();
+    const version = VERSION_RE.test(asked) ? asked : problem === null ? nextVersion(releases[0]?.version ?? null) : null;
+    const plan = await releasePlan(releases[0]?.version ?? null, new Set([...releases.flatMap((release) => release.packages), ...unread]), version);
     const active = runs.find((run) => run.status === "running");
     const ci = plan.ci.value;
+    const onNpm = version !== null && releases.some((release) => release.version === version);
     const blocked =
       active !== undefined
         ? `v${active.version} is already in progress.`
         : ci !== null && ci.redStreak > 0
           ? "main is red: a release cut from it would fail its own checks. Start once main is green."
-          : "";
+          : onNpm
+            ? `v${version} is already on npm.`
+            : plan.tagged.value === true
+              ? `v${version} is already a tag on trails.`
+              : "";
+    // ringo lists runs newest first: the newest of this version, if it failed lately.
+    const failedRun = runs.find((run) => run.version === version);
+    let failure: { run: ReleaseRun; step: string | null; cause: string | null } | null = null;
+    if (failedRun !== undefined && failedRun.status !== "running" && failedRun.status !== "success" && Date.now() - Date.parse(failedRun.started) < RECENT_FAILURE_MS) {
+      const read = await this._readLog(failedRun);
+      const steps = "problem" in read ? [] : runSteps(new TextDecoder().decode(read.bytes), failedRun.status, failedRun.kind);
+      const step = steps.filter((s) => s.state === "failed").at(-1);
+      failure = { run: failedRun, step: step?.label ?? null, cause: failureCause(steps, failedRun.error ?? null) ?? failedRun.error ?? null };
+    }
+    const untrusted = await this._untrusted(runs[0]);
     await this.render({
       layout: false,
-      locals: { plan, blocked, npmNote, last: releases[0]?.version ?? null, addedProblem: problem ?? plan.added.problem },
+      locals: {
+        plan,
+        untrusted,
+        taken: onNpm ? "already on npm" : plan.tagged.value === true ? "already a tag" : null,
+        npmProblem: problem,
+        staleSince,
+        blocked,
+        npmNote,
+        version,
+        failure,
+        // "main" is busy most of the time: running says nothing until the last finished run is named.
+        mainRunning: ci?.state === "running",
+        lastAge: ci?.last ? Math.max(0, Math.round((Date.now() - Date.parse(ci.last.at)) / 1000)) : 0,
+        last: releases[0]?.version ?? null,
+        addedProblem: problem ?? plan.added.problem,
+      },
     });
   }
 
@@ -181,6 +232,9 @@ export class ReleasesController extends ApplicationController {
     // step printed was answered, or that step would not have ended.
     const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
     const badge = run === null ? null : runBadge(run, published, steps, going);
+    const prompt = waiting ? npmPrompt(stepLines(log, waiting.key)) : null;
+    // The log carries no times: these are when this process first saw each, never earlier than that.
+    const seen = prompt === null ? null : seenAt(`${run!.id} ${prompt.link}`);
     // The runner and the PR are told apart: a runner that exited leaves an open
     // PR's merge to the operator, and its error stands only until the PR's
     // head moves past the rc it names.
@@ -211,7 +265,10 @@ export class ReleasesController extends ApplicationController {
         githubProblem,
         liveStatus: logProblem !== null || unknown ? null : running ? "running" : (run?.status ?? null),
         steps,
-        links: waiting ? loginLinks(waiting.tail) : [],
+        prompt,
+        linkSeen: seen,
+        current: waiting === undefined ? null : { label: waiting.label, since: seenAt(`${run!.id} ${waiting.key}`) },
+        serverNow: Date.now(),
         logProblem,
         refreshMs: running || unknown ? RELEASES_REFRESH_MS : null,
       },
@@ -256,6 +313,8 @@ export class ReleasesController extends ApplicationController {
     problem: string | null;
     statsProblem: string | null;
     npmNote: string | null;
+    /** When npm could not be read now, the time of the cached read used instead. */
+    staleSince: string | null;
     /** Packages npm did not give, so no release here lists them. */
     unread: string[];
   }> {
@@ -266,7 +325,7 @@ export class ReleasesController extends ApplicationController {
         ? `the stats database is unreadable: ${(prs.reason as Error).message}`
         : null;
     if (catalog.status === "rejected") {
-      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null, unread: [] };
+      return { releases: [], problem: `npm is unreadable: ${(catalog.reason as Error).message}`, statsProblem, npmNote: null, unread: [], staleSince: null };
     }
     const { unread, staleSince } = catalog.value;
     const notes = [
@@ -279,6 +338,7 @@ export class ReleasesController extends ApplicationController {
       statsProblem,
       npmNote: notes.length === 0 ? null : notes.join("; "),
       unread,
+      staleSince,
     };
   }
 
@@ -328,6 +388,28 @@ export class ReleasesController extends ApplicationController {
       return null;
     }
     return run;
+  }
+
+  /**
+   * The packages whose Trusted Publisher bootstrap-packages.sh had not
+   * confirmed, as the newest run's Pre-flight printed them: the confirmations
+   * live on ringo, so its own dry run is the only one that can say. Null when
+   * no run says.
+   */
+  private async _untrusted(run: ReleaseRun | undefined): Promise<{ names: string[]; run: ReleaseRun } | null> {
+    if (run === undefined) return null;
+    const read = await this._readLog(run);
+    if ("problem" in read) return null;
+    const log = new TextDecoder().decode(read.bytes);
+    const steps = runSteps(log, run.status, run.kind);
+    // A Pre-flight that failed or is still probing says nothing either way.
+    if (steps.find((step) => step.key === "bootstrap-dry-run")?.state !== "ok") return null;
+    // That run's Bootstrap checked the Trusted Publishers Pre-flight listed.
+    if (steps.find((step) => step.key === "bootstrap")?.state === "ok") return { names: [], run };
+    const named = stepLines(log, "bootstrap-dry-run")
+      .map((line) => /^Trusted Publisher not yet confirmed for: (.+)$/.exec(line.trim()))
+      .find((match) => match !== null);
+    return { names: named ? named[1]!.split(/\s+/).map((name) => name.replace(/^@blazetrails\//, "")) : [], run };
   }
 
   /**

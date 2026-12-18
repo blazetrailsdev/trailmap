@@ -428,12 +428,68 @@ export function utcTime(iso: string): string {
   return Number.isNaN(at.getTime()) ? iso : `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
-const LOGIN_URL = /https:\/\/www\.npmjs\.com\/(?:auth|login)\/[A-Za-z0-9/_?=&.%-]+/g;
+const LOGIN_URL = /https:\/\/www\.npmjs\.com\/(?:auth\/|login[/?])[A-Za-z0-9/_?=&.%-]+/g;
 
 /** Every npm login URL in `log`, first to last, each once. Given a step's tail, the ones it is waiting on. */
 export function loginLinks(log: string): string[] {
   return [...new Set(log.replace(ANSI, "").match(LOGIN_URL) ?? [])];
 }
 
+export interface NpmPrompt {
+  kind: "login" | "2fa";
+  link: string;
+  /** Which approval of the step's this is, from 1. */
+  nth: number;
+  /** The link before it was never answered: npm let it expire and printed this one. */
+  replaced: boolean;
+  /** The log has moved past it: npm took the approval. */
+  approved: boolean;
+}
+
+/**
+ * A line that does not say npm took the approval: npm's own output (an
+ * `npm error` for the expired link's `404 … /-/v1/done`, an `EOTP`, a notice),
+ * the prompt around the link, and bootstrap-packages.sh's `with_approval`
+ * asking again.
+ */
+const NOT_ANSWERED = /^npm (?:ERR!|(?:error|notice|warn)\b)|^E[A-Z0-9]{2,}$|^E[A-Z0-9]{2,}\s|Press ENTER|^(?:Login at|Authenticate your account at):?$|^approval \d+ expired|^npm approval expired/;
+
+/**
+ * The lines of the log since `step`'s last start marker, as a terminal leaves
+ * them: what `npmPrompt` reads, whole, where the step's tail keeps only the
+ * last `STEP_TAIL` lines.
+ */
+export function stepLines(log: string, step: string): string[] {
+  const start = log.lastIndexOf(`::release-step ${step} start`);
+  if (start === -1) return [];
+  const rest = log.slice(start).split("\n").slice(1);
+  const end = rest.findIndex((line) => MARKER.test(line.replace(ANSI, "")));
+  return (end === -1 ? rest : rest.slice(0, end)).map((line) => cleanLine(line.replace(ANY_MARKER, ""))).filter((line) => line.trim() !== "");
+}
+
+/**
+ * What npm is asking of the operator in a step's lines: the newest login
+ * (`/login/cli/`) or 2FA (`/auth/cli/`) link, which of the step's it is,
+ * whether it replaced one npm let expire, and whether the log has gone past it.
+ */
+export function npmPrompt(lines: string[]): NpmPrompt | null {
+  const prompts: { link: string; answered: boolean }[] = [];
+  for (const line of lines) {
+    const link = line.match(LOGIN_URL)?.at(-1);
+    if (link !== undefined) prompts.push({ link, answered: false });
+    else if (prompts.length > 0 && !NOT_ANSWERED.test(line.trim())) prompts.at(-1)!.answered = true;
+  }
+  const last = prompts.at(-1);
+  if (last === undefined) return null;
+  const before = prompts.at(-2);
+  return {
+    kind: /\/login\/cli\//.test(last.link) ? "login" : "2fa",
+    link: last.link,
+    nth: new Set(prompts.map((p) => p.link)).size,
+    replaced: before !== undefined && !before.answered && before.link !== last.link,
+    approved: last.answered,
+  };
+}
+
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks };
+export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };
