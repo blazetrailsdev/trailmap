@@ -160,6 +160,10 @@ function checksOf(runs: WorkflowRun[]): { state: RunStep["state"]; red: boolean 
  * (release.yml on the `v<version>` tag) follow. A Tag or Publish the log ended
  * is the log's.
  *
+ * The CI step's red is "being worked" only when `known.worked`: the log
+ * names an agent started on the PR. A runner that exited before it could start
+ * one leaves the red to the operator, and says so.
+ *
  * `going` is whether the release is still moving: the PR is open, a workflow is
  * running, or the next one is due and has not appeared within
  * `WORKFLOW_WAIT_MS`. `endedAt` is when it stopped: the PR closed, or publish
@@ -168,8 +172,8 @@ function checksOf(runs: WorkflowRun[]): { state: RunStep["state"]; red: boolean 
 export async function followOnGithub(
   steps: RunStep[],
   version: string,
-  known: { sha: string | null; pr: number | null; endedAt: number },
-): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null }> {
+  known: { sha: string | null; pr: number | null; endedAt: number; worked?: boolean },
+): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null; head?: string }> {
   const open = (key: string): boolean => steps.some((step) => step.key === key && !step.ended);
   const set = (from: RunStep[], key: string, change: Partial<RunStep>): RunStep[] => from.map((step) => (step.key === key ? { ...step, ...change } : step));
   if (!open("release-tag") && !open("release")) return { steps, going: false, endedAt: null };
@@ -182,8 +186,9 @@ export async function followOnGithub(
       if (pull.state === "closed") return { steps: set(steps, "merge", { state: "failed", note: "the PR was closed unmerged" }), going: false, endedAt: Date.parse(pull.closed_at ?? "") || null };
       const checks = await github<{ check_runs: WorkflowRun[] }>(`commits/${encodeURIComponent(pull.head.sha)}/check-runs?per_page=100`);
       const { state, red } = checksOf(checks.check_runs);
-      const followed = set(steps, "checks", { state, note: red ? "red, being worked" : "the release PR's checks" });
-      return { steps: set(followed, "merge", { state: "pending" }), going: true, endedAt: null };
+      const note = !red ? "the release PR's checks" : known.worked === false ? "red, no agent is on it" : "red, being worked";
+      const followed = set(steps, "checks", { state, note });
+      return { steps: set(followed, "merge", { state: "pending" }), going: true, endedAt: null, head: pull.head.sha };
     }
     steps = set(steps, "checks", { state: "ok", note: "the release PR's checks" });
     steps = set(steps, "merge", { state: "ok" });

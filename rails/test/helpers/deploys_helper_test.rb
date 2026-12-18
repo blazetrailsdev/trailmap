@@ -11,6 +11,12 @@ class DeploysHelperTest < ActionView::TestCase
     assert_nil deploy_kind({})
   end
 
+  test "deploy_duration writes an hour or more as hours and minutes" do
+    assert_equal "42s", deploy_duration(42)
+    assert_equal "2m 5s", deploy_duration(125)
+    assert_equal "2h 29m", deploy_duration(8976)
+  end
+
   test "deploy_preview_url links only an https URL" do
     assert_equal "https://trailmap-pr-160.deanoftech.com/", deploy_preview_url("url" => "https://trailmap-pr-160.deanoftech.com/")
     # As the trails app prints it: the host keeps its case, no trailing slash is added.

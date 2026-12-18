@@ -1,0 +1,279 @@
+::release-step checkout start
+From github.com:blazetrailsdev/trails
+ * branch                  main       -> FETCH_HEAD
+Preparing worktree (detached HEAD 7ab5d2a92d)
+Updating files:  52% (7793/14728)Updating files:  53% (7806/14728)Updating files:  54% (7954/14728)Updating files:  55% (8101/14728)Updating files:  56% (8248/14728)Updating files:  57% (8395/14728)Updating files:  58% (8543/14728)Updating files:  59% (8690/14728)Updating files:  60% (8837/14728)Updating files:  61% (8985/14728)Updating files:  62% (9132/14728)Updating files:  63% (9279/14728)Updating files:  64% (9426/14728)Updating files:  65% (9574/14728)Updating files:  66% (9721/14728)Updating files:  67% (9868/14728)Updating files:  68% (10016/14728)Updating files:  69% (10163/14728)Updating files:  70% (10310/14728)Updating files:  71% (10457/14728)Updating files:  72% (10605/14728)Updating files:  73% (10752/14728)Updating files:  74% (10899/14728)Updating files:  75% (11046/14728)Updating files:  76% (11194/14728)Updating files:  77% (11341/14728)Updating files:  78% (11488/14728)Updating files:  79% (11636/14728)Updating files:  80% (11783/14728)Updating files:  81% (11930/14728)Updating files:  82% (12077/14728)Updating files:  83% (12225/14728)Updating files:  84% (12372/14728)Updating files:  85% (12519/14728)Updating files:  86% (12667/14728)Updating files:  87% (12814/14728)Updating files:  88% (12961/14728)Updating files:  89% (13108/14728)Updating files:  90% (13256/14728)Updating files:  91% (13403/14728)Updating files:  92% (13550/14728)Updating files:  93% (13698/14728)Updating files:  94% (13845/14728)Updating files:  95% (13992/14728)Updating files:  96% (14139/14728)Updating files:  97% (14287/14728)Updating files:  98% (14434/14728)Updating files:  99% (14581/14728)Updating files: 100% (14728/14728)Updating files: 100% (14728/14728), done.
+HEAD is now at 7ab5d2a92d feat(activerecord): port ModelSchema.only_columns (Rails 8.1) (#11497)
+
+::release-step checkout ok
+
+::release-step install start
+Scope: all 102 workspace projects
+[K[0J[33;43m[[0m[30;43mWARN[0m[33;43m][0m There are cyclic workspace dependencies: /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/actioncable, /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/trailties; /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/actionpack, /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/trails-tsc, /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/activerecord-cli, /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/activerecord; /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/vite-assets, /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205/packages/vite-trails[0K
+[0K[K[0J[32m✓[39m Lockfile passes supply-chain policies (verified 16h ago)
+Lockfile is up to date, resolution step is skipped
+[K[0JPackages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /mnt/theta/trails/.pnpm-store/v11
+  Virtual store is at:             node_modules/.pnpm
+Progress: resolved [96m21[39m, reused [96m15[39m, downloaded [96m0[39m, added [96m0[39m
+[K[0J[1AProgress: resolved [96m213[39m, reused [96m213[39m, downloaded [96m0[39m, added [96m166[39m
+[K[0J[1AProgress: resolved [96m362[39m, reused [96m362[39m, downloaded [96m0[39m, added [96m315[39m
+[K[0J[1AProgress: resolved [96m475[39m, reused [96m475[39m, downloaded [96m0[39m, added [96m428[39m
+[K[0J[1AProgress: resolved [96m554[39m, reused [96m554[39m, downloaded [96m0[39m, added [96m507[39m
+[K[0J[1AProgress: resolved [96m628[39m, reused [96m628[39m, downloaded [96m0[39m, added [96m581[39m
+[K[0J[1AProgress: resolved [96m698[39m, reused [96m698[39m, downloaded [96m0[39m, added [96m652[39m
+[K[0J[1AProgress: resolved [96m782[39m, reused [96m782[39m, downloaded [96m0[39m, added [96m732[39m
+[K[0J[1AProgress: resolved [96m856[39m, reused [96m856[39m, downloaded [96m0[39m, added [96m808[39m
+[K[0J[1AProgress: resolved [96m939[39m, reused [96m938[39m, downloaded [96m0[39m, added [96m888[39m
+[K[0J[1AProgress: resolved [96m1009[39m, reused [96m1009[39m, downloaded [96m0[39m, added [96m959[39m
+[K[0J[1AProgress: resolved [96m1073[39m, reused [96m1073[39m, downloaded [96m0[39m, added [96m1031[39m
+[K[0J[1AProgress: resolved [96m1120[39m, reused [96m1120[39m, downloaded [96m0[39m, added [96m1082[39m
+[K[0J[1AProgress: resolved [96m1136[39m, reused [96m1136[39m, downloaded [96m0[39m, added [96m1109[39m
+[K[0J[1AProgress: resolved [96m1148[39m, reused [96m1147[39m, downloaded [96m0[39m, added [96m1122[39m
+[K[0J[1AProgress: resolved [96m1153[39m, reused [96m1153[39m, downloaded [96m0[39m, added [96m1136[39m
+[K[0J[1APackages: [32m+1153[39m[0K
+[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m[32m+[39m
+Progress: resolved [96m1153[39m, reused [96m1153[39m, downloaded [96m0[39m, added [96m1153[39m
+[K[0J[1AProgress: resolved [96m1153[39m, reused [96m1153[39m, downloaded [96m0[39m, added [96m1153[39m, done
+[K[0J. [96mprepare[39m$ husky
+[95m└─[39m [95mRunning...[39m
+[K[0Jpackages/website [96mprepare[39m$ svelte-kit sync
+[95m└─[39m [95mRunning...[39m
+[K[0J[3A[95m│[39m HUSKY=0 skip install
+[95m└─[39m [95mRunning...[39m[0K
+packages/website [96mprepare[39m$ svelte-kit sync
+[95m└─[39m [95mRunning...[39m
+[K[0J[3A[95m└─[39m [95mDone in 61ms[39m
+[2B[K[0J[1A[95m└─[39m [95mDone in 1.1s[39m
+[K[0J
+[96mdependencies:[39m
+[32m+[39m better-sqlite3 [90m13.2.0[39m
+[32m+[39m mysql2 [90m3.19.1[39m
+[32m+[39m pg [90m8.23.1[39m
+[32m+[39m yaml [90m2.9.1[39m
+
+[96mdevDependencies:[39m
+[32m+[39m @blazetrails/activerecord [90mlink:packages/activerecord[39m
+[32m+[39m @blazetrails/activesupport [90mlink:packages/activesupport[39m
+[32m+[39m @blazetrails/parity [90mlink:packages/parity[39m
+[32m+[39m @blazetrails/ruby-compat [90mlink:packages/ruby-compat[39m
+[32m+[39m @blazetrails/trailties [90mlink:packages/trailties[39m
+[32m+[39m @blazetrails/zeitwerk [90mlink:packages/zeitwerk[39m
+[32m+[39m @eslint/js [90m10.0.1[39m
+[32m+[39m @sinonjs/fake-timers [90m15.5.0[39m
+[32m+[39m @types/better-sqlite3 [90m9.6.0[39m
+[32m+[39m @types/pg [90m8.23.1[39m
+[32m+[39m @types/sinonjs__fake-timers [90m15.0.1[39m
+[32m+[39m @typescript-eslint/eslint-plugin [90m8.75.0[39m
+[32m+[39m @typescript-eslint/parser [90m8.75.0[39m
+[32m+[39m @vitest/coverage-v8 [90m3.2.4[39m
+[32m+[39m @vitest/eslint-plugin [90m1.6.28[39m
+[32m+[39m ajv [90m8.20.0[39m
+[32m+[39m ajv-cli [90m5.0.0[39m
+[32m+[39m diff [90m9.0.0[39m
+[32m+[39m esbuild [90m0.28.2[39m
+[32m+[39m eslint [90m10.16.0[39m
+[32m+[39m eslint-config-prettier [90m10.1.9[39m
+[32m+[39m eslint-plugin-unused-imports [90m4.4.1[39m
+[32m+[39m husky [90m9.1.7[39m
+[32m+[39m libsql [90m0.5.29[39m
+[32m+[39m lint-staged [90m17.7.0[39m
+[32m+[39m playwright-core [90m1.60.0[39m
+[32m+[39m prettier [90m3.8.1[39m
+[32m+[39m tinyglobby [90m0.2.17[39m
+[32m+[39m ts-morph [90m28.0.0[39m
+[32m+[39m tsx [90m4.23.15[39m
+[32m+[39m typescript [90m7.1.1-rc[39m
+[32m+[39m typescript-5 <- typescript [90m5.9.3[39m
+[32m+[39m typescript-6 <- typescript [90m6.0.3[39m
+[32m+[39m typescript-eslint [90m8.75.0[39m
+[32m+[39m vite [90m7.3.1[39m
+[32m+[39m vitest [90m3.2.4[39m
+[K[0J
+Done in 5.3s using pnpm v12.3.4
+[K[0J
+::release-step install ok
+
+::release-step bootstrap-dry-run start
+$ scripts/release/bootstrap-packages.sh --dry-run
+Checking which public packages have 0.1.0-alpha0.13 on npm...
+Every public package has 0.1.0-alpha0.13 on npm.
+Checking Trusted Publishers (npm asks for 2FA)...
+⠙[1G[0K⠹[1G[0K[1mnpm[22m [96mnotice[39m npm tokens that bypass 2FA are being restricted for account changes and direct publishing. Learn how to prepare: https://gh.io/npm-gat-bypass2fa-deprecation
+⠹[1G[0KAuthenticate your account at:
+https://www.npmjs.com/auth/cli/47671f8e-9a22-4813-95ef-c90a0c3e35fc
+⠹[1G[0K[1G[0JPress ENTER to open in the browser...[38G
+
+⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙Every package's Trusted Publisher may move dist-tags.
+
+::release-step bootstrap-dry-run ok
+
+::release-step bootstrap start
+$ scripts/release/bootstrap-packages.sh
+Checking which public packages have 0.1.0-alpha0.13 on npm...
+Every public package has 0.1.0-alpha0.13 on npm.
+Checking npm login...
+Checking Trusted Publishers (npm asks for 2FA)...
+⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴[1G[0K⠦[1G[0K⠧[1G[0K⠇[1G[0K⠏[1G[0K⠋[1G[0K⠙[1G[0K⠹[1G[0K⠸[1G[0K⠼[1G[0K⠴
+::release-step bootstrap ok
+
+::release-step version start
+$ tsx scripts/release/version.mts 0.1.0-alpha0.14
+actioncable: 0.1.0-alpha0.14
+actionmailbox: 0.1.0-alpha0.14
+actionmailer: 0.1.0-alpha0.14
+actionpack: 0.1.0-alpha0.14
+actiontext: 0.1.0-alpha0.14
+actionview: 0.1.0-alpha0.14
+activejob: 0.1.0-alpha0.14
+activemodel: 0.1.0-alpha0.14
+activerecord: 0.1.0-alpha0.14
+activerecord-cli: 0.1.0-alpha0.14
+activestorage: 0.1.0-alpha0.14
+activesupport: 0.1.0-alpha0.14
+addressable: 0.1.0-alpha0.14
+arel: 0.1.0-alpha0.14
+autolink: 0.1.0-alpha0.14
+bcrypt: 0.1.0-alpha0.14
+builder: 0.1.0-alpha0.14
+chronic: 0.1.0-alpha0.14
+chunky-png: 0.1.0-alpha0.14
+connection-pool: 0.1.0-alpha0.14
+controller-testing: 0.1.0-alpha0.14
+dalli: 0.1.0-alpha0.14
+date: 0.1.0-alpha0.14
+devise: 0.1.0-alpha0.14
+did-you-mean: 0.1.0-alpha0.14
+et-orbi: 0.1.0-alpha0.14
+fugit: 0.1.0-alpha0.14
+geared-pagination: 0.1.0-alpha0.14
+globalid: 0.1.0-alpha0.14
+html-sanitizer: 0.1.0-alpha0.14
+i18n: 0.1.0-alpha0.14
+image-processing: 0.1.0-alpha0.14
+jbuilder: 0.1.0-alpha0.14
+jwt: 0.1.0-alpha0.14
+lexxy: 0.1.0-alpha0.14
+libxml-ruby: 0.1.0-alpha0.14
+listen: 0.1.0-alpha0.14
+mail: 0.1.0-alpha0.14
+marcel: 0.1.0-alpha0.14
+mini-magick: 0.1.0-alpha0.14
+mini-mime: 0.1.0-alpha0.14
+msgpack: 0.1.0-alpha0.14
+mysql2: 0.1.0-alpha0.14
+net-smtp: 0.1.0-alpha0.14
+nokogiri: 0.1.0-alpha0.14
+orm-adapter: 0.1.0-alpha0.14
+pagy: 0.1.0-alpha0.14
+pg: 0.1.0-alpha0.14
+raabro: 0.1.0-alpha0.14
+rack: 0.1.0-alpha0.14
+rack-attack: 0.1.0-alpha0.14
+rack-cache: 0.1.0-alpha0.14
+rack-cors: 0.1.0-alpha0.14
+rack-protection: 0.1.0-alpha0.14
+rack-proxy: 0.1.0-alpha0.14
+rack-session: 0.1.0-alpha0.14
+rack-test: 0.1.0-alpha0.14
+rackup: 0.1.0-alpha0.14
+rake: 0.1.0-alpha0.14
+redis: 0.1.0-alpha0.14
+responders: 0.1.0-alpha0.14
+rqrcode: 0.1.0-alpha0.14
+rqrcode-core: 0.1.0-alpha0.14
+ruby-compat: 0.1.0-alpha0.14
+solid-cable: 0.1.0-alpha0.14
+solid-cache: 0.1.0-alpha0.14
+solid-queue: 0.1.0-alpha0.14
+sqlite3: 0.1.0-alpha0.14
+stimulus: 0.1.0-alpha0.14
+thor: 0.1.0-alpha0.14
+trails: 0.1.0-alpha0.14
+trails-tsc: 0.1.0-alpha0.14
+trailties: 0.1.0-alpha0.14
+tsc-core: 0.1.0-alpha0.14
+tse-compiler: 0.1.0-alpha0.14
+turbo: 0.1.0-alpha0.14
+tzinfo: 0.1.0-alpha0.14
+useragent: 0.1.0-alpha0.14
+vite-assets: 0.1.0-alpha0.14
+vite-plugin-trails: 0.1.0-alpha0.14
+vite-trails: 0.1.0-alpha0.14
+vitest-matchers: 0.1.0-alpha0.14
+warden: 0.1.0-alpha0.14
+web-push: 0.1.0-alpha0.14
+zeitwerk: 0.1.0-alpha0.14
+
+::release-step version ok
+
+::release-step commit start
+[detached HEAD 12e7c23a0c] chore(release): v0.1.0-alpha0.14
+ 86 files changed, 86 insertions(+), 86 deletions(-)
+
+::release-step commit ok
+
+::release-step push start
+Enumerating objects: 274, done.
+Counting objects:   0% (1/274)Counting objects:   1% (3/274)Counting objects:   2% (6/274)Counting objects:   3% (9/274)Counting objects:   4% (11/274)Counting objects:   5% (14/274)Counting objects:   6% (17/274)Counting objects:   7% (20/274)Counting objects:   8% (22/274)Counting objects:   9% (25/274)Counting objects:  10% (28/274)Counting objects:  11% (31/274)Counting objects:  12% (33/274)Counting objects:  13% (36/274)Counting objects:  14% (39/274)Counting objects:  15% (42/274)Counting objects:  16% (44/274)Counting objects:  17% (47/274)Counting objects:  18% (50/274)Counting objects:  19% (53/274)Counting objects:  20% (55/274)Counting objects:  21% (58/274)Counting objects:  22% (61/274)Counting objects:  23% (64/274)Counting objects:  24% (66/274)Counting objects:  25% (69/274)Counting objects:  26% (72/274)Counting objects:  27% (74/274)Counting objects:  28% (77/274)Counting objects:  29% (80/274)Counting objects:  30% (83/274)Counting objects:  31% (85/274)Counting objects:  32% (88/274)Counting objects:  33% (91/274)Counting objects:  34% (94/274)Counting objects:  35% (96/274)Counting objects:  36% (99/274)Counting objects:  37% (102/274)Counting objects:  38% (105/274)Counting objects:  39% (107/274)Counting objects:  40% (110/274)Counting objects:  41% (113/274)Counting objects:  42% (116/274)Counting objects:  43% (118/274)Counting objects:  44% (121/274)Counting objects:  45% (124/274)Counting objects:  46% (127/274)Counting objects:  47% (129/274)Counting objects:  48% (132/274)Counting objects:  49% (135/274)Counting objects:  50% (137/274)Counting objects:  51% (140/274)Counting objects:  52% (143/274)Counting objects:  53% (146/274)Counting objects:  54% (148/274)Counting objects:  55% (151/274)Counting objects:  56% (154/274)Counting objects:  57% (157/274)Counting objects:  58% (159/274)Counting objects:  59% (162/274)Counting objects:  60% (165/274)Counting objects:  61% (168/274)Counting objects:  62% (170/274)Counting objects:  63% (173/274)Counting objects:  64% (176/274)Counting objects:  65% (179/274)Counting objects:  66% (181/274)Counting objects:  67% (184/274)Counting objects:  68% (187/274)Counting objects:  69% (190/274)Counting objects:  70% (192/274)Counting objects:  71% (195/274)Counting objects:  72% (198/274)Counting objects:  73% (201/274)Counting objects:  74% (203/274)Counting objects:  75% (206/274)Counting objects:  76% (209/274)Counting objects:  77% (211/274)Counting objects:  78% (214/274)Counting objects:  79% (217/274)Counting objects:  80% (220/274)Counting objects:  81% (222/274)Counting objects:  82% (225/274)Counting objects:  83% (228/274)Counting objects:  84% (231/274)Counting objects:  85% (233/274)Counting objects:  86% (236/274)Counting objects:  87% (239/274)Counting objects:  88% (242/274)Counting objects:  89% (244/274)Counting objects:  90% (247/274)Counting objects:  91% (250/274)Counting objects:  92% (253/274)Counting objects:  93% (255/274)Counting objects:  94% (258/274)Counting objects:  95% (261/274)Counting objects:  96% (264/274)Counting objects:  97% (266/274)Counting objects:  98% (269/274)Counting objects:  99% (272/274)Counting objects: 100% (274/274)Counting objects: 100% (274/274), done.
+Delta compression using up to 24 threads
+Compressing objects:   0% (1/175)Compressing objects:   1% (2/175)Compressing objects:   2% (4/175)Compressing objects:   3% (6/175)Compressing objects:   4% (7/175)Compressing objects:   5% (9/175)Compressing objects:   6% (11/175)Compressing objects:   7% (13/175)Compressing objects:   8% (14/175)Compressing objects:   9% (16/175)Compressing objects:  10% (18/175)Compressing objects:  11% (20/175)Compressing objects:  12% (21/175)Compressing objects:  13% (23/175)Compressing objects:  14% (25/175)Compressing objects:  15% (27/175)Compressing objects:  16% (28/175)Compressing objects:  17% (30/175)Compressing objects:  18% (32/175)Compressing objects:  19% (34/175)Compressing objects:  20% (35/175)Compressing objects:  21% (37/175)Compressing objects:  22% (39/175)Compressing objects:  23% (41/175)Compressing objects:  24% (42/175)Compressing objects:  25% (44/175)Compressing objects:  26% (46/175)Compressing objects:  27% (48/175)Compressing objects:  28% (49/175)Compressing objects:  29% (51/175)Compressing objects:  30% (53/175)Compressing objects:  31% (55/175)Compressing objects:  32% (56/175)Compressing objects:  33% (58/175)Compressing objects:  34% (60/175)Compressing objects:  35% (62/175)Compressing objects:  36% (63/175)Compressing objects:  37% (65/175)Compressing objects:  38% (67/175)Compressing objects:  39% (69/175)Compressing objects:  40% (70/175)Compressing objects:  41% (72/175)Compressing objects:  42% (74/175)Compressing objects:  43% (76/175)Compressing objects:  44% (77/175)Compressing objects:  45% (79/175)Compressing objects:  46% (81/175)Compressing objects:  47% (83/175)Compressing objects:  48% (84/175)Compressing objects:  49% (86/175)Compressing objects:  50% (88/175)Compressing objects:  51% (90/175)Compressing objects:  52% (91/175)Compressing objects:  53% (93/175)Compressing objects:  54% (95/175)Compressing objects:  55% (97/175)Compressing objects:  56% (98/175)Compressing objects:  57% (100/175)Compressing objects:  58% (102/175)Compressing objects:  59% (104/175)Compressing objects:  60% (105/175)Compressing objects:  61% (107/175)Compressing objects:  62% (109/175)Compressing objects:  63% (111/175)Compressing objects:  64% (112/175)Compressing objects:  65% (114/175)Compressing objects:  66% (116/175)Compressing objects:  67% (118/175)Compressing objects:  68% (119/175)Compressing objects:  69% (121/175)Compressing objects:  70% (123/175)Compressing objects:  71% (125/175)Compressing objects:  72% (126/175)Compressing objects:  73% (128/175)Compressing objects:  74% (130/175)Compressing objects:  75% (132/175)Compressing objects:  76% (133/175)Compressing objects:  77% (135/175)Compressing objects:  78% (137/175)Compressing objects:  79% (139/175)Compressing objects:  80% (140/175)Compressing objects:  81% (142/175)Compressing objects:  82% (144/175)Compressing objects:  83% (146/175)Compressing objects:  84% (147/175)Compressing objects:  85% (149/175)Compressing objects:  86% (151/175)Compressing objects:  87% (153/175)Compressing objects:  88% (154/175)Compressing objects:  89% (156/175)Compressing objects:  90% (158/175)Compressing objects:  91% (160/175)Compressing objects:  92% (161/175)Compressing objects:  93% (163/175)Compressing objects:  94% (165/175)Compressing objects:  95% (167/175)Compressing objects:  96% (168/175)Compressing objects:  97% (170/175)Compressing objects:  98% (172/175)Compressing objects:  99% (174/175)Compressing objects: 100% (175/175)Compressing objects: 100% (175/175), done.
+Writing objects:   0% (1/175)Writing objects:   1% (2/175)Writing objects:   2% (4/175)Writing objects:   3% (6/175)Writing objects:   4% (7/175)Writing objects:   5% (9/175)Writing objects:   6% (11/175)Writing objects:   7% (13/175)Writing objects:   8% (14/175)Writing objects:   9% (16/175)Writing objects:  10% (18/175)Writing objects:  11% (20/175)Writing objects:  12% (21/175)Writing objects:  13% (23/175)Writing objects:  14% (25/175)Writing objects:  15% (27/175)Writing objects:  16% (28/175)Writing objects:  17% (30/175)Writing objects:  18% (32/175)Writing objects:  20% (36/175)Writing objects:  21% (37/175)Writing objects:  22% (39/175)Writing objects:  23% (41/175)Writing objects:  24% (42/175)Writing objects:  25% (44/175)Writing objects:  26% (46/175)Writing objects:  27% (48/175)Writing objects:  28% (50/175)Writing objects:  29% (51/175)Writing objects:  30% (53/175)Writing objects:  31% (55/175)Writing objects:  32% (56/175)Writing objects:  33% (58/175)Writing objects:  34% (60/175)Writing objects:  36% (63/175)Writing objects:  37% (65/175)Writing objects:  38% (67/175)Writing objects:  39% (69/175)Writing objects:  40% (70/175)Writing objects:  41% (72/175)Writing objects:  42% (74/175)Writing objects:  43% (76/175)Writing objects:  44% (77/175)Writing objects:  45% (79/175)Writing objects:  46% (81/175)Writing objects:  47% (83/175)Writing objects:  48% (84/175)Writing objects:  49% (86/175)Writing objects:  50% (88/175)Writing objects:  51% (90/175)Writing objects:  52% (91/175)Writing objects:  53% (93/175)Writing objects:  54% (95/175)Writing objects:  55% (97/175)Writing objects:  56% (98/175)Writing objects:  57% (100/175)Writing objects:  58% (102/175)Writing objects:  59% (104/175)Writing objects:  60% (105/175)Writing objects:  61% (107/175)Writing objects:  62% (109/175)Writing objects:  63% (111/175)Writing objects:  64% (112/175)Writing objects:  65% (114/175)Writing objects:  66% (116/175)Writing objects:  67% (118/175)Writing objects:  68% (119/175)Writing objects:  69% (121/175)Writing objects:  70% (123/175)Writing objects:  71% (125/175)Writing objects:  72% (126/175)Writing objects:  73% (129/175)Writing objects:  74% (130/175)Writing objects:  75% (132/175)Writing objects:  76% (133/175)Writing objects:  77% (135/175)Writing objects:  78% (137/175)Writing objects:  79% (139/175)Writing objects:  80% (140/175)Writing objects:  81% (142/175)Writing objects:  82% (144/175)Writing objects:  83% (146/175)Writing objects:  84% (147/175)Writing objects:  85% (149/175)Writing objects:  86% (151/175)Writing objects:  87% (153/175)Writing objects:  88% (154/175)Writing objects:  89% (156/175)Writing objects:  90% (158/175)Writing objects:  91% (160/175)Writing objects:  92% (161/175)Writing objects:  93% (163/175)Writing objects:  94% (165/175)Writing objects:  95% (167/175)Writing objects:  96% (168/175)Writing objects:  97% (170/175)Writing objects:  98% (172/175)Writing objects:  99% (174/175)Writing objects: 100% (175/175)Writing objects: 100% (175/175), 38.18 KiB | 5.45 MiB/s, done.
+Total 175 (delta 166), reused 0 (delta 0), pack-reused 0
+remote: Resolving deltas:   0% (0/166)[Kremote: Resolving deltas:   1% (2/166)[Kremote: Resolving deltas:   2% (4/166)[Kremote: Resolving deltas:   3% (5/166)[Kremote: Resolving deltas:   4% (7/166)[Kremote: Resolving deltas:   5% (9/166)[Kremote: Resolving deltas:   6% (10/166)[Kremote: Resolving deltas:   7% (12/166)[Kremote: Resolving deltas:   8% (14/166)[Kremote: Resolving deltas:   9% (15/166)[Kremote: Resolving deltas:  10% (17/166)[Kremote: Resolving deltas:  11% (19/166)[Kremote: Resolving deltas:  12% (20/166)[Kremote: Resolving deltas:  13% (22/166)[Kremote: Resolving deltas:  14% (24/166)[Kremote: Resolving deltas:  15% (25/166)[Kremote: Resolving deltas:  16% (27/166)[Kremote: Resolving deltas:  17% (29/166)[Kremote: Resolving deltas:  18% (30/166)[Kremote: Resolving deltas:  19% (32/166)[Kremote: Resolving deltas:  20% (34/166)[Kremote: Resolving deltas:  21% (35/166)[Kremote: Resolving deltas:  22% (37/166)[Kremote: Resolving deltas:  23% (39/166)[Kremote: Resolving deltas:  24% (40/166)[Kremote: Resolving deltas:  25% (42/166)[Kremote: Resolving deltas:  26% (44/166)[Kremote: Resolving deltas:  27% (45/166)[Kremote: Resolving deltas:  28% (47/166)[Kremote: Resolving deltas:  29% (49/166)[Kremote: Resolving deltas:  30% (50/166)[Kremote: Resolving deltas:  31% (52/166)[Kremote: Resolving deltas:  32% (54/166)[Kremote: Resolving deltas:  33% (55/166)[Kremote: Resolving deltas:  34% (57/166)[Kremote: Resolving deltas:  35% (59/166)[Kremote: Resolving deltas:  36% (60/166)[Kremote: Resolving deltas:  37% (62/166)[Kremote: Resolving deltas:  38% (64/166)[Kremote: Resolving deltas:  39% (65/166)[Kremote: Resolving deltas:  40% (67/166)[Kremote: Resolving deltas:  41% (69/166)[Kremote: Resolving deltas:  42% (70/166)[Kremote: Resolving deltas:  43% (72/166)[Kremote: Resolving deltas:  44% (74/166)[Kremote: Resolving deltas:  45% (75/166)[Kremote: Resolving deltas:  46% (77/166)[Kremote: Resolving deltas:  47% (79/166)[Kremote: Resolving deltas:  48% (80/166)[Kremote: Resolving deltas:  49% (82/166)[Kremote: Resolving deltas:  50% (83/166)[Kremote: Resolving deltas:  51% (85/166)[Kremote: Resolving deltas:  52% (87/166)[Kremote: Resolving deltas:  53% (88/166)[Kremote: Resolving deltas:  54% (90/166)[Kremote: Resolving deltas:  55% (92/166)[Kremote: Resolving deltas:  56% (93/166)[Kremote: Resolving deltas:  57% (95/166)[Kremote: Resolving deltas:  58% (97/166)[Kremote: Resolving deltas:  59% (98/166)[Kremote: Resolving deltas:  60% (100/166)[Kremote: Resolving deltas:  61% (102/166)[Kremote: Resolving deltas:  62% (103/166)[Kremote: Resolving deltas:  63% (105/166)[Kremote: Resolving deltas:  64% (107/166)[Kremote: Resolving deltas:  65% (108/166)[Kremote: Resolving deltas:  66% (110/166)[Kremote: Resolving deltas:  67% (112/166)[Kremote: Resolving deltas:  68% (113/166)[Kremote: Resolving deltas:  69% (115/166)[Kremote: Resolving deltas:  70% (117/166)[Kremote: Resolving deltas:  71% (118/166)[Kremote: Resolving deltas:  72% (120/166)[Kremote: Resolving deltas:  73% (122/166)[Kremote: Resolving deltas:  74% (123/166)[Kremote: Resolving deltas:  75% (125/166)[Kremote: Resolving deltas:  76% (127/166)[Kremote: Resolving deltas:  77% (128/166)[Kremote: Resolving deltas:  78% (130/166)[Kremote: Resolving deltas:  79% (132/166)[Kremote: Resolving deltas:  80% (133/166)[Kremote: Resolving deltas:  81% (135/166)[Kremote: Resolving deltas:  82% (137/166)[Kremote: Resolving deltas:  83% (138/166)[Kremote: Resolving deltas:  84% (140/166)[Kremote: Resolving deltas:  85% (142/166)[Kremote: Resolving deltas:  86% (143/166)[Kremote: Resolving deltas:  87% (145/166)[Kremote: Resolving deltas:  88% (147/166)[Kremote: Resolving deltas:  89% (148/166)[Kremote: Resolving deltas:  90% (150/166)[Kremote: Resolving deltas:  91% (152/166)[Kremote: Resolving deltas:  92% (153/166)[Kremote: Resolving deltas:  93% (155/166)[Kremote: Resolving deltas:  94% (157/166)[Kremote: Resolving deltas:  95% (158/166)[Kremote: Resolving deltas:  96% (160/166)[Kremote: Resolving deltas:  97% (162/166)[Kremote: Resolving deltas:  98% (163/166)[Kremote: Resolving deltas:  99% (165/166)[Kremote: Resolving deltas: 100% (166/166)[Kremote: Resolving deltas: 100% (166/166), completed with 98 local objects.[K
+remote: Bypassed rule violations for refs/heads/release/v0.1.0-alpha0.14:[K
+remote: 
+remote: - Cannot create ref due to creations being restricted.[K
+remote: 
+remote: 
+remote: Create a pull request for 'release/v0.1.0-alpha0.14' on GitHub by visiting:[K
+remote:      https://github.com/blazetrailsdev/trails/pull/new/release/v0.1.0-alpha0.14[K
+remote: 
+To github.com:blazetrailsdev/trails.git
+ * [new branch]            HEAD -> release/v0.1.0-alpha0.14
+
+::release-step push ok
+
+::release-step pr start
+::release-pr https://github.com/blazetrailsdev/trails/pull/11500
+
+::release-step pr ok
+
+::release-step rc-publish start
+
+::release-step rc-publish ok
+
+::release-step bump start
+From github.com:blazetrailsdev/trailmap
+ * branch              main       -> FETCH_HEAD
+Preparing worktree (new branch 'bump/v0.1.0-alpha0.14')
+branch 'bump/v0.1.0-alpha0.14' set up to track 'origin/main' by rebasing.
+HEAD is now at e0402896 feat(dashboard): a Status box, with ringo's agent setup and provider status pills (#276)
+branch 'bump/v0.1.0-alpha0.14' set up to track 'origin/main' by rebasing.
+Reset branch 'bump/v0.1.0-alpha0.14'
+Your branch is up to date with 'origin/main'.
+Progress: resolved [96m0[39m, reused [96m1[39m, downloaded [96m0[39m, added [96m0[39m
+[1AProgress: resolved [96m19[39m, reused [96m12[39m, downloaded [96m0[39m, added [96m0[39m
+[1AProgress: resolved [96m20[39m, reused [96m13[39m, downloaded [96m0[39m, added [96m0[39m
+[1AProgress: resolved [96m20[39m, reused [96m14[39m, downloaded [96m0[39m, added [96m0[39m
+[1AProgress: resolved [96m21[39m, reused [96m14[39m, downloaded [96m5[39m, added [96m0[39m
+[1AProgress: resolved [96m21[39m, reused [96m14[39m, downloaded [96m6[39m, added [96m0[39m
+[1AProgress: resolved [96m21[39m, reused [96m14[39m, downloaded [96m7[39m, added [96m0[39m
+[1A[41m[30m ERR_PNPM_NO_MATCHING_VERSION [39m[49m [31mNo matching version found for @blazetrails/geared-pagination@0.1.0-alpha0.14-rc.g12e7c23 while fetching it from https://registry.npmjs.org/[39m
+
+This error happened while installing a direct dependency of /mnt/theta/trails/worktrees/trails-release-v0.1.0-alpha0.14-1797439205-trailmap
+
+The latest release of @blazetrails/geared-pagination is "0.1.0-alpha0.6".
+
+Other releases are:
+  * alpha: 0.1.0-alpha0.13
+
+If you need the full list of all 9 published versions run "$ pnpm view @blazetrails/geared-pagination versions".
+Progress: resolved [96m21[39m, reused [96m14[39m, downloaded [96m7[39m, added [96m0[39m
+::release-error trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23
+
+::release-step bump fail
+__btwhooks_release_rc=1
+]133;D;0[?25h[2m⏎[m                                                                                                                                                                                                                                                               ⏎ [K]7;file://host/home/user/github/blazetrailsdev/trails]0;~/github/blazetrailsdev/trails[m]11;?\[6n[0c[?1004h[?2004h[>4;1m=[K]133;A;click_events=1[36muser@[36mhost[m [38;2;0;135;95m~/github/blazetrailsdev/trails[33m ([m[33mmain[m[33m [m[33m*[m[31;1m$[m[33m)[m
+[m$ ]133;B[38;2;95;95;95m[K[2C[?1004l[?2004l[>4;0m>]0;~/github/blazetrailsdev/trails[m[?1004h[?2004h[>4;1m=[A[K]133;A;click_events=1[36muser@[36mhost[m [38;2;0;135;95m~/github/blazetrailsdev/trails[33m ([m[33mmain[m[33m [m[33m*[m[31;1m$[m[33m)[m
+[m$ ]133;B[38;2;95;95;95m[J[2C

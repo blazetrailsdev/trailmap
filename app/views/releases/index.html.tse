@@ -32,7 +32,7 @@
     <ul class="release-run-list">
       <% for (const run of recent) { %>
         <% const badge = badges.get(run.id)!; %>
-        <li><span class="badge s-deploy-<%= badge.status %>"><%= badge.text %></span> <a href="<%= releaseRunPath(run) %>">v<%= run.version %><% if (run.kind === "tag") { %> tag<% } %></a> <span class="muted">started <%= releaseTime(run.started) %></span></li>
+        <li><span class="badge s-deploy-<%= badge.status %>"><%= badge.text %></span> <a href="<%= releaseRunPath(run) %>">v<%= run.version %><% if (run.kind === "tag") { %> tag<% } %></a> <span class="muted">started <%= releaseTime(run.started) %> · <%= deployDuration(run.seconds) %></span><% if (badge.status === "failed" && run.error) { %> <span class="deploy-err"><%= run.error %></span><% } %></li>
       <% } %>
     </ul>
   </div>

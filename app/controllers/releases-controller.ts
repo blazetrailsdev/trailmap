@@ -8,6 +8,8 @@ import { hasStatsDatabase } from "../../config/database.ts";
 import { PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES } from "./sessions-controller.ts";
 import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally } from "../models/deploy-log.ts";
 import {
+  failureCause,
+  isSuperseded,
   loginLinks,
   nextVersion,
   npmCatalog,
@@ -15,6 +17,7 @@ import {
   releasesFrom,
   runBadge,
   runFacts,
+  runnerState,
   runSteps,
   VERSION_RE,
   type Release,
@@ -153,11 +156,17 @@ export class ReleasesController extends ApplicationController {
     let githubProblem: string | null = null;
     let going = false;
     let endedAt: number | null = null;
+    let head: string | undefined;
     const newest = run !== null && run === ofVersion[0];
     if (newest && run.status !== "running") {
       const sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
       try {
-        ({ steps, going, endedAt } = await followOnGithub(steps, version, { sha, pr, endedAt: Date.parse(run.started) + run.seconds * 1000 }));
+        ({ steps, going, endedAt, head } = await followOnGithub(steps, version, {
+          sha,
+          pr,
+          endedAt: Date.parse(run.started) + run.seconds * 1000,
+          worked: facts.agents.length > 0,
+        }));
       } catch (error) {
         githubProblem = (error as Error).message;
       }
@@ -171,6 +180,11 @@ export class ReleasesController extends ApplicationController {
     // Only the step running now can be waiting on a login: a URL an earlier
     // step printed was answered, or that step would not have ended.
     const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
+    const badge = run === null ? null : runBadge(run, published, steps, going);
+    // The runner and the PR are told apart: a runner that exited leaves an open
+    // PR's merge to the operator, and its error stands only until the PR's
+    // head moves past the rc it names.
+    const runner = run === null ? null : runnerState(run, steps);
     await this.render({
       locals: {
         version,
@@ -178,7 +192,12 @@ export class ReleasesController extends ApplicationController {
         problem,
         runsProblem,
         run,
-        badge: run === null ? null : runBadge(run, published, steps, going),
+        badge,
+        cause: badge?.status === "failed" ? failureCause(steps, facts.error ?? run?.error ?? null) : null,
+        runner,
+        prOpen: head !== undefined,
+        superseded: run?.error !== undefined && isSuperseded(run.error, head ?? null),
+        retry: badge?.status === "failed" && newest && run?.kind !== "tag",
         pr,
         seconds: run === null ? 0 : going || endedAt !== null ? Math.max(run.seconds, Math.round(((endedAt ?? Date.now()) - Date.parse(run.started)) / 1000)) : run.seconds,
         agents: facts.agents,

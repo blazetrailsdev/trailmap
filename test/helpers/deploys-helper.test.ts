@@ -51,5 +51,6 @@ describe("deployDuration", () => {
   it("writes seconds, then minutes and seconds, as Rails' deploy_duration does", () => {
     expect(deployDuration(42)).toBe("42s");
     expect(deployDuration(125)).toBe("2m 5s");
+    expect(deployDuration(8976)).toBe("2h 29m");
   });
 });

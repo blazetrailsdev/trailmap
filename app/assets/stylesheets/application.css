@@ -1622,7 +1622,7 @@ body.audit-reading { overflow: hidden; }
 .release-timeline .rs-run .rs-dot { animation: release-pulse 1.2s ease-in-out infinite; }
 @keyframes release-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .release-timeline .rs-run .rs-dot { animation: none; } }
-.release-timeline .rs-log pre { max-height: 220px; overflow: auto; margin: 4px 0 0; }
+.release-timeline .rs-log pre { max-height: 220px; overflow: auto; margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .release-timeline .rs-log summary { font-size: 12px; color: var(--muted); cursor: pointer; }
 .release-log { max-height: 480px; overflow: auto; margin: 0; }
 .release-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; border: 1px solid var(--line); border-radius: 12px; padding: 20px; max-width: min(520px, 94vw); background: var(--surface); color: var(--ink); }

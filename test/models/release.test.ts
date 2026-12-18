@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { type StepState, clearNpmCache, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime } from "../../app/models/release.ts";
+import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -128,15 +128,80 @@ describe("runSteps", () => {
 
 describe("runFacts", () => {
   it("reads the PR, the merge commit and the agents, and not the script the pane echoes", async () => {
-    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [], consumer: null });
+    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [], consumer: null, error: null });
     const sha = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
     const echoed = 'echo "::release-pr $pr"\n    echo "::release-agent ${pane}"\n';
-    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"], consumer: null });
+    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"], consumer: null, error: null });
   });
 
   it("reads trailmap's bump PR, the last one named", () => {
     const bump = (n: number) => `::release-consumer https://github.com/blazetrailsdev/trailmap/pull/${n}\r\n`;
     expect(runFacts(`    echo "::release-consumer $bump"\n${bump(7)}${bump(8)}`).consumer).toBe(8);
+  });
+});
+
+/** alpha0.14's first run: Bootstrap's `ok` glued to npm's spinner, then Commit failed. */
+const alpha14Commit = (): Promise<string> => getFs().readFile("test/fixtures/release-0.1.0-alpha0.14-commit.log", "utf8") as Promise<string>;
+/** alpha0.14's third run: git's progress redraws in Push, then the trailmap bump failed. */
+const alpha14Bump = (): Promise<string> => getFs().readFile("test/fixtures/release-0.1.0-alpha0.14-bump.log", "utf8") as Promise<string>;
+
+describe("cleanLine", () => {
+  it("keeps a redraw's last segment and drops escapes and spinner frames", () => {
+    expect(cleanLine("Compressing objects:   0% (1/175)\rCompressing objects: 100% (175/175), done.\r")).toBe("Compressing objects: 100% (175/175), done.");
+    expect(cleanLine("\u2819\x1b[1G\x1b[0K\u2839\x1b[1G\x1b[0K")).toBe("");
+    expect(cleanLine("\x1b]133;A;click_events=1\x07\x1b[32mok\x1b[39m")).toBe("ok");
+  });
+});
+
+describe("runSteps on alpha0.14's logs", () => {
+  it("reads a marker glued to a spinner frame, so Bootstrap is ok and Commit failed", async () => {
+    const steps = runSteps(await alpha14Commit(), "failed");
+    expect(stepOf(steps, "bootstrap").state).toBe("ok");
+    expect(stepOf(steps, "commit").state).toBe("failed");
+    for (const step of steps) {
+      expect(step.tail).not.toMatch(/::release-|[\u2800-\u28ff]|\x1b|\r/);
+    }
+  });
+
+  it("collapses git's progress to its last redraw, and leaves the Release PR step no log", async () => {
+    const steps = runSteps(await alpha14Bump(), "failed");
+    const push = stepOf(steps, "push").tail;
+    expect(push).toMatch(/^Compressing objects: 100% \(175\/175\), done\.$/m);
+    expect(push).not.toMatch(/Compressing objects: +0%/);
+    expect(stepOf(steps, "pr").tail).toBe("");
+    expect(stepOf(steps, "bump").state).toBe("failed");
+    for (const step of steps) expect(step.tail).not.toMatch(/::release-|[\u2800-\u28ff]|\x1b|\r/);
+  });
+
+  it("names the failure from ::release-error, and not from the script the pane echoes", async () => {
+    const log = await alpha14Bump();
+    const { error } = runFacts(log);
+    expect(error).toBe("trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23");
+    expect(failureCause(runSteps(log, "failed"), error)).toBe(error);
+  });
+
+  it("falls back to the failed step's last line that is not a stack frame", () => {
+    const steps = runSteps("::release-step commit start\nstaged: this commit changes a generated file\n    at main (x.ts:1:2)\n::release-step commit fail\n", "failed");
+    expect(failureCause(steps, null)).toBe("staged: this commit changes a generated file");
+    expect(failureCause(runSteps("::release-step commit ok\n", "success"), null)).toBeNull();
+  });
+});
+
+describe("runnerState", () => {
+  it("says where and when the runner stopped, apart from the PR", () => {
+    const steps = runSteps("::release-step bump start\n::release-step bump fail\n", "failed");
+    expect(runnerState({ status: "running" }, steps)).toBeNull();
+    expect(runnerState({ status: "failed", exitCode: 1, finished: "2026-12-16T11:54:37-05:00" }, steps)).toBe("runner stopped at trailmap bump 2026-12-16 16:54 UTC (exit 1)");
+  });
+});
+
+describe("isSuperseded", () => {
+  it("is true once the PR head is past the rc the error names", () => {
+    const error = "trailmap could not install or generate under 0.1.0-alpha0.14-rc.g12e7c23";
+    expect(isSuperseded(error, "12e7c23aa")).toBe(false);
+    expect(isSuperseded(error, "16ebd7d00")).toBe(true);
+    expect(isSuperseded(error, null)).toBe(false);
+    expect(isSuperseded("main stayed red", "16ebd7d00")).toBe(false);
   });
 });
 

@@ -358,6 +358,8 @@ describe("ReleasesController#show", () => {
     // The first try shares the PR, but what followed was the second's.
     const first = (await get("show", { version: "0.1.0-alpha0.11", run: "release-11a" })).body;
     expect(first).toContain('<span class="badge s-deploy-failed">failed at CI</span>');
+    expect(first).not.toContain("data-release-retry");
+    expect(first).toContain("runner stopped at CI");
     expect(first).toContain('data-step="release" data-state="pending"');
     expect(first).not.toContain('id="releaseConfig"');
   });
@@ -381,7 +383,7 @@ describe("ReleasesController#show", () => {
     const open = (await get("show", { version: "0.1.0-alpha0.11" })).body;
     expect(open).toContain('<span class="badge s-deploy-running">running</span>');
     expect(open).toContain('data-step="checks" data-state="running"');
-    expect(open).toContain("red, being worked");
+    expect(open).toContain("red, no agent is on it");
     expect(open).toContain('data-step="merge" data-state="pending"');
     expect(open).toContain('id="releaseConfig"');
     expect((await get("index")).body).toContain('<span class="badge s-deploy-running">running</span> <a href="/releases/0.1.0-alpha0.11?run=release-11">');
@@ -413,7 +415,7 @@ describe("ReleasesController#show", () => {
     const body = (await get("show", { version: "0.1.0-alpha0.10" })).body;
     expect(body).not.toContain("release-auth");
     expect(body).not.toContain('href="https://www.npmjs.com/auth/cli/old-1"');
-    expect(body).toContain('agent started in <a href="/panes/77">pane %77</a>');
+    expect(body).toContain('being worked by the agent in <a href="/panes/77">pane %77</a>');
   });
 
   it("offers every login URL the running step is waiting on, the newest as the primary button", async () => {
