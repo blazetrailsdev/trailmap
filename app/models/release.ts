@@ -435,9 +435,6 @@ export function loginLinks(log: string): string[] {
   return [...new Set(log.replace(ANSI, "").match(LOGIN_URL) ?? [])];
 }
 
-/** How long npm keeps a login or 2FA link good for. */
-export const NPM_LINK_MS = 5 * 60_000;
-
 export interface NpmPrompt {
   kind: "login" | "2fa";
   link: string;
@@ -449,20 +446,38 @@ export interface NpmPrompt {
   approved: boolean;
 }
 
-/** A line printed while npm still waits on its link, or because the link failed: not an approval. */
-const STILL_WAITING = /Press ENTER|expired|timed out|ERR!|E401|^(?:Login at|Authenticate your account at):?$/i;
+/**
+ * A line that does not say npm took the approval: npm's own output (an
+ * `npm error` for the expired link's `404 … /-/v1/done`, an `EOTP`, a notice),
+ * the prompt around the link, and bootstrap-packages.sh's `with_approval`
+ * asking again.
+ */
+const NOT_ANSWERED = /^npm (?:error|ERR!|notice|warn)\b|^E[A-Z0-9]+\b|Press ENTER|^(?:Login at|Authenticate your account at):?$|^approval \d+ expired|^npm approval expired/i;
 
 /**
- * What npm is asking of the operator in a step's tail: the newest login
+ * The lines of the log since `step`'s last start marker, as a terminal leaves
+ * them: what `npmPrompt` reads, whole, where the step's tail keeps only the
+ * last `STEP_TAIL` lines.
+ */
+export function stepLines(log: string, step: string): string[] {
+  const start = log.lastIndexOf(`::release-step ${step} start`);
+  if (start === -1) return [];
+  const rest = log.slice(start).split("\n").slice(1);
+  const end = rest.findIndex((line) => MARKER.test(line.replace(ANSI, "")));
+  return (end === -1 ? rest : rest.slice(0, end)).map((line) => cleanLine(line.replace(ANY_MARKER, ""))).filter((line) => line.trim() !== "");
+}
+
+/**
+ * What npm is asking of the operator in a step's lines: the newest login
  * (`/login/cli/`) or 2FA (`/auth/cli/`) link, which of the step's it is,
  * whether it replaced one npm let expire, and whether the log has gone past it.
  */
-export function npmPrompt(tail: string): NpmPrompt | null {
+export function npmPrompt(lines: string[]): NpmPrompt | null {
   const prompts: { link: string; answered: boolean }[] = [];
-  for (const line of tail.replace(ANSI, "").split("\n")) {
+  for (const line of lines) {
     const link = line.match(LOGIN_URL)?.at(-1);
     if (link !== undefined) prompts.push({ link, answered: false });
-    else if (prompts.length > 0 && line.trim() !== "" && !STILL_WAITING.test(line.trim())) prompts.at(-1)!.answered = true;
+    else if (prompts.length > 0 && !NOT_ANSWERED.test(line.trim())) prompts.at(-1)!.answered = true;
   }
   const last = prompts.at(-1);
   if (last === undefined) return null;
@@ -477,4 +492,4 @@ export function npmPrompt(tail: string): NpmPrompt | null {
 }
 
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt };
+export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };

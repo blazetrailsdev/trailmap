@@ -36,8 +36,12 @@
   <% } %>
   <% if (npmNote !== null) { %><li class="muted"><%= npmNote %></li><% } %>
 </ul>
-<% if (addedProblem === null && plan.added.value!.length > 0) { %>
-  <p class="release-needs"><b>You will be needed</b> to approve the new package<% if (plan.added.value!.length !== 1) { %>s<% } %> <%= plan.added.value!.join(", ") %> on npm (a login or passkey link on the run's page).</p>
+<% const added = addedProblem === null ? plan.added.value! : []; %>
+<% const unconfirmed = untrusted === null ? [] : untrusted.names.filter((name) => !added.includes(name)); %>
+<% if (added.length > 0 || unconfirmed.length > 0) { %>
+  <p class="release-needs"><b>You will be needed</b> on npm (a login or passkey link on the run's page)<% if (added.length > 0) { %> to approve publishing <%= added.join(", ") %><% } %><% if (added.length > 0 && unconfirmed.length > 0) { %>, and<% } %><% if (unconfirmed.length > 0) { %> to approve checking the Trusted Publisher of <%= unconfirmed.join(", ") %> (<a href="<%= releaseRunPath(untrusted!.run) %>">v<%= untrusted!.run.version %>'s Pre-flight</a>)<% } %>.</p>
+<% } else if (untrusted === null) { %>
+  <p class="release-needs muted">No package is new. Whether npm will ask to check a Trusted Publisher is unknown until Pre-flight runs: no earlier run's Pre-flight was readable.</p>
 <% } %>
 <p class="release-needs"><b>You will be needed</b> to merge the release PR on GitHub.</p>
 <% if (blocked !== "") { %><p class="field-note deploy-err"><%= blocked %></p><% } %>

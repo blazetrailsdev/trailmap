@@ -11,8 +11,8 @@ import {
   failureCause,
   isSuperseded,
   nextVersion,
-  NPM_LINK_MS,
   npmPrompt,
+  stepLines,
   npmCatalog,
   releasePullRequests,
   releasesFrom,
@@ -137,10 +137,12 @@ export class ReleasesController extends ApplicationController {
       const step = steps.filter((s) => s.state === "failed").at(-1);
       failure = { run: failedRun, step: step?.label ?? null, cause: failureCause(steps, failedRun.error ?? null) ?? failedRun.error ?? null };
     }
+    const untrusted = await this._untrusted(runs[0]);
     await this.render({
       layout: false,
       locals: {
         plan,
+        untrusted,
         blocked,
         npmNote,
         version,
@@ -227,8 +229,9 @@ export class ReleasesController extends ApplicationController {
     // step printed was answered, or that step would not have ended.
     const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
     const badge = run === null ? null : runBadge(run, published, steps, going);
-    const prompt = waiting ? npmPrompt(waiting.tail) : null;
-    const issued = prompt === null ? null : seenAt(`${run!.id} ${prompt.link}`);
+    const prompt = waiting ? npmPrompt(stepLines(log, waiting.key)) : null;
+    // The log carries no times: these are when this process first saw each, never earlier than that.
+    const seen = prompt === null ? null : seenAt(`${run!.id} ${prompt.link}`);
     // The runner and the PR are told apart: a runner that exited leaves an open
     // PR's merge to the operator, and its error stands only until the PR's
     // head moves past the rc it names.
@@ -260,10 +263,9 @@ export class ReleasesController extends ApplicationController {
         liveStatus: logProblem !== null || unknown ? null : running ? "running" : (run?.status ?? null),
         steps,
         prompt,
-        issuedAt: issued === null ? null : new Date(issued).toISOString(),
-        expires: issued === null ? null : issued + NPM_LINK_MS,
-        expiresIn: issued === null ? 0 : Math.max(0, Math.round((issued + NPM_LINK_MS - Date.now()) / 1000)),
-        current: waiting === undefined ? null : ((since) => ({ label: waiting.label, since, seconds: Math.round((Date.now() - since) / 1000) }))(seenAt(`${run!.id} ${waiting.key}`)),
+        linkSeen: seen,
+        current: waiting === undefined ? null : { label: waiting.label, since: seenAt(`${run!.id} ${waiting.key}`) },
+        serverNow: Date.now(),
         logProblem,
         refreshMs: running || unknown ? RELEASES_REFRESH_MS : null,
       },
@@ -389,6 +391,22 @@ export class ReleasesController extends ApplicationController {
    * or the timeline would draw it as a run with every step pending. A local
    * miss falls back to asking ringo, which may still have the file.
    */
+  /**
+   * The packages whose Trusted Publisher bootstrap-packages.sh had not
+   * confirmed, as the newest run's Pre-flight printed them: the confirmations
+   * live on ringo, so its own dry run is the only one that can say. Null when
+   * no run says.
+   */
+  private async _untrusted(run: ReleaseRun | undefined): Promise<{ names: string[]; run: ReleaseRun } | null> {
+    if (run === undefined) return null;
+    const read = await this._readLog(run);
+    if ("problem" in read) return null;
+    const lines = stepLines(new TextDecoder().decode(read.bytes), "bootstrap-dry-run");
+    if (lines.length === 0) return null;
+    const named = lines.map((line) => /^Trusted Publisher not yet confirmed for: (.+)$/.exec(line.trim())).find((match) => match !== null);
+    return { names: named ? named[1]!.split(/\s+/).map((name) => name.replace(/^@blazetrails\//, "")) : [], run };
+  }
+
   private async _readLog(run: ReleaseRun): Promise<{ bytes: Uint8Array } | { problem: string; status: number }> {
     if (deployLogsDir() !== "" && run.logFile && readsDeployLogLocally(run.logFile)) {
       const bytes = await readDeployLogBytes(run.logFile);

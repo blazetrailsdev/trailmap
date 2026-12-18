@@ -107,7 +107,7 @@ export interface CommitSummary {
   read: number;
   feats: number;
   fixes: number;
-  /** The conventional-commit scopes, as the packages touched, most commits first. */
+  /** The conventional-commit scopes that name a package under packages/, most commits first. */
   packages: string[];
 }
 
@@ -122,7 +122,7 @@ export interface ReleasePlan {
 const SUBJECT = /^(\w+)(?:\(([^)]+)\))?!?:/;
 
 /** feat/fix counts and the scopes touched, from conventional-commit subjects. */
-export function commitSummary(messages: string[]): Pick<CommitSummary, "feats" | "fixes" | "packages"> {
+export function commitSummary(messages: string[], packageNames: Set<string>): Pick<CommitSummary, "feats" | "fixes" | "packages"> {
   const scopes = new Map<string, number>();
   let feats = 0;
   let fixes = 0;
@@ -131,7 +131,7 @@ export function commitSummary(messages: string[]): Pick<CommitSummary, "feats" |
     if (subject === null) continue;
     if (subject[1] === "feat") feats++;
     if (subject[1] === "fix") fixes++;
-    for (const scope of (subject[2] ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "")) scopes.set(scope, (scopes.get(scope) ?? 0) + 1);
+    for (const scope of (subject[2] ?? "").split(",").map((s) => s.trim()).filter((s) => packageNames.has(s))) scopes.set(scope, (scopes.get(scope) ?? 0) + 1);
   }
   const packages = [...scopes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([scope]) => scope);
   return { feats, fixes, packages };
@@ -144,11 +144,13 @@ export function commitSummary(messages: string[]): Pick<CommitSummary, "feats" |
  */
 export async function releasePlan(last: string | null, released: Set<string>, version: string | null = null): Promise<ReleasePlan> {
   const head = github<{ sha: string }>("commits/main").then((commit) => commit.sha);
+  const dirs = head.then((sha) => github<{ name: string; type: string }[]>(`contents/packages?ref=${sha}`));
   const commitsSince = async () => {
     if (last === null) throw new Error("no earlier release to count from");
     const compare = await github<{ total_commits: number; commits?: { commit: { message: string } }[] }>(`compare/v${encodeURIComponent(last)}...${await head}?per_page=100`);
     const messages = (compare.commits ?? []).map((c) => c.commit.message);
-    return { count: compare.total_commits, url: `${WEB}/compare/v${encodeURIComponent(last)}...main`, read: messages.length, ...commitSummary(messages) };
+    const names = await dirs.then((entries) => new Set(entries.filter((e) => e.type === "dir").map((e) => e.name))).catch(() => new Set<string>());
+    return { count: compare.total_commits, url: `${WEB}/compare/v${encodeURIComponent(last)}...main`, read: messages.length, ...commitSummary(messages, names) };
   };
   const tagOf = async (): Promise<boolean | null> => {
     if (version === null) return null;
@@ -164,13 +166,12 @@ export async function releasePlan(last: string | null, released: Set<string>, ve
     const runs = await github<{ workflow_runs: WorkflowRun[] }>("actions/workflows/ci.yml/runs?branch=main&per_page=50");
     return mainCiFrom(runs.workflow_runs, await head);
   };
-  const [commits, added, ci, tagged] = await Promise.all([read(commitsSince()), read(head.then((sha) => newPackages(sha, released))), read(mainCi()), read(tagOf())]);
+  const [commits, added, ci, tagged] = await Promise.all([read(commitsSince()), read(Promise.all([head, dirs]).then(([sha, entries]) => newPackages(sha, entries, released))), read(mainCi()), read(tagOf())]);
   return { commits, added, ci, tagged };
 }
 
 /** The public packages at `sha` that are not in `released`, by name, scope dropped. */
-async function newPackages(sha: string, released: Set<string>): Promise<string[]> {
-  const entries = await github<{ name: string; type: string }[]>(`contents/packages?ref=${sha}`);
+async function newPackages(sha: string, entries: { name: string; type: string }[], released: Set<string>): Promise<string[]> {
   // A directory named as a released package is that package; only the others'
   // manifests are read, for their names and whether they are private.
   const unknown = entries.filter((entry) => entry.type === "dir" && !released.has(entry.name));

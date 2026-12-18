@@ -48,11 +48,11 @@ describe("mainCiFrom", () => {
 });
 
 describe("commitSummary", () => {
-  it("counts feat and fix subjects, and lists scopes by how many commits touched them", () => {
-    expect(commitSummary(["feat(arel): a\n\nbody fix(x): no", "fix(pg,arel)!: b", "fix: c", "chore(ci): d", "Merge branch main"])).toEqual({
+  it("counts feat and fix subjects, and lists the scopes that are packages by how many commits touched them", () => {
+    expect(commitSummary(["feat(arel): a\n\nbody fix(x): no", "fix(pg,arel)!: b", "fix: c", "chore(ci): d", "Merge branch main"], new Set(["arel", "pg"]))).toEqual({
       feats: 1,
       fixes: 2,
-      packages: ["arel", "ci", "pg"],
+      packages: ["arel", "pg"],
     });
   });
 });

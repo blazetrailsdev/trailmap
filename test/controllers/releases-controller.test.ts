@@ -106,6 +106,16 @@ beforeAll(async () => {
         "::release-step bootstrap start\nhttps://www.npmjs.com/auth/cli/old-1\n::release-step bootstrap ok\n::release-step checks start\nwaiting on checks\n::release-agent %77\n",
       );
     }
+    // A try at the proposed version an hour ago, whose Pre-flight named an unconfirmed Trusted Publisher and whose Commit failed.
+    if (url.pathname === "/ringo-failed/api/releases") {
+      return json([{ id: "release-9f", version: "0.1.0-alpha0.9", status: "failed", started: new Date(Date.now() - 3_600_000).toISOString(), seconds: 300, error: "git commit failed" }, RUNS[1]]);
+    }
+    if (url.pathname === "/ringo-failed/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end(
+        "::release-step bootstrap-dry-run start\nTrusted Publisher not yet confirmed for: @blazetrails/arel @blazetrails/pagy\n::release-step bootstrap-dry-run ok\n::release-step commit start\nnothing to commit\n::release-step commit fail\n",
+      );
+    }
     if (url.pathname === "/ringo-two/api/releases") return json([RUNS[0]]);
     if (url.pathname === "/ringo-nolog/api/releases") return json([RUNS[0]]);
     // ringo's answer for a capture that is gone: 200, with the reason as the text.
@@ -429,7 +439,8 @@ describe("ReleasesController#show", () => {
     expect(body).toContain('<a class="btn btn-primary" href="https://www.npmjs.com/auth/cli/b-2"');
     expect(body).toContain("Approval 2 of this step; <b>the previous link expired, this is a new one</b>");
     expect(body).toContain("npm wants you to approve with your passkey (2FA).");
-    expect(body).toMatch(/expires in <span data-expires="\d+">[45]m /);
+    expect(body).toContain('Link first seen <span data-since="');
+    expect(body).not.toContain("expires in");
   });
 
   it("shows a published release's packages, each linking npm at that version", async () => {
@@ -464,7 +475,7 @@ describe("ReleasesController#plan", () => {
     "commits/main": { sha: SHA },
     [`compare/v0.1.0-alpha0.8...${SHA}?per_page=100`]: {
       total_commits: 50,
-      commits: ["feat(activesupport): a", "fix(activesupport): b", "fix(arel,pg): c", "chore: d"].map((message) => ({ commit: { message } })),
+      commits: ["feat(arel): a", "fix(arel): b", "fix(pagy,ci): c", "chore: d"].map((message) => ({ commit: { message } })),
     },
     [`contents/packages?ref=${SHA}`]: ["trails", "arel", "kredis", "pagy", "website"].map((name) => ({ name, type: "dir" })),
     [`contents/packages/pagy/package.json?ref=${SHA}`]: manifest({ name: "@blazetrails/pagy" }),
@@ -487,8 +498,8 @@ describe("ReleasesController#plan", () => {
     expect(body).not.toContain("<html");
     expect(body).toContain("1 feat, 2 fix");
     expect(body).toContain("(of the first 4)");
-    expect(body).toContain('<span class="badge">activesupport</span> <span class="badge">arel</span> <span class="badge">pg</span>');
-    expect(body).toContain("to approve the new package pagy on npm");
+    expect(body).toContain('<span class="badge">arel</span> <span class="badge">pagy</span> </div>');
+    expect(body).toContain("to approve publishing pagy.");
   });
 
   it("names the last finished run while main's CI is running", async () => {
@@ -507,7 +518,19 @@ describe("ReleasesController#plan", () => {
 
     const body = (await get("plan")).body;
     expect(body).toContain("No new packages");
-    expect(body).not.toContain("on npm (a login");
+    expect(body).not.toContain("You will be needed</b> on npm");
+    expect(body).toContain("Whether npm will ask to check a Trusted Publisher is unknown");
+  });
+
+  it("shows a recent failed run of the version with its failing step, and the Trusted Publishers its Pre-flight left to check", async () => {
+    at("ringo-failed");
+    github = world([ciRun(9, "success", SHA)]);
+
+    const body = (await get("plan")).body;
+    expect(body).toContain('A run of v0.1.0-alpha0.9 <a href="/releases/0.1.0-alpha0.9?run=release-9f">failed');
+    expect(body).toContain("at <b>Commit</b>: git commit failed");
+    // pagy is new and named once; arel is the Trusted Publisher Pre-flight left unconfirmed.
+    expect(body).toContain("to approve publishing pagy, and to approve checking the Trusted Publisher of arel");
   });
 
   it("refuses a version npm has, or that is already a tag", async () => {

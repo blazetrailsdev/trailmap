@@ -25,7 +25,7 @@
 </div>
 
 <% if (refreshMs !== null) { %>
-  <div id="releaseConfig" hidden data-refresh-ms="<%= refreshMs %>" data-stories-path="<%= fleetStoriesPath() %>"></div>
+  <div id="releaseConfig" hidden data-refresh-ms="<%= refreshMs %>" data-server-now="<%= serverNow %>" data-stories-path="<%= fleetStoriesPath() %>"></div>
 <% } %>
 
 <%# data-run-status tells releases.js's poll this answer has the run and its log; without it the poll asks again. %>
@@ -36,26 +36,33 @@
   <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>
 <% } else { %>
   <%# The poll replaces this region whole: what needs the reader now. %>
-  <div id="releaseAlerts">
-    <% if (current !== null) { %>
-      <p class="release-now">Now: <b><%= current.label %></b> · <span data-since="<%= current.since %>"><%= deployDuration(current.seconds) %></span></p>
-    <% } %>
-    <% if (prompt !== null && prompt.approved) { %>
-      <div class="release-auth" role="status">
-        <span class="badge s-deploy-success">approved</span>
-        <p><b>npm took the <%= prompt.kind === "login" ? "login" : "2FA approval" %>, continuing…</b></p>
+  <div id="releaseAlerts" class="release-sticky">
+    <%# Only what needs the reader now stays in sight on scroll; the clocks are filled in by releases.js, so a poll's alerts compare equal while they tick. %>
+    <% if (current !== null || prompt !== null) { %>
+      <div>
+        <% if (current !== null) { %>
+          <p class="release-now">Now: <b><%= current.label %></b> · first seen <span data-since="<%= current.since %>"></span> ago</p>
+        <% } %>
+        <% if (prompt !== null && prompt.approved) { %>
+          <div class="release-auth" role="status">
+            <span class="badge s-deploy-success">approved</span>
+            <p><b>npm took the <%= prompt.kind === "login" ? "login" : "2FA approval" %>, continuing…</b></p>
+          </div>
+        <% } else if (prompt !== null) { %>
+          <div class="release-auth" role="status">
+            <span class="badge s-deploy-running">waiting on you</span>
+            <p>
+              <b><%= prompt.kind === "login" ? "npm wants you to log in." : "npm wants you to approve with your passkey (2FA)." %></b>
+              Approval <%= prompt.nth %> of this step<% if (prompt.replaced) { %>; <b>the previous link expired, this is a new one</b><% } %>.
+              Link first seen <span data-since="<%= linkSeen %>"></span> ago; npm's links last about 5 minutes.
+            </p>
+            <a class="btn btn-primary" href="<%= prompt.link %>" target="_blank" rel="noopener"><%= prompt.kind === "login" ? "Open npm login" : "Approve on npm" %> ↗</a>
+          </div>
+        <% } %>
       </div>
-    <% } else if (prompt !== null) { %>
-      <div class="release-auth" role="status">
-        <span class="badge s-deploy-running">waiting on you</span>
-        <p>
-          <b><%= prompt.kind === "login" ? "npm wants you to log in." : "npm wants you to approve with your passkey (2FA)." %></b>
-          Approval <%= prompt.nth %> of this step<% if (prompt.replaced) { %>; <b>the previous link expired, this is a new one</b><% } %>.
-          Link issued <%= releaseTime(issuedAt!) %>, expires in <span data-expires="<%= expires %>"><%= deployDuration(expiresIn) %></span>.
-        </p>
-        <a class="btn btn-primary" href="<%= prompt.link %>" target="_blank" rel="noopener"><%= prompt.kind === "login" ? "Open npm login" : "Approve on npm" %> ↗</a>
-      </div>
     <% } %>
+  </div>
+  <div id="releaseNotes">
     <% if (githubProblem !== null) { %><div class="card"><div class="field-note">Tag and Publish may be out of date: <%= githubProblem %></div></div><% } %>
     <% if (runner !== null) { %>
       <div class="card"><div class="field-note">

@@ -15,7 +15,7 @@
  */
 import { pageLife } from "./page-life.js";
 import { wireNotify } from "./release-notify.js";
-import { loadPlan, mountReleasePane, patchHead, patchLive, pollAction, tickClocks, tickElapsed, toBottom } from "./release-live.js";
+import { loadPlan, mountReleasePane, patchHead, patchLive, pollAction, serverClock, tickClocks, tickElapsed, toBottom } from "./release-live.js";
 
 const life = pageLife();
 
@@ -57,12 +57,16 @@ function wireNewRelease() {
     loadPlan(plan, start, life.fetch, input.value.trim());
   });
   // The plan checks the version against npm and the tags: ask again once typing stops.
+  // Start waits for the answer about the version now in the box.
   let typing = null;
   input.addEventListener("input", () => {
     clearTimeout(typing);
-    typing = setTimeout(() => {
-      if (input.checkValidity()) loadPlan(plan, start, life.fetch, input.value.trim());
-    }, 400);
+    start.disabled = true;
+    if (!input.checkValidity()) {
+      plan.textContent = "Not a release version.";
+      return;
+    }
+    typing = setTimeout(() => loadPlan(plan, start, life.fetch, input.value.trim()), 400);
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -177,6 +181,9 @@ function wireStepLogs(root) {
   }
 }
 
+const config = document.getElementById("releaseConfig");
+const clock = config ? serverClock(Number(config.dataset.serverNow)) : null;
+
 async function refresh(ms) {
   const again = () => life.later(() => refresh(ms), ms);
   let next;
@@ -192,6 +199,8 @@ async function refresh(ms) {
   const live = document.querySelector(".release-live");
   const action = pollAction(live, next.querySelector(".release-live"));
   if (action === "reload") return location.reload();
+  const freshConfig = next.getElementById("releaseConfig");
+  if (clock && freshConfig) clock.at(Number(freshConfig.dataset.serverNow));
   if (action === "patch") {
     patchHead(document.getElementById("releaseHead"), next.getElementById("releaseHead"));
     patchLive(live, next.querySelector(".release-live"));
@@ -203,6 +212,13 @@ async function refresh(ms) {
 }
 
 wireNewRelease();
+// The sticky alerts sit under the sticky nav, whose height changes as it wraps.
+const nav = document.querySelector(".nav");
+if (nav) {
+  const navHeight = () => document.documentElement.style.setProperty("--nav-h", nav.offsetHeight + "px");
+  navHeight();
+  new ResizeObserver(navHeight).observe(nav);
+}
 const notify = document.getElementById("notifyMe");
 if (notify) wireNotify(notify, document.getElementById("notifyStatus"));
 wireTag(document);
@@ -210,7 +226,6 @@ wireRetry(document);
 wireStepLogs(document);
 const card = wireTerminal();
 const screen = document.getElementById("releasePane");
-const config = document.getElementById("releaseConfig");
 if (card && screen) {
   mountReleasePane(screen, { life, card, notice: document.getElementById("releasePaneNotice"), storiesPath: config?.dataset.storiesPath });
 }
@@ -219,7 +234,7 @@ if (config && head) {
   const tick = tickElapsed(head);
   (function again() {
     tick();
-    tickClocks(document.getElementById("releaseAlerts") ?? document);
+    tickClocks(document.getElementById("releaseAlerts") ?? document, clock);
     life.later(again, 1000);
   })();
 }

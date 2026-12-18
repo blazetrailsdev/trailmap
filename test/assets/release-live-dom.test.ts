@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { duration, loadPlan, mountReleasePane, patchHead, patchLive, patchStep, pollAction, tickClocks, tickElapsed } from "../../app/assets/javascripts/release-live.js";
+import { duration, loadPlan, mountReleasePane, patchHead, patchLive, patchStep, pollAction, serverClock, tickClocks, tickElapsed } from "../../app/assets/javascripts/release-live.js";
 import { DeploysHelper } from "../../app/helpers/deploys-helper.ts";
 import { pageLife } from "../../app/assets/javascripts/page-life.js";
 
@@ -20,6 +20,17 @@ const step = (key: string, state: string, tail = "", open = false): string =>
 const live = (shape: string, status: string | null, steps: string): HTMLElement =>
   html(`<div class="release-live"${status ? ` data-run-status="${status}"` : ""} data-shape="${shape}"><div id="releaseAlerts"></div><ol>${steps}</ol></div>`);
 const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("patchLive's alerts", () => {
+  it("leaves alerts alone when only the clocks' time would differ, and patches the notes", () => {
+    const page = html('<div class="release-live"><div id="releaseAlerts"><a href="x">npm</a><span data-since="5"></span></div><div id="releaseNotes">old</div></div>');
+    const button = page.querySelector("a")!;
+    page.querySelector("[data-since]")!.textContent = "3s";
+    patchLive(page, html('<div class="release-live"><div id="releaseAlerts"><a href="x">npm</a><span data-since="5"></span></div><div id="releaseNotes">new</div></div>'));
+    expect(page.querySelector("#releaseNotes")!.textContent).toBe("new");
+    expect(page.querySelector("a")).toBe(button);
+  });
+});
 
 describe("pollAction", () => {
   const shape = "pr,ci|%41|log";
@@ -202,13 +213,18 @@ describe("mountReleasePane", () => {
 });
 
 describe("tickClocks", () => {
-  it("counts a step's time up and an npm link's time down, and says when the link expired", () => {
-    const root = html('<div><span data-since="1000"></span><span data-expires="200000"></span></div>');
-    tickClocks(root, () => 126_000);
+  it("counts from the first sighting on the server's clock, whatever the client's says", () => {
+    let mono = 0;
+    const clock = serverClock(126_000, () => mono);
+    const root = html('<div><span data-since="1000"></span></div>');
+    tickClocks(root, clock);
     expect(root.querySelector("[data-since]")!.textContent).toBe("2m 5s");
-    expect(root.querySelector("[data-expires]")!.textContent).toBe("1m 14s");
-    tickClocks(root, () => 300_000);
-    expect(root.querySelector("[data-expires]")!.textContent).toContain("expired");
+    mono = 10_000;
+    tickClocks(root, clock);
+    expect(root.querySelector("[data-since]")!.textContent).toBe("2m 15s");
+    clock.at(500_000);
+    tickClocks(root, clock);
+    expect(root.querySelector("[data-since]")!.textContent).toBe("8m 19s");
   });
 });
 
@@ -225,5 +241,22 @@ describe("loadPlan with a version", () => {
     expect(asked).toEqual(["/releases/plan?version=1.0.0"]);
     expect(start.disabled).toBe(true);
     expect(start.title).toBe("v1.0.0 is already on npm.");
+  });
+
+  it("drops an older answer that arrives after a newer one", async () => {
+    const plan = html('<div data-src="/releases/plan"></div>');
+    const start = document.createElement("button");
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    const fetch = async (url: string) => {
+      if (url.endsWith("1.0.0")) await slow;
+      return new Response(`<ul class="release-plan" data-blocked="${url.endsWith("1.0.0") ? "taken" : ""}"><li>${url}</li></ul>`);
+    };
+    const older = loadPlan(plan, start, fetch, "1.0.0");
+    await loadPlan(plan, start, fetch, "1.0.1");
+    release();
+    await older;
+    expect(plan.textContent).toContain("1.0.1");
+    expect(start.disabled).toBe(false);
   });
 });

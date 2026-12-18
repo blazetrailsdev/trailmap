@@ -1612,7 +1612,8 @@ body.audit-reading { overflow: hidden; }
 }
 .release-auth p { margin: 0; flex: 1 1 280px; }
 /* What needs the reader now, and the step it is in, stay in sight while a log is read. */
-#releaseAlerts { position: sticky; top: 0; z-index: 5; background: var(--bg, var(--surface)); padding-top: 4px; }
+/* Below the sticky .nav, whose height releases.js keeps in --nav-h (it wraps at phone width). */
+.release-sticky { position: sticky; top: var(--nav-h, 56px); z-index: 40; background: var(--bg); padding-top: 4px; }
 .release-now { margin: 0 0 8px; }
 .release-timeline { list-style: none; margin: 0; padding: 0 0 0 8px; }
 .release-timeline li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; padding: 8px 0 8px 0; border-left: 2px solid var(--line); }

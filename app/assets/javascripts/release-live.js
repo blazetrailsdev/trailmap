@@ -68,10 +68,20 @@ export function pollAction(live, fresh) {
 }
 
 /** Patch `live` from `fresh`, a poll's answer of the same shape. */
+/** An element's markup with its clocks' ticked text left out, which the server never renders. */
+function untimed(el) {
+  const copy = el.cloneNode(true);
+  for (const clock of copy.querySelectorAll("[data-since]")) clock.textContent = "";
+  return copy.innerHTML;
+}
+
 export function patchLive(live, fresh) {
-  const alerts = live.querySelector("#releaseAlerts");
-  const freshAlerts = fresh.querySelector("#releaseAlerts");
-  if (alerts && freshAlerts && alerts.innerHTML !== freshAlerts.innerHTML) alerts.innerHTML = freshAlerts.innerHTML;
+  // Replaced only when more than a clock changed: replacing drops focus on the npm button and re-announces the banner.
+  for (const id of ["releaseAlerts", "releaseNotes"]) {
+    const mine = live.querySelector("#" + id);
+    const theirs = fresh.querySelector("#" + id);
+    if (mine && theirs && untimed(mine) !== untimed(theirs)) mine.innerHTML = theirs.innerHTML;
+  }
   for (const li of fresh.querySelectorAll("li[data-step]")) {
     const mine = live.querySelector(`li[data-step="${li.dataset.step}"]`);
     if (mine) patchStep(mine, li);
@@ -79,17 +89,27 @@ export function patchLive(live, fresh) {
 }
 
 /** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. */
+const planAsks = new WeakMap();
+
 export async function loadPlan(plan, start, fetch, version = "") {
+  const ask = (planAsks.get(plan) ?? 0) + 1;
+  planAsks.set(plan, ask);
   start.disabled = true;
   plan.textContent = "Checking main…";
+  let html = null;
+  let problem = null;
   try {
     const src = version === "" ? plan.dataset.src : plan.dataset.src + "?version=" + encodeURIComponent(version);
     const response = await fetch(src, { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
-    plan.innerHTML = await response.text();
+    html = await response.text();
   } catch (error) {
-    plan.textContent = "What would ship could not be read: " + error.message;
+    problem = error.message;
   }
+  // A newer ask (the version changed again) owns the plan and Start.
+  if (planAsks.get(plan) !== ask) return;
+  if (html !== null) plan.innerHTML = html;
+  else plan.textContent = "What would ship could not be read: " + problem;
   const blocked = plan.querySelector("[data-blocked]")?.dataset.blocked ?? "";
   start.disabled = blocked !== "";
   start.title = blocked;
@@ -121,16 +141,26 @@ export function tickElapsed(head, now = () => performance.now()) {
 }
 
 /**
- * The alerts' clocks, counted from epoch milliseconds the server rendered:
- * how long the current step has run (`data-since`) and how long the npm link
- * has left (`data-expires`).
+ * The alerts' clocks, from epoch milliseconds the server rendered
+ * (`data-since`): how long since the current step and the npm link were first
+ * seen, on the server's clock.
  */
-export function tickClocks(root, now = () => Date.now()) {
-  for (const el of root.querySelectorAll("[data-since]")) el.textContent = duration(Math.max(0, Math.floor((now() - Number(el.dataset.since)) / 1000)));
-  for (const el of root.querySelectorAll("[data-expires]")) {
-    const left = Math.floor((Number(el.dataset.expires) - now()) / 1000);
-    el.textContent = left > 0 ? duration(left) : "now: the link has expired, npm will print a new one";
-  }
+export function tickClocks(root, serverNow) {
+  for (const el of root.querySelectorAll("[data-since]")) el.textContent = duration(Math.max(0, Math.floor((serverNow() - Number(el.dataset.since)) / 1000)));
+}
+
+/**
+ * The server's clock as of now: its `data-server-now` plus the time since it
+ * was read on this page's monotonic clock, so a skewed client clock does not
+ * enter (as `tickElapsed`). `at` re-anchors it on each poll's answer.
+ */
+export function serverClock(serverNow, now = () => performance.now()) {
+  let anchor = { server: serverNow, at: now() };
+  const clock = () => anchor.server + (now() - anchor.at);
+  clock.at = (server) => {
+    anchor = { server, at: now() };
+  };
+  return clock;
 }
 
 const SCREEN_KEYS = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Enter: "Enter", Escape: "Escape" };

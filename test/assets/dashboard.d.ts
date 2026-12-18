@@ -42,10 +42,12 @@ declare module "*/app/assets/javascripts/release-live.js" {
   export function patchStep(li: Element, fresh: Element): void;
   export function pollAction(live: Element | null, fresh: Element | null): "keep" | "reload" | "patch";
   export function patchLive(live: Element, fresh: Element): void;
-  export function loadPlan(plan: HTMLElement, start: HTMLButtonElement, fetch: (url: string, init?: RequestInit) => Promise<Response>): Promise<void>;
+  export function loadPlan(plan: HTMLElement, start: HTMLButtonElement, fetch: (url: string, init?: RequestInit) => Promise<Response>, version?: string): Promise<void>;
   export const duration: (seconds: number) => string;
   export function patchHead(head: Element | null, fresh: Element | null): void;
   export function tickElapsed(head: Element, now?: () => number): () => void;
+  export function tickClocks(root: ParentNode, serverNow: () => number): void;
+  export function serverClock(serverNow: number, now?: () => number): (() => number) & { at(server: number): void };
   export function mountReleasePane(
     screen: HTMLElement,
     options: { life: unknown; card: HTMLDetailsElement; notice: HTMLElement | null; storiesPath?: string },
