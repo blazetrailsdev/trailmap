@@ -151,6 +151,23 @@ beforeAll(async () => {
       res.writeHead(200, { "content-type": "text/plain" });
       return res.end(RUN_LOG);
     }
+    // ringo's timed markers: a run waiting on an npm 2FA link, one at its rc, and a failed one it offers to resume.
+    const timed = { "/ringo-timed": "release-timed.log", "/ringo-rc": "release-timed-rc.log" }[url.pathname.replace(/\/(api\/releases|releases\/output)$/, "")];
+    if (timed !== undefined && url.pathname.endsWith("/api/releases")) {
+      return json([{ id: "release-15", version: "0.1.0-alpha0.15", status: "running", started: "2026-12-19T10:00:00Z", seconds: 400, pane: "%41" }]);
+    }
+    if (timed !== undefined) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      getFs().readFile(`test/fixtures/${timed}`, "utf8").then((log) => res.end(log));
+      return;
+    }
+    if (url.pathname === "/ringo-resume/api/releases") {
+      return json([{ id: "release-15r", version: "0.1.0-alpha0.15", status: "failed", started: "2026-12-19T10:00:00Z", seconds: 900, exitCode: 1, pr: "https://github.com/blazetrailsdev/trails/pull/11580", failedStep: "checks", resumable: true }]);
+    }
+    if (url.pathname === "/ringo-resume/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end("::release-step checks start 2026-12-19T10:10:00Z\nred\n::release-step checks fail 2026-12-19T10:15:00Z\n::release-worktree /srv/wt/trails-release-v0.1.0-alpha0.15-17\n");
+    }
     res.writeHead(404);
     res.end("not found");
   });
@@ -765,5 +782,95 @@ describe("seenAt", () => {
     const { seenAt } = await import("../../app/controllers/releases-controller.ts");
     expect(seenAt("seen-at-test", 1000)).toBe(1000);
     expect(seenAt("seen-at-test", 5000)).toBe(1000);
+  });
+});
+
+/** trails#11580, the resumable run's release PR, open with its checks running. */
+const OPEN_11580 = {
+  "pulls/11580": { state: "open", merged: false, merge_commit_sha: null, merged_at: null, closed_at: null, head: { sha: "c0ffee1" } },
+  "commits/c0ffee1/check-runs?per_page=100": { check_runs: [{ status: "in_progress", conclusion: null, html_url: "x", updated_at: new Date().toISOString() }] },
+};
+
+describe("ReleasesController#show on a log with times", () => {
+  it("dates the npm link from the log and counts down to its expiry, and dates the step from its marker", async () => {
+    at("ringo-timed");
+    const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
+    expect(body).toContain("Link issued 2026-12-19 10:03 UTC");
+    expect(body).toContain(`data-until="${Date.parse("2026-12-19T10:03:10Z") + 5 * 60_000}"`);
+    expect(body).toContain(`Now: <b>Bootstrap</b> · started <span data-since="${Date.parse("2026-12-19T10:00:46Z")}">`);
+    expect(body).not.toContain("first seen");
+    // Install took 42 seconds, by its markers.
+    expect(body).toMatch(/data-step="install"[\s\S]*?· ok · 42s/);
+  });
+
+  it("links the rc-publish step's release.yml run and names the rc it waits for", async () => {
+    at("ringo-rc");
+    const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
+    expect(body).toContain("waits for <code>0.1.0-alpha0.15-rc.g1a2b3c4</code>");
+    expect(body).toContain('<a href="https://github.com/blazetrailsdev/trails/actions/runs/20412345678">release.yml run</a>');
+  });
+
+  it("offers Resume run for a run ringo will resume, and says where its worktree is kept", async () => {
+    at("ringo-resume");
+    github = OPEN_11580;
+    const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
+    expect(body).toContain('data-release-resume="release-15r">Resume run</button>');
+    expect(body).toContain("<code>/srv/wt/trails-release-v0.1.0-alpha0.15-17</code>");
+    // GitHub has it running again: the log's time of ringo's failure is not this state's.
+    expect(body).toMatch(/data-step="checks"[\s\S]*?· running<\/span>/);
+  });
+
+  it("offers no Resume run once the release PR is closed", async () => {
+    at("ringo-resume");
+    github = { "pulls/11580": { state: "closed", merged: false, merge_commit_sha: null, merged_at: null, closed_at: new Date().toISOString(), head: { sha: "c0ffee1" } } };
+    expect((await get("show", { version: "0.1.0-alpha0.15" })).body).not.toContain("Resume run");
+  });
+});
+
+describe("ReleasesController#index with ringo's failed step", () => {
+  it("says where a failed run stopped, and the next release in a line", async () => {
+    at("ringo-resume");
+    github = OPEN_11580;
+    const body = (await get("index")).body;
+    expect(body).toContain("runner failed at CI; the PR is still open");
+    expect(body).toContain("Next release:");
+    expect(body).toContain("no run in flight");
+  });
+
+  it("names no step GitHub has since seen through, once the PR is merged", async () => {
+    at("ringo-resume");
+    github = {
+      "pulls/11580": { state: "closed", merged: true, merge_commit_sha: MERGE_SHA, merged_at: "2026-12-19T11:00:00Z", closed_at: null, head: { sha: "c0ffee1" } },
+      [`actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`]: { workflow_runs: [] },
+      "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.15&per_page=1": { workflow_runs: [] },
+    };
+    const body = (await get("index")).body;
+    expect(body).not.toContain("failed at CI");
+    expect(body).toContain(">failed</span>");
+  });
+
+  it("says failed at the step ringo names when GitHub cannot say more", async () => {
+    at("ringo-resume");
+    expect((await get("index")).body).toContain(">failed at CI</span>");
+  });
+
+  it("says running, not that the PR is open, while Tag and Publish follow the merge", async () => {
+    at("ringo-resume");
+    github = {
+      "pulls/11580": { state: "closed", merged: true, merge_commit_sha: MERGE_SHA, merged_at: new Date().toISOString(), closed_at: null, head: { sha: "c0ffee1" } },
+      [`actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`]: { workflow_runs: [{ ...workflowRun, status: "in_progress", conclusion: null }] },
+      "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.15&per_page=1": { workflow_runs: [] },
+    };
+    const body = (await get("index")).body;
+    expect(body).toContain(">running</span>");
+    expect(body).not.toContain("the PR is still open");
+  });
+
+  it("says runs are unknown, not that none is in flight, when ringo cannot be read", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", await closedRingoBase());
+    const body = (await get("index")).body;
+    expect(body).toContain("runs unknown");
+    expect(body).not.toContain("no run in flight");
   });
 });

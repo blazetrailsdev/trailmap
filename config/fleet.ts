@@ -243,4 +243,6 @@ export const FLEET_CONTROLS: readonly string[] = [
   // release-tag.yml failed (ReleasesController).
   "release/start",
   "release/tag",
+  // A failed run's "Resume run", from the step after the last that succeeded.
+  "release/resume",
 ];

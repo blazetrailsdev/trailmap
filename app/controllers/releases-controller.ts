@@ -11,6 +11,7 @@ import {
   failureCause,
   isSuperseded,
   nextVersion,
+  NPM_LINK_MS,
   npmPrompt,
   stepLines,
   npmCatalog,
@@ -24,7 +25,7 @@ import {
   type Release,
   type ReleaseRun,
 } from "../models/release.ts";
-import { followOnGithub, releasePlan } from "../models/release-github.ts";
+import { followOnGithub, nextRelease, releasePlan } from "../models/release-github.ts";
 
 /** How long ringo has to answer for its release runs or one run's log. */
 export const RELEASES_TIMEOUT_MS = 5_000;
@@ -38,8 +39,8 @@ export const RECENT_FAILURE_MS = 24 * 60 * 60_000;
 
 /**
  * When this process first saw a thing in a run's log: an npm link, a step's
- * start. The log carries no times, and the run page polls every few seconds,
- * so the first poll to see it dates it.
+ * start. The fallback for a log whose markers carry no times: the run page
+ * polls every few seconds, so the first poll to see it dates it.
  */
 const firstSeen = new Map<string, number>();
 
@@ -70,6 +71,8 @@ export class ReleasesController extends ApplicationController {
     const { releases, problem, statsProblem, npmNote } = await this._history();
     const { runs, problem: runsProblem } = await this._runs();
     const active = runs.find((run) => run.status === "running") ?? null;
+    // The next release, in a line: what main has gained since the last tag, and its CI.
+    const next = problem === null ? await nextRelease(releases[0]?.version ?? null) : null;
     // Without npm's history there is no "next" version to propose, and a
     // guess from nothing (`0.1.0-alpha0.1`) is a version already published.
     const startProblem = problem !== null ? "the release history is unreadable, so no version can be proposed" : runsProblem;
@@ -103,6 +106,8 @@ export class ReleasesController extends ApplicationController {
         runsProblem,
         startProblem,
         active,
+        next,
+        last: releases[0]?.version ?? null,
         proposed: problem === null ? nextVersion(releases[0]?.version ?? null) : "",
       },
     });
@@ -233,8 +238,8 @@ export class ReleasesController extends ApplicationController {
     const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
     const badge = run === null ? null : runBadge(run, published, steps, going);
     const prompt = waiting ? npmPrompt(stepLines(log, waiting.key)) : null;
-    // The log carries no times: these are when this process first saw each, never earlier than that.
-    const seen = prompt === null ? null : seenAt(`${run!.id} ${prompt.link}`);
+    // A log without times leaves only when this process first saw each, never earlier than that.
+    const seen = prompt === null ? null : (prompt.issuedAt ?? seenAt(`${run!.id} ${prompt.link}`));
     // The runner and the PR are told apart: a runner that exited leaves an open
     // PR's merge to the operator, and its error stands only until the PR's
     // head moves past the rc it names.
@@ -252,6 +257,11 @@ export class ReleasesController extends ApplicationController {
         prOpen: head !== undefined,
         superseded: run?.error !== undefined && isSuperseded(run.error, head ?? null),
         retry: badge?.status === "failed" && newest && run?.kind !== "tag",
+        // ringo resumes a run whose release PR is still open: GitHub says so (`head`), or could not be asked.
+        resume: newest && run?.resumable === true && run.status !== "running" && !done("merge") && (head !== undefined || githubProblem !== null),
+        worktree: facts.worktree,
+        rc: facts.rc,
+        rcRun: facts.rcRun,
         pr,
         seconds: run === null ? 0 : going || endedAt !== null ? Math.max(run.seconds, Math.round(((endedAt ?? Date.now()) - Date.parse(run.started)) / 1000)) : run.seconds,
         agents: facts.agents,
@@ -267,7 +277,12 @@ export class ReleasesController extends ApplicationController {
         steps,
         prompt,
         linkSeen: seen,
-        current: waiting === undefined ? null : { label: waiting.label, since: seenAt(`${run!.id} ${waiting.key}`) },
+        linkUntil: prompt?.issuedAt == null ? null : prompt.issuedAt + NPM_LINK_MS,
+        linkIssued: prompt?.issuedAt == null ? null : new Date(prompt.issuedAt).toISOString(),
+        current:
+          waiting === undefined
+            ? null
+            : { label: waiting.label, since: waiting.startedAt ?? seenAt(`${run!.id} ${waiting.key}`), timed: waiting.startedAt !== undefined },
         serverNow: Date.now(),
         logProblem,
         refreshMs: running || unknown ? RELEASES_REFRESH_MS : null,

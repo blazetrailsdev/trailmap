@@ -253,7 +253,7 @@ purpose, the operator's, for trailmap#260.
 
 What differs between the twins because of it:
 
-- `config/fleet.ts` `FLEET_CONTROLS` allows `release/start` and `release/tag`;
+- `config/fleet.ts` `FLEET_CONTROLS` allows `release/start`, `release/tag` and `release/resume`;
   `rails/lib/fleet.rb` `CONTROLS` does not, since no Rails page has the buttons.
 - The trails layout's nav has a "Releases" link; `application.html.erb` does not.
 - "Notify me" is on the trails page only. What is behind it is in both apps:

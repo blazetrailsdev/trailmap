@@ -19,6 +19,7 @@
     </div>
   </div>
   <div class="releases-actions">
+    <% if (resume) { %><button type="button" class="btn btn-primary" data-release-resume="<%= run!.id %>">Resume run</button><% } %>
     <% if (retry) { %><button type="button" class="btn btn-primary" data-release-retry="<%= version %>">Retry v<%= version %></button><% } %>
     <a class="btn" href="<%= releasesPath() %>">All releases</a>
   </div>
@@ -41,7 +42,7 @@
     <% if (current !== null || prompt !== null) { %>
       <div>
         <% if (current !== null) { %>
-          <p class="release-now">Now: <b><%= current.label %></b> · first seen <span data-since="<%= current.since %>"></span> ago</p>
+          <p class="release-now">Now: <b><%= current.label %></b> · <%= current.timed ? "started" : "first seen" %> <span data-since="<%= current.since %>"></span> ago</p>
         <% } %>
         <% if (prompt !== null && prompt.approved) { %>
           <div class="release-auth" role="status">
@@ -54,7 +55,7 @@
             <p>
               <b><%= prompt.kind === "login" ? "npm wants you to log in." : "npm wants you to approve with your passkey (2FA)." %></b>
               Approval <%= prompt.nth %> of this step<% if (prompt.replaced) { %>; <b>the previous link expired, this is a new one</b><% } %>.
-              Link first seen <span data-since="<%= linkSeen %>"></span> ago; npm's links last about 5 minutes.
+              <% if (linkUntil !== null && linkIssued !== null) { %>Link issued <%= releaseTime(linkIssued) %>, <span data-since="<%= linkSeen %>"></span> ago; <span data-until="<%= linkUntil %>"></span> (npm's links last about 5 minutes).<% } else { %>Link first seen <span data-since="<%= linkSeen %>"></span> ago; npm's links last about 5 minutes.<% } %>
             </p>
             <a class="btn btn-primary" href="<%= prompt.link %>" target="_blank" rel="noopener"><%= prompt.kind === "login" ? "Open npm login" : "Approve on npm" %> ↗</a>
           </div>
@@ -69,6 +70,7 @@
         <%= runner %><% if (run.error && !superseded) { %> (<%= run.error %>)<% } %>
         <% if (prOpen && pr !== null) { %> · <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a> open, CI <%= steps.find((step) => step.key === "checks")?.state === "ok" ? "green" : steps.find((step) => step.key === "checks")?.note.startsWith("red") ? "red" : "running" %>.
           The rest is yours: merge when green; tag and publish follow on GitHub.<% } %>
+        <% if (worktree !== null) { %><br>The run's checkout is kept for 24 hours on ringo's host: <code><%= worktree %></code><% } %>
       </div></div>
     <% } %>
     <% if (run.error && superseded) { %><div class="card"><div class="field-note muted">Superseded: <%= run.error %>. The release PR's head has moved past that release candidate.</div></div><% } else if (run.error && runner === null) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
@@ -84,7 +86,9 @@
           <span class="rs-dot" aria-hidden="true"></span>
           <div>
             <div class="rs-head">
-              <b><%= step.label %></b> <span class="muted"><% if (step.note !== "") { %>· <%= step.note %> <% } %>· <%= step.state %></span>
+              <b><%= step.label %></b> <span class="muted"><% if (step.note !== "") { %>· <%= step.note %> <% } %>· <%= step.state %><% if (step.startedAt !== undefined && step.endedAt !== undefined) { %> · <%= deployDuration(Math.round((step.endedAt - step.startedAt) / 1000)) %><% } %></span>
+              <% if (step.key === "rc-publish" && rc !== null) { %> waits for <code><%= rc %></code><% } %>
+              <% if (step.key === "rc-publish" && rcRun !== null) { %> <a href="<%= rcRun %>">release.yml run</a><% } %>
               <% if (step.key === "pr" && pr !== null) { %> <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a><% } %>
               <% if ((step.key === "bump" || step.key === "consumer") && consumer !== null) { %> <a href="<%= trailmapPrUrl(consumer) %>">trailmap#<%= consumer %></a> · <a href="<%= trailmapPrUrl(consumer) %>/checks">checks</a><% } %>
               <% if (step.url) { %> <a href="<%= step.url %>">workflow run</a><% } %>

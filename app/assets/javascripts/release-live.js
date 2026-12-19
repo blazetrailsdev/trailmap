@@ -71,7 +71,7 @@ export function pollAction(live, fresh) {
 /** An element's markup with its clocks' ticked text left out, which the server never renders. */
 function untimed(el) {
   const copy = el.cloneNode(true);
-  for (const clock of copy.querySelectorAll("[data-since]")) clock.textContent = "";
+  for (const clock of copy.querySelectorAll("[data-since], [data-until]")) clock.textContent = "";
   return copy.innerHTML;
 }
 
@@ -146,12 +146,16 @@ export function tickElapsed(head, now = () => performance.now()) {
 }
 
 /**
- * The alerts' clocks, from epoch milliseconds the server rendered
- * (`data-since`): how long since the current step and the npm link were first
- * seen, on the server's clock.
+ * The alerts' clocks, from epoch milliseconds the server rendered, on the
+ * server's clock: how long since the current step started or the npm link was
+ * issued (`data-since`), and how long the link has left (`data-until`).
  */
 export function tickClocks(root, serverNow) {
   for (const el of root.querySelectorAll("[data-since]")) el.textContent = duration(Math.max(0, Math.floor((serverNow() - Number(el.dataset.since)) / 1000)));
+  for (const el of root.querySelectorAll("[data-until]")) {
+    const left = Math.floor((Number(el.dataset.until) - serverNow()) / 1000);
+    el.textContent = left > 0 ? `expires in ${duration(left)}` : "expired";
+  }
 }
 
 /**
