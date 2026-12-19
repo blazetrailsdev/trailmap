@@ -78,13 +78,11 @@ function pressEscape(): void {
 }
 
 describe("the dashboard palette", () => {
-  it("closes on Esc and stays closed when focus returns to the header field", async () => {
+  it("closes on Esc", async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }));
     expect(palette().open).toBe(true);
 
     pressEscape();
-    byId("fleetSearch").focus();
-    byId("fleetSearch").dispatchEvent(new FocusEvent("focus"));
     await settle();
 
     expect(palette().open).toBe(false);
@@ -107,27 +105,9 @@ describe("the dashboard palette", () => {
     }
   });
 
-  it("carries a key typed into the header field into the palette, and searches stories for it", async () => {
-    input().value = "ab";
-    palette().close();
-    byId("fleetSearch").dispatchEvent(new KeyboardEvent("keydown", { key: "c", bubbles: true, cancelable: true }));
-
-    expect(palette().open).toBe(true);
-    expect(input().value).toBe("abc");
-    await vi.waitFor(() => expect(searches.at(-1)).toBe("abc"), { timeout: 5000 });
-    palette().close();
-  });
-
-  it("carries a paste into the header field into the palette, and searches stories for it", async () => {
-    input().value = "";
-    const paste = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
-    Object.defineProperty(paste, "clipboardData", { value: { getData: () => "pasted query" } });
-    byId("fleetSearch").dispatchEvent(paste);
-
-    expect(palette().open).toBe(true);
-    expect(input().value).toBe("pasted query");
-    await vi.waitFor(() => expect(searches.at(-1)).toBe("pasted query"), { timeout: 5000 });
-    palette().close();
+  it("draws no search field of its own: the header's search is the page's", () => {
+    expect(document.getElementById("fleetSearch")).toBeNull();
+    expect(document.querySelector(".list-toolbar input")).toBeNull();
   });
 });
 

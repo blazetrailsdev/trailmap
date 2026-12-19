@@ -1346,30 +1346,6 @@ life.listen(document, "click", (event) => {
   event.preventDefault();
   openPalette(opener.dataset.mode || "search");
 });
-// The header field is a way into the palette: typing into it types there.
-// Not on focus: closing the dialog hands focus back to this field, and a
-// focus handler would reopen the palette at once, so Esc and Cancel never close it.
-byId("fleetSearch").addEventListener("keydown", (event) => {
-  if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.key === "Enter" || event.key.length === 1) {
-    event.preventDefault();
-    carryIntoPalette(event.key === "Enter" || event.key === " " ? "" : event.key);
-  }
-});
-// A paste into the field is a paste into the palette.
-byId("fleetSearch").addEventListener("paste", (event) => {
-  event.preventDefault();
-  carryIntoPalette(event.clipboardData ? event.clipboardData.getData("text") : "");
-});
-
-/** Open search with `text` added to its box, and search for it as typing would. */
-function carryIntoPalette(text) {
-  openPalette("search");
-  if (!text) return;
-  paletteInput.value += text;
-  paletteInput.dispatchEvent(new Event("input"));
-}
-
 // ⌘K, or Ctrl+K, opens search: the page's only keyboard shortcut.
 life.listen(document, "keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {

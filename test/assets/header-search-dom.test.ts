@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installHeaderSearch, run, searchRows } from "../../app/assets/javascripts/header-search.js";
+import { installHeaderSearch, markMatches, run, searchRows } from "../../app/assets/javascripts/header-search.js";
 
 /** `header-search.js`: the modal reads the `/search` page's own rows. */
 describe("searchRows", () => {
@@ -21,14 +21,30 @@ describe("searchRows", () => {
   });
 
   it("is empty for a page with no results box", () => {
-    expect(searchRows(page('<form class="search-form"></form>'))).toEqual({ rows: [], count: "", empty: "" });
+    expect(searchRows(page('<form class="search-form"></form>'))).toEqual({ rows: [], kinds: [], count: "", empty: "" });
+  });
+
+  it("reads each row's kind from its tag, capping each kind on its own", () => {
+    const row = (tag: string, i: number) => `<div class="item-row"><a class="row-title" href="/x${i}">x${i}</a><span class="tag">${tag}</span></div>`;
+    const rows = [row("RFC", 0), row("story", 1), row("story", 2), row("RFC", 3), row("story", 4)].join("");
+    const found = searchRows(page(`<div class="box"><div class="box-header">5 results</div>${rows}</div>`), 2);
+    expect(found.kinds).toEqual(["rfc", "story", "story", "rfc"]);
+  });
+});
+
+describe("markMatches", () => {
+  it("marks every match, whatever its case, and leaves the rest as text", () => {
+    const el = document.createElement("span");
+    el.innerHTML = "Serialize the <b>serializer</b>";
+    markMatches(el, "SERIAL");
+    expect(el.innerHTML).toBe("<mark>Serial</mark>ize the <b><mark>serial</mark>izer</b>");
   });
 });
 
 const DOM = `
   <form class="nav-search"><input name="q"></form>
   <button id="other">x</button><input id="field">
-  <dialog id="headerSearch" data-action="/search"><form><input name="q"><button type="button" class="palette-cancel" data-header-search-close>Cancel</button></form><div class="palette-body"></div><a class="header-search-all" href="#" hidden>All results</a></dialog>`;
+  <dialog id="headerSearch" data-action="/search"><form><input name="q"><button type="button" class="palette-cancel" data-header-search-close>Cancel</button></form><div class="palette-scopes" hidden></div><div class="palette-body"></div><a class="header-search-all" href="#" hidden>All results</a></dialog>`;
 const RESULT = '<main><div class="box"><div class="box-header">1 result</div><div class="item-row"><a href="/stories/x">x</a></div></div></main>';
 
 function setup() {
@@ -155,5 +171,56 @@ describe("run", () => {
     await run(dialog, async () => new Response("boom", { status: 500 }));
     expect(dialog.querySelector(".palette-body .empty")?.textContent).toContain("did not answer");
     expect((dialog.querySelector(".header-search-all") as HTMLAnchorElement).hidden).toBe(false);
+  });
+});
+
+describe("the modal's groups, scopes and picking", () => {
+  const ROWS =
+    '<main><div class="box"><div class="box-header">3 results</div>' +
+    '<div class="item-row"><a class="row-title" href="/rfcs/1">Serialize RFC</a><span class="tag">RFC</span></div>' +
+    '<div class="item-row"><a class="row-title" href="/story/a">serialize a</a><span class="tag">story</span></div>' +
+    '<div class="item-row"><a class="row-title" href="/story/b">serialize b</a><span class="tag">story</span></div></div></main>';
+
+  async function shown() {
+    const { dialog } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    input.value = "serial";
+    await run(dialog, async () => new Response(ROWS));
+    return { dialog, input };
+  }
+
+  it("groups the rows by kind under chips with their counts, the match marked", async () => {
+    const { dialog } = await shown();
+    expect([...dialog.querySelectorAll(".palette-group")].map((g) => g.textContent)).toEqual(["RFCs", "Stories"]);
+    expect([...dialog.querySelectorAll(".chip")].map((c) => c.textContent)).toEqual(["All", "RFCs 1", "Stories 2"]);
+    expect(dialog.querySelector(".row-title mark")?.textContent).toBe("Serial");
+  });
+
+  it("keeps only the chip's kind", async () => {
+    const { dialog } = await shown();
+    (dialog.querySelector('[data-header-search-scope="story"]') as HTMLElement).click();
+    expect([...dialog.querySelectorAll(".row-title")].map((a) => a.getAttribute("href"))).toEqual(["/story/a", "/story/b"]);
+    expect(dialog.querySelector('[data-header-search-scope="story"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("picks a row with the arrows and opens it on Enter; with none picked Enter is left to the form", async () => {
+    const { dialog, input } = await shown();
+    const enter = () => {
+      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(enter()).toBe(false);
+    key(input, "ArrowDown");
+    key(input, "ArrowDown");
+    expect(dialog.querySelector('[aria-selected="true"] a')?.getAttribute("href")).toBe("/story/a");
+    expect(input.getAttribute("aria-activedescendant")).toBe("header-search-opt-1");
+    key(input, "ArrowUp");
+    key(input, "ArrowUp");
+    expect(dialog.querySelector('[aria-selected="true"] a')?.getAttribute("href")).toBe("/story/b");
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    dialog.querySelector('[aria-selected="true"] a')!.addEventListener("click", opened);
+    expect(enter()).toBe(true);
+    expect(opened).toHaveBeenCalled();
   });
 });

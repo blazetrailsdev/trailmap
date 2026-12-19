@@ -58,7 +58,10 @@ declare module "*/app/assets/javascripts/release-live.js" {
 // header-search.js: the header's search modal.
 declare module "*/app/assets/javascripts/header-search.js" {
   export const HEADER_SEARCH_MAX: number;
-  export function searchRows(html: string, max?: number): { rows: string[]; count: string; empty: string };
+  export const SEARCH_KINDS: [string, string][];
+  export function searchRows(html: string, max?: number): { rows: string[]; kinds: string[]; count: string; empty: string };
+  export function markMatches(root: Element, query: string): void;
+  export function draw(dialog: Element): void;
   export function installHeaderSearch(root?: Document): void;
   export function run(dialog: Element, fetcher?: typeof fetch): Promise<void>;
 }

@@ -139,6 +139,11 @@ describe("claudeInputRows", () => {
     const texts = ["● done", "", RULE, "❯ first line", "  second line", RULE, "  ⏵⏵ auto mode on (shift+tab to cycle)"];
     expect(claudeInputRows(texts)).toEqual([3, 5]);
   });
+  it("reads a top rule carrying the session's name, with the /rc line under the status line", () => {
+    const named = "─".repeat(40) + " profile-chat ─";
+    const texts = ["✻ Brewed for 33s", "", named, "❯\u00a0how's the run going", RULE, "  ⏵⏵ auto mode on · PR #11561", "                                  /rc"];
+    expect(claudeInputRows(texts)).toEqual([3, 4]);
+  });
   it("is null for a screen without one, or one whose box is not closed", () => {
     expect(claudeInputRows(["$ ls", "a b c"])).toBeNull();
     expect(claudeInputRows([RULE, "❯ typing"])).toBeNull();

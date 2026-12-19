@@ -92,7 +92,9 @@ export function mountTerm(pre, { id, pane, label }) {
   return term;
 }
 
-const RULE = /^[\s\u00a0]*─{8,}[\s\u00a0]*$/;
+// A rule of `─`, which may carry a label near its right end: a named session
+// draws its name into the box's top rule (`──── profile-chat ─`).
+const RULE = /^[\s\u00a0]*─{8,}(?:[\s\u00a0]+[^─\s\u00a0][^─]*[\s\u00a0]+─+)?[\s\u00a0]*$/;
 const INPUT_TAIL = 40;
 
 /**

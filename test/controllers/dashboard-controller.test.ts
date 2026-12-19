@@ -36,7 +36,7 @@ describe("DashboardController", () => {
     expect(body).toContain('id="repoSections"');
     expect(body).not.toContain('id="ciFixerPanel"');
     expect(body).not.toContain('id="askPanel"');
-    for (const id of ["queueSection", "fleetSearch", "spawnBtn", "palette", "paletteInput", "bcastAll", "spawn", "usageBar", "codexUsageBar", "pokeBtn", "drainCodexStatus", "drainClaudeField"]) {
+    for (const id of ["queueSection", "spawnBtn", "palette", "paletteInput", "bcastAll", "spawn", "usageBar", "codexUsageBar", "pokeBtn", "drainCodexStatus", "drainClaudeField"]) {
       expect(body).toContain(`id="${id}"`);
     }
     expect(body).toContain('id="mainCIPills"');
