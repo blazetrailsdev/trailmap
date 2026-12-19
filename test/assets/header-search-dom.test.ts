@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installHeaderSearch, markMatches, run, searchRows } from "../../app/assets/javascripts/header-search.js";
+import { draw, installHeaderSearch, markMatches, run, SEARCH_KINDS, searchRows } from "../../app/assets/javascripts/header-search.js";
 
 /** `header-search.js`: the modal reads the `/search` page's own rows. */
 describe("searchRows", () => {
@@ -222,5 +222,16 @@ describe("the modal's groups, scopes and picking", () => {
     dialog.querySelector('[aria-selected="true"] a')!.addEventListener("click", opened);
     expect(enter()).toBe(true);
     expect(opened).toHaveBeenCalled();
+  });
+});
+
+describe("draw", () => {
+  it("draws nothing and hides the chips before any answer, in SEARCH_KINDS' order", () => {
+    const { dialog } = setup();
+    draw(dialog);
+    expect((dialog.querySelector(".palette-scopes") as HTMLElement).hidden).toBe(true);
+    expect(dialog.querySelector(".palette-body")!.innerHTML).toBe("");
+    expect(dialog.querySelector("input")!.hasAttribute("aria-activedescendant")).toBe(false);
+    expect(SEARCH_KINDS.map(([kind]) => kind)).toEqual(["rfc", "story"]);
   });
 });
