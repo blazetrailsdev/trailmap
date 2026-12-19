@@ -111,7 +111,7 @@ export function draw(dialog) {
       row.setAttribute("role", "option");
       row.setAttribute("aria-selected", String(at === selected));
       row.classList.toggle("on", at === selected);
-      for (const el of row.querySelectorAll(".row-title, code")) markMatches(el, query);
+      for (const el of row.querySelectorAll(".row-title, code, .search-snippet")) markMatches(el, query);
     }
   }
   body.replaceChildren(...box.childNodes);
