@@ -33,8 +33,12 @@ describe("GET /packages and each package's pages", () => {
   });
 
   it("names the current section beside the brand, for a phone", async () => {
-    expect((await get("/packages")).body).toContain('<a class="nav-current" href="/packages">Packages</a>');
+    expect((await get("/packages")).body).toContain('<a class="nav-current" href="/packages" aria-current="page">Packages</a>');
     expect((await get("/packages/arel")).body).toContain('<a class="nav-current" href="/packages">Packages</a>');
+  });
+
+  it("opts the phone's current-section link out of hover prefetch on a ringo-backed section", async () => {
+    expect((await get("/audits")).body).toContain('<a class="nav-current" href="/audits" aria-current="page" data-turbo-prefetch="false">Audits</a>');
   });
 
   it("answers a package's page with links to its tabs", async () => {

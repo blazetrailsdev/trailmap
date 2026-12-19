@@ -29,9 +29,14 @@ class PackagesRequestsTest < ActionDispatch::IntegrationTest
 
   test "names the current section beside the brand, for a phone" do
     get "/packages"
-    assert_includes response.body, '<a class="nav-current" href="/packages">Packages</a>'
+    assert_includes response.body, '<a class="nav-current" href="/packages" aria-current="page">Packages</a>'
     get "/packages/arel"
     assert_includes response.body, '<a class="nav-current" href="/packages">Packages</a>'
+  end
+
+  test "opts the phone's current-section link out of hover prefetch on a ringo-backed section" do
+    get "/audits"
+    assert_includes response.body, '<a class="nav-current" href="/audits" aria-current="page" data-turbo-prefetch="false">Audits</a>'
   end
 
   test "answers a package's page with links to its tabs" do

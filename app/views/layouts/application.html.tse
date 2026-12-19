@@ -29,7 +29,7 @@
   <% } %>
   <nav class="nav">
     <a class="nav-brand" href="<%= rootPath() %>"><%= imageTag("/mark.svg", { size: 24, alt: "" }) %>trailmap</a>
-    <% if (navCurrent) { %><a class="nav-current" href="<%= navCurrent[1] %>"><%= navCurrent[0] %></a><% } else { %><span class="nav-current"></span><% } %>
+    <% if (navCurrent) { %><a class="nav-current" href="<%= navCurrent[1] %>"<% if (navCurrent[2] === "page") { %> aria-current="page"<% } %><% if (ringoBacked.has(navCurrent[0])) { %> data-turbo-prefetch="false"<% } %>><%= navCurrent[0] %></a><% } else { %><span class="nav-current"></span><% } %>
     <input type="checkbox" id="navToggle" class="nav-toggle">
     <label for="navToggle" class="nav-burger" aria-label="Menu"><span></span><span></span><span></span></label>
     <nav class="nav-links">
