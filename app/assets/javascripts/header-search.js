@@ -191,6 +191,7 @@ export async function run(dialog, fetcher = fetch) {
   }
   if (mine !== asked) return;
   const found = searchRows(html);
+  dialog.dataset.selected = "-1";
   answers.set(dialog, found);
   if (!found.rows.length) {
     draw(dialog);

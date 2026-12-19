@@ -311,3 +311,20 @@ describe("reopening after a pick", () => {
     expect(enter.defaultPrevented).toBe(false);
   });
 });
+
+describe("a pick made while a search is pending", () => {
+  it("does not carry over to the new answer", async () => {
+    const { dialog } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    const one = (href: string) => `<main><div class="box"><div class="box-header">1</div><div class="item-row"><a class="row-title" href="${href}">a</a><span class="tag">story</span></div></div></main>`;
+    input.value = "x";
+    await run(dialog, async () => new Response(one("/story/a")));
+    let answer!: (r: Response) => void;
+    input.value = "xy";
+    const pending = run(dialog, () => new Promise((resolve) => { answer = resolve; }));
+    key(input, "ArrowDown");
+    answer(new Response(one("/story/b")));
+    await pending;
+    expect(dialog.querySelector('[aria-selected="true"]')).toBeNull();
+  });
+});
