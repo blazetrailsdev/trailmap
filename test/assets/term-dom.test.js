@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { carryTermState, claudeInputRows, fitPrompt, holdsTyped, listenPrompts, mountTerm, paintPrompt, placePrompt, positionPrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
+import { PROMPT_PLACEHOLDER, carryTermState, claudeInputRows, fitPrompt, holdsTyped, listenPrompts, mountTerm, paintPrompt, placePrompt, positionPrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
 import { linkHover } from "../../app/assets/javascripts/term-links.js";
 import { linkStories, paintScreen } from "../../app/assets/javascripts/pane-loop.js";
 
@@ -87,6 +87,32 @@ describe("listenPrompts", () => {
   });
 });
 
+describe("the Tab button", () => {
+  it("takes Claude's suggestion into an empty box, and presses Tab otherwise", async () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    mountTerm(document.getElementById("s"), { id: "t", pane: "%9", label: "Message" });
+    const calls = [];
+    listenPrompts(document, life, (pane) => ({ send: async () => ({ ok: true }), press: async (key) => (pane === "%9" && calls.push(key), { ok: true }) }));
+    const box = document.getElementById("t");
+    const tab = () => document.querySelector('button[data-term-key="Tab"][data-term-pane="%9"]').click();
+    box.placeholder = "run the tests";
+    tab();
+    await settle();
+    expect(box.value).toBe("run the tests");
+    expect(calls).toEqual([]);
+    tab();
+    await settle();
+    expect(box.value).toBe("run the tests");
+    expect(calls).toEqual(["Tab"]);
+    box.value = "";
+    box.placeholder = PROMPT_PLACEHOLDER;
+    tab();
+    await settle();
+    expect(box.value).toBe("");
+    expect(calls).toEqual(["Tab", "Tab"]);
+  });
+});
+
 describe("the scroll buttons", () => {
   it("scroll the pane's screen to its top and bottom, sending nothing", () => {
     document.body.innerHTML = '<pre id="s"></pre>';
@@ -138,6 +164,11 @@ describe("claudeInputRows", () => {
   it("finds Claude Code's input lines between its rules, leaving the status line under them", () => {
     const texts = ["● done", "", RULE, "❯ first line", "  second line", RULE, "  ⏵⏵ auto mode on (shift+tab to cycle)"];
     expect(claudeInputRows(texts)).toEqual([3, 5]);
+  });
+  it("reads a top rule carrying the session's name, with the /rc line under the status line", () => {
+    const named = "─".repeat(40) + " profile-chat ─";
+    const texts = ["✻ Brewed for 33s", "", named, "❯\u00a0how's the run going", RULE, "  ⏵⏵ auto mode on · PR #11561", "                                  /rc"];
+    expect(claudeInputRows(texts)).toEqual([3, 4]);
   });
   it("is null for a screen without one, or one whose box is not closed", () => {
     expect(claudeInputRows(["$ ls", "a b c"])).toBeNull();

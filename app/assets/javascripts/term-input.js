@@ -92,7 +92,9 @@ export function mountTerm(pre, { id, pane, label }) {
   return term;
 }
 
-const RULE = /^[\s\u00a0]*─{8,}[\s\u00a0]*$/;
+// A rule of `─`, which may carry a label near its right end: a named session
+// draws its name into the box's top rule (`──── profile-chat ─`).
+const RULE = /^[\s\u00a0]*─{8,}(?:[\s\u00a0]+[^─\s\u00a0][^─]*[\s\u00a0]+─+)?[\s\u00a0]*$/;
 const INPUT_TAIL = 40;
 
 /**
@@ -324,6 +326,14 @@ export function listenPrompts(root, life, handlers) {
     }
   }
 
+  // Take Claude's suggestion into the box, as Tab on an empty box does.
+  const accept = (box) => {
+    box.value = box.placeholder;
+    box.setSelectionRange(box.value.length, box.value.length);
+    fitPrompt(box);
+    box.focus();
+  };
+
   life.listen(root, "keydown", (event) => {
     const box = event.target;
     if (!(box instanceof HTMLTextAreaElement) || !box.dataset.termInput) return;
@@ -339,9 +349,7 @@ export function listenPrompts(root, life, handlers) {
       box.setRangeText("\n", box.selectionStart, box.selectionEnd, "end");
       fitPrompt(box);
     } else if (action.accept) {
-      box.value = box.placeholder;
-      box.setSelectionRange(box.value.length, box.value.length);
-      fitPrompt(box);
+      accept(box);
     } else if (action.send) {
       send(box, box.dataset.termInput);
     } else if (!event.repeat) {
@@ -408,6 +416,7 @@ export function listenPrompts(root, life, handlers) {
     const pane = button.dataset.termPane;
     const box = boxOf(pane);
     if (button.dataset.termKey === "Enter" && box && box.value.trim()) send(box, pane);
+    else if (button.dataset.termKey === "Tab" && box && box.value === "" && box.placeholder !== PROMPT_PLACEHOLDER) accept(box);
     else press(box, pane, button.dataset.termKey);
   });
   return { press: (pane, key) => press(boxOf(pane), pane, key) };
