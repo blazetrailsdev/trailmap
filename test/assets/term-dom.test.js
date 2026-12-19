@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { carryTermState, claudeInputRows, fitPrompt, holdsTyped, listenPrompts, mountTerm, paintPrompt, placePrompt, positionPrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
+import { PROMPT_PLACEHOLDER, carryTermState, claudeInputRows, fitPrompt, holdsTyped, listenPrompts, mountTerm, paintPrompt, placePrompt, positionPrompt, postJson, promptPlaceholder } from "../../app/assets/javascripts/term-input.js";
 import { linkHover } from "../../app/assets/javascripts/term-links.js";
 import { linkStories, paintScreen } from "../../app/assets/javascripts/pane-loop.js";
 
@@ -84,6 +84,32 @@ describe("listenPrompts", () => {
     expect(calls).toEqual([["send", "%3", "hi"], ["press", "%3", "Up"], ["press", "%3", "Escape"], ["send", "%3", "later"]]);
     expect(box.value).toBe("later");
     expect(document.getElementById("m-status").textContent).toBe("goes later");
+  });
+});
+
+describe("the Tab button", () => {
+  it("takes Claude's suggestion into an empty box, and presses Tab otherwise", async () => {
+    document.body.innerHTML = '<pre id="s"></pre>';
+    mountTerm(document.getElementById("s"), { id: "t", pane: "%9", label: "Message" });
+    const calls = [];
+    listenPrompts(document, life, (pane) => ({ send: async () => ({ ok: true }), press: async (key) => (pane === "%9" && calls.push(key), { ok: true }) }));
+    const box = document.getElementById("t");
+    const tab = () => document.querySelector('button[data-term-key="Tab"][data-term-pane="%9"]').click();
+    box.placeholder = "run the tests";
+    tab();
+    await settle();
+    expect(box.value).toBe("run the tests");
+    expect(calls).toEqual([]);
+    tab();
+    await settle();
+    expect(box.value).toBe("run the tests");
+    expect(calls).toEqual(["Tab"]);
+    box.value = "";
+    box.placeholder = PROMPT_PLACEHOLDER;
+    tab();
+    await settle();
+    expect(box.value).toBe("");
+    expect(calls).toEqual(["Tab", "Tab"]);
   });
 });
 
