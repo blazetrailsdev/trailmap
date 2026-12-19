@@ -49,6 +49,14 @@ export interface ReleaseRun {
   /** How ringo's runner exited, once it has. */
   exitCode?: number;
   finished?: string;
+  /** The step a failed run's log says failed, as ringo recorded it. */
+  failedStep?: string;
+  /** The run's trails checkout on ringo's host, which a failed run keeps for a day. */
+  worktree?: string;
+  /** Whether ringo will resume this run from the step after the last that succeeded. */
+  resumable?: boolean;
+  /** The run this one resumes. */
+  resumeOf?: string;
 }
 
 export const RELEASE_SCOPE = "@blazetrails";
@@ -57,6 +65,8 @@ export const RELEASE_ANCHOR = "@blazetrails/trails";
 /** How long one read of npm is reused. A page load costs ~75 registry requests. */
 export const NPM_CACHE_MS = 5 * 60_000;
 export const NPM_TIMEOUT_MS = 8_000;
+/** How long an npm login or 2FA link lasts once issued. */
+export const NPM_LINK_MS = 5 * 60_000;
 
 /** A version `release:version` accepts: `major.minor.patch[-pre]`. */
 export const VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/;
@@ -250,13 +260,20 @@ export interface RunStep {
   url?: string;
   /** The step's own lines of the log, the last `STEP_TAIL` of them. */
   tail: string;
+  /** When the step started and ended, from the markers' times; absent from a log without them. */
+  startedAt?: number;
+  endedAt?: number;
 }
 
 const STEP_TAIL = 30;
 /** A marker anywhere in a line: ringo's own may be glued to the end of a spinner frame. */
-const MARKER = /::release-step ([\w-]+) (start|ok|fail|skip)\b/;
+const MARKER = /::release-step ([\w-]+) (start|ok|fail|skip)\b(?: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\b)?/;
 /** Any ringo marker, which a step's log never shows. */
 const ANY_MARKER = /::release-[\w-]+(?: \S+)*/g;
+/** Any marker but bootstrap-packages.sh's `::release-time`, which `npmPrompt` reads. */
+const ANY_MARKER_BUT_TIME = /::release-(?!time\b)[\w-]+(?: \S+)*/g;
+/** bootstrap-packages.sh's time of an npm approval it is about to ask for. */
+const TIME_MARKER = /^::release-time (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$/;
 const STATE: Record<string, StepState> = { start: "running", ok: "ok", fail: "failed", skip: "skipped" };
 // An OSC sequence ends at BEL or ST (ESC \\) and never runs past its line, so
 // an unterminated one cannot swallow the markers after it.
@@ -287,6 +304,7 @@ export function cleanLine(raw: string): string {
  */
 export function runSteps(log: string, runStatus: string, kind = "release"): RunStep[] {
   const states = new Map<string, StepState>();
+  const times = new Map<string, { startedAt?: number; endedAt?: number }>();
   const lines = new Map<string, string[]>();
   let current: string | null = null;
   const keep = (text: string): void => {
@@ -304,6 +322,11 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
     for (let marker = MARKER.exec(rest); marker !== null; marker = MARKER.exec(rest)) {
       keep(rest.slice(0, marker.index));
       states.set(marker[1]!, STATE[marker[2]!]!);
+      if (marker[3] !== undefined) {
+        const at = Date.parse(marker[3]);
+        if (marker[2] === "start") times.set(marker[1]!, { startedAt: at });
+        else times.set(marker[1]!, { ...times.get(marker[1]!), endedAt: at });
+      }
       current = marker[2] === "start" ? marker[1]! : null;
       rest = rest.slice(marker.index + marker[0].length);
     }
@@ -327,7 +350,7 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
     const marked = states.get(key) ?? "pending";
     const ended = marked !== "pending" && marked !== "running";
     const state = marked === "running" && runStatus !== "running" ? "failed" : marked;
-    return { key, label, note, state, ended, tail: (lines.get(key) ?? []).join("\n").trim() };
+    return { key, label, note, state, ended, tail: (lines.get(key) ?? []).join("\n").trim(), ...times.get(key) };
   });
 }
 
@@ -339,7 +362,18 @@ export function runSteps(log: string, runStatus: string, kind = "release"): RunS
  * variable (`$pr`), never a URL or a pane, so it does not match, and quotes an
  * error.
  */
-export function runFacts(log: string): { pr: number | null; sha: string | null; agents: string[]; consumer: number | null; error: string | null } {
+export function runFacts(log: string): {
+  pr: number | null;
+  sha: string | null;
+  agents: string[];
+  consumer: number | null;
+  error: string | null;
+  /** The rc the Release candidate step waits for, and the release.yml run publishing it: the last ones named. */
+  rc: string | null;
+  rcRun: string | null;
+  /** Where a failed run's checkout was kept. */
+  worktree: string | null;
+} {
   const text = log.replace(ANSI, "").replace(/\r/g, "\n");
   const pr = /::release-pr https:\/\/github\.com\/blazetrailsdev\/trails\/pull\/(\d+)\b/.exec(text);
   const sha = /::release-sha ([0-9a-f]{40})\b/.exec(text);
@@ -347,12 +381,18 @@ export function runFacts(log: string): { pr: number | null; sha: string | null; 
   const consumer = [...text.matchAll(/::release-consumer https:\/\/github\.com\/blazetrailsdev\/trailmap\/pull\/(\d+)\b/g)].at(-1);
   // The pane's echo of the script quotes its error: `echo "::release-error …"`.
   const error = [...text.matchAll(/(?<!")::release-error ([^\n]+)/g)].at(-1);
+  const rc = [...text.matchAll(/::release-rc (\d[0-9A-Za-z.-]*-rc\.g[0-9a-f]{7})\b/g)].at(-1);
+  const rcRun = [...text.matchAll(/::release-rc-run (https:\/\/github\.com\/blazetrailsdev\/trails\/actions\/runs\/\d+)\b/g)].at(-1);
+  const worktree = [...text.matchAll(/^::release-worktree (\/\S+)/gm)].at(-1);
   return {
     pr: pr ? Number(pr[1]) : null,
     sha: sha?.[1] ?? null,
     agents: [...new Set(agents)],
     consumer: consumer ? Number(consumer[1]) : null,
     error: error ? error[1]!.trim() : null,
+    rc: rc?.[1] ?? null,
+    rcRun: rcRun?.[1] ?? null,
+    worktree: worktree?.[1] ?? null,
   };
 }
 
@@ -362,7 +402,7 @@ export function runFacts(log: string): { pr: number | null; sha: string | null; 
  * however ringo's own watch of it ended: the operator can finish a release
  * ringo gave up on. An older run of that version did fail, and says so.
  */
-export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, steps: RunStep[] = [], going = false): { status: string; text: string } {
+export function runBadge(run: Pick<ReleaseRun, "status" | "failedStep" | "kind">, published: boolean, steps: RunStep[] = [], going = false): { status: string; text: string } {
   // After the publish, the run still re-pins trailmap's bump PR: that step says
   // whether the release is done.
   const consumer = steps.find((step) => step.key === "consumer");
@@ -383,7 +423,16 @@ export function runBadge(run: Pick<ReleaseRun, "status">, published: boolean, st
   const failed = failedSteps.at(-1);
   if (failed !== undefined && ["release-tag", "tag", "release"].includes(failed.key)) return { status: "failed", text: `needs attention: ${failed.label} failed` };
   if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };
+  // Without the log, ringo's row names the step that failed.
+  if (steps.length === 0 && run.failedStep !== undefined && run.failedStep !== "" && run.status !== "running") {
+    return { status: "failed", text: `failed at ${stepLabel(run.failedStep, run.kind)}` };
+  }
   return { status: run.status, text: run.status };
+}
+
+/** A step's label, by its key: the key itself for a step this app has no label for. */
+export function stepLabel(key: string, kind = "release"): string {
+  return (kind === "tag" ? TAG_STEPS : RELEASE_STEPS).find((step) => step[0] === key)?.[1] ?? key;
 }
 
 /** A stack trace's frame, which never says why a step failed. */
@@ -444,6 +493,8 @@ export interface NpmPrompt {
   replaced: boolean;
   /** The log has moved past it: npm took the approval. */
   approved: boolean;
+  /** When bootstrap-packages.sh asked npm for it (`::release-time`); null for a log without times. */
+  issuedAt: number | null;
 }
 
 /**
@@ -464,7 +515,7 @@ export function stepLines(log: string, step: string): string[] {
   if (start === -1) return [];
   const rest = log.slice(start).split("\n").slice(1);
   const end = rest.findIndex((line) => MARKER.test(line.replace(ANSI, "")));
-  return (end === -1 ? rest : rest.slice(0, end)).map((line) => cleanLine(line.replace(ANY_MARKER, ""))).filter((line) => line.trim() !== "");
+  return (end === -1 ? rest : rest.slice(0, end)).map((line) => cleanLine(line.replace(ANY_MARKER_BUT_TIME, ""))).filter((line) => line.trim() !== "");
 }
 
 /**
@@ -473,10 +524,16 @@ export function stepLines(log: string, step: string): string[] {
  * whether it replaced one npm let expire, and whether the log has gone past it.
  */
 export function npmPrompt(lines: string[]): NpmPrompt | null {
-  const prompts: { link: string; answered: boolean }[] = [];
+  const prompts: { link: string; answered: boolean; issuedAt: number | null }[] = [];
+  let asked: number | null = null;
   for (const line of lines) {
+    const time = TIME_MARKER.exec(line.trim());
+    if (time !== null) {
+      asked = Date.parse(time[1]!);
+      continue;
+    }
     const link = line.match(LOGIN_URL)?.at(-1);
-    if (link !== undefined) prompts.push({ link, answered: false });
+    if (link !== undefined) prompts.push({ link, answered: false, issuedAt: asked });
     else if (prompts.length > 0 && !NOT_ANSWERED.test(line.trim())) prompts.at(-1)!.answered = true;
   }
   const last = prompts.at(-1);
@@ -488,8 +545,9 @@ export function npmPrompt(lines: string[]): NpmPrompt | null {
     nth: new Set(prompts.map((p) => p.link)).size,
     replaced: before !== undefined && !before.answered && before.link !== last.link,
     approved: last.answered,
+    issuedAt: last.issuedAt,
   };
 }
 
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };
+export const Release = { stepLabel, failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };

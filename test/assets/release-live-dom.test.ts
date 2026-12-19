@@ -226,6 +226,16 @@ describe("tickClocks", () => {
     tickClocks(root, clock);
     expect(root.querySelector("[data-since]")!.textContent).toBe("8m 19s");
   });
+
+  it("counts an npm link down to its expiry, then says it expired", () => {
+    const clock = serverClock(100_000, () => 0);
+    const root = html('<div><span data-until="400000"></span></div>');
+    tickClocks(root, clock);
+    expect(root.querySelector("[data-until]")!.textContent).toBe("expires in 5m 0s");
+    clock.at(400_000);
+    tickClocks(root, clock);
+    expect(root.querySelector("[data-until]")!.textContent).toBe("expired");
+  });
 });
 
 describe("loadPlan with a version", () => {

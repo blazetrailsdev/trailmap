@@ -1,0 +1,29 @@
+::release-step checkout start 2026-12-19T10:00:00Z
+Preparing worktree (detached HEAD 5fe69aa6f2)
+
+::release-step checkout ok 2026-12-19T10:00:04Z
+
+::release-step install start 2026-12-19T10:00:04Z
+Done in 41.2s using pnpm v12.0.0
+
+::release-step install ok 2026-12-19T10:00:46Z
+
+::release-step bootstrap start 2026-12-19T10:00:46Z
+Publishing @blazetrails/newpkg@0.1.0-alpha0.15 (npm asks for 2FA: a code, or a browser link for a passkey).
+::release-time 2026-12-19T10:03:10Z
+Authenticate your account at:
+https://www.npmjs.com/auth/cli/6140147c-37e2-4b71-8b12-90c97c6a032f
+Press ENTER to open in the browser...
+
++ @blazetrails/newpkg@0.1.0-alpha0.15
+
+::release-step bootstrap ok 2026-12-19T10:05:00Z
+
+::release-step pr start 2026-12-19T10:06:00Z
+::release-pr https://github.com/blazetrailsdev/trails/pull/11580
+
+::release-step pr ok 2026-12-19T10:06:03Z
+
+::release-step rc-publish start 2026-12-19T10:06:03Z
+::release-rc 0.1.0-alpha0.15-rc.g1a2b3c4
+::release-rc-run https://github.com/blazetrailsdev/trails/actions/runs/20412345678

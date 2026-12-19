@@ -151,6 +151,23 @@ beforeAll(async () => {
       res.writeHead(200, { "content-type": "text/plain" });
       return res.end(RUN_LOG);
     }
+    // ringo's timed markers: a run waiting on an npm 2FA link, one at its rc, and a failed one it offers to resume.
+    const timed = { "/ringo-timed": "release-timed.log", "/ringo-rc": "release-timed-rc.log" }[url.pathname.replace(/\/(api\/releases|releases\/output)$/, "")];
+    if (timed !== undefined && url.pathname.endsWith("/api/releases")) {
+      return json([{ id: "release-15", version: "0.1.0-alpha0.15", status: "running", started: "2026-12-19T10:00:00Z", seconds: 400, pane: "%41" }]);
+    }
+    if (timed !== undefined) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      getFs().readFile(`test/fixtures/${timed}`, "utf8").then((log) => res.end(log));
+      return;
+    }
+    if (url.pathname === "/ringo-resume/api/releases") {
+      return json([{ id: "release-15r", version: "0.1.0-alpha0.15", status: "failed", started: "2026-12-19T10:00:00Z", seconds: 900, exitCode: 1, pr: "https://github.com/blazetrailsdev/trails/pull/11580", failedStep: "checks", resumable: true }]);
+    }
+    if (url.pathname === "/ringo-resume/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end("::release-step checks start 2026-12-19T10:10:00Z\nred\n::release-step checks fail 2026-12-19T10:15:00Z\n::release-worktree /srv/wt/trails-release-v0.1.0-alpha0.15-17\n");
+    }
     res.writeHead(404);
     res.end("not found");
   });
@@ -765,5 +782,42 @@ describe("seenAt", () => {
     const { seenAt } = await import("../../app/controllers/releases-controller.ts");
     expect(seenAt("seen-at-test", 1000)).toBe(1000);
     expect(seenAt("seen-at-test", 5000)).toBe(1000);
+  });
+});
+
+describe("ReleasesController#show on a log with times", () => {
+  it("dates the npm link from the log and counts down to its expiry, and dates the step from its marker", async () => {
+    at("ringo-timed");
+    const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
+    expect(body).toContain("Link issued 2026-12-19 10:03 UTC");
+    expect(body).toContain(`data-until="${Date.parse("2026-12-19T10:03:10Z") + 5 * 60_000}"`);
+    expect(body).toContain(`Now: <b>Bootstrap</b> · started <span data-since="${Date.parse("2026-12-19T10:00:46Z")}">`);
+    expect(body).not.toContain("first seen");
+    // Install took 42 seconds, by its markers.
+    expect(body).toMatch(/data-step="install"[\s\S]*?· ok · 42s/);
+  });
+
+  it("links the rc-publish step's release.yml run and names the rc it waits for", async () => {
+    at("ringo-rc");
+    const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
+    expect(body).toContain("waits for <code>0.1.0-alpha0.15-rc.g1a2b3c4</code>");
+    expect(body).toContain('<a href="https://github.com/blazetrailsdev/trails/actions/runs/20412345678">release.yml run</a>');
+  });
+
+  it("offers Resume run for a run ringo will resume, and says where its worktree is kept", async () => {
+    at("ringo-resume");
+    const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
+    expect(body).toContain('data-release-resume="release-15r">Resume run</button>');
+    expect(body).toContain("<code>/srv/wt/trails-release-v0.1.0-alpha0.15-17</code>");
+  });
+});
+
+describe("ReleasesController#index with ringo's failed step", () => {
+  it("says where a failed run stopped, and the next release in a line", async () => {
+    at("ringo-resume");
+    const body = (await get("index")).body;
+    expect(body).toContain("failed at CI");
+    expect(body).toContain("Next release:");
+    expect(body).toContain("no run in flight");
   });
 });
