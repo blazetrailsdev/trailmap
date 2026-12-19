@@ -23,13 +23,13 @@
 <body>
   <% const navItems = [["RFCs", rfcsPath()], ["Backlog", backlogPath()], ["Dashboard", dashboardPath()], ["Packages", packagesPath()], ["Audits", auditsPath()], ["Releases", releasesPath()], ["Deploys", deploysPath()], ["Sessions", sessionsPath()], ["Log", logPath()]].map(([label, path]) => [label, path, navMark(path)] as const); %>
   <% const ringoBacked = new Set(["Audits", "Releases", "Deploys", "Sessions"]); %>
-  <% const navCurrent = navItems.find(([, , mark]) => mark)?.[0] ?? ""; %>
+  <% const navCurrent = navItems.find(([, , mark]) => mark); %>
   <% const pr = previewPr(); if (pr !== null) { %>
     <div class="preview-banner" role="status">Preview of <a href="https://github.com/blazetrailsdev/trailmap/pull/<%= pr %>">trailmap#<%= pr %></a>, built from its head. The data is a copy of production; changes made here are not kept. ringo is read through a GET-only proxy, so the fleet controls are off.</div>
   <% } %>
   <nav class="nav">
     <a class="nav-brand" href="<%= rootPath() %>"><%= imageTag("/mark.svg", { size: 24, alt: "" }) %>trailmap</a>
-    <span class="nav-current" aria-hidden="true"><%= navCurrent %></span>
+    <% if (navCurrent) { %><a class="nav-current" href="<%= navCurrent[1] %>"><%= navCurrent[0] %></a><% } else { %><span class="nav-current"></span><% } %>
     <input type="checkbox" id="navToggle" class="nav-toggle">
     <label for="navToggle" class="nav-burger" aria-label="Menu"><span></span><span></span><span></span></label>
     <nav class="nav-links">

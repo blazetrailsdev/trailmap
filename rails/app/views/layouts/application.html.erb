@@ -26,10 +26,10 @@
   <% end %>
   <% nav_items = [ [ "RFCs", rfcs_path ], [ "Backlog", backlog_path ], [ "Dashboard", dashboard_path ], [ "Packages", packages_path ], [ "Audits", audits_path ], [ "Deploys", deploys_path ], [ "Sessions", sessions_path ], [ "Log", log_path ] ].map { |label, path| [ label, path, nav_mark(path) ] } %>
   <% ringo_backed = %w[Audits Deploys Sessions] %>
-  <% nav_current = nav_items.find { |_, _, mark| mark }&.first.to_s %>
+  <% nav_current = nav_items.find { |_, _, mark| mark } %>
   <nav class="nav">
     <a class="nav-brand" href="<%= root_path %>"><%= image_tag "/mark.svg", size: 24, alt: "" %>trailmap</a>
-    <span class="nav-current" aria-hidden="true"><%= nav_current %></span>
+    <% if nav_current %><a class="nav-current" href="<%= nav_current[1] %>"><%= nav_current[0] %></a><% else %><span class="nav-current"></span><% end %>
     <input type="checkbox" id="navToggle" class="nav-toggle">
     <label for="navToggle" class="nav-burger" aria-label="Menu"><span></span><span></span><span></span></label>
     <nav class="nav-links">
