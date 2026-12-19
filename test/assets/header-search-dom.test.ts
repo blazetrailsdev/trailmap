@@ -44,7 +44,7 @@ describe("markMatches", () => {
 const DOM = `
   <form class="nav-search"><input name="q"></form>
   <button id="other">x</button><input id="field">
-  <dialog id="headerSearch" data-action="/search"><form><input name="q"><button type="button" class="palette-cancel" data-header-search-close>Cancel</button></form><div class="palette-scopes" hidden></div><div class="palette-body"></div><a class="header-search-all" href="#" hidden>All results</a></dialog>`;
+  <dialog id="headerSearch" data-action="/search"><form><input name="q"><button type="button" class="palette-cancel" data-header-search-close>Cancel</button></form><div class="palette-scopes" hidden></div><div class="header-search-count"></div><div class="palette-body"></div><a class="header-search-all" href="#" hidden>All results</a></dialog>`;
 const RESULT = '<main><div class="box"><div class="box-header">1 result</div><div class="item-row"><a href="/stories/x">x</a></div></div></main>';
 
 function setup() {
@@ -233,5 +233,61 @@ describe("draw", () => {
     expect(dialog.querySelector(".palette-body")!.innerHTML).toBe("");
     expect(dialog.querySelector("input")!.hasAttribute("aria-activedescendant")).toBe(false);
     expect(SEARCH_KINDS.map(([kind]) => kind)).toEqual(["rfc", "story"]);
+  });
+});
+
+describe("the review's cases", () => {
+  const row = (href: string, tag: string) => `<div class="item-row"><a class="row-title" href="${href}">${href}</a><span class="tag">${tag}</span></div>`;
+  const page = (...rows: string[]) => `<main><div class="box"><div class="box-header">${rows.length} results</div>${rows.join("")}</div></main>`;
+
+  it("falls back to All when the picked kind has no rows in a new answer, and opens on All", async () => {
+    const { dialog, header } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    input.value = "x";
+    await run(dialog, async () => new Response(page(row("/rfc/1", "RFC"), row("/story/a", "story"))));
+    (dialog.querySelector('[data-header-search-scope="rfc"]') as HTMLElement).click();
+    await run(dialog, async () => new Response(page(row("/story/b", "story"))));
+    expect(dialog.querySelector('[aria-pressed="true"]')?.getAttribute("data-header-search-scope")).toBe("all");
+    expect([...dialog.querySelectorAll(".row-title")].map((a) => a.getAttribute("href"))).toEqual(["/story/b"]);
+    key(input, "ArrowDown");
+    expect(dialog.querySelector('[aria-selected="true"] a')?.getAttribute("href")).toBe("/story/b");
+    dialog.dataset.scope = "story";
+    dialog.close();
+    header.click();
+    expect(dialog.dataset.scope).toBe("all");
+  });
+
+  it("drops a picked row the moment the query changes, so Enter submits the new query", async () => {
+    const { dialog } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    input.value = "x";
+    await run(dialog, async () => new Response(page(row("/story/a", "story"))));
+    key(input, "ArrowDown");
+    input.value = "xy";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(dialog.querySelector('[aria-selected="true"]')).toBeNull();
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
+  it("puts the group whose best row ranks first on top", async () => {
+    const { dialog } = setup();
+    (dialog.querySelector("input") as HTMLInputElement).value = "x";
+    await run(dialog, async () => new Response(page(row("/story/a", "story"), row("/rfc/1", "RFC"))));
+    expect([...dialog.querySelectorAll(".palette-group")].map((g) => g.textContent)).toEqual(["Stories", "RFCs"]);
+  });
+
+  it("is a listbox only while it holds rows, the count line outside it", async () => {
+    const { dialog } = setup();
+    const body = dialog.querySelector(".palette-body")!;
+    (dialog.querySelector("input") as HTMLInputElement).value = "x";
+    await run(dialog, async () => new Response(page(row("/story/a", "story"))));
+    expect(body.getAttribute("role")).toBe("listbox");
+    expect(body.querySelector(".header-search-count")).toBeNull();
+    expect(dialog.querySelector(".header-search-count")?.textContent).toBe("1 results");
+    await run(dialog, async () => { throw new TypeError("offline"); });
+    expect(body.hasAttribute("role")).toBe(false);
+    expect(dialog.querySelector(".header-search-count")?.textContent).toBe("");
   });
 });

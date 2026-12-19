@@ -105,9 +105,13 @@ describe("the dashboard palette", () => {
     }
   });
 
-  it("draws no search field of its own: the header's search is the page's", () => {
+  it("draws no search field of its own, only the palette's tap opener, which opens it", () => {
     expect(document.getElementById("fleetSearch")).toBeNull();
     expect(document.querySelector(".list-toolbar input")).toBeNull();
+    palette().close();
+    byId("fleetSearchBtn").click();
+    expect(palette().open).toBe(true);
+    palette().close();
   });
 });
 

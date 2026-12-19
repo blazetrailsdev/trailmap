@@ -621,8 +621,11 @@ ul { margin: 0 0 10px 20px; }
 
 /* The list's toolbar: the actions, at the right edge as GitHub's are. */
 .list-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 8px 0 16px; }
+/* The palette's tap opener: a phone has no ⌘K. */
+#fleetSearchBtn { display: none; }
 @media (max-width: 700px) {
   .list-toolbar { flex-wrap: wrap; }
+  #fleetSearchBtn { display: inline-flex; margin-right: auto; }
 }
 .chip:focus-visible, .expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -1712,7 +1715,8 @@ body.audit-reading { overflow: hidden; }
 .header-search .palette-input input { font-size: 16px; }
 .header-search .palette-input input::-webkit-search-cancel-button { display: none; }
 .header-search .palette-body:empty { display: none; }
-.header-search-count { padding: 4px 8px 8px; font-size: 12px; }
+.header-search-count { flex: none; padding: 8px 16px 0; font-size: 12px; }
+.header-search-count:empty { display: none; }
 .header-search .item-row.on { background: color-mix(in srgb, var(--ink-3) 14%, transparent); box-shadow: inset 4px 0 0 var(--accent); }
 .header-search .item-row mark { background: var(--yellow-bg); color: inherit; font-weight: 600; }
 .header-search-all { display: block; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }

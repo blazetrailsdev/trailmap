@@ -2,7 +2,8 @@
  * The header's search: an input in the nav that opens a modal, which searches
  * as you type. Results are the `/search?q=` page's own rows, read from its
  * HTML, so the modal and the page never disagree on matching or ranking.
- * As the dashboard's palette did, it groups them by kind under scope chips,
+ * As the dashboard's palette did, it groups them by kind under scope chips
+ * (a group sits where its best row ranks, so the page's order still leads),
  * marks the match, and lets ↑ and ↓ pick a row that Enter opens. Enter with
  * no row picked, or "All results", goes to the page. "/" opens it anywhere.
  */
@@ -16,7 +17,7 @@ export const SEARCH_KINDS = [
   ["story", "Stories"],
 ];
 
-const kindOf = (row) => (/^RFC$/.test(row.querySelector(".tag")?.textContent.trim() ?? "") ? "rfc" : "story");
+const kindOf = (row) => (row.querySelector(".tag")?.textContent.trim() === "RFC" ? "rfc" : "story");
 
 /**
  * The rows (up to `max` of each kind), each row's kind, the count line and
@@ -82,11 +83,13 @@ export function draw(dialog) {
   const found = answers.get(dialog);
   if (!found || !found.rows.length) {
     if (chips) { chips.hidden = true; chips.innerHTML = ""; }
+    body.removeAttribute("role");
     input.removeAttribute("aria-activedescendant");
     return;
   }
-  const scope = dialog.dataset.scope || "all";
   const counts = Object.fromEntries(SEARCH_KINDS.map(([kind]) => [kind, found.kinds.filter((k) => k === kind).length]));
+  if (!counts[dialog.dataset.scope]) dialog.dataset.scope = "all";
+  const scope = dialog.dataset.scope;
   if (chips) {
     const chip = (kind, label) =>
       `<button type="button" class="chip" data-header-search-scope="${kind}" aria-pressed="${scope === kind}">${esc(label)}</button>`;
@@ -95,10 +98,10 @@ export function draw(dialog) {
   }
   const query = input.value;
   const box = dialog.ownerDocument.createElement("div");
-  box.innerHTML = `<div class="header-search-count muted">${esc(found.count)}</div>`;
   let n = 0;
   const selected = Number(dialog.dataset.selected ?? -1);
-  for (const [kind, label] of SEARCH_KINDS) {
+  const ranked = [...SEARCH_KINDS].sort(([a], [b]) => rank(found.kinds, a) - rank(found.kinds, b));
+  for (const [kind, label] of ranked) {
     if (scope !== "all" && scope !== kind) continue;
     const mine = found.rows.filter((_, i) => found.kinds[i] === kind);
     if (!mine.length) continue;
@@ -114,10 +117,21 @@ export function draw(dialog) {
       for (const el of row.querySelectorAll(".row-title, code, .search-snippet")) markMatches(el, query);
     }
   }
+  body.setAttribute("role", "listbox");
   body.replaceChildren(...box.childNodes);
+  const count = dialog.querySelector(".header-search-count");
+  if (count) count.textContent = found.count;
   if (selected >= 0 && selected < n) input.setAttribute("aria-activedescendant", `header-search-opt-${selected}`);
   else input.removeAttribute("aria-activedescendant");
 }
+
+const clearCount = (dialog) => {
+  const count = dialog.querySelector(".header-search-count");
+  if (count) count.textContent = "";
+};
+
+/** Where a kind's best row ranks on the page; a kind with no rows goes last. */
+const rank = (kinds, kind) => (kinds.includes(kind) ? kinds.indexOf(kind) : Infinity);
 
 /** The rows `draw` drew, in the order ↑ and ↓ move through them. */
 const options = (dialog) => [...dialog.querySelectorAll('.palette-body [role="option"]')];
@@ -157,7 +171,7 @@ export async function run(dialog, fetcher = fetch) {
   all.href = url;
   all.hidden = q === "";
   dialog.dataset.selected = "-1";
-  if (q === "") { answers.delete(dialog); body.innerHTML = ""; draw(dialog); return; }
+  if (q === "") { answers.delete(dialog); body.innerHTML = ""; draw(dialog); clearCount(dialog); return; }
   let html;
   try {
     const response = await fetcher(url, { headers: { Accept: "text/html" } });
@@ -168,6 +182,7 @@ export async function run(dialog, fetcher = fetch) {
     if (mine !== asked) return;
     answers.delete(dialog);
     draw(dialog);
+    clearCount(dialog);
     body.innerHTML = '<div class="empty">Search did not answer. The full page may.</div>';
     return;
   }
@@ -176,6 +191,7 @@ export async function run(dialog, fetcher = fetch) {
   answers.set(dialog, found);
   if (!found.rows.length) {
     draw(dialog);
+    clearCount(dialog);
     body.innerHTML = found.empty ? `<div class="empty">${found.empty}</div>` : "";
     if (!found.empty) all.hidden = true;
     return;
@@ -190,6 +206,7 @@ function open(seed) {
   if (!dialog || dialog.open) return;
   const input = dialog.querySelector("input[name=q]");
   if (seed) input.value = seed;
+  dialog.dataset.scope = "all";
   dialog.showModal();
   input.focus();
   if (seed) input.setSelectionRange(input.value.length, input.value.length);
@@ -230,7 +247,12 @@ export function installHeaderSearch(root = document) {
     if (event.target.matches?.(".nav-search input")) {
       if (!event.isComposing) carry(event.target);
     } else if (event.target.matches?.("#headerSearch input[name=q]")) {
-      search(event.target.closest("dialog"));
+      const dialog = event.target.closest("dialog");
+      if (dialog.dataset.selected !== "-1") {
+        dialog.dataset.selected = "-1";
+        draw(dialog);
+      }
+      search(dialog);
     }
   });
   root.addEventListener("keydown", (event) => {
