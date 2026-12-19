@@ -287,7 +287,10 @@ export async function nextRelease(last: string | null): Promise<Pick<ReleasePlan
     const compare = await github<{ total_commits: number }>(`compare/v${encodeURIComponent(last)}...${await head}?per_page=1`);
     return { count: compare.total_commits, url: `${WEB}/compare/v${encodeURIComponent(last)}...main` };
   };
-  const mainCi = async () => mainCiFrom((await github<{ workflow_runs: WorkflowRun[] }>("actions/workflows/ci.yml/runs?branch=main&per_page=50")).workflow_runs, await head);
+  const mainCi = async () => {
+    const [runs, sha] = await Promise.all([github<{ workflow_runs: WorkflowRun[] }>("actions/workflows/ci.yml/runs?branch=main&per_page=50"), head]);
+    return mainCiFrom(runs.workflow_runs, sha);
+  };
   const [commits, ci] = await Promise.all([read(commitsSince()), read(mainCi())]);
   return { commits, ci };
 }

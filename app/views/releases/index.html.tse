@@ -16,7 +16,7 @@
   <p class="field-note release-next">Next release:
     <% if (next.commits.value !== null) { %><a href="<%= next.commits.value.url %>"><%= next.commits.value.count %> commit<% if (next.commits.value.count !== 1) { %>s<% } %></a> since v<%= last %><% } else { %>commits unknown<% } %>
     · <code>main</code> CI <% if (next.ci.value !== null) { %><a href="<%= next.ci.value.url %>"><%= next.ci.value.state %></a><% if (next.ci.value.last) { %>, last completed <a href="<%= next.ci.value.last.url %>"><%= next.ci.value.last.state %></a><% } %><% } else { %>unknown<% } %>
-    · <% if (active !== null) { %><a href="<%= releaseRunPath(active) %>">v<%= active.version %> in flight</a><% } else { %>no run in flight<% } %>
+    · <% if (active !== null) { %><a href="<%= releaseRunPath(active) %>">v<%= active.version %> in flight</a><% } else if (runsProblem !== null) { %>runs unknown<% } else { %>no run in flight<% } %>
   </p>
 <% } %>
 <% if (active !== null) { %>

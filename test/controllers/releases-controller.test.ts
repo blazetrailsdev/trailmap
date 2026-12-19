@@ -837,13 +837,40 @@ describe("ReleasesController#index with ringo's failed step", () => {
     expect(body).toContain("no run in flight");
   });
 
-  it("says failed at the step ringo names once the PR is merged and nothing after it failed", async () => {
+  it("names no step GitHub has since seen through, once the PR is merged", async () => {
     at("ringo-resume");
     github = {
       "pulls/11580": { state: "closed", merged: true, merge_commit_sha: MERGE_SHA, merged_at: "2026-12-19T11:00:00Z", closed_at: null, head: { sha: "c0ffee1" } },
       [`actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`]: { workflow_runs: [] },
       "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.15&per_page=1": { workflow_runs: [] },
     };
-    expect((await get("index")).body).toContain("failed at CI");
+    const body = (await get("index")).body;
+    expect(body).not.toContain("failed at CI");
+    expect(body).toContain(">failed</span>");
+  });
+
+  it("says failed at the step ringo names when GitHub cannot say more", async () => {
+    at("ringo-resume");
+    expect((await get("index")).body).toContain(">failed at CI</span>");
+  });
+
+  it("says running, not that the PR is open, while Tag and Publish follow the merge", async () => {
+    at("ringo-resume");
+    github = {
+      "pulls/11580": { state: "closed", merged: true, merge_commit_sha: MERGE_SHA, merged_at: new Date().toISOString(), closed_at: null, head: { sha: "c0ffee1" } },
+      [`actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`]: { workflow_runs: [{ ...workflowRun, status: "in_progress", conclusion: null }] },
+      "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.15&per_page=1": { workflow_runs: [] },
+    };
+    const body = (await get("index")).body;
+    expect(body).toContain(">running</span>");
+    expect(body).not.toContain("the PR is still open");
+  });
+
+  it("says runs are unknown, not that none is in flight, when ringo cannot be read", async () => {
+    setEnv("NPM_REGISTRY", `${base}/npm`);
+    setEnv("RINGO_BASE", await closedRingoBase());
+    const body = (await get("index")).body;
+    expect(body).toContain("runs unknown");
+    expect(body).not.toContain("no run in flight");
   });
 });
