@@ -291,3 +291,23 @@ describe("the review's cases", () => {
     expect(dialog.querySelector(".header-search-count")?.textContent).toBe("");
   });
 });
+
+describe("reopening after a pick", () => {
+  it("drops the pick at once, so typing then Enter submits while the fetch is pending", async () => {
+    const { dialog, header } = setup();
+    const input = dialog.querySelector("input") as HTMLInputElement;
+    input.value = "x";
+    await run(dialog, async () => new Response('<main><div class="box"><div class="box-header">1</div><div class="item-row"><a class="row-title" href="/story/a">a</a><span class="tag">story</span></div></div></main>'));
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    key(input, "ArrowDown");
+    dialog.close();
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    header.click();
+    expect(dialog.querySelector('[aria-selected="true"]')).toBeNull();
+    input.value = "xy";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+  });
+});

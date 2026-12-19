@@ -84,6 +84,7 @@ export function draw(dialog) {
   if (!found || !found.rows.length) {
     if (chips) { chips.hidden = true; chips.innerHTML = ""; }
     body.removeAttribute("role");
+    input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
     return;
   }
@@ -118,6 +119,7 @@ export function draw(dialog) {
     }
   }
   body.setAttribute("role", "listbox");
+  input.setAttribute("aria-expanded", "true");
   body.replaceChildren(...box.childNodes);
   const count = dialog.querySelector(".header-search-count");
   if (count) count.textContent = found.count;
@@ -171,6 +173,7 @@ export async function run(dialog, fetcher = fetch) {
   all.href = url;
   all.hidden = q === "";
   dialog.dataset.selected = "-1";
+  draw(dialog);
   if (q === "") { answers.delete(dialog); body.innerHTML = ""; draw(dialog); clearCount(dialog); return; }
   let html;
   try {
