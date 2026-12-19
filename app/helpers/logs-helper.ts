@@ -67,6 +67,7 @@ const FLEET_CONTROL_VERBS: Readonly<Record<string, string>> = {
   "external-review/forward": "Forwarded a review of",
   "release/start": "Started a release",
   "release/tag": "Tagged a release by hand",
+  "release/resume": "Resumed a release run",
 };
 
 function pullRequest(params: Record<string, unknown>) {

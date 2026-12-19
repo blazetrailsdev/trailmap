@@ -36,7 +36,8 @@ module LogsHelper
     "api/pr-trust" => "Trusted",
     "external-review/forward" => "Forwarded a review of",
     "release/start" => "Started a release",
-    "release/tag" => "Tagged a release by hand"
+    "release/tag" => "Tagged a release by hand",
+    "release/resume" => "Resumed a release run"
   }.freeze
 
   # One logged action in words; an action with no sentence yet reads as its

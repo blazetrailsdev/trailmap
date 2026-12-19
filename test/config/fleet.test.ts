@@ -86,6 +86,7 @@ describe("FLEET_CONTROLS", () => {
       "pause",
       "poke-stalled",
       "refresh-usage",
+      "release/resume",
       "release/start",
       "release/tag",
       "reviewer/assign",

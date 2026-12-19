@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt, stepLines } from "../../app/models/release.ts";
+import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt, stepLines, stepLabel } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -128,10 +128,10 @@ describe("runSteps", () => {
 
 describe("runFacts", () => {
   it("reads the PR, the merge commit and the agents, and not the script the pane echoes", async () => {
-    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [], consumer: null, error: null });
+    expect(runFacts(await alpha11())).toEqual({ pr: 11360, sha: null, agents: [], consumer: null, error: null, rc: null, rcRun: null, worktree: null });
     const sha = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
     const echoed = 'echo "::release-pr $pr"\n    echo "::release-agent ${pane}"\n';
-    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"], consumer: null, error: null });
+    expect(runFacts(`${echoed}::release-agent %77\r\n::release-agent %77\r\n::release-sha ${sha}\r\n`)).toEqual({ pr: null, sha, agents: ["%77"], consumer: null, error: null, rc: null, rcRun: null, worktree: null });
   });
 
   it("reads trailmap's bump PR, the last one named", () => {
@@ -275,6 +275,7 @@ describe("npmPrompt", () => {
       nth: 1,
       replaced: false,
       approved: false,
+      issuedAt: null,
     });
     expect(npmPrompt(await bootstrapTo(97))).toMatchObject({ kind: "login", approved: true });
   });
@@ -286,6 +287,7 @@ describe("npmPrompt", () => {
       nth: 2,
       replaced: false,
       approved: false,
+      issuedAt: null,
     });
   });
 
@@ -489,5 +491,58 @@ describe("npmCatalog(wanted)", () => {
       setEnv("NPM_REGISTRY", undefined);
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+const timed = (): Promise<string> => getFs().readFile("test/fixtures/release-timed.log", "utf8") as Promise<string>;
+const timedRc = (): Promise<string> => getFs().readFile("test/fixtures/release-timed-rc.log", "utf8") as Promise<string>;
+
+describe("runSteps on a log whose markers carry times", () => {
+  it("gives each finished step its times, and the running one its start", async () => {
+    const steps = runSteps(await timed(), "running");
+    const install = steps.find((step) => step.key === "install")!;
+    expect((install.endedAt! - install.startedAt!) / 1000).toBe(42);
+    const bootstrap = steps.find((step) => step.key === "bootstrap")!;
+    expect(bootstrap).toMatchObject({ state: "running", startedAt: Date.parse("2026-12-19T10:00:46Z") });
+    expect(bootstrap.endedAt).toBeUndefined();
+    expect(bootstrap.tail).not.toContain("::release-time");
+    expect(steps.find((step) => step.key === "commit")!.startedAt).toBeUndefined();
+  });
+});
+
+describe("npmPrompt on a log with times", () => {
+  it("dates the link by with_approval's ::release-time, never as its answer", async () => {
+    expect(npmPrompt(stepLines(await timed(), "bootstrap"))).toMatchObject({ kind: "2fa", approved: false, issuedAt: Date.parse("2026-12-19T10:03:10Z") });
+  });
+});
+
+describe("runFacts on a run at its release candidate", () => {
+  it("reads the rc the step waits for and its release.yml run, and not the script the pane echoes", async () => {
+    const echoed = 'echo "::release-rc $rc"\n  [ -n "$id" ] && echo "::release-rc-run https://github.com/blazetrailsdev/trails/actions/runs/$id"\n';
+    expect(runFacts(echoed + (await timedRc()))).toMatchObject({
+      pr: 11580,
+      rc: "0.1.0-alpha0.15-rc.g1a2b3c4",
+      rcRun: "https://github.com/blazetrailsdev/trails/actions/runs/20412345678",
+    });
+    expect(runFacts(echoed)).toMatchObject({ rc: null, rcRun: null });
+  });
+
+  it("drops the run link of an earlier rc once a re-pin names a new one", async () => {
+    const repinned = `${await timedRc()}::release-step rc-publish ok 2026-12-19T10:20:00Z\n::release-step rc-publish start 2026-12-19T11:00:00Z\n::release-rc 0.1.0-alpha0.15-rc.g9f8e7d6\n`;
+    expect(runFacts(repinned)).toMatchObject({ rc: "0.1.0-alpha0.15-rc.g9f8e7d6", rcRun: null });
+  });
+
+  it("reads where a failed run kept its worktree", () => {
+    expect(runFacts("The worktree is kept for 24 hours, for a look or a resume:\n::release-worktree /srv/wt/trails-release-v1.2.3-17\n").worktree).toBe("/srv/wt/trails-release-v1.2.3-17");
+  });
+});
+
+describe("runBadge without the log", () => {
+  it("names the step ringo's row says failed", () => {
+    expect(runBadge({ status: "failed", failedStep: "bootstrap" }, false)).toEqual({ status: "failed", text: "failed at Bootstrap" });
+    expect(runBadge({ status: "failed", failedStep: "tag", kind: "tag" }, false).text).toBe("failed at Tag");
+    expect(stepLabel("mystery")).toBe("mystery");
+    const merged = [{ key: "merge", label: "Merge", note: "", state: "ok" as const, ended: true, tail: "" }];
+    expect(runBadge({ status: "failed", failedStep: "rc-publish" }, false, merged).text).toBe("failed");
   });
 });

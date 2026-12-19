@@ -11,7 +11,8 @@
  * (release-live.js), reloading only when the page's shape changes. The
  * Terminal card, closed by default, holds the run's live pane with the prompt
  * and key pad of every other pane page, or a finished run's replayed log.
- * "Tag & push by hand" posts ringo's `release/tag`.
+ * "Tag & push by hand" posts ringo's `release/tag`, and "Resume run" its
+ * `release/resume`.
  */
 import { pageLife } from "./page-life.js";
 import { wireNotify } from "./release-notify.js";
@@ -174,6 +175,24 @@ function wireRetry(root) {
   }
 }
 
+/** "Resume run": the failed run again from the step after the last that succeeded, whose page it opens. */
+function wireResume(root) {
+  for (const button of root.querySelectorAll("[data-release-resume]")) {
+    button.addEventListener("click", async () => {
+      const status = document.getElementById("releaseRetryStatus");
+      button.disabled = true;
+      show(status, "Asking ringo to resume the run…", false);
+      try {
+        const run = JSON.parse(await control("release/resume", { id: button.dataset.releaseResume }));
+        location.href = `/releases/${encodeURIComponent(run.version)}?run=${encodeURIComponent(run.id)}`;
+      } catch (error) {
+        show(status, String(error.message || error), true);
+        button.disabled = false;
+      }
+    });
+  }
+}
+
 /** Each step log shows its newest lines when drawn and whenever it is opened. */
 function wireStepLogs(root) {
   for (const details of root.querySelectorAll("details.rs-log")) {
@@ -224,6 +243,7 @@ const notify = document.getElementById("notifyMe");
 if (notify) wireNotify(notify, document.getElementById("notifyStatus"));
 wireTag(document);
 wireRetry(document);
+wireResume(document);
 wireStepLogs(document);
 const card = wireTerminal();
 const screen = document.getElementById("releasePane");
