@@ -1,4 +1,6 @@
 [
+  { "id": "release-0.1.0-alpha0.98-1", "version": "0.1.0-alpha0.98", "status": "running", "started": "2026-12-19T10:00:00Z", "seconds": 400 },
+  { "id": "release-0.1.0-alpha0.99-1", "version": "0.1.0-alpha0.99", "status": "failed", "started": "2026-12-19T10:00:00Z", "seconds": 15701, "exitCode": 1, "pr": "https://github.com/blazetrailsdev/trails/pull/11580", "error": "main stayed red", "failedStep": "checks", "resumable": true },
   { "id": "release-0.1.0-alpha0.9-1", "version": "0.1.0-alpha0.9", "status": "running", "started": "2026-12-07T14:02:00Z", "seconds": 412, "logFile": "/home/dean/.btwhooks/panes/release-9.log" },
   { "id": "release-0.1.0-alpha0.8-1", "version": "0.1.0-alpha0.8", "status": "success", "started": "2026-12-04T23:10:00Z", "seconds": 8460, "pr": 11126 }
 ]

@@ -527,6 +527,11 @@ describe("runFacts on a run at its release candidate", () => {
     expect(runFacts(echoed)).toMatchObject({ rc: null, rcRun: null });
   });
 
+  it("drops the run link of an earlier rc once a re-pin names a new one", async () => {
+    const repinned = `${await timedRc()}::release-step rc-publish ok 2026-12-19T10:20:00Z\n::release-step rc-publish start 2026-12-19T11:00:00Z\n::release-rc 0.1.0-alpha0.15-rc.g9f8e7d6\n`;
+    expect(runFacts(repinned)).toMatchObject({ rc: "0.1.0-alpha0.15-rc.g9f8e7d6", rcRun: null });
+  });
+
   it("reads where a failed run kept its worktree", () => {
     expect(runFacts("The worktree is kept for 24 hours, for a look or a resume:\n::release-worktree /srv/wt/trails-release-v1.2.3-17\n").worktree).toBe("/srv/wt/trails-release-v1.2.3-17");
   });

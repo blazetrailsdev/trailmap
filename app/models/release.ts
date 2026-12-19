@@ -51,12 +51,8 @@ export interface ReleaseRun {
   finished?: string;
   /** The step a failed run's log says failed, as ringo recorded it. */
   failedStep?: string;
-  /** The run's trails checkout on ringo's host, which a failed run keeps for a day. */
-  worktree?: string;
   /** Whether ringo will resume this run from the step after the last that succeeded. */
   resumable?: boolean;
-  /** The run this one resumes. */
-  resumeOf?: string;
 }
 
 export const RELEASE_SCOPE = "@blazetrails";
@@ -382,7 +378,8 @@ export function runFacts(log: string): {
   // The pane's echo of the script quotes its error: `echo "::release-error …"`.
   const error = [...text.matchAll(/(?<!")::release-error ([^\n]+)/g)].at(-1);
   const rc = [...text.matchAll(/::release-rc (\d[0-9A-Za-z.-]*-rc\.g[0-9a-f]{7})\b/g)].at(-1);
-  const rcRun = [...text.matchAll(/::release-rc-run (https:\/\/github\.com\/blazetrailsdev\/trails\/actions\/runs\/\d+)\b/g)].at(-1);
+  // A run link named before the last rc is an earlier attempt's.
+  const rcRun = [...text.matchAll(/::release-rc-run (https:\/\/github\.com\/blazetrailsdev\/trails\/actions\/runs\/\d+)\b/g)].filter((match) => rc === undefined || match.index > rc.index).at(-1);
   const worktree = [...text.matchAll(/^::release-worktree (\/\S+)/gm)].at(-1);
   return {
     pr: pr ? Number(pr[1]) : null,
@@ -417,16 +414,15 @@ export function runBadge(run: Pick<ReleaseRun, "status" | "failedStep" | "kind">
   const repin = merged ? undefined : steps.find((step) => (step.key === "rc-publish" || step.key === "bump") && step.state === "failed" && step.ended);
   if (repin !== undefined) return { status: "failed", text: `failed at ${repin.label}` };
   // ringo is done, but the release is still moving on GitHub (`followOnGithub`).
-  if (going) return { status: "running", text: "running" };
+  const stopped = run.status !== "running" && run.failedStep !== undefined && run.failedStep !== "" ? stepLabel(run.failedStep, run.kind) : null;
+  if (going) return { status: "running", text: stopped === null ? "running" : `runner failed at ${stopped}; the PR is still open` };
   // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
   const failedSteps = steps.filter((step) => step.state === "failed" && !(merged && (step.key === "rc-publish" || step.key === "bump")));
   const failed = failedSteps.at(-1);
   if (failed !== undefined && ["release-tag", "tag", "release"].includes(failed.key)) return { status: "failed", text: `needs attention: ${failed.label} failed` };
   if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };
-  // Without the log, ringo's row names the step that failed.
-  if (steps.length === 0 && run.failedStep !== undefined && run.failedStep !== "" && run.status !== "running") {
-    return { status: "failed", text: `failed at ${stepLabel(run.failedStep, run.kind)}` };
-  }
+  // No step says it failed (the index reads no log): ringo's row names it.
+  if (stopped !== null) return { status: "failed", text: `failed at ${stopped}` };
   return { status: run.status, text: run.status };
 }
 

@@ -224,7 +224,7 @@ export async function followOnGithub(
   known: { sha: string | null; pr: number | null; endedAt: number; worked?: boolean },
 ): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null; head?: string }> {
   const open = (key: string): boolean => steps.some((step) => step.key === key && !step.ended);
-  const set = (from: RunStep[], key: string, change: Partial<RunStep>): RunStep[] => from.map((step) => (step.key === key ? { ...step, ...change } : step));
+  const set = (from: RunStep[], key: string, change: Partial<RunStep>): RunStep[] => from.map((step) => (step.key === key ? overridden(step, change) : step));
   if (!open("release-tag") && !open("release")) return { steps, going: false, endedAt: null };
   let { sha, endedAt: movedAt } = known;
   if (known.pr !== null && (sha === null || steps.some((step) => step.key === "checks" && step.state !== "ok"))) {
@@ -253,9 +253,9 @@ export async function followOnGithub(
   ]);
   const followed = steps.map((step): RunStep => {
     if (step.ended) return step;
-    if (step.key === "merge") return { ...step, state: "ok" };
+    if (step.key === "merge") return overridden(step, { state: "ok" });
     const run = step.key === "release-tag" ? tag : step.key === "release" ? publish : undefined;
-    return run === undefined ? step : { ...step, state: stateOf(run), url: run.html_url };
+    return run === undefined ? step : overridden(step, { state: stateOf(run), url: run.html_url });
   });
   if (tag !== undefined) movedAt = Math.max(movedAt, Date.parse(tag.updated_at) || 0);
   const running = [tag, publish].some((run) => run !== undefined && run.status !== "completed");
@@ -265,5 +265,32 @@ export async function followOnGithub(
   return { steps: followed, going: running || due, endedAt };
 }
 
+/** `step` with GitHub's `change`: a state GitHub replaced loses the log's times, which were the replaced state's. */
+function overridden(step: RunStep, change: Partial<RunStep>): RunStep {
+  const next = { ...step, ...change };
+  if (next.state !== step.state) {
+    delete next.startedAt;
+    delete next.endedAt;
+  }
+  return next;
+}
+
+/**
+ * The next release in a line: how many commits `main` has since `last`'s tag,
+ * and `main` head's CI. `releasePlan`'s reads of the same, without the
+ * package reads the line never shows.
+ */
+export async function nextRelease(last: string | null): Promise<Pick<ReleasePlan, "ci"> & { commits: Read<{ count: number; url: string }> }> {
+  const head = github<{ sha: string }>("commits/main").then((commit) => commit.sha);
+  const commitsSince = async () => {
+    if (last === null) throw new Error("no earlier release to count from");
+    const compare = await github<{ total_commits: number }>(`compare/v${encodeURIComponent(last)}...${await head}?per_page=1`);
+    return { count: compare.total_commits, url: `${WEB}/compare/v${encodeURIComponent(last)}...main` };
+  };
+  const mainCi = async () => mainCiFrom((await github<{ workflow_runs: WorkflowRun[] }>("actions/workflows/ci.yml/runs?branch=main&per_page=50")).workflow_runs, await head);
+  const [commits, ci] = await Promise.all([read(commitsSince()), read(mainCi())]);
+  return { commits, ci };
+}
+
 /** The module's constant, as the autoloader names it from the file. */
-export const ReleaseGithub = { mainCiFrom, releasePlan, followOnGithub, commitSummary };
+export const ReleaseGithub = { mainCiFrom, nextRelease, releasePlan, followOnGithub, commitSummary };

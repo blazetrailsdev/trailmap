@@ -785,6 +785,12 @@ describe("seenAt", () => {
   });
 });
 
+/** trails#11580, the resumable run's release PR, open with its checks running. */
+const OPEN_11580 = {
+  "pulls/11580": { state: "open", merged: false, merge_commit_sha: null, merged_at: null, closed_at: null, head: { sha: "c0ffee1" } },
+  "commits/c0ffee1/check-runs?per_page=100": { check_runs: [{ status: "in_progress", conclusion: null, html_url: "x", updated_at: new Date().toISOString() }] },
+};
+
 describe("ReleasesController#show on a log with times", () => {
   it("dates the npm link from the log and counts down to its expiry, and dates the step from its marker", async () => {
     at("ringo-timed");
@@ -806,18 +812,38 @@ describe("ReleasesController#show on a log with times", () => {
 
   it("offers Resume run for a run ringo will resume, and says where its worktree is kept", async () => {
     at("ringo-resume");
+    github = OPEN_11580;
     const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
     expect(body).toContain('data-release-resume="release-15r">Resume run</button>');
     expect(body).toContain("<code>/srv/wt/trails-release-v0.1.0-alpha0.15-17</code>");
+    // GitHub has it running again: the log's time of ringo's failure is not this state's.
+    expect(body).toMatch(/data-step="checks"[\s\S]*?· running<\/span>/);
+  });
+
+  it("offers no Resume run once the release PR is closed", async () => {
+    at("ringo-resume");
+    github = { "pulls/11580": { state: "closed", merged: false, merge_commit_sha: null, merged_at: null, closed_at: new Date().toISOString(), head: { sha: "c0ffee1" } } };
+    expect((await get("show", { version: "0.1.0-alpha0.15" })).body).not.toContain("Resume run");
   });
 });
 
 describe("ReleasesController#index with ringo's failed step", () => {
   it("says where a failed run stopped, and the next release in a line", async () => {
     at("ringo-resume");
+    github = OPEN_11580;
     const body = (await get("index")).body;
-    expect(body).toContain("failed at CI");
+    expect(body).toContain("runner failed at CI; the PR is still open");
     expect(body).toContain("Next release:");
     expect(body).toContain("no run in flight");
+  });
+
+  it("says failed at the step ringo names once the PR is merged and nothing after it failed", async () => {
+    at("ringo-resume");
+    github = {
+      "pulls/11580": { state: "closed", merged: true, merge_commit_sha: MERGE_SHA, merged_at: "2026-12-19T11:00:00Z", closed_at: null, head: { sha: "c0ffee1" } },
+      [`actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`]: { workflow_runs: [] },
+      "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.15&per_page=1": { workflow_runs: [] },
+    };
+    expect((await get("index")).body).toContain("failed at CI");
   });
 });

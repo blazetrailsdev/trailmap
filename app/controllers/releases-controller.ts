@@ -25,7 +25,7 @@ import {
   type Release,
   type ReleaseRun,
 } from "../models/release.ts";
-import { followOnGithub, releasePlan } from "../models/release-github.ts";
+import { followOnGithub, nextRelease, releasePlan } from "../models/release-github.ts";
 
 /** How long ringo has to answer for its release runs or one run's log. */
 export const RELEASES_TIMEOUT_MS = 5_000;
@@ -72,7 +72,7 @@ export class ReleasesController extends ApplicationController {
     const { runs, problem: runsProblem } = await this._runs();
     const active = runs.find((run) => run.status === "running") ?? null;
     // The next release, in a line: what main has gained since the last tag, and its CI.
-    const next = problem === null ? await releasePlan(releases[0]?.version ?? null, new Set(releases.flatMap((release) => release.packages))) : null;
+    const next = problem === null ? await nextRelease(releases[0]?.version ?? null) : null;
     // Without npm's history there is no "next" version to propose, and a
     // guess from nothing (`0.1.0-alpha0.1`) is a version already published.
     const startProblem = problem !== null ? "the release history is unreadable, so no version can be proposed" : runsProblem;
@@ -257,7 +257,8 @@ export class ReleasesController extends ApplicationController {
         prOpen: head !== undefined,
         superseded: run?.error !== undefined && isSuperseded(run.error, head ?? null),
         retry: badge?.status === "failed" && newest && run?.kind !== "tag",
-        resume: badge?.status === "failed" && newest && run?.resumable === true,
+        // ringo resumes a run whose release PR is still open: GitHub says so (`head`), or could not be asked.
+        resume: newest && run?.resumable === true && run.status !== "running" && !done("merge") && (head !== undefined || githubProblem !== null),
         worktree: facts.worktree,
         rc: facts.rc,
         rcRun: facts.rcRun,
