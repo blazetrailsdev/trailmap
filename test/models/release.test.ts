@@ -542,5 +542,7 @@ describe("runBadge without the log", () => {
     expect(runBadge({ status: "failed", failedStep: "bootstrap" }, false)).toEqual({ status: "failed", text: "failed at Bootstrap" });
     expect(runBadge({ status: "failed", failedStep: "tag", kind: "tag" }, false).text).toBe("failed at Tag");
     expect(stepLabel("mystery")).toBe("mystery");
+    const merged = [{ key: "merge", label: "Merge", note: "", state: "ok" as const, ended: true, tail: "" }];
+    expect(runBadge({ status: "failed", failedStep: "rc-publish" }, false, merged).text).toBe("failed");
   });
 });

@@ -416,7 +416,9 @@ export function runBadge(run: Pick<ReleaseRun, "status" | "failedStep" | "kind">
   // ringo is done, but the release is still moving on GitHub (`followOnGithub`).
   // ringo's row names the step it failed at, unless GitHub has since seen that step through.
   const named = run.status !== "running" && run.failedStep !== undefined && run.failedStep !== "" ? run.failedStep : null;
-  const stopped = named === null || steps.some((step) => step.key === named && step.state === "ok") ? null : stepLabel(named, run.kind);
+  // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
+  const stopped =
+    named === null || steps.some((step) => step.key === named && step.state === "ok") || (merged && (named === "rc-publish" || named === "bump")) ? null : stepLabel(named, run.kind);
   if (going) return { status: "running", text: stopped === null || merged ? "running" : `runner failed at ${stopped}; the PR is still open` };
   // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
   const failedSteps = steps.filter((step) => step.state === "failed" && !(merged && (step.key === "rc-publish" || step.key === "bump")));
