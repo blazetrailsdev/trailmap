@@ -31,6 +31,8 @@ describe("tasksCliMissing", () => {
     await Open3.capture2e({ D: dir }, `mkdir -p "$D/bin" "$D/node_modules/.bin" && touch "$D/bin/tasks" "$D/node_modules/.bin/esbuild" "$D/node_modules/.bin/tsx"`);
     expect(await tasksCliMissing(dir)).toContain("node_modules/.bin/markdownlint-cli2 is missing");
     await Open3.capture2e({ D: dir }, `touch "$D/node_modules/.bin/markdownlint-cli2"`);
+    expect(await tasksCliMissing(dir)).toContain("node_modules/.bin/lint-staged is missing");
+    await Open3.capture2e({ D: dir }, `touch "$D/node_modules/.bin/lint-staged"`);
     expect(await tasksCliMissing(dir)).toBeNull();
   });
 });

@@ -46,7 +46,7 @@ export function tasksCliPath(dir: string): string {
 export async function tasksCliMissing(dir: string | null): Promise<string | null> {
   if (dir === null) return "TASKS_DIR names no tasks checkout";
   const fs = getFs();
-  const bins = ["esbuild", "tsx", "markdownlint-cli2"].map((bin) => `${dir}/node_modules/.bin/${bin}`);
+  const bins = ["esbuild", "tsx", "markdownlint-cli2", "lint-staged"].map((bin) => `${dir}/node_modules/.bin/${bin}`);
   for (const needed of [tasksCliPath(dir), ...bins]) {
     if (!(await fs.exists(needed))) return `${needed} is missing; run \`pnpm install\` in ${dir}`;
   }

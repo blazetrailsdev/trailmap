@@ -40,7 +40,7 @@ let checkout = "";
 
 beforeEach(async () => {
   checkout = `${Dir.mktmpdir("tasks-cli")}/tasks`;
-  const [out, status] = await Open3.capture2e({ DIR: checkout }, `git init -q -b main "$DIR" && mkdir -p "$DIR/bin" "$DIR/rfcs/0001-x/stories" "$DIR/node_modules/.bin" && touch "$DIR/node_modules/.bin/esbuild" "$DIR/node_modules/.bin/tsx" "$DIR/node_modules/.bin/markdownlint-cli2"`);
+  const [out, status] = await Open3.capture2e({ DIR: checkout }, `git init -q -b main "$DIR" && mkdir -p "$DIR/bin" "$DIR/rfcs/0001-x/stories" "$DIR/node_modules/.bin" && touch "$DIR/node_modules/.bin/esbuild" "$DIR/node_modules/.bin/tsx" "$DIR/node_modules/.bin/markdownlint-cli2" "$DIR/node_modules/.bin/lint-staged"`);
   if (!status.isSuccess()) throw new Error(out);
   await getFs().writeFile!(`${checkout}/bin/tasks`, FAKE_CLI);
   await Open3.capture2e({ F: `${checkout}/bin/tasks` }, `chmod +x "$F"`);

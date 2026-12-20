@@ -800,7 +800,7 @@ CLI (`$TASKS_DIR/bin/tasks`) against the mounted checkout:
 All three are off until `TRAILMAP_TASKS_SYNC=1`. Setting it is the handoff
 switch. With it on, the boot fails unless:
 
-- the checkout has `bin/tasks` and `node_modules/.bin/{esbuild,tsx,markdownlint-cli2}`
+- the checkout has `bin/tasks` and `node_modules/.bin/{esbuild,tsx,markdownlint-cli2,lint-staged}`
   (run `pnpm install` in the checkout on the host);
 - `git push --dry-run origin HEAD:refs/heads/trailmap-push-probe` succeeds
   from inside the container. It reaches receive-pack, so a read-only key
