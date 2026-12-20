@@ -162,7 +162,7 @@ echo "smoke-boot: $checked assets intact"
 # 500 on the first page that reads a row.
 #
 # This is a process-level boot, not a call to the exported function: it runs
-# `config.ts`, so `Trails.initialize()` imports `config/initializers/*` in
+# `config.ts`, so `Trails.initializeBang()` imports `config/initializers/*` in
 # sorted order (Rails' `engine.rb:644-648`) and `loadServer()` then runs the
 # `server` blocks they registered (trails#9375). A unit test that calls the
 # function directly would keep passing if the initializer stopped being LOADED

@@ -60,6 +60,7 @@
   },
   "devDependencies": {
     "@blazetrails/activerecord-cli": "0.1.0-alpha0.16-rc.g04c4952",
+    "@blazetrails/jbuilder": "0.1.0-alpha0.16-rc.g04c4952",
     "@blazetrails/trails-tsc": "0.1.0-alpha0.16-rc.g04c4952",
     "eslint": "^10.0.3",
     "happy-dom": "20.0.10",
