@@ -35,9 +35,12 @@ export async function withCheckoutLock<T>(
   // caller that timed out waiting does not let the next one jump the queue.
   const tail = Promise.allSettled([previous, run]);
   checkoutLocks.set(dir, tail);
-  void tail.then(() => {
-    if (checkoutLocks.get(dir) === tail) checkoutLocks.delete(dir);
-  });
+  tail.then(
+    () => {
+      if (checkoutLocks.get(dir) === tail) checkoutLocks.delete(dir);
+    },
+    () => null,
+  );
   return run;
 }
 

@@ -88,8 +88,8 @@ module RfcStatus
   end
 
   def checkout_lock_path(dir)
-    output, status = Open3.capture2e("git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    raise VerbExit.new(1, "#{dir} is not a git checkout: #{output.strip}") unless status.success?
+    output, error, status = Open3.capture3("git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    raise VerbExit.new(1, "#{dir} is not a git checkout: #{error.strip}") unless status.success?
     File.join(output.strip, "trailmap-checkout.lock")
   end
 

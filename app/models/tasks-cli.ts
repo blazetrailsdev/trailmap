@@ -15,14 +15,18 @@ import { withCheckoutLock } from "./checkout-lock.ts";
 export const TASKS_CLI_TIMEOUT_SECONDS: Record<string, number> = { ingest: 120, export: 300, new: 300 };
 /** `timeout(1)`'s exit when it signalled the command, and when it had to KILL it. */
 const TIMED_OUT_EXITS = new Set([124, 137]);
+/** `pushMain`'s warning (tasks `src/export.ts`): committed but not pushed, and the CLI still exits 0. */
+const UNPUSHED = /could not push/;
 /**
- * Warnings the CLI prints and still exits 0 on: `pushMain`'s committed but not
- * pushed (tasks `src/export.ts`), and `syncMain`'s could not pull before an
- * ingest, which then reads a stale checkout (tasks `src/ingest.ts`).
+ * `syncMain`'s warning (tasks `src/ingest.ts`): an `ingest` that could not
+ * pull first read a stale checkout, and exits 0. A failure for `ingest` only:
+ * `new` ingests after it has pushed, so there the story is already on origin.
  */
-const UNPUSHED = /could not push|could not sync main/;
+const UNSYNCED = /could not sync main/;
 
 export interface TasksCliRun {
+  /** The CLI verb that ran (`args[0]`). */
+  verb: string;
   /** null when the CLI was killed by a signal. */
   exitCode: number | null;
   stdout: string;
@@ -71,7 +75,7 @@ export async function runTasksCli(args: string[]): Promise<TasksCliRun> {
     const [stdout, stderr, status] = await Open3.capture3(
       { TASKS_DIR: dir }, "timeout", "-k", "10", limit, tasksCliPath(dir), ...args, { chdir: dir },
     );
-    return { exitCode: status.exitstatus(), stdout: String(stdout), stderr: String(stderr) };
+    return { verb: args[0]!, exitCode: status.exitstatus(), stdout: String(stdout), stderr: String(stderr) };
   });
 }
 
@@ -80,9 +84,9 @@ export function isTasksCliCrash(run: TasksCliRun): boolean {
   return run.exitCode === null || TIMED_OUT_EXITS.has(run.exitCode);
 }
 
-/** A run that did not do its work: a non-zero exit, or a commit `pushMain` could not push. */
+/** A run that did not do its work: a non-zero exit, a commit it could not push, or an ingest that could not sync. */
 export function isTasksCliFailure(run: TasksCliRun): boolean {
-  return run.exitCode !== 0 || UNPUSHED.test(run.stderr);
+  return run.exitCode !== 0 || UNPUSHED.test(run.stderr) || (run.verb === "ingest" && UNSYNCED.test(run.stderr));
 }
 
 /** The CLI's stderr verbatim, its leading `error: ` dropped, for a failed run; else null. */

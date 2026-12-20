@@ -24,6 +24,7 @@ echo "$1" >> "$TASKS_DIR/verbs"
 for a in "$@"; do case "$prev" in --body-file) cat "$a" > "$TASKS_DIR/body";; esac; prev="$a"; done
 case "$3" in
   crash) kill -KILL $$;;
+  synced-late) echo "created rfcs/$2/stories/$3.md"; echo "warning: could not sync main before ingest: offline" >&2; exit 0;;
   unpushed) printf '%s\\n' "warning: tasks new committed locally but could not push: denied" "  the work is on local main; push it or the next run will." >&2; exit 0;;
   exists) echo "error: rfcs/$2/stories/exists.md already exists" >&2; exit 1;;
 esac
@@ -131,6 +132,12 @@ describe("POST /stories", () => {
     expect(body.ok).toBe(false);
     expect(body.exit_code).toBe(0);
     expect(body.error).toContain("could not push: denied");
+  });
+
+  it("is ok when the story pushed but the ingest after it could not sync", async () => {
+    const { status, body } = await call(StoriesController, "post", "create", { rfc: "0001-x", id: "synced-late", title: "t" });
+    expect(status).toBe(200);
+    expect(body).toEqual({ ok: true, error: null, exit_code: 0 });
   });
 
   it("answers a killed CLI as a crash, not a refusal", async () => {
