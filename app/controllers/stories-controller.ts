@@ -1,6 +1,9 @@
 import { ApiController } from "./api-controller.ts";
 import { integerParam, presentParam } from "./concerns/api-params.ts";
+import { getFs, getOs, getPath } from "@blazetrails/ruby-compat";
 import { Story } from "../models/story.ts";
+import { readDocument } from "../models/concerns/document.ts";
+import { runTasksCli, tasksCliError } from "../models/tasks-cli.ts";
 import { listFilteredIn, storiesTouchingIn, summarizeBundle } from "../models/concerns/ranking.ts";
 import { serializeStories, type SerializedStory, type StoryJsonContext } from "../serializers/story-json.ts";
 
@@ -87,6 +90,64 @@ export class StoriesController extends ApiController {
       return;
     }
     await this._renderStories([story], index);
+  }
+
+  /**
+   * The story's markdown, frontmatter removed — what ringo's spawn prompts
+   * embed from `TASKS_DIR/<file_path>` (btwhooks `webhook/spawnloop.go:1836`).
+   * A read failure is `error`, as on the story page.
+   */
+  async body(): Promise<void> {
+    const id = presentParam(this.params, "id") ?? "";
+    const story = await Story.findBy({ id });
+    if (!story) {
+      await this.render({ json: { error: `story "${id}" not found` }, status: 404 });
+      return;
+    }
+    await this.render({ json: await readDocument(story.file_path ?? null) });
+  }
+
+  /**
+   * `tasks new <rfc> <id> --title T [--status S] [--priority N]
+   * [--body-file F] [--allow-empty]`, run as the CLI under the checkout lock,
+   * so its refusals, validation, push and ingest are the CLI's own. Answers
+   * like the mutation verbs: `error` is the CLI's `error: …` text, verbatim.
+   */
+  async create(): Promise<void> {
+    const rfc = presentParam(this.params, "rfc");
+    const id = presentParam(this.params, "id");
+    if (!rfc || !id) {
+      await this.render({ json: { ok: false, error: "new requires an rfc and an id", exit_code: 1 }, status: 400 });
+      return;
+    }
+    const args = ["new", rfc, id];
+    for (const flag of ["title", "status", "priority"]) {
+      const value = presentParam(this.params, flag);
+      if (value !== undefined) args.push(`--${flag}`, value);
+    }
+    const allowEmpty = this.params.get("allow_empty");
+    if (allowEmpty === true || allowEmpty === "true" || allowEmpty === "1") args.push("--allow-empty");
+
+    const body = this.params.get("body");
+    const fs = getFs();
+    const bodyFile =
+      typeof body === "string" && body !== ""
+        ? getPath().join(getOs().tmpdir!(), `trailmap-story-${Date.now()}-${Math.random().toString(36).slice(2)}.md`)
+        : null;
+    if (bodyFile !== null) {
+      await fs.writeFile!(bodyFile, body as string);
+      args.push("--body-file", bodyFile);
+    }
+    try {
+      const run = await runTasksCli(args);
+      const ok = run.exitCode === 0;
+      await this.render({
+        json: { ok, error: tasksCliError(run), exit_code: run.exitCode },
+        status: ok ? 200 : run.exitCode === 1 ? 422 : 409,
+      });
+    } finally {
+      if (bodyFile !== null) await fs.rm!(bodyFile, { force: true });
+    }
   }
 
   /**
