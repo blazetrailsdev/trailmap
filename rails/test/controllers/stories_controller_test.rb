@@ -56,6 +56,24 @@ class StoriesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "2026-08-28T00:00:00.000Z", body["updated"]
   end
 
+  test "serves a story's body with the frontmatter removed" do
+    dir = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(dir, "rfcs/0136-trailmap/stories"))
+    File.write(File.join(dir, "rfcs/0136-trailmap/stories/base.md"), "---\ntitle: base\n---\n\n# base\n\nThe prose.\n")
+    was = Rails.configuration.x.tasks.dir
+    Rails.configuration.x.tasks.dir = dir
+    assert_equal({ "markdown" => "# base\n\nThe prose.", "error" => "" }, get_json("/stories/base/body"))
+    assert_equal "", get_json("/stories/dependent/body")["markdown"]
+  ensure
+    Rails.configuration.x.tasks.dir = was
+    FileUtils.rm_rf(dir)
+  end
+
+  test "a missing story's body is a 404" do
+    assert_equal({ "error" => 'story "nope" not found' }, get_json("/stories/nope/body"))
+    assert_response :not_found
+  end
+
   test "a missing story is a 404" do
     assert_equal({ "error" => 'story "nope" not found' }, get_json("/stories/nope"))
     assert_response :not_found

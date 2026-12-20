@@ -8,12 +8,15 @@ require "open3"
 #
 # git and the database share no transaction: if the row write fails after the
 # push, the markdown is ahead of the row until the next ingest projects it —
-# the CLI's order and recovery too. Moves are serialized per process by LOCK,
-# so two clicks never race on the file and the index. A rebase that stops on a
+# the CLI's order and recovery too. Moves are serialized by LOCK within the
+# process and by a flock(2) on `<git common dir>/trailmap-checkout.lock`
+# across processes, the lock ../../app/models/checkout-lock.ts takes, so two
+# clicks never race on the file and the index, nor with a CLI run. A rebase that stops on a
 # conflict is aborted, which the CLI's `pushMain` does not do: a page has no
 # terminal to resolve it from.
 module RfcStatus
   LOCK = Mutex.new
+  CHECKOUT_LOCK_TIMEOUT = 300
 
   ALLOWED = {
     "draft" => %w[active closed postponed],
@@ -56,7 +59,22 @@ module RfcStatus
   end
 
   def set(id, to, reason: nil)
-    LOCK.synchronize { move(id, to, reason) }
+    dir = Document.tasks_content_dir
+    LOCK.synchronize { dir ? with_checkout_lock(dir) { move(id, to, reason) } : move(id, to, reason) }
+  end
+
+  def with_checkout_lock(dir, timeout: CHECKOUT_LOCK_TIMEOUT)
+    path = File.join(git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir"), "trailmap-checkout.lock")
+    File.open(path, File::RDWR | File::CREAT, 0o644) do |file|
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      until file.flock(File::LOCK_EX | File::LOCK_NB)
+        if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+          raise VerbExit.new(1, "timed out after #{timeout}s waiting for the checkout lock #{path}")
+        end
+        sleep 0.1
+      end
+      yield
+    end
   end
 
   def move(id, to, reason)

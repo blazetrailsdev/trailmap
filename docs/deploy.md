@@ -786,6 +786,48 @@ curl -sS -X POST http://127.0.0.1:8080/stories/record-spawn \
 # expected: {"ok":true,"lines":["recorded spawn (deploy-probe) for rfc 0136-trailmap"]}
 ```
 
+## The tasks CLI in trailmap: `TRAILMAP_TASKS_SYNC`
+
+RFC 0393 moves three things ringo does into trailmap. Each runs the tasks
+CLI (`$TASKS_DIR/bin/tasks`) against the mounted checkout:
+
+- `TasksSyncJob` runs `ingest` then `export` at the top of each hour
+  (`config/recurring.yml`).
+- `POST /tasks-sync` queues an `ingest`. Requests that arrive while one is
+  queued collapse into it.
+- `POST /stories` runs `new`.
+
+All three are off until `TRAILMAP_TASKS_SYNC=1`. Setting it is the handoff
+switch. With it on, the boot fails unless:
+
+- the checkout has `bin/tasks` and `node_modules/.bin/{esbuild,tsx,markdownlint-cli2}`
+  (run `pnpm install` in the checkout on the host);
+- `git ls-remote origin` succeeds from inside the container. `new`, `ingest`
+  and `export` all push, and the CLI exits 0 on a failed push.
+
+**The container cannot push today.** The checkout's remote is
+`git@github.com:…`, and the image has neither `ssh` nor a key. Give the
+container a push credential before setting the flag.
+
+The handoff order:
+
+1. Give the container a push credential.
+2. Set `TRAILMAP_TASKS_SYNC=1` and deploy. The boot check proves the
+   credential.
+3. Turn off ringo's hourly ingest/export and its post-merge ingest
+   (`ringo-loop-mutations-via-trailmap`).
+
+Running both schedulers for an hour is safe, since both take the checkout lock
+described below. The CLI that ringo runs on the host does not take it, though.
+
+**Every writer of the checkout takes one lock**: `flock(2)` on
+`<git common dir>/trailmap-checkout.lock` (`app/models/checkout-lock.ts`, and
+`rails/app/models/rfc_status.rb`). The web and worker processes, and both
+apps, wait on each other through it, for up to 300s. It needs `flock` and
+`timeout` from util-linux and coreutils, which the Debian base image ships.
+Each CLI run is bounded by `timeout(1)`: 2 minutes for `ingest`, 5 minutes for
+`export` and `new`.
+
 ## Verifying the pieces
 
 ```sh

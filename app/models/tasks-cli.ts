@@ -3,14 +3,24 @@
  * checkout. Every run holds the checkout lock, so a CLI commit never
  * interleaves with `rfc-status`'s or with another run's.
  *
- * Arguments reach the CLI as an argv array, never through a shell.
+ * Arguments reach the CLI as an argv array, never through a shell. Each run is
+ * bounded by `timeout(1)`, which signals the CLI's whole process group, so a
+ * hung `git fetch` or `push` cannot hold the lock forever. The bounds are
+ * ringo's (btwhooks `tasksingest.go`, `spawnloop.go` `runTasksCLIFor`).
  */
 import { Open3, env, getFs } from "@blazetrails/ruby-compat";
 import { tasksContentDir } from "../../config/tasks-content.ts";
 import { withCheckoutLock } from "./checkout-lock.ts";
 
+export const TASKS_CLI_TIMEOUT_SECONDS: Record<string, number> = { ingest: 120, export: 300, new: 300 };
+/** `timeout(1)`'s exit when it signalled the command, and when it had to KILL it. */
+const TIMED_OUT_EXITS = new Set([124, 137]);
+/** `pushMain`'s warning (tasks `src/export.ts`): committed, but not pushed, and the CLI still exits 0. */
+const UNPUSHED = /could not push/;
+
 export interface TasksCliRun {
-  exitCode: number;
+  /** null when the CLI was killed by a signal. */
+  exitCode: number | null;
   stdout: string;
   stderr: string;
 }
@@ -28,27 +38,53 @@ export function tasksCliPath(dir: string): string {
 export async function tasksCliMissing(dir: string | null): Promise<string | null> {
   if (dir === null) return "TASKS_DIR names no tasks checkout";
   const fs = getFs();
-  for (const needed of [tasksCliPath(dir), `${dir}/node_modules/.bin/esbuild`, `${dir}/node_modules/.bin/tsx`]) {
+  const bins = ["esbuild", "tsx", "markdownlint-cli2"].map((bin) => `${dir}/node_modules/.bin/${bin}`);
+  for (const needed of [tasksCliPath(dir), ...bins]) {
     if (!(await fs.exists(needed))) return `${needed} is missing; run \`pnpm install\` in ${dir}`;
   }
   return null;
 }
 
+/**
+ * Why trailmap cannot push the checkout to its remote, or null when it can.
+ * `new`, `ingest` and `export` all push, and the CLI only warns when a push
+ * fails, so a host that cannot reach the remote loses work quietly.
+ */
+export async function tasksPushUnreachable(dir: string): Promise<string | null> {
+  const [, err, status] = await Open3.capture3("timeout", "30", "git", "-C", dir, "ls-remote", "--exit-code", "origin", "HEAD");
+  return status.isSuccess() ? null : `git ls-remote origin failed: ${String(err).trim() || `exit ${status.exitstatus()}`}`;
+}
+
 export async function runTasksCli(args: string[]): Promise<TasksCliRun> {
   const dir = tasksContentDir();
   if (dir === null) throw new Error("TASKS_DIR names no tasks checkout");
+  const limit = String(TASKS_CLI_TIMEOUT_SECONDS[args[0]!] ?? 300);
   return withCheckoutLock(dir, async () => {
-    const [stdout, stderr, status] = await Open3.capture3({ TASKS_DIR: dir }, tasksCliPath(dir), ...args, { chdir: dir });
-    return { exitCode: status.exitstatus() ?? 1, stdout: String(stdout), stderr: String(stderr) };
+    const [stdout, stderr, status] = await Open3.capture3(
+      { TASKS_DIR: dir }, "timeout", "-k", "10", limit, tasksCliPath(dir), ...args, { chdir: dir },
+    );
+    return { exitCode: status.exitstatus(), stdout: String(stdout), stderr: String(stderr) };
   });
 }
 
-/** The CLI's own `error: …` lines, the text it prints for a refusal. */
+/** The run died rather than answered: a signal, or the timeout. */
+export function isTasksCliCrash(run: TasksCliRun): boolean {
+  return run.exitCode === null || TIMED_OUT_EXITS.has(run.exitCode);
+}
+
+/** A run that did not do its work: a non-zero exit, or a commit `pushMain` could not push. */
+export function isTasksCliFailure(run: TasksCliRun): boolean {
+  return run.exitCode !== 0 || UNPUSHED.test(run.stderr);
+}
+
+/** The CLI's stderr verbatim, its leading `error: ` dropped, for a failed run; else null. */
 export function tasksCliError(run: TasksCliRun): string | null {
-  if (run.exitCode === 0) return null;
-  const errors = run.stderr.split("\n").filter((line) => line.startsWith("error: ")).map((line) => line.slice(7));
-  return errors.length ? errors.join("\n") : run.stderr.trim() || `tasks exited ${run.exitCode}`;
+  if (!isTasksCliFailure(run)) return null;
+  if (isTasksCliCrash(run)) return `tasks timed out or was killed (exit ${run.exitCode ?? "on a signal"})\n${run.stderr}`.trim();
+  return run.stderr.trim().replace(/^error: /, "") || `tasks exited ${run.exitCode}`;
 }
 
 /** The constant Zeitwerk expects of this file, bundling the named exports. */
-export const TasksCli = { isTasksSyncEnabled, tasksCliPath, tasksCliMissing, runTasksCli, tasksCliError };
+export const TasksCli = {
+  isTasksSyncEnabled, tasksCliPath, tasksCliMissing, tasksPushUnreachable, runTasksCli, isTasksCliCrash, isTasksCliFailure, tasksCliError,
+};

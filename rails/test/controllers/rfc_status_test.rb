@@ -225,4 +225,15 @@ class RfcStatusTest < ActionDispatch::IntegrationTest
     assert_equal "main", sh("git", "-C", @checkout, "rev-parse", "--abbrev-ref", "HEAD")
     assert_equal "", sh("git", "-C", @checkout, "status", "--porcelain")
   end
+
+  test "waits on the checkout lock another process holds, and gives up at its timeout" do
+    lock = File.join(@checkout, ".git", "trailmap-checkout.lock")
+    Open3.popen2("flock", lock, "sh", "-c", "echo held; exec cat >/dev/null") do |stdin, stdout, _wait|
+      assert_equal "held", stdout.gets.strip
+      error = assert_raises(VerbExit) { RfcStatus.with_checkout_lock(@checkout, timeout: 0.3) { flunk "ran under a held lock" } }
+      assert_match(/timed out after 0.3s waiting for the checkout lock/, error.message)
+      stdin.close
+    end
+    assert_equal :ran, RfcStatus.with_checkout_lock(@checkout, timeout: 5) { :ran }
+  end
 end

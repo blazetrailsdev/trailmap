@@ -3,8 +3,8 @@
  * `GET /stories/:id/body`, `POST /stories` and `POST /tasks-sync`.
  *
  * The CLI is a stand-in `bin/tasks` that records its argv and answers the
- * way the real one does for the cases under test — the refusals' text is the
- * CLI's (tasks `src/authoring.ts`), which `statsfixer.go` matches verbatim.
+ * way the real one does for the cases under test: the refusals' text is the
+ * CLI's (tasks `src/authoring.ts`, `src/export.ts` `pushMain`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dir, Open3, getFs, setEnv } from "@blazetrails/ruby-compat";
@@ -18,13 +18,16 @@ import { controllerTestCase } from "../support/controller-test-case.ts";
 const FAKE_CLI = `#!/bin/sh
 printf '%s\\n' "$@" > "$TASKS_DIR/argv"
 echo "$1" >> "$TASKS_DIR/verbs"
+[ "$1" = ingest ] && [ -f "$TASKS_DIR/fail-ingest" ] && { echo "error: ingest broke" >&2; exit 1; }
 [ "$1" = export ] && [ -f "$TASKS_DIR/fail-export" ] && { echo "error: export broke" >&2; exit 1; }
 for a in "$@"; do case "$prev" in --body-file) cat "$a" > "$TASKS_DIR/body";; esac; prev="$a"; done
 case "$3" in
+  crash) kill -KILL $$;;
+  unpushed) printf '%s\\n' "warning: tasks new committed locally but could not push: denied" "  the work is on local main; push it or the next run will." >&2; exit 0;;
   exists) echo "error: rfcs/$2/stories/exists.md already exists" >&2; exit 1;;
 esac
 case "$2" in
-  0006-closed) echo "error: RFC $2 is closed — file the story against an open RFC." >&2; exit 1;;
+  0006-closed) printf '%s\\n' "error: RFC $2 is closed — it cannot take new stories." '  A closed RFC holding an unfinished story fails \`pnpm validate\`.' >&2; exit 1;;
 esac
 echo "created rfcs/$2/stories/$3.md"
 `;
@@ -35,7 +38,7 @@ let checkout = "";
 
 beforeEach(async () => {
   checkout = `${Dir.mktmpdir("tasks-cli")}/tasks`;
-  const [out, status] = await Open3.capture2e({ DIR: checkout }, `git init -q -b main "$DIR" && mkdir -p "$DIR/bin" "$DIR/rfcs/0001-x/stories"`);
+  const [out, status] = await Open3.capture2e({ DIR: checkout }, `git init -q -b main "$DIR" && mkdir -p "$DIR/bin" "$DIR/rfcs/0001-x/stories" "$DIR/node_modules/.bin" && touch "$DIR/node_modules/.bin/esbuild" "$DIR/node_modules/.bin/tsx" "$DIR/node_modules/.bin/markdownlint-cli2"`);
   if (!status.isSuccess()) throw new Error(out);
   await getFs().writeFile!(`${checkout}/bin/tasks`, FAKE_CLI);
   await Open3.capture2e({ F: `${checkout}/bin/tasks` }, `chmod +x "$F"`);
@@ -76,6 +79,15 @@ describe("GET /stories/:id/body", () => {
 });
 
 describe("POST /stories", () => {
+  beforeEach(() => setEnv("TRAILMAP_TASKS_SYNC", "1"));
+
+  it("is a 404 unless TRAILMAP_TASKS_SYNC=1", async () => {
+    setEnv("TRAILMAP_TASKS_SYNC", undefined);
+    const { status } = await call(StoriesController, "post", "create", { rfc: "0001-x", id: "x", title: "t" });
+    expect(status).toBe(404);
+    expect(await getFs().exists(`${checkout}/argv`)).toBe(false);
+  });
+
   it("runs the CLI's new with the body in a file, as an argv array", async () => {
     const { status, body } = await call(StoriesController, "post", "create", {
       rfc: "0001-x", id: "fresh", title: SHELLY_TITLE, status: "ready", priority: 0,
@@ -102,7 +114,36 @@ describe("POST /stories", () => {
     const { status, body } = await call(StoriesController, "post", "create", { rfc: "0006-closed", id: "late", title: "t" });
     expect(status).toBe(422);
     expect(body.ok).toBe(false);
-    expect(body.error).toBe("RFC 0006-closed is closed — file the story against an open RFC.");
+    expect(body.error).toBe("RFC 0006-closed is closed — it cannot take new stories.\n  A closed RFC holding an unfinished story fails `pnpm validate`.");
+  });
+
+  it("refuses a value the CLI would read as a flag", async () => {
+    const { status, body } = await call(StoriesController, "post", "create", { rfc: "0001-x", id: "x", title: "--dry-run" });
+    expect(status).toBe(400);
+    expect(body.error).toContain("--dry-run");
+    expect(await getFs().exists(`${checkout}/argv`)).toBe(false);
+  });
+
+  it("is not ok when the CLI committed but could not push", async () => {
+    const { status, body } = await call(StoriesController, "post", "create", { rfc: "0001-x", id: "unpushed", title: "t" });
+    expect(status).toBe(502);
+    expect(body.ok).toBe(false);
+    expect(body.exit_code).toBe(0);
+    expect(body.error).toContain("could not push: denied");
+  });
+
+  it("answers a killed CLI as a crash, not a refusal", async () => {
+    const { status, body } = await call(StoriesController, "post", "create", { rfc: "0001-x", id: "crash", title: "t" });
+    expect(status).toBe(500);
+    expect(body.ok).toBe(false);
+    expect(body.error).toContain("timed out or was killed");
+  });
+
+  it("is a 503 when the checkout cannot run the CLI", async () => {
+    await getFs().rm!(`${checkout}/node_modules/.bin/markdownlint-cli2`);
+    const { status, body } = await call(StoriesController, "post", "create", { rfc: "0001-x", id: "x", title: "t" });
+    expect(status).toBe(503);
+    expect(body.error).toContain("markdownlint-cli2 is missing");
   });
 });
 
@@ -142,6 +183,13 @@ describe("TasksSyncJob", () => {
     await new TasksSyncJob().perform("sync");
     await new TasksSyncJob().perform("ingest");
     expect(await verbs()).toEqual(["ingest", "export", "ingest"]);
+  });
+
+  it("still exports when ingest fails, then raises", async () => {
+    setEnv("TRAILMAP_TASKS_SYNC", "1");
+    await getFs().writeFile!(`${checkout}/fail-ingest`, "");
+    await expect(new TasksSyncJob().perform("sync")).rejects.toThrow("tasks ingest exited 1: ingest broke");
+    expect(await verbs()).toEqual(["ingest", "export"]);
   });
 
   it("raises with the CLI's error when a verb fails", async () => {

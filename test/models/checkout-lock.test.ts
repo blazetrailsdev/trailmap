@@ -44,6 +44,14 @@ describe("withCheckoutLock", () => {
     expect(seen).toEqual(["slow start", "slow end", "fast"]);
   });
 
+  it("reports a lock file it cannot open as that, not as a timeout", async () => {
+    const dir = await checkout();
+    const lock = await checkoutLockPath(dir);
+    await getFs().writeFile!(lock, "");
+    await Open3.capture2e({ L: lock }, `chmod 000 "$L"`);
+    await expect(withCheckoutLock(dir, async () => "ran", 1)).rejects.toThrow(/could not take the checkout lock/);
+  });
+
   it("gives up after its timeout while another process holds the lock", async () => {
     const dir = await checkout();
     const lock = await checkoutLockPath(dir);
