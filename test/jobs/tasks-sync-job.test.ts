@@ -39,7 +39,7 @@ describe("tasksPushUnreachable", () => {
   it("is null for a reachable remote, and says why for none", async () => {
     const root = Dir.mktmpdir("tasks-push");
     await Open3.capture2e({ R: root }, `git init -q --bare -b main "$R/origin.git" && git init -q -b main "$R/tasks" && cd "$R/tasks" && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m seed && git push -q "$R/origin.git" main`);
-    expect(await tasksPushUnreachable(`${root}/tasks`)).toContain("git ls-remote origin failed");
+    expect(await tasksPushUnreachable(`${root}/tasks`)).toContain("git push --dry-run origin failed");
     await Open3.capture2e({ R: root }, `git -C "$R/tasks" remote add origin "$R/origin.git"`);
     expect(await tasksPushUnreachable(`${root}/tasks`)).toBeNull();
   });

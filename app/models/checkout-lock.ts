@@ -30,15 +30,15 @@ export async function withCheckoutLock<T>(
 ): Promise<T> {
   const deadline = Date.now() + timeoutSeconds * 1000;
   const previous = checkoutLocks.get(dir) ?? Promise.resolve();
-  const run = waitFor(previous.catch(() => null), deadline, timeoutSeconds).then(() =>
-    withFileLock(dir, work, deadline, timeoutSeconds),
-  );
-  checkoutLocks.set(dir, run);
-  try {
-    return await run;
-  } finally {
-    if (checkoutLocks.get(dir) === run) checkoutLocks.delete(dir);
-  }
+  const run = waitFor(previous, deadline, timeoutSeconds).then(() => withFileLock(dir, work, deadline, timeoutSeconds));
+  // The tail settles only once the earlier holder AND this caller have, so a
+  // caller that timed out waiting does not let the next one jump the queue.
+  const tail = Promise.allSettled([previous, run]);
+  checkoutLocks.set(dir, tail);
+  void tail.then(() => {
+    if (checkoutLocks.get(dir) === tail) checkoutLocks.delete(dir);
+  });
+  return run;
 }
 
 export async function checkoutLockPath(dir: string): Promise<string> {

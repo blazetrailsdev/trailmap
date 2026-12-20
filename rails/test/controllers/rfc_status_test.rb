@@ -236,4 +236,32 @@ class RfcStatusTest < ActionDispatch::IntegrationTest
     end
     assert_equal :ran, RfcStatus.with_checkout_lock(@checkout, timeout: 5) { :ran }
   end
+
+  test "refuses a TASKS_DIR that is not a git checkout, as trails does" do
+    plain = Dir.mktmpdir
+    error = assert_raises(VerbExit) { RfcStatus.with_checkout_lock(plain) { flunk "ran without a checkout" } }
+    assert_match(/\A#{Regexp.escape(plain)} is not a git checkout/, error.message)
+  ensure
+    FileUtils.rm_rf(plain)
+  end
+
+  test "reports a lock file it cannot open as a refusal" do
+    lock = File.join(@checkout, ".git", "trailmap-checkout.lock")
+    File.write(lock, "")
+    File.chmod(0o000, lock)
+    error = assert_raises(VerbExit) { RfcStatus.with_checkout_lock(@checkout, timeout: 1) { flunk "ran" } }
+    assert_match(/could not take the checkout lock/, error.message)
+  end
+
+  test "times out waiting on a holder in this process" do
+    holding = Queue.new
+    done = Queue.new
+    holder = Thread.new { RfcStatus.with_checkout_lock(@checkout) { holding << true; done.pop } }
+    holding.pop
+    error = assert_raises(VerbExit) { RfcStatus.with_checkout_lock(@checkout, timeout: 0.3) { flunk "ran" } }
+    assert_match(/\(held in this process\)/, error.message)
+  ensure
+    done << true
+    holder&.join
+  end
 end

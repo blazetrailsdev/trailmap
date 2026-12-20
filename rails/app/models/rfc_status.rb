@@ -60,21 +60,49 @@ module RfcStatus
 
   def set(id, to, reason: nil)
     dir = Document.tasks_content_dir
-    LOCK.synchronize { dir ? with_checkout_lock(dir) { move(id, to, reason) } : move(id, to, reason) }
+    return move(id, to, reason) if dir.nil?
+    with_checkout_lock(dir) { move(id, to, reason) }
   end
 
+  # One deadline from the call covers the wait on LOCK and on the file, and
+  # every failure to lock is a VerbExit, as ../../app/models/checkout-lock.ts.
   def with_checkout_lock(dir, timeout: CHECKOUT_LOCK_TIMEOUT)
-    path = File.join(git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir"), "trailmap-checkout.lock")
-    File.open(path, File::RDWR | File::CREAT, 0o644) do |file|
-      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
-      until file.flock(File::LOCK_EX | File::LOCK_NB)
-        if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-          raise VerbExit.new(1, "timed out after #{timeout}s waiting for the checkout lock #{path}")
-        end
-        sleep 0.1
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    wait_until(deadline) { LOCK.try_lock } or raise lock_timed_out(timeout, "(held in this process)")
+    begin
+      path = checkout_lock_path(dir)
+      begin
+        file = File.open(path, File::RDWR | File::CREAT, 0o644)
+      rescue SystemCallError => e
+        raise VerbExit.new(1, "could not take the checkout lock #{path}: #{e.message}")
       end
-      yield
+      begin
+        wait_until(deadline) { file.flock(File::LOCK_EX | File::LOCK_NB) } or raise lock_timed_out(timeout, path)
+        yield
+      ensure
+        file.close
+      end
+    ensure
+      LOCK.unlock
     end
+  end
+
+  def checkout_lock_path(dir)
+    output, status = Open3.capture2e("git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    raise VerbExit.new(1, "#{dir} is not a git checkout: #{output.strip}") unless status.success?
+    File.join(output.strip, "trailmap-checkout.lock")
+  end
+
+  def wait_until(deadline)
+    until yield
+      return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+    end
+    true
+  end
+
+  def lock_timed_out(timeout, path)
+    VerbExit.new(1, "timed out after #{timeout}s waiting for the checkout lock #{path}")
   end
 
   def move(id, to, reason)

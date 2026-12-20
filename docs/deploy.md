@@ -802,7 +802,9 @@ switch. With it on, the boot fails unless:
 
 - the checkout has `bin/tasks` and `node_modules/.bin/{esbuild,tsx,markdownlint-cli2}`
   (run `pnpm install` in the checkout on the host);
-- `git ls-remote origin` succeeds from inside the container. `new`, `ingest`
+- `git push --dry-run origin HEAD:refs/heads/trailmap-push-probe` succeeds
+  from inside the container. It reaches receive-pack, so a read-only key
+  fails it, and it writes nothing. `new`, `ingest`
   and `export` all push, and the CLI exits 0 on a failed push.
 
 **The container cannot push today.** The checkout's remote is

@@ -52,6 +52,20 @@ describe("withCheckoutLock", () => {
     await expect(withCheckoutLock(dir, async () => "ran", 1)).rejects.toThrow(/could not take the checkout lock/);
   });
 
+  it("keeps queueing behind a holder after a waiter times out", async () => {
+    const dir = await checkout();
+    const seen: string[] = [];
+    let release!: () => void;
+    const holder = withCheckoutLock(dir, () => new Promise<void>((resolve) => (release = resolve)).then(() => void seen.push("holder")));
+    await expect(withCheckoutLock(dir, async () => void seen.push("impatient"), 1)).rejects.toThrow(/timed out/);
+    const next = withCheckoutLock(dir, async () => void seen.push("next"));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(seen).toEqual([]);
+    release();
+    await Promise.all([holder, next]);
+    expect(seen).toEqual(["holder", "next"]);
+  }, 15_000);
+
   it("gives up after its timeout while another process holds the lock", async () => {
     const dir = await checkout();
     const lock = await checkoutLockPath(dir);

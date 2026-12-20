@@ -18,6 +18,7 @@ import { controllerTestCase } from "../support/controller-test-case.ts";
 const FAKE_CLI = `#!/bin/sh
 printf '%s\\n' "$@" > "$TASKS_DIR/argv"
 echo "$1" >> "$TASKS_DIR/verbs"
+[ "$1" = ingest ] && [ -f "$TASKS_DIR/stale-ingest" ] && { echo "warning: could not sync main before ingest: offline" >&2; exit 0; }
 [ "$1" = ingest ] && [ -f "$TASKS_DIR/fail-ingest" ] && { echo "error: ingest broke" >&2; exit 1; }
 [ "$1" = export ] && [ -f "$TASKS_DIR/fail-export" ] && { echo "error: export broke" >&2; exit 1; }
 for a in "$@"; do case "$prev" in --body-file) cat "$a" > "$TASKS_DIR/body";; esac; prev="$a"; done
@@ -190,6 +191,12 @@ describe("TasksSyncJob", () => {
     await getFs().writeFile!(`${checkout}/fail-ingest`, "");
     await expect(new TasksSyncJob().perform("sync")).rejects.toThrow("tasks ingest exited 1: ingest broke");
     expect(await verbs()).toEqual(["ingest", "export"]);
+  });
+
+  it("treats an ingest that could not sync main as a failure", async () => {
+    setEnv("TRAILMAP_TASKS_SYNC", "1");
+    await getFs().writeFile!(`${checkout}/stale-ingest`, "");
+    await expect(new TasksSyncJob().perform("ingest")).rejects.toThrow("could not sync main before ingest: offline");
   });
 
   it("raises with the CLI's error when a verb fails", async () => {
