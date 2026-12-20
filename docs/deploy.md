@@ -814,13 +814,15 @@ container a push credential before setting the flag.
 The handoff order:
 
 1. Give the container a push credential.
-2. Set `TRAILMAP_TASKS_SYNC=1` and deploy. The boot check proves the
-   credential.
-3. Turn off ringo's hourly ingest/export and its post-merge ingest
+2. Turn off ringo's hourly ingest/export and its post-merge ingest
    (`ringo-loop-mutations-via-trailmap`).
+3. Set `TRAILMAP_TASKS_SYNC=1` and deploy. The boot check proves the
+   credential.
 
-Running both schedulers for an hour is safe, since both take the checkout lock
-described below. The CLI that ringo runs on the host does not take it, though.
+Do not let the two schedules overlap. The CLI that ringo runs on the host
+does not take the checkout lock, so its runs are not serialized against
+trailmap's, and both would commit and push in the same checkout. Between
+steps 2 and 3 nothing syncs, and the next hourly run catches up.
 
 **Every writer of the checkout takes one lock**: `flock(2)` on
 `<git common dir>/trailmap-checkout.lock` (`app/models/checkout-lock.ts`, and
