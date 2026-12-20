@@ -824,7 +824,7 @@ does not take the checkout lock, so its runs are not serialized against
 trailmap's, and both would commit and push in the same checkout. Between
 steps 2 and 3 nothing syncs, and the next hourly run catches up.
 
-**Every writer of the checkout takes one lock**: `flock(2)` on
+**Every trailmap writer of the checkout takes one lock**: `flock(2)` on
 `<git common dir>/trailmap-checkout.lock` (`app/models/checkout-lock.ts`, and
 `rails/app/models/rfc_status.rb`). The web and worker processes, and both
 apps, wait on each other through it, for up to 300s. It needs `flock` and
