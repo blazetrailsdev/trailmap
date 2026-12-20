@@ -2,7 +2,7 @@
  * BOOT THE APPLICATION, and say so — the whole probe.
  *
  * `config.ts` is what a served process loads: it imports
- * `config/environment.ts`, which awaits `Trails.initialize()` and so imports
+ * `config/environment.ts`, which awaits `Trails.initializeBang()` and so imports
  * every file under `config/initializers` in sorted order (Rails'
  * `engine.rb:644-648`), then awaits `loadServer()`, which runs the `server`
  * blocks those initializers registered — the database checks among them

@@ -4,7 +4,7 @@ import { Refinement } from "../app/models/refinement.ts";
 
 /**
  * The task-domain models that attach, and Active Storage's own, warmed after
- * `Trails.initialize` by config/environment.ts. Not in lib/model-schemas,
+ * `Trails.initializeBang` by config/environment.ts. Not in lib/model-schemas,
  * because config/initializers/hub-database.ts imports that during the
  * initializers, before `active_storage.attached` has given `Base`
  * `hasOneAttached`: story blob-import-before-attached-model-initializer.
