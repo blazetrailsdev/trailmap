@@ -300,3 +300,16 @@ today (`rescueFrom` appears only on the loopback API, which is not logged), so
 the rows are the same. A trails story:
 `0291-actionpack/override-of-process-action-is-listed-as-an-action`.
 When it lands, the trails side moves to `processAction` and this entry goes away.
+
+## The tasks CLI routes and `TasksSyncJob` are trails-only
+
+`POST /stories`, `POST /tasks-sync` and `TasksSyncJob` run the tasks CLI
+(a Node program) against the one writable tasks checkout. They are ringo's
+operations moving host, not task-domain logic: no page or read verb depends on
+them, and running them from both apps would only run the same CLI twice
+against the same checkout. As with `StatsSyncJob`, one side owns them.
+
+`GET /stories/:id/body` and the cross-process checkout lock are in both apps.
+`RfcStatus.with_checkout_lock` takes the same `flock(2)` that
+`app/models/checkout-lock.ts` takes, so a Rails page's RFC move and a trails
+CLI run wait on each other.

@@ -14,3 +14,10 @@ production:
     class: StatsSyncJob
     schedule: "17 * * * * America/Detroit"
     description: "Sync trails PRs, CI runs and compare stats into the job's stats database"
+  # The tasks CLI's hourly `ingest` then `export`, moved here from ringo
+  # (RFC 0393). Inert unless TRAILMAP_TASKS_SYNC=1 (app/jobs/tasks-sync-job.ts).
+  tasks_sync:
+    class: TasksSyncJob
+    args: ["sync"]
+    schedule: "0 * * * *"
+    description: "Run the tasks CLI's ingest then export against TASKS_DIR"

@@ -8,12 +8,15 @@ require "open3"
 #
 # git and the database share no transaction: if the row write fails after the
 # push, the markdown is ahead of the row until the next ingest projects it —
-# the CLI's order and recovery too. Moves are serialized per process by LOCK,
-# so two clicks never race on the file and the index. A rebase that stops on a
+# the CLI's order and recovery too. Moves are serialized by LOCK within the
+# process and by a flock(2) on `<git common dir>/trailmap-checkout.lock`
+# across processes, the lock ../../app/models/checkout-lock.ts takes, so two
+# clicks never race on the file and the index, nor with a CLI run. A rebase that stops on a
 # conflict is aborted, which the CLI's `pushMain` does not do: a page has no
 # terminal to resolve it from.
 module RfcStatus
   LOCK = Mutex.new
+  CHECKOUT_LOCK_TIMEOUT = 300
 
   ALLOWED = {
     "draft" => %w[active closed postponed],
@@ -56,7 +59,50 @@ module RfcStatus
   end
 
   def set(id, to, reason: nil)
-    LOCK.synchronize { move(id, to, reason) }
+    dir = Document.tasks_content_dir
+    return move(id, to, reason) if dir.nil?
+    with_checkout_lock(dir) { move(id, to, reason) }
+  end
+
+  # One deadline from the call covers the wait on LOCK and on the file, and
+  # every failure to lock is a VerbExit, as ../../app/models/checkout-lock.ts.
+  def with_checkout_lock(dir, timeout: CHECKOUT_LOCK_TIMEOUT)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    wait_until(deadline) { LOCK.try_lock } or raise lock_timed_out(timeout, "(held in this process)")
+    begin
+      path = checkout_lock_path(dir)
+      begin
+        file = File.open(path, File::RDWR | File::CREAT, 0o644)
+      rescue SystemCallError => e
+        raise VerbExit.new(1, "could not take the checkout lock #{path}: #{e.message}")
+      end
+      begin
+        wait_until(deadline) { file.flock(File::LOCK_EX | File::LOCK_NB) } or raise lock_timed_out(timeout, path)
+        yield
+      ensure
+        file.close
+      end
+    ensure
+      LOCK.unlock
+    end
+  end
+
+  def checkout_lock_path(dir)
+    output, error, status = Open3.capture3("git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    raise VerbExit.new(1, "#{dir} is not a git checkout: #{error.strip}") unless status.success?
+    File.join(output.strip, "trailmap-checkout.lock")
+  end
+
+  def wait_until(deadline)
+    until yield
+      return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+    end
+    true
+  end
+
+  def lock_timed_out(timeout, path)
+    VerbExit.new(1, "timed out after #{timeout}s waiting for the checkout lock #{path}")
   end
 
   def move(id, to, reason)

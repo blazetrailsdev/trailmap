@@ -25,11 +25,13 @@
  * Moves are serialized per checkout (`withCheckoutLock`): two clicks at once
  * would otherwise race on the file and the index, and the commit-failure
  * cleanup (`checkout -- rel`) could discard the other request's edit. The lock
- * is per process — trailmap serves the page from one.
+ * is a file lock (app/models/checkout-lock.ts), so the worker's CLI runs wait
+ * on it too.
  */
 import { Open3, getFs, getPath } from "@blazetrails/ruby-compat";
 import { tasksContentDir } from "../../config/tasks-content.ts";
 import { ApplicationRecord } from "./application-record.ts";
+import { withCheckoutLock } from "./checkout-lock.ts";
 import { Event } from "./event.ts";
 import { closeRfcIfComplete } from "./rfc-close.ts";
 import { RFC_STATUSES, Rfc, type RfcStatus as RfcStatusName } from "./rfc.ts";
@@ -91,20 +93,6 @@ export function rfcStatusMoves(status: string): RfcStatusMove[] {
       return [READY, DRAFT, CLOSE];
   }
   return [];
-}
-
-const checkoutLocks = new Map<string, Promise<unknown>>();
-
-/** Run `work` after every earlier move on the same checkout has finished. */
-async function withCheckoutLock<T>(dir: string, work: () => Promise<T>): Promise<T> {
-  const previous = checkoutLocks.get(dir) ?? Promise.resolve();
-  const run = previous.catch(() => null).then(work);
-  checkoutLocks.set(dir, run);
-  try {
-    return await run;
-  } finally {
-    if (checkoutLocks.get(dir) === run) checkoutLocks.delete(dir);
-  }
 }
 
 function today(): string {

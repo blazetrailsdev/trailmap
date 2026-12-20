@@ -1,6 +1,11 @@
 import { ApiController } from "./api-controller.ts";
 import { integerParam, presentParam } from "./concerns/api-params.ts";
+import { getFs, getOs, getPath } from "@blazetrails/ruby-compat";
 import { Story } from "../models/story.ts";
+import { readDocument } from "../models/concerns/document.ts";
+import { VerbExit } from "../models/verb-exit.ts";
+import { isTasksSyncEnabled, isTasksCliCrash, isTasksCliFailure, runTasksCli, tasksCliError, tasksCliMissing } from "../models/tasks-cli.ts";
+import { tasksContentDir } from "../../config/tasks-content.ts";
 import { listFilteredIn, storiesTouchingIn, summarizeBundle } from "../models/concerns/ranking.ts";
 import { serializeStories, type SerializedStory, type StoryJsonContext } from "../serializers/story-json.ts";
 
@@ -87,6 +92,85 @@ export class StoriesController extends ApiController {
       return;
     }
     await this._renderStories([story], index);
+  }
+
+  /**
+   * The story's markdown, frontmatter removed — what ringo's spawn prompts
+   * embed from `TASKS_DIR/<file_path>` (btwhooks `webhook/spawnloop.go:1836`).
+   * A read failure is `error`, as on the story page.
+   */
+  async body(): Promise<void> {
+    const id = presentParam(this.params, "id") ?? "";
+    const story = await Story.findBy({ id });
+    if (!story) {
+      await this.render({ json: { error: `story "${id}" not found` }, status: 404 });
+      return;
+    }
+    await this.render({ json: await readDocument(story.file_path ?? null) });
+  }
+
+  /**
+   * `tasks new <rfc> <id> --title T [--status S] [--priority N]
+   * [--body-file F] [--allow-empty]`, run as the CLI under the checkout lock,
+   * so its refusals, validation, push and ingest are the CLI's own. Answers
+   * like the mutation verbs, `error` being the CLI's stderr verbatim:
+   * 422/409 for a refusal, 502 for a story committed but not pushed (the CLI
+   * exits 0 then, and the scratch worktree holding the commit is removed),
+   * 500 for a CLI that crashed or timed out, 503 when it cannot run at all.
+   * Behind `TRAILMAP_TASKS_SYNC`, like the sync: the switch hands authoring
+   * over from ringo too, and is only turned on once the host can push.
+   */
+  async create(): Promise<void> {
+    if (!isTasksSyncEnabled()) {
+      await this.render({ json: { ok: false, error: "authoring is off (TRAILMAP_TASKS_SYNC)", exit_code: null }, status: 404 });
+      return;
+    }
+    const rfc = presentParam(this.params, "rfc");
+    const id = presentParam(this.params, "id");
+    if (!rfc || !id) return this._refuse("new requires an rfc and an id");
+    const args = ["new", rfc, id];
+    for (const flag of ["title", "status", "priority"]) {
+      const value = presentParam(this.params, flag);
+      if (value !== undefined) args.push(`--${flag}`, value);
+    }
+    // The CLI's parseArgs reads any `--…` argument as a flag, so a title of
+    // `--dry-run` would make a dry run that exits 0 and files nothing.
+    const flagLike = args.slice(1).filter((arg, i) => arg.startsWith("--") && !(i >= 2 && i % 2 === 0));
+    if (flagLike.length) return this._refuse(`new refuses a value starting with "--": ${flagLike.join(", ")}`);
+    const allowEmpty = this.params.get("allow_empty");
+    if (allowEmpty === true || allowEmpty === "true" || allowEmpty === "1") args.push("--allow-empty");
+
+    const missing = await tasksCliMissing(tasksContentDir());
+    if (missing !== null) {
+      await this.render({ json: { ok: false, error: `the tasks CLI cannot run: ${missing}`, exit_code: null }, status: 503 });
+      return;
+    }
+
+    const body = this.params.get("body");
+    const fs = getFs();
+    const bodyFile =
+      typeof body === "string" && body !== ""
+        ? getPath().join(getOs().tmpdir!(), `trailmap-story-${Date.now()}-${Math.random().toString(36).slice(2)}.md`)
+        : null;
+    if (bodyFile !== null) {
+      await fs.writeFile!(bodyFile, body as string);
+      args.push("--body-file", bodyFile);
+    }
+    try {
+      const run = await runTasksCli(args);
+      const ok = !isTasksCliFailure(run);
+      const status = ok ? 200 : isTasksCliCrash(run) ? 500 : run.exitCode === 0 ? 502 : run.exitCode === 1 ? 422 : 409;
+      await this.render({ json: { ok, error: tasksCliError(run), exit_code: run.exitCode }, status });
+    } catch (error) {
+      if (!(error instanceof VerbExit)) throw error;
+      await this.render({ json: { ok: false, error: error.message, exit_code: error.code }, status: 503 });
+    } finally {
+      if (bodyFile !== null) await fs.rm!(bodyFile, { force: true });
+    }
+  }
+
+  private async _refuse(message: string): Promise<void> {
+    await this.render({ json: { ok: false, error: message, exit_code: 1 }, status: 400 });
   }
 
   /**

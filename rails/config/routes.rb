@@ -88,6 +88,7 @@ Rails.application.routes.draw do
     get "stories/touching", to: "stories#touching"
     get "stories", to: "stories#index"
     get "stories/:id", to: "stories#show", format: false
+    get "stories/:id/body", to: "stories#body", format: false
   end
 
   get "graphs/parity/data", to: "parity_graphs#data", as: :parity_graph_data

@@ -242,6 +242,17 @@ Two consequences worth keeping in mind:
   `/var/lib/dokku/plugins/available/nginx-vhosts/templates/nginx.conf.sigil`
   and re-apply the appended block.
 
+### The tasks CLI behind the API
+
+`GET /stories/:id/body` serves a story's markdown with its frontmatter
+removed. Two routes run the tasks CLI against `TASKS_DIR`, under the checkout
+lock, and are off unless `TRAILMAP_TASKS_SYNC=1`:
+
+- `POST /stories` runs `tasks new`.
+- `POST /tasks-sync` queues a `tasks ingest`.
+
+docs/deploy.md, "The tasks CLI in trailmap", has the handoff.
+
 ## CI
 
 Every PR runs typecheck, the test suite, the recorded show-page snapshot

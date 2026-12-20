@@ -213,6 +213,11 @@ Trails.application!.routes().draw(function () {
     this.get("stories/touching", { to: "stories#touching" });
     this.get("stories", { to: "stories#index" });
     this.get("stories/:id", { to: "stories#show" });
+    this.get("stories/:id/body", { to: "stories#body" });
+    // `tasks new`, run as the CLI (StoriesController#create).
+    this.post("stories", { to: "stories#create" });
+    // Queue a `tasks ingest` (TasksSyncsController), behind TRAILMAP_TASKS_SYNC.
+    this.post("tasks-sync", { to: "tasks_syncs#create" });
 
     // The read-models ringo consumes whole, replacing the `index.json` and
     // `events.json` it used to unmarshal from disk.

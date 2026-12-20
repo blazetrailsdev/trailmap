@@ -34,6 +34,16 @@ class StoriesController < ApiController
     render_stories([ story ], index)
   end
 
+  # The story's markdown, frontmatter removed, for ringo's spawn prompts.
+  # A read failure is `error`, as on the story page.
+  def body
+    id = params[:id].to_s
+    story = Story.find_by(id: id)
+    return render json: { error: %(story "#{id}" not found) }, status: :not_found if story.nil?
+    doc = Document.read(story.file_path)
+    render json: { markdown: doc.markdown, error: doc.error }
+  end
+
   # `tasks touching <path> [--all]`. A missing path is refused: the
   # substring tier would match everything.
   def touching
