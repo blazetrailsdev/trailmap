@@ -50,7 +50,7 @@ FROM base
 ARG GH_VERSION=2.97.0
 ARG GH_SHA256_AMD64=a2c9b8497e1f85b1ad0dfcb78b5a622e098801b8e461e459e88e1ee12f018112
 ARG GH_SHA256_ARM64=73ea440ecad9c9e284429997ee6f93577bc6f7bc6fba357ef62c53ad8fb641a5
-RUN apt-get update -qq && apt-get install --no-install-recommends -y ca-certificates curl git \
+RUN apt-get update -qq && apt-get install --no-install-recommends -y ca-certificates curl git openssh-client \
  && arch="$(dpkg --print-architecture)" \
  && case "$arch" in amd64) sha="$GH_SHA256_AMD64";; arm64) sha="$GH_SHA256_ARM64";; *) exit 1;; esac \
  && curl -fsSL -o /tmp/gh.tar.gz "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz" \
@@ -67,6 +67,13 @@ RUN apt-get update -qq && apt-get install --no-install-recommends -y ca-certific
 COPY --from=build --chown=node:node /app /app
 USER node
 
+# The tasks CLI pushes the mounted checkout to git@github.com:blazetrailsdev/tasks.git.
+# The key is a deploy key of that repo alone, with write access, mounted
+# read-only at /deploy-keys/tasks (docs/deploy.md, "The tasks CLI in
+# trailmap"). GitHub's host keys are pinned from https://api.github.com/meta,
+# so no first connection is trusted blind.
+COPY --chown=node:node config/github-known-hosts /home/node/.ssh/known_hosts
+
 # Authoring and ingest commit into the mounted tasks checkout from inside this
 # container. Without an identity git refuses with "Author identity unknown";
 # match the identity the host's own tasks commits use so the history stays
@@ -74,7 +81,8 @@ USER node
 # whose ownership it cannot vouch for.
 RUN git config --global --add safe.directory '*' \
  && git config --global user.name "Dean Marano" \
- && git config --global user.email "here@dean.is"
+ && git config --global user.email "here@dean.is" \
+ && git config --global core.sshCommand "ssh -i /deploy-keys/tasks -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
 
 # One listener, two audiences, both fronted by dokku's nginx: the public
 # hostname behind SSO, and a 127.0.0.1:8080 server block for the JSON API. The

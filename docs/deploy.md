@@ -807,13 +807,31 @@ switch. With it on, the boot fails unless:
   fails it, and it writes nothing. `new`, `ingest`
   and `export` all push, and the CLI exits 0 on a failed push.
 
-**The container cannot push today.** The checkout's remote is
-`git@github.com:…`, and the image has neither `ssh` nor a key. Give the
-container a push credential before setting the flag.
+**The push credential** is a deploy key of `blazetrailsdev/tasks` alone,
+with write access, so it reaches no other repository. The image ships
+`openssh-client`, GitHub's pinned host keys (`config/github-known-hosts`,
+from `https://api.github.com/meta`) and a `core.sshCommand` that uses
+`/deploy-keys/tasks`. On the host, once:
+
+```sh
+sudo mkdir -p /var/lib/dokku/data/storage/trailmap-deploy-keys
+sudo ssh-keygen -t ed25519 -N '' -C trailmap-tasks-push \
+  -f /var/lib/dokku/data/storage/trailmap-deploy-keys/tasks
+sudo chown -R 1000:1000 /var/lib/dokku/data/storage/trailmap-deploy-keys
+sudo chmod 600 /var/lib/dokku/data/storage/trailmap-deploy-keys/tasks
+gh repo deploy-key add /var/lib/dokku/data/storage/trailmap-deploy-keys/tasks.pub \
+  --repo blazetrailsdev/tasks --allow-write --title trailmap-tasks-push
+dokku storage:mount trailmap /var/lib/dokku/data/storage/trailmap-deploy-keys:/deploy-keys:ro
+dokku ps:restart trailmap
+docker exec trailmap.web.1 sh -c 'git -C "$TASKS_DIR" ls-remote --exit-code origin HEAD'
+```
+
+The key is owned by uid 1000, the container's `node` user, because ssh
+refuses a private key another user can read.
 
 The handoff order:
 
-1. Give the container a push credential.
+1. Give the container a push credential (above).
 2. Turn off ringo's hourly ingest/export and its post-merge ingest
    (`ringo-loop-mutations-via-trailmap`).
 3. Set `TRAILMAP_TASKS_SYNC=1` and deploy. The boot check proves the
