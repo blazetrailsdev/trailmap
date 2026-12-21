@@ -824,9 +824,12 @@ gh repo deploy-key add /var/lib/dokku/data/storage/trailmap-deploy-keys/tasks.pu
 dokku storage:mount trailmap /var/lib/dokku/data/storage/trailmap-deploy-keys:/deploy-keys:ro
 dokku ps:restart trailmap
 docker exec trailmap.web.1 sh -c 'git -C "$TASKS_DIR" ls-remote --exit-code origin HEAD'
+docker exec trailmap.web.1 sh -c 'git -C "$TASKS_DIR" push --dry-run --quiet origin HEAD:refs/heads/trailmap-push-probe'
 ```
 
-The key is owned by uid 1000, the container's `node` user, because ssh
+`ls-remote` proves only read access; the `push --dry-run` is the boot
+check's probe (`tasksPushUnreachable`) and fails on a key added without
+`--allow-write`. The key is owned by uid 1000, the container's `node` user, because ssh
 refuses a private key another user can read.
 
 The handoff order:

@@ -72,7 +72,7 @@ USER node
 # read-only at /deploy-keys/tasks (docs/deploy.md, "The tasks CLI in
 # trailmap"). GitHub's host keys are pinned from https://api.github.com/meta,
 # so no first connection is trusted blind.
-COPY --chown=node:node config/github-known-hosts /home/node/.ssh/known_hosts
+COPY --chown=node:node --chmod=644 config/github-known-hosts /home/node/.ssh/known_hosts
 
 # Authoring and ingest commit into the mounted tasks checkout from inside this
 # container. Without an identity git refuses with "Author identity unknown";
