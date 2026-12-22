@@ -1,3 +1,4 @@
+<% await documentTitle("Mail test", outcome && (outcome.ok ? "sent" : "failed")); %>
 <h1>Mail test</h1>
 <p class="muted">Mail goes over SMTP to <code><%= smtpAddress %></code>. A job that fails for good mails
 <% if (alertTo) { %><code><%= alertTo %></code><% } else { %><strong>nobody: <code>EMAIL</code> is not set</strong><% } %>.</p>

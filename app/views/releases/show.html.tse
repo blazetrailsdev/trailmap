@@ -1,3 +1,4 @@
+<% await documentTitle(`Release v${version}`, badge?.text, release && `published ${releaseTime(release.publishedAt ?? "").slice(0, 10)}`, (pr ?? release?.pr ?? null) !== null && `trails#${pr ?? release?.pr}`); %>
 <div class="page-header releases-head">
   <div>
     <h1 class="page-title">Release v<%= version %></h1>

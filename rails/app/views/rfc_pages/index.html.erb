@@ -1,3 +1,4 @@
+<% document_title "RFCs: #{@tabs.find(&:active)&.label} (#{@pager.total} of #{@total})", page_of(@pager) %>
 <%# "RFCs" is said once, in the title; the tabs carry the counts. %>
 <div class="page-header page-header-flush">
   <h1 class="page-title">RFCs <span class="counter" title="every RFC, across all statuses"><%= @total %></span></h1>

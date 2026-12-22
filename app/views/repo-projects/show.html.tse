@@ -1,3 +1,4 @@
+<% await documentTitle(rfc === null ? `No RFC ${id}` : (rfc.title ?? rfc.id), rfc && rfcNumber(rfc.id), rfc?.status, rfc && `${columns.reduce((sum: number, column: { stories: unknown[] }) => sum + column.stories.length, 0)} here`, nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <% if (rfc === null) { %>

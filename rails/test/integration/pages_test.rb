@@ -20,6 +20,7 @@ class PagesTest < ActionDispatch::IntegrationTest
        /search?q=alpha /graphs/parity /audits /deploys /dashboard /panes/42].each do |path|
       get path
       assert_response :success, "#{path} answered #{response.status}"
+      assert_not_equal "trailmap", css_select("head title").text, "#{path} sets no title"
     end
   end
 
@@ -28,6 +29,17 @@ class PagesTest < ActionDispatch::IntegrationTest
     assert_response :success
     %w[parity-graphs parity-draw page-life].each do |name|
       assert_match %r{"/assets/#{name}\.js": "/assets/#{name}-[0-9a-f]+\.js"}, response.body
+    end
+  end
+
+  test "a page's title says what it shows" do
+    Story.find("a-two").update!(title: "Serve <id> & friends")
+    { "/rfcs" => "RFCs: Active (1 of 2) · trailmap",
+      "/rfc/0001-alpha/stories" => "#{Rfc.find("0001-alpha").title || "0001-alpha"} · Stories · RFC 0001 · active · 0/2 done · trailmap",
+      "/story/a-two" => "Serve <id> & friends · in-progress · trails#5 · RFC 0001 · trailmap",
+      "/story/nope" => "Story not found · nope · trailmap" }.each do |path, title|
+      get path
+      assert_equal title, css_select("head title").text
     end
   end
 
@@ -57,6 +69,7 @@ class PagesTest < ActionDispatch::IntegrationTest
        /blazetrailsdev/tasks/issues].each do |path|
       get path
       assert_response :success, "#{path} answered #{response.status}"
+      assert_not_equal "trailmap", css_select("head title").text, "#{path} sets no title"
     end
   end
 

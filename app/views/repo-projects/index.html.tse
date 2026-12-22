@@ -1,3 +1,4 @@
+<% await documentTitle(`Projects (${rows.length})`, nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <p class="muted">An RFC is this domain's project board. The done/total count is the RFC's own —

@@ -1,3 +1,4 @@
+<% await documentTitle(row === null ? `No story ${id}` : row.title, row?.status, row?.pr, row && rfcNumber(row.rfcId), nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <% if (row === null) { %>

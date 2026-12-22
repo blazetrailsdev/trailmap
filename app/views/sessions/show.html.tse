@@ -1,3 +1,4 @@
+<% await documentTitle(`${owner}/${repo}#${pr}`, problem === null && pluralize(archives.length, "archived pane"), "Sessions"); %>
 <div class="page-header">
   <h1 class="page-title session-pr"><%= owner %>/<%= repo %>#<%= pr %></h1>
   <div class="page-subhead">

@@ -1,3 +1,4 @@
+<% document_title @rfc.nil? ? "No RFC #{@id}" : (@rfc.title || @rfc.id), @rfc && rfc_number(@rfc.id), @rfc&.status, @rfc && "#{@columns.sum { |column| column.stories.size }} here", @nwo %>
 <%= render "shared/repo_header" %>
 
 <% if @rfc.nil? %>

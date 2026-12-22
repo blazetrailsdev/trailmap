@@ -1,3 +1,4 @@
+<% await documentTitle("Actions", `latest ${pluralize(rows.length, "event")}`, nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <p class="muted">Up to <%= limit %> of the last <%= windowDays %> days of this repository's work, from the

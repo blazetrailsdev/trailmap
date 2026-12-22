@@ -40,6 +40,7 @@ function paintHeader() {
   const worktree = byId("paneWorktree");
   worktree.textContent = worktreeName(state.cwd);
   worktree.title = state.cwd;
+  if (state.cwd) document.title = `${worktreeName(state.cwd)} · Pane ${pane} · trailmap`;
   byId("paneStatus").innerHTML = statusHtml(state);
   byId("paneUpdated").textContent = updatedText(state);
   const notice = byId("paneNotice");

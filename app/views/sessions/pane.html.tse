@@ -1,3 +1,4 @@
+<% await documentTitle(name, `pane capture, ${pluralize(lines, "line")}`, "Sessions"); %>
 <div class="page-header">
   <h1 class="page-title"><%= name %></h1>
   <div class="page-subhead">

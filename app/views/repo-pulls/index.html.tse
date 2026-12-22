@@ -1,3 +1,4 @@
+<% await documentTitle(`Pull requests: ${state === "merged" ? "Merged" : "Open"} (${state === "merged" ? tabCounts.merged : tabCounts.open})`, nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <%= render({ partial: "shared/underline-nav", locals: { tabs: [

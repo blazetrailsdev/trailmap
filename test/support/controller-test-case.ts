@@ -46,6 +46,12 @@ async function assertNoClassCollisions(tc: TestCase): Promise<void> {
   if (found.length) throw new Error(`class collision in ${tc.request.path}: ${[...new Set(found)].join(", ")}`);
 }
 
+/** Every page sets a `<title>` of its own (`documentTitle`), never the layout's fallback. */
+function assertTitled(tc: TestCase): void {
+  const title = /<title>(.*?)<\/title>/s.exec(String(tc.response.body ?? ""))?.[1];
+  if (title === "trailmap") throw new Error(`no documentTitle in the view of ${tc.request.path}`);
+}
+
 type Controller = Parameters<typeof TestCase.tests>[0] & {
   name: string;
   controllerPath(): string;
@@ -70,6 +76,7 @@ export async function controllerTestCase(
   tc.get = async (...args: Parameters<typeof get>) => {
     const answer = await get(...args);
     await assertNoClassCollisions(tc);
+    assertTitled(tc);
     return answer;
   };
 

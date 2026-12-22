@@ -1,3 +1,4 @@
+<% document_title @repo.description.present? ? "#{@nwo}: #{@repo.description}" : @nwo, pluralize(@story_count, "story") %>
 <%= render "shared/repo_header" %>
 
 <div class="box">

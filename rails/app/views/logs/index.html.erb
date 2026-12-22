@@ -1,3 +1,4 @@
+<% document_title @connected ? "Log: #{@tabs.find(&:active)&.label} (#{@pager.total})" : "Log", @connected && page_of(@pager) %>
 <%# One row per action, in words; the request behind it is folded into Details. %>
 <div class="page-header">
   <h1 class="page-title">Log</h1>

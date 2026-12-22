@@ -1,3 +1,4 @@
+<% document_title @row.nil? ? "No story #{@id}" : @row.title, @row&.status, @row&.pr, @row && rfc_number(@row.rfc_id), @nwo %>
 <%= render "shared/repo_header" %>
 
 <% if @row.nil? %>

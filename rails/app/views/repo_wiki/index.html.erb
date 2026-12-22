@@ -1,3 +1,4 @@
+<% document_title @page_title, @selected && rfc_number(@selected), "Wiki (#{pluralize(@pages.size, "page")})", @nwo %>
 <%= render "shared/repo_header" %>
 
 <p class="muted">The wiki of this domain is the content tree: one page per RFC whose work

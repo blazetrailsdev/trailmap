@@ -1,3 +1,4 @@
+<% document_title "#{@name}: work", "#{@groups.sum { |_, (open, _)| open.size }} open, #{@groups.sum { |_, (_, done)| done.size }} done", "Packages" %>
 <div class="page-header">
   <h1 class="page-title"><a href="<%= package_path(@name) %>"><%= @name %></a> &middot; work</h1>
 </div>

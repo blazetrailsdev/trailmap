@@ -1,3 +1,4 @@
+<% document_title "Issues: #{@state == "closed" ? "Closed" : "Open"} (#{@pager.total})", page_of(@pager), @nwo %>
 <%= render "shared/repo_header" %>
 
 <%= render "shared/underline_nav", tabs: [

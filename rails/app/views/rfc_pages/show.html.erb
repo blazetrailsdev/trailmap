@@ -1,7 +1,10 @@
 <% if @rfc.nil? %>
+  <% document_title "RFC not found", @id %>
   <div class="page-header"><h1 class="page-title">RFC not found</h1></div>
   <p class="muted">No RFC in the index has the id <code><%= @id %></code>.</p>
 <% else %>
+  <% tab_title = { "stories" => "Stories", "refinements" => "Refinements", "session" => "Session" }[@tab] %>
+  <% document_title @rfc.title || @rfc.id, tab_title, rfc_number(@rfc.id), @rfc.status, @counts.total.positive? && "#{@counts.done}/#{@counts.total} done" %>
   <div class="page-header">
     <h1 class="page-title"><%= @rfc.title || @rfc.id %></h1>
     <div class="page-subhead">

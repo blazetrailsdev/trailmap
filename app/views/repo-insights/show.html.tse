@@ -1,3 +1,4 @@
+<% await documentTitle("Insights", pluralize(storyCount, "story"), `${doneCount} done in ${windowDays} days`, nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <div class="box">

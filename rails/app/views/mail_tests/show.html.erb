@@ -1,3 +1,4 @@
+<% document_title "Mail test", @outcome && (@outcome[:ok] ? "sent" : "failed") %>
 <h1>Mail test</h1>
 <p class="muted">Mail goes over SMTP to <code><%= @smtp_address %></code>. A job that fails for good mails
 <% if @alert_to %><code><%= @alert_to %></code><% else %><strong>nobody: <code>EMAIL</code> is not set</strong><% end %>.</p>

@@ -1,3 +1,4 @@
+<% document_title @selected&.title, @selected&.when&.utc&.strftime("%Y-%m-%d"), @selected && @passes.size > 1 && "pass #{@passes.size - @passes.index(@selected)} of #{@passes.size}", "Audits (#{@total})" %>
 <div class="page-header">
   <h1 class="page-title">Audits</h1>
   <div class="page-subhead">

@@ -35,6 +35,23 @@ module ApplicationHelper
     status.to_s.strip.presence || "unknown"
   end
 
+  # The page's `<title>`, set by each view and drawn by the layout: `parts`,
+  # the most specific first because a browser tab cuts the end, then the site.
+  # A blank part is left out. The trails app's copy is `documentTitle`.
+  def document_title(*parts)
+    content_for :title, [ *parts.select(&:present?), "trailmap" ].join(" · ")
+  end
+
+  # Which page of a list this is, for a title; nil on the first.
+  def page_of(pager)
+    "page #{pager.page} of #{pager.pages}" if pager.page > 1
+  end
+
+  # How a title names an RFC: the number that leads its id, else the whole id.
+  def rfc_number(id)
+    "RFC #{id[/\A\d+(?=-)/] || id}"
+  end
+
   # A number as JavaScript prints it: `50`, never Ruby's `50.0`. The `.tse`
   # views interpolate numbers straight into widths and labels, so the same
   # value has to print the same way here.

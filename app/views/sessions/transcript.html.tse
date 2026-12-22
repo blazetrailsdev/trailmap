@@ -5,6 +5,7 @@
   stylesheet's own `.stat`, `.note` and `.bar`.
 %>
 <% const title = tr.Title || `session ${shortId(tr.SessionID)}`; %>
+<% await documentTitle(title, `${reviewedFrom(tr.CWD) ? "reviewer" : "agent"} transcript`, tr.Branch, tr.Model, "Sessions"); %>
 <% const wall = wallMs(tr); %>
 <% const toolMs = tr.ToolTime / 1e6; %>
 <% const turns = tr.Turns ?? []; %>

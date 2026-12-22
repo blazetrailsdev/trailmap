@@ -1,3 +1,4 @@
+<% await documentTitle(selected?.title, selected?.when.utc().iso8601().slice(0, 10), selected && passes.length > 1 && `pass ${passes.length - passes.findIndex((pass: { id: unknown }) => pass.id === selected.id)} of ${passes.length}`, `Audits (${total})`); %>
 <div class="page-header">
   <h1 class="page-title">Audits</h1>
   <div class="page-subhead">

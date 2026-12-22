@@ -1,3 +1,4 @@
+<% await documentTitle(name, meta.rails_counterpart === null ? "trails-only" : `port of ${meta.rails_counterpart}`, ...measured.slice(0, 2).map((gate) => `${gate.label} ${gate.latest.percent.toFixed(1)}%`), "Packages"); %>
 <div class="page-header">
   <h1 class="page-title"><a href="<%= packagesPath() %>">packages</a> / <%= name %></h1>
   <% if (meta.description !== null) { %><div class="pkg-lede"><%= meta.description %></div><% } %>

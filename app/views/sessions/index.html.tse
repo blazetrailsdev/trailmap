@@ -1,3 +1,4 @@
+<% await documentTitle(problem === null ? `Session archive (${total})` : "Session archive", pageOf(pager)); %>
 <div class="page-header">
   <h1 class="page-title">Session archive</h1>
   <div class="page-subhead">

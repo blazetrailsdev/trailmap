@@ -6,6 +6,7 @@
 <% counts = @tr["ToolCounts"].sort_by { |name, n| [ -n, name.b ] } %>
 <% slowest = @tr["Slowest"] || [] %>
 <% role = reviewed_from(@tr["CWD"]) ? "reviewer" : "agent" %>
+<% document_title title, "#{role} transcript", @tr["Branch"], @tr["Model"], "Sessions" %>
 <div class="page-header">
   <h1 class="page-title"><%= title %> <span class="session-role <%= role %>"><%= role %></span></h1>
   <div class="tx-meta">

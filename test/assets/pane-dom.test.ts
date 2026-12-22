@@ -27,7 +27,7 @@ beforeAll(async () => {
         posts.push({ url: String(url), body: JSON.parse(String(init.body)) });
         return new Response(null, { status: 204 });
       }
-      return new Response(JSON.stringify({ exists: true, status: "working", unchanged: true }), {
+      return new Response(JSON.stringify({ exists: true, status: "working", ...(String(url).includes("have=") ? { unchanged: true } : { html: "", hash: "h1", cwd: "/worktrees/fix-titles" }) }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
@@ -44,6 +44,12 @@ const box = (): HTMLTextAreaElement => byId("paneMessage") as HTMLTextAreaElemen
 const key = (target: EventTarget, init: KeyboardEventInit): void => {
   target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 };
+
+describe("the pane page's title", () => {
+  it("names the pane's worktree once a poll has said it", async () => {
+    await vi.waitFor(() => expect(document.title).toBe("fix-titles · Pane %42 · trailmap"));
+  });
+});
 
 describe("the pane page's keys", () => {
   it("presses a strip button's key in the pane", async () => {

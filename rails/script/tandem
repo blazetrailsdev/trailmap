@@ -5,11 +5,12 @@
 #
 #   script/tandem [--trails URL] [--rails URL] [--diff] [PATH...]
 #
-# JSON is compared as bytes. HTML is compared inside <main>, with whitespace
+# JSON is compared as bytes. HTML is compared by <title> and inside <main>, with whitespace
 # between and inside text collapsed and comments dropped: the layouts differ
 # on purpose (asset tags, the footer), and ERB and `.tse` lay out whitespace
 # differently, which no reader can see.
 require "bundler/setup"
+require "erb"
 require "json"
 require "net/http"
 require "nokogiri"
@@ -78,7 +79,9 @@ def comparable(response)
   doc = Nokogiri::HTML(response.body)
   main = doc.at("main") || doc.at("body") || doc
   main.xpath(".//comment()").each(&:remove)
-  main.to_html.gsub(/\s+/, " ").gsub(/>\s+</, "><").gsub(/>\s+/, ">").gsub(/\s+</, "<").gsub("><", ">\n<")
+  # The layouts differ, but not in the title: each page sets it.
+  title = "<title>#{ERB::Util.html_escape(doc.at("head title")&.text)}</title>"
+  (title + main.to_html).gsub(/\s+/, " ").gsub(/>\s+</, "><").gsub(/>\s+/, ">").gsub(/\s+</, "<").gsub("><", ">\n<")
     .then { |html| INTENDED.reduce(html) { |h, (pattern, with)| h.gsub(pattern, with) } }
 end
 

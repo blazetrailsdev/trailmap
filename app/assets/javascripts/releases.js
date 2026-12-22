@@ -222,6 +222,7 @@ async function refresh(ms) {
   const freshConfig = next.getElementById("releaseConfig");
   if (clock && freshConfig) clock.at(Number(freshConfig.dataset.serverNow));
   if (action === "patch") {
+    document.title = next.title;
     patchHead(document.getElementById("releaseHead"), next.getElementById("releaseHead"));
     patchLive(live, next.querySelector(".release-live"));
     wireTag(live);
