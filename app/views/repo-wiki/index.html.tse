@@ -1,3 +1,4 @@
+<% await documentTitle(pageTitle, selected && rfcNumber(selected), `Wiki (${pluralize(pages.length, "page")})`, nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <p class="muted">The wiki of this domain is the content tree: one page per RFC whose work

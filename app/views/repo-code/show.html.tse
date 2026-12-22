@@ -1,3 +1,4 @@
+<% await documentTitle(repo.description ? `${nwo}: ${repo.description}` : nwo, pluralize(storyCount, "story")); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <div class="box">

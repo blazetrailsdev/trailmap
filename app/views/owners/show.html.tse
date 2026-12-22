@@ -1,3 +1,4 @@
+<% await documentTitle(title === owner.login ? title : `${title} (${owner.login})`, kind, pluralize(rows.length, "repository")); %>
 <div class="page-header">
   <h1 class="page-title"><%= title %> <span class="tag"><%= kind %></span></h1>
   <div class="page-subhead">

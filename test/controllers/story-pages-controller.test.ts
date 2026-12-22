@@ -197,3 +197,14 @@ describe("StoryPagesController", () => {
     expect(body).toContain("<code>no-such-story</code>");
   });
 });
+
+describe("the page title", () => {
+  it("is the story's title, escaped, then its status and RFC", async () => {
+    const { body } = await show("render-the-rfc-and-story-show-pages");
+    expect(body).toContain("<title>Serve /rfc/&lt;id&gt; and /story/&lt;id&gt; from trailmap · claimed · RFC 0136 · trailmap</title>");
+  });
+
+  it("names an unknown id", async () => {
+    expect((await show("nope")).body).toContain("<title>Story not found · nope · trailmap</title>");
+  });
+});

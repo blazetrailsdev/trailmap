@@ -38,5 +38,13 @@ module ActionDispatch
   class IntegrationTest
     # The JSON API answers loopback only.
     LOOPBACK = { "HTTP_HOST" => "127.0.0.1:3000" }.freeze
+
+    # Every page a test GETs sets a `<title>` of its own (`document_title`),
+    # never the layout's fallback. The trails suite's `assertTitled`.
+    def get(path, **args)
+      super.tap do
+        assert_no_match %r{<title>trailmap</title>}, response.body, "no document_title in the view of #{path}" if response.media_type == "text/html"
+      end
+    end
   end
 end

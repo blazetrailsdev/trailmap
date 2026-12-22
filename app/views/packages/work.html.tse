@@ -1,3 +1,4 @@
+<% await documentTitle(`${name}: work`, `${[...groups.values()].reduce((sum, group) => sum + group.open.length, 0)} open, ${[...groups.values()].reduce((sum, group) => sum + group.done.length, 0)} done`, "Packages"); %>
 <div class="page-header">
   <h1 class="page-title"><a href="<%= packagePath(name) %>"><%= name %></a> &middot; work</h1>
 </div>

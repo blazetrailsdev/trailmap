@@ -1,3 +1,4 @@
+<% document_title @owner.title == @owner.login ? @owner.title : "#{@owner.title} (#{@owner.login})", @owner.kind, pluralize(@rows.size, "repository") %>
 <div class="page-header">
   <h1 class="page-title"><%= @owner.title %> <span class="tag"><%= @owner.kind %></span></h1>
   <div class="page-subhead">

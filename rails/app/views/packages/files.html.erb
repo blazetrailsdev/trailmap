@@ -1,3 +1,4 @@
+<% document_title "#{@name}: files", @trails_only ? "trails-only" : pluralize(@count, "Rails file"), { "missing" => "by missing methods", "tests" => "by test match" }[@sort], "Packages" %>
 <div class="page-header">
   <h1 class="page-title"><a href="/packages"><%= @name %></a> &middot; files</h1>
   <div class="page-subhead">

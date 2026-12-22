@@ -1,3 +1,4 @@
+<% document_title "#{@name}: deviations", pluralize(@tags.sum(&:count), "receipt"), "at #{@sha.first(10)}", "Packages" %>
 <div class="page-header">
   <h1 class="page-title"><a href="/packages"><%= @name %></a> &middot; deviations</h1>
   <div class="page-subhead"><span class="muted">at <a href="https://github.com/blazetrailsdev/trails/commit/<%= @sha %>"><code><%= @sha.first(10) %></code></a> &middot; <a href="/packages/<%= @name %>/files">files</a></span></div>

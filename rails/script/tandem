@@ -5,11 +5,12 @@
 #
 #   script/tandem [--trails URL] [--rails URL] [--diff] [PATH...]
 #
-# JSON is compared as bytes. HTML is compared inside <main>, with whitespace
+# JSON is compared as bytes. HTML is compared by <title> and inside <main>, with whitespace
 # between and inside text collapsed and comments dropped: the layouts differ
 # on purpose (asset tags, the footer), and ERB and `.tse` lay out whitespace
 # differently, which no reader can see.
 require "bundler/setup"
+require "erb"
 require "json"
 require "net/http"
 require "nokogiri"
@@ -36,7 +37,13 @@ DEFAULT_PATHS = %w[
   /blazetrailsdev/trails/issues?page=2 /blazetrailsdev/trails/issues?page=2&state=closed
   /blazetrailsdev/trails/pulls /blazetrailsdev/trails/pulls?state=merged /blazetrailsdev/trails/projects
   /blazetrailsdev/trails/actions /blazetrailsdev/trails/pulse /blazetrailsdev/trails/settings
-  /blazetrailsdev/tasks/wiki /blazetrailsdev/trailmap/issues
+  /blazetrailsdev/tasks/wiki /blazetrailsdev/tasks/wiki?page=0136-trailmap /blazetrailsdev/trailmap/issues
+  /rfc/0136-trailmap /rfc/0136-trailmap/stories /rfc/0136-trailmap/refinements /rfc/0136-trailmap/session /rfc/nope
+  /story/render-the-rfc-and-story-show-pages /story/nope /search /log
+  /packages/actionview /packages/actionview/files /packages/actionview/deviations /packages/actionview/work
+  /blazetrailsdev/trailmap/issues/render-the-rfc-and-story-show-pages /blazetrailsdev/trailmap/pulls/11
+  /blazetrailsdev/trailmap/projects/0136-trailmap /blazetrailsdev/trailmap/wiki?page=0136-trailmap
+  /sessions/transcript?p=t/a.jsonl /sessions/pane?p=panes/42.log
 ].freeze
 
 def fetch(base, path)
@@ -78,7 +85,9 @@ def comparable(response)
   doc = Nokogiri::HTML(response.body)
   main = doc.at("main") || doc.at("body") || doc
   main.xpath(".//comment()").each(&:remove)
-  main.to_html.gsub(/\s+/, " ").gsub(/>\s+</, "><").gsub(/>\s+/, ">").gsub(/\s+</, "<").gsub("><", ">\n<")
+  # The layouts differ, but not in the title: each page sets it.
+  title = "<title>#{ERB::Util.html_escape(doc.at("head title")&.text)}</title>"
+  (title + main.to_html).gsub(/\s+/, " ").gsub(/>\s+</, "><").gsub(/>\s+/, ">").gsub(/\s+</, "<").gsub("><", ">\n<")
     .then { |html| INTENDED.reduce(html) { |h, (pattern, with)| h.gsub(pattern, with) } }
 end
 

@@ -28,4 +28,21 @@ describe("ApplicationHelper", () => {
     expect(navMark("/rfcs/", "/rfcs")).toBe("page");
     expect(navMark("/sessions/", "/panes/42")).toBe("section");
   });
+
+  it("document_title joins the parts, drops the blank ones and ends with the site", async () => {
+    const set: string[] = [];
+    const view = { contentFor: async (name: string, content: string) => void set.push(name, content) };
+    await ApplicationHelper.documentTitle.call(view, "Backlog", null, false, undefined, " ", "page 2 of 3");
+    expect(set).toEqual(["title", "Backlog · page 2 of 3 · trailmap"]);
+  });
+
+  it("page_of names a page past the first", () => {
+    expect(ApplicationHelper.pageOf({ page: 1, pages: 3 })).toBe("");
+    expect(ApplicationHelper.pageOf({ page: 2, pages: 3 })).toBe("page 2 of 3");
+  });
+
+  it("rfc_number is the number that leads the id, else the id", () => {
+    expect(ApplicationHelper.rfcNumber("0136-trailmap")).toBe("RFC 0136");
+    expect(ApplicationHelper.rfcNumber("draft")).toBe("RFC draft");
+  });
 });

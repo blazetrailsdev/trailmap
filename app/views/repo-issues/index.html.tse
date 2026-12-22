@@ -1,3 +1,4 @@
+<% await documentTitle(`Issues: ${state === "closed" ? "Closed" : "Open"} (${pager.total})`, pageOf(pager), nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <%= render({ partial: "shared/underline-nav", locals: { tabs: [

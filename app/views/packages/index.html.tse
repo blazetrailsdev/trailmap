@@ -1,3 +1,4 @@
+<% await documentTitle(`Packages (${total})`, configured && packageData && `${pluralize(unattributed, "open story")} unattributed`); %>
 <div class="page-header">
   <h1 class="page-title">Packages</h1>
   <div class="page-subhead">

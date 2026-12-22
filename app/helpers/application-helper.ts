@@ -17,6 +17,7 @@ const unescape = (value: string): string => {
 };
 
 type NavRequest = { path: string; method: string };
+type TitleHost = { contentFor(name: string, content: string): Promise<unknown> };
 
 export const ApplicationHelper = {
   /** The PR a preview app serves, for the layout's banner; null in production. */
@@ -58,5 +59,24 @@ export const ApplicationHelper = {
    */
   statusWord(status: unknown): string {
     return String(status ?? "").trim() || "unknown";
+  },
+
+  /**
+   * The page's `<title>`, set by each view and drawn by the layout: `parts`,
+   * the most specific first because a browser tab cuts the end, then the site.
+   * A blank, null or false part is left out. Rails' copy is `document_title`.
+   */
+  async documentTitle(this: TitleHost, ...parts: (string | false | null | undefined)[]): Promise<void> {
+    await this.contentFor("title", [...parts.filter((part) => part && part.trim() !== ""), "trailmap"].join(" · "));
+  },
+
+  /** Which page of a list this is, for a title; blank on the first. */
+  pageOf(pager: { page: number; pages: number }): string {
+    return pager.page > 1 ? `page ${pager.page} of ${pager.pages}` : "";
+  },
+
+  /** How a title names an RFC: the number that leads its id, else the whole id. */
+  rfcNumber(id: string): string {
+    return `RFC ${/^\d+(?=-)/.exec(id)?.[0] ?? id}`;
   },
 };

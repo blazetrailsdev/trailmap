@@ -1,8 +1,10 @@
 <% if @story.nil? %>
+  <% document_title "Story not found", @id %>
   <div class="page-header"><h1 class="page-title">Story not found</h1></div>
   <p class="muted">No story in the index has the id <code><%= @id %></code>.</p>
 <% else %>
   <% rfc_label = @rfc.nil? ? @story.rfc_id : (@rfc.title || @story.rfc_id) %>
+  <% document_title @story.title || @story.id, @held_label || status_word(@shown_status), @story.pr, rfc_number(@story.rfc_id) %>
   <div class="page-header">
     <h1 class="page-title"><%= @story.title || @story.id %></h1>
     <div class="page-subhead">

@@ -66,7 +66,7 @@ describe("RfcPagesController#index", () => {
     expect(body).toMatch(/<h1 class="page-title">RFCs <span class="counter"[^>]*>5<\/span><\/h1>/);
     // Said once, in the title: no "N RFCs" subhead, no "No x RFCs." empty state.
     expect(body).not.toMatch(/\d+ RFCs/);
-    expect(body).toContain("trailmap");
+    expect(body).toContain("<title>RFCs: Active (3 of 5) · trailmap</title>");
     // The whole point of the port: ringo's shell fetches its rows.
     expect(body).not.toContain("fetch(");
     // The rows are in the HTML; past the layout's Turbo Drive script, the

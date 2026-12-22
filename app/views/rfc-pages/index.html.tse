@@ -1,3 +1,4 @@
+<% await documentTitle(`RFCs: ${this.tabs.find((tab) => tab.active)?.label} (${this.pager.total} of ${this.total})`, pageOf(this.pager)); %>
 <%#
   "RFCs" is said once, in the title. The total sits beside it as a counter,
   the tabs carry per-status counts, and the empty state names only the slice.

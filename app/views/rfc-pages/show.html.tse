@@ -1,8 +1,11 @@
 <% const { rfc, stories, moves } = this; const counts = this.counts!; %>
 <% if (rfc === null) { %>
+  <% await documentTitle("RFC not found", this.rfcId); %>
   <div class="page-header"><h1 class="page-title">RFC not found</h1></div>
   <p class="muted">No RFC in the index has the id <code><%= this.rfcId %></code>.</p>
 <% } else { %>
+  <% const tabTitle = { readme: null, stories: "Stories", refinements: "Refinements", session: "Session" }[this.tab]; %>
+  <% await documentTitle(rfc.title ?? rfc.id, tabTitle, rfcNumber(rfc.id), rfc.status, counts.total > 0 && `${counts.done}/${counts.total} done`); %>
   <div class="page-header">
     <h1 class="page-title"><%= rfc.title ?? rfc.id %></h1>
     <div class="page-subhead">

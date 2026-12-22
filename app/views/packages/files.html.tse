@@ -1,3 +1,4 @@
+<% await documentTitle(`${name}: files`, trailsOnly ? "trails-only" : pluralize(count, "Rails file"), sort === "missing" ? "by missing methods" : sort === "tests" && "by test match", "Packages"); %>
 <div class="page-header">
   <h1 class="page-title"><a href="/packages"><%= name %></a> &middot; files</h1>
   <div class="page-subhead">

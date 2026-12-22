@@ -1,3 +1,4 @@
+<% await documentTitle(`Releases (${releases.length})`, last && `latest v${last}`, active && `v${active.version} in flight`); %>
 <div class="page-header releases-head">
   <div>
     <h1 class="page-title">Releases</h1>

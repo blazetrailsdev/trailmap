@@ -1,3 +1,4 @@
+<% await documentTitle(connected ? `Log: ${tabs.find((tab) => tab.active)?.label} (${pager.total})` : "Log", connected && pageOf(pager)); %>
 <%#
   One row per action, in words: what was done and to what, what was said,
   when and by whom. The request behind it — verb, path, params, status — is

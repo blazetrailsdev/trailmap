@@ -1,3 +1,4 @@
+<% document_title "Pull requests: #{@state == "merged" ? "Merged" : "Open"} (#{@tab_counts[@state.to_sym]})", @nwo %>
 <%= render "shared/repo_header" %>
 
 <%= render "shared/underline_nav", tabs: [

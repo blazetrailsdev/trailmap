@@ -31,6 +31,17 @@ class PagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a page's title says what it shows" do
+    Story.find("a-two").update!(title: "Serve <id> & friends")
+    { "/rfcs" => "RFCs: Active (1 of 2) · trailmap",
+      "/rfc/0001-alpha/stories" => "#{Rfc.find("0001-alpha").title || "0001-alpha"} · Stories · RFC 0001 · active · 0/2 done · trailmap",
+      "/story/a-two" => "Serve <id> & friends · in-progress · trails#5 · RFC 0001 · trailmap",
+      "/story/nope" => "Story not found · nope · trailmap" }.each do |path, title|
+      get path
+      assert_equal title, css_select("head title").text
+    end
+  end
+
   test "a missing RFC or story is a 404 page that names the id" do
     get "/rfc/nope"
     assert_response :not_found

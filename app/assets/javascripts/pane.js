@@ -38,8 +38,11 @@ const keyButtons = [...document.querySelectorAll("button[data-term-key]")];
 function paintHeader() {
   const { state, paused } = loop;
   const worktree = byId("paneWorktree");
-  worktree.textContent = worktreeName(state.cwd);
+  const name = worktreeName(state.cwd);
+  worktree.textContent = name;
   worktree.title = state.cwd;
+  // The server's title with the worktree, which only a poll knows, in front.
+  if (name) document.title = `${name} · Pane ${pane} · live terminal · trailmap`;
   byId("paneStatus").innerHTML = statusHtml(state);
   byId("paneUpdated").textContent = updatedText(state);
   const notice = byId("paneNotice");

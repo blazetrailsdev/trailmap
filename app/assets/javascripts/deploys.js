@@ -57,6 +57,7 @@ async function refresh(ms) {
   if (!list || !fresh) return again();
   for (const details of fresh.querySelectorAll("details.deploy-log")) details.open = open.has(details.dataset.run);
   list.replaceWith(fresh);
+  document.title = next.title;
   wire(fresh);
   for (const details of fresh.querySelectorAll("details.deploy-log[open]")) loadLog(details);
   if (next.getElementById("deploysConfig")) again();

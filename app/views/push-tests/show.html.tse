@@ -1,3 +1,4 @@
+<% await documentTitle("Push test", "web push to this browser"); %>
 <h1>Push test</h1>
 <p class="muted">Web push, from this server to this browser: the browser subscribes with its push service, and the
 server encrypts a notification to that subscription and posts it there. Nothing is stored; the subscription stays in

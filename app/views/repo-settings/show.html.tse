@@ -1,3 +1,4 @@
+<% await documentTitle("Settings", repo.visibility, nwo); %>
 <%= render({ partial: "shared/repo-header", locals: { repo: repo, owner: owner, nwo: nwo, tabs: tabs } }) %>
 
 <h2>Repository</h2>

@@ -1,7 +1,9 @@
 <% if (story === null) { %>
+  <% await documentTitle("Story not found", id); %>
   <div class="page-header"><h1 class="page-title">Story not found</h1></div>
   <p class="muted">No story in the index has the id <code><%= id %></code>.</p>
 <% } else { %>
+  <% await documentTitle(story.title ?? story.id, heldLabel ?? statusWord(shownStatus), story.pr, rfcNumber(story.rfc_id)); %>
   <div class="page-header">
     <h1 class="page-title"><%= story.title ?? story.id %></h1>
     <div class="page-subhead">

@@ -1,3 +1,4 @@
+<% document_title @name, @meta.rails_counterpart ? "port of #{@meta.rails_counterpart}" : "trails-only", *@measured.first(2).map { |gate| "#{gate[:label]} #{format("%.1f", gate[:latest][:percent])}%" }, "Packages" %>
 <div class="page-header">
   <h1 class="page-title"><a href="<%= packages_path %>">packages</a> / <%= @name %></h1>
   <% if @meta.description %><div class="pkg-lede"><%= @meta.description %></div><% end %>
