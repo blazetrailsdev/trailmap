@@ -70,9 +70,9 @@ export const ApplicationHelper = {
     await this.contentFor("title", [...parts.filter((part) => part && part.trim() !== ""), "trailmap"].join(" · "));
   },
 
-  /** Which page of a list this is, for a title; null on the first. */
-  pageOf(pager: { page: number; pages: number }): string | null {
-    return pager.page > 1 ? `page ${pager.page} of ${pager.pages}` : null;
+  /** Which page of a list this is, for a title; blank on the first. */
+  pageOf(pager: { page: number; pages: number }): string {
+    return pager.page > 1 ? `page ${pager.page} of ${pager.pages}` : "";
   },
 
   /** How a title names an RFC: the number that leads its id, else the whole id. */

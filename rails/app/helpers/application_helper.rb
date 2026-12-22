@@ -42,9 +42,9 @@ module ApplicationHelper
     content_for :title, [ *parts.select(&:present?), "trailmap" ].join(" · ")
   end
 
-  # Which page of a list this is, for a title; nil on the first.
+  # Which page of a list this is, for a title; blank on the first.
   def page_of(pager)
-    "page #{pager.page} of #{pager.pages}" if pager.page > 1
+    pager.page > 1 ? "page #{pager.page} of #{pager.pages}" : ""
   end
 
   # How a title names an RFC: the number that leads its id, else the whole id.

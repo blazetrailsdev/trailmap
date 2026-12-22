@@ -31,7 +31,7 @@ class ApplicationHelperTest < ActionView::TestCase
   end
 
   test "page_of names a page past the first" do
-    assert_nil page_of(Pager.for(10, 1) { "" })
+    assert_equal "", page_of(Pager.for(10, 1) { "" })
     assert_equal "page 2 of 2", page_of(Pager.for(60, 2) { "" })
   end
 

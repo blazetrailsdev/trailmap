@@ -37,7 +37,7 @@ describe("ApplicationHelper", () => {
   });
 
   it("page_of names a page past the first", () => {
-    expect(ApplicationHelper.pageOf({ page: 1, pages: 3 })).toBeNull();
+    expect(ApplicationHelper.pageOf({ page: 1, pages: 3 })).toBe("");
     expect(ApplicationHelper.pageOf({ page: 2, pages: 3 })).toBe("page 2 of 3");
   });
 
