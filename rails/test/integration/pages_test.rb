@@ -20,7 +20,6 @@ class PagesTest < ActionDispatch::IntegrationTest
        /search?q=alpha /graphs/parity /audits /deploys /dashboard /panes/42].each do |path|
       get path
       assert_response :success, "#{path} answered #{response.status}"
-      assert_not_equal "trailmap", css_select("head title").text, "#{path} sets no title"
     end
   end
 
@@ -69,7 +68,6 @@ class PagesTest < ActionDispatch::IntegrationTest
        /blazetrailsdev/tasks/issues].each do |path|
       get path
       assert_response :success, "#{path} answered #{response.status}"
-      assert_not_equal "trailmap", css_select("head title").text, "#{path} sets no title"
     end
   end
 

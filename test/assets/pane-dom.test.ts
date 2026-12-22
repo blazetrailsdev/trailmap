@@ -47,7 +47,7 @@ const key = (target: EventTarget, init: KeyboardEventInit): void => {
 
 describe("the pane page's title", () => {
   it("names the pane's worktree once a poll has said it", async () => {
-    await vi.waitFor(() => expect(document.title).toBe("fix-titles · Pane %42 · trailmap"));
+    await vi.waitFor(() => expect(document.title).toBe("fix-titles · Pane %42 · live terminal · trailmap"));
   });
 });
 
