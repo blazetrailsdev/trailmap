@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from "vitest";
-import { ActionController, DebugExceptions, ExceptionWrapper } from "@blazetrails/actionpack";
+import { ActionController, ActionDispatch, ExceptionWrapper } from "@blazetrails/actionpack";
+import { rbFRequire } from "@blazetrails/ruby-compat";
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { ReadModelsController } from "../../app/controllers/read-models-controller.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
@@ -103,7 +104,9 @@ describe("a 500", () => {
   // Before trails#7777 it matched `Accept` by substring, and a browser — whose
   // header names application/xml — was answered with an `<error>` document.
   it("is the HTML page for a browser", async () => {
-    const debug = new DebugExceptions(async () => {
+    // An autoload, as in Rails: its file loads actionview, so it is awaited.
+    await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_exceptions");
+    const debug = new ActionDispatch.DebugExceptions(async () => {
       throw new Error("a page raised");
     });
     const [status, headers] = await debug.call({
