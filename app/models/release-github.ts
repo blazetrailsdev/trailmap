@@ -252,6 +252,30 @@ export async function bumpPull(version: string): Promise<BumpPull | null> {
   return { number: pull.number, rc: /-rc\.g([0-9a-f]{7,40})\b/.exec(pull.title)?.[1] ?? null, checks: red ? "red" : state === "ok" ? "green" : "running" };
 }
 
+interface Pull {
+  state: string;
+  merged: boolean;
+  merge_commit_sha: string | null;
+  merged_at: string | null;
+  closed_at: string | null;
+  head: { sha: string };
+}
+
+const pullOf = (number: number): Promise<Pull> => github<Pull>(`pulls/${number}`);
+
+const headChecks = async (sha: string): Promise<{ state: RunStep["state"]; red: boolean }> =>
+  checksOf((await github<{ check_runs: WorkflowRun[] }>(`commits/${encodeURIComponent(sha)}/check-runs?per_page=100`)).check_runs);
+
+/**
+ * The release PR's head commit now and that commit's checks, or null once the
+ * PR is not open. ringo's log is of the head it last watched, and a fix pushed
+ * while the PR waits for its merge moves past it.
+ */
+export async function openPull(number: number): Promise<{ head: string; state: RunStep["state"]; red: boolean } | null> {
+  const pull = await pullOf(number);
+  return pull.state === "open" ? { head: pull.head.sha, ...(await headChecks(pull.head.sha)) } : null;
+}
+
 /**
  * `steps` with what GitHub says once ringo has stopped watching (at `endedAt`).
  * The release PR decides the status: open, its CI step is the head commit's
@@ -268,13 +292,14 @@ export async function bumpPull(version: string): Promise<BumpPull | null> {
  * `going` is whether the release is still moving: the PR is open, a workflow is
  * running, or the next one is due and has not appeared within
  * `WORKFLOW_WAIT_MS`. `endedAt` is when it stopped: the PR closed, or publish
- * finished; null while it is going or when nothing says.
+ * finished; null while it is going or when nothing says. `sha` is the merge
+ * commit, which a log that ended before the merge does not have.
  */
 export async function followOnGithub(
   steps: RunStep[],
   version: string,
   known: { sha: string | null; pr: number | null; endedAt: number; worked?: boolean },
-): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null; head?: string }> {
+): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null; head?: string; sha?: string }> {
   const open = (key: string): boolean => steps.some((step) => step.key === key && !step.ended);
   const set = (from: RunStep[], key: string, change: Partial<RunStep>): RunStep[] => from.map((step) => (step.key === key ? overridden(step, change) : step));
   const unfinished = (key: string): boolean => steps.some((step) => step.key === key && !(step.ended && step.state !== "failed"));
@@ -282,13 +307,10 @@ export async function followOnGithub(
   if (!unfinished(tagKey) && !unfinished("release")) return { steps, going: false, endedAt: null };
   let { sha, endedAt: movedAt } = known;
   if (known.pr !== null && (sha === null || steps.some((step) => step.key === "checks" && step.state !== "ok"))) {
-    const pull = await github<{ state: string; merged: boolean; merge_commit_sha: string | null; merged_at: string | null; closed_at: string | null; head: { sha: string } }>(
-      `pulls/${known.pr}`,
-    );
+    const pull = await pullOf(known.pr);
     if (!pull.merged) {
       if (pull.state === "closed") return { steps: set(steps, "merge", { state: "failed", note: "the PR was closed unmerged" }), going: false, endedAt: Date.parse(pull.closed_at ?? "") || null };
-      const checks = await github<{ check_runs: WorkflowRun[] }>(`commits/${encodeURIComponent(pull.head.sha)}/check-runs?per_page=100`);
-      const { state, red } = checksOf(checks.check_runs);
+      const { state, red } = await headChecks(pull.head.sha);
       const note = !red ? "the release PR's checks" : known.worked === false ? "red, no agent is on it" : "red, being worked";
       const followed = set(steps, "checks", { state, note });
       return { steps: set(followed, "merge", { state: "pending" }), going: true, endedAt: null, head: pull.head.sha };
@@ -298,12 +320,13 @@ export async function followOnGithub(
     sha ??= pull.merge_commit_sha;
     movedAt = Math.max(movedAt, Date.parse(pull.merged_at ?? "") || 0);
   }
-  if (sha === null) return { steps, going: false, endedAt: null };
+  // A tag run that ended before it found the merge commit has no sha, but its version can have been tagged since.
+  const tagged = unfinished(tagKey) && (sha !== null || tagKey === "tag") ? await tagCommit(version) : null;
+  if (sha === null && tagged === null) return { steps, going: false, endedAt: null };
   const runsOf = async (workflow: string, query: string): Promise<WorkflowRun | undefined> =>
     (await github<{ workflow_runs: WorkflowRun[] }>(`actions/workflows/${workflow}/runs?${query}&per_page=1`)).workflow_runs[0];
-  const [tagged, tag, publish] = await Promise.all([
-    unfinished(tagKey) ? tagCommit(version) : null,
-    open("release-tag") ? runsOf("release-tag.yml", `head_sha=${encodeURIComponent(sha)}`) : undefined,
+  const [tag, publish] = await Promise.all([
+    open("release-tag") && sha !== null ? runsOf("release-tag.yml", `head_sha=${encodeURIComponent(sha)}`) : undefined,
     unfinished("release") ? runsOf("release.yml", `branch=${encodeURIComponent(`v${version}`)}`) : undefined,
   ]);
   const followed = steps.map((step): RunStep => {
@@ -319,7 +342,7 @@ export async function followOnGithub(
   const tagFailed = followed.some((step) => (step.key === "release-tag" || step.key === "tag") && step.state === "failed" && (step.ended || step.url !== undefined));
   const due = open("release") && publish === undefined && !tagFailed && Date.now() - movedAt < WORKFLOW_WAIT_MS;
   const endedAt = publish?.status === "completed" ? Date.parse(publish.updated_at) || null : null;
-  return { steps: followed, going: running || due, endedAt };
+  return { steps: followed, going: running || due, endedAt, ...(sha === null ? {} : { sha }) };
 }
 
 /** `step` with GitHub's `change`: a state GitHub replaced loses the log's times, which were the replaced state's. */
@@ -353,4 +376,4 @@ export async function nextRelease(last: string | null): Promise<Pick<ReleasePlan
 }
 
 /** The module's constant, as the autoloader names it from the file. */
-export const ReleaseGithub = { bumpPull, commitSummary, followOnGithub, mainCiFrom, nextRelease, releasePlan, strayPackages, tagCommit, tagRefusal };
+export const ReleaseGithub = { bumpPull, commitSummary, followOnGithub, mainCiFrom, nextRelease, openPull, releasePlan, strayPackages, tagCommit, tagRefusal };

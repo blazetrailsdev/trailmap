@@ -441,12 +441,12 @@ describe("ReleasesController#show", () => {
     };
 
     const open = (await get("show", { version: "0.1.0-alpha0.11" })).body;
-    expect(open).toContain('<span class="badge s-deploy-running">running</span>');
+    expect(open).toContain('<span class="badge s-deploy-running">runner stopped; the PR is still open</span>');
     expect(open).toContain('data-step="checks" data-state="running"');
     expect(open).toContain("red, no agent is on it");
     expect(open).toContain('data-step="merge" data-state="pending"');
     expect(open).toContain('id="releaseConfig"');
-    expect((await get("index")).body).toContain('<span class="badge s-deploy-running">running</span> <a href="/releases/0.1.0-alpha0.11?run=release-11">');
+    expect((await get("index")).body).toContain('<span class="badge s-deploy-running">runner stopped; the PR is still open</span> <a href="/releases/0.1.0-alpha0.11?run=release-11">');
     expect(open).toContain('<a href="https://github.com/blazetrailsdev/trails/pull/11360">trails#11360</a>');
 
     clearGithubCache();
@@ -932,15 +932,69 @@ describe("ReleasesController#show on a release its run did not finish", () => {
   it("shows trailmap's red smoke test beside CI, and clears the merge once it is green", async () => {
     oneRun = [run({ status: "running", exitCode: undefined, pane: "%41" })];
     oneLog = "::release-step rc-publish ok\n::release-step bump ok\n::release-step checks ok\n::release-step merge start\n";
-    github = bumpPr("failure");
+    github = { ...openPr, ...bumpPr("failure") };
     const red = await page();
     expect(red).toMatch(/data-step="checks"[\s\S]*?trailmap#287<\/a> is <b>red<\/b>/);
     expect(red).toContain("trailmap#287, the release's smoke test, is red");
     clearGithubCache();
-    github = bumpPr("success");
+    github = { ...openPr, ...bumpPr("success") };
     const green = await page();
     expect(green).toContain("is ready to merge.");
     expect(green).not.toContain("Don't merge");
+  });
+
+  it("does not call a PR ready whose head moved, whose new CI runs or that GitHub would not show, while ringo waits", async () => {
+    oneRun = [run({ status: "running", exitCode: undefined, pane: "%41" })];
+    oneLog = "::release-step rc-publish ok\n::release-step bump ok\n::release-step checks ok\n::release-step merge start\n";
+    const headAt = (sha: string, status: string) => ({
+      "pulls/11720": { state: "open", merged: false, merge_commit_sha: null, head: { sha } },
+      [`commits/${sha}/check-runs?per_page=100`]: { check_runs: [{ status, conclusion: status === "completed" ? "success" : null }] },
+    });
+    github = { ...headAt("f1xed00aaa", "completed"), ...bumpPr("success") };
+    expect(await page()).toContain("trailmap#287 tests an older release candidate");
+    clearGithubCache();
+    github = { ...headAt("4dc89a537b", "in_progress"), ...bumpPr("success") };
+    expect(await page()).toContain("its CI has not finished");
+    clearGithubCache();
+    github = bumpPr("success");
+    const unread = await page();
+    expect(unread).toContain("its head commit and CI could not be read");
+    expect(unread).not.toContain("is ready to merge");
+  });
+
+  it("offers one way on after a failed release candidate, with its force-push warning", async () => {
+    oneRun = [run({ failedStep: "rc-publish" })];
+    oneLog = "::release-step pr ok\n::release-step rc-publish start\n::release-step rc-publish fail\n";
+    github = { ...openPr, ...noBump };
+    const body = await page();
+    expect(body.match(/data-release-retry=/g)).toHaveLength(1);
+    expect(body).toContain("Run v0.1.0-alpha0.17 again</button>");
+    expect(body).toContain("force-pushes the release branch");
+  });
+
+  it("reads the refusal of a merge the dead runner never logged", async () => {
+    oneRun = [run({ status: "error", exitCode: 0 })];
+    oneLog = "::release-step pr ok\n::release-step rc-publish start\n";
+    github = {
+      "pulls/11720": { state: "closed", merged: true, merge_commit_sha: MERGE_SHA, merged_at: new Date(Date.now() - 300_000).toISOString(), closed_at: null, head: { sha: "4dc89a537b" } },
+      [tagRuns]: { workflow_runs: [{ ...workflowRun, id: 5, conclusion: "failure" }] },
+      [publishRuns]: { workflow_runs: [] },
+      "actions/runs/5/jobs": { jobs: [{ id: 77, conclusion: "failure" }] },
+      "check-runs/77/annotations": [{ message: "not at 0.1.0-alpha0.17, so not a lockstep release: packages/devise-security/package.json" }],
+    };
+    const body = await page();
+    expect(body).toContain("<b>devise-security</b>");
+    expect(body).not.toContain("data-release-tag");
+  });
+
+  it("follows the tag for a tag run that ended before it found the merge commit", async () => {
+    oneRun = [run({ kind: "tag", failedStep: "tag", pr: undefined })];
+    oneLog = "::release-step tag start\n::release-step tag fail\n";
+    github = { "git/ref/tags/v0.1.0-alpha0.17": { object: { sha: "f76b60a457", type: "commit" } }, [publishRuns]: { workflow_runs: [{ ...workflowRun, status: "in_progress", conclusion: null }] } };
+    const body = await page();
+    expect(body).toContain("v0.1.0-alpha0.17 is on f76b60a");
+    expect(body).not.toContain("the PR is still open");
+    expect(body).not.toContain("data-release-tag");
   });
 
   it("offers no hand tag on a commit release-tag.yml refused, but the way to fix it", async () => {

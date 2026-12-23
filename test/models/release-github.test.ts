@@ -174,7 +174,7 @@ describe("followOnGithub on the release PR", () => {
     const { steps, going, endedAt } = await follow();
     expect([going, endedAt]).toEqual([true, null]);
     expect(steps.find((s) => s.key === "checks")).toMatchObject({ state: "running", note: "red, being worked", tail: expect.stringContaining("red") });
-    expect(await badgeOf()).toEqual({ status: "running", text: "running" });
+    expect(await badgeOf()).toEqual({ status: "running", text: "runner stopped; the PR is still open" });
   });
 
   it("says no agent is on a red the log names none for", async () => {

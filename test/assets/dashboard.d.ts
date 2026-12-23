@@ -65,3 +65,6 @@ declare module "*/app/assets/javascripts/header-search.js" {
   export function installHeaderSearch(root?: Document): void;
   export function run(dialog: Element, fetcher?: typeof fetch): Promise<void>;
 }
+
+/** Imported for its effects: test/assets/releases-dialog-dom.test.ts. */
+declare module "*/app/assets/javascripts/releases.js" {}

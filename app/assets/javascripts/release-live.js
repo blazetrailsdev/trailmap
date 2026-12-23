@@ -90,7 +90,7 @@ export function patchLive(live, fresh) {
   }
 }
 
-/** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. True when Start is free, undefined when a newer ask took over. */
+/** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. Resolves to "blocked", "unread" when main's CI was not read, or "free"; undefined when a newer ask took over. */
 const planAsks = new WeakMap();
 
 /** Make every plan answer still on its way stale: the version it was asked about is no longer the one in the box. */
@@ -120,7 +120,8 @@ export async function loadPlan(plan, start, fetch, version = "") {
   const blocked = plan.querySelector("[data-blocked]")?.dataset.blocked ?? "";
   start.disabled = blocked !== "";
   start.title = blocked;
-  return blocked === "";
+  if (blocked !== "") return "blocked";
+  return html !== null && plan.querySelector("[data-ci-read]") ? "free" : "unread";
 }
 
 /** `seconds` as `DeploysHelper.deployDuration` writes it. */

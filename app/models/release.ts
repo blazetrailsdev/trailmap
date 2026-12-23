@@ -420,13 +420,15 @@ export function runBadge(run: Pick<ReleaseRun, "status" | "failedStep" | "kind">
   // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
   const stopped =
     named === null || steps.some((step) => step.key === named && step.state === "ok") || (merged && (named === "rc-publish" || named === "bump")) ? null : stepLabel(named, run.kind);
-  // A runner that was killed (ringo restarted, its pane went, it timed out) logged no fail: the step it was in did not end.
-  const killed = run.status === "error" || run.status === "timeout";
-  if (going && killed && stopped === null && !merged) {
+  // A runner that was killed (ringo restarted, its pane went or was interrupted, it timed out) logged no fail: the step it was in did not end.
+  const killed = run.status !== "running" && run.status !== "success";
+  // A tag run starts after the merge: what is going for it is the publish.
+  const awaitsMerge = !merged && run.kind !== "tag";
+  if (going && killed && stopped === null && awaitsMerge) {
     const at = steps.find((step) => step.state === "failed" && !step.ended);
     return { status: "running", text: `runner stopped${at === undefined ? "" : ` at ${at.label}`}; the PR is still open` };
   }
-  if (going) return { status: "running", text: stopped === null || merged ? "running" : `runner failed at ${stopped}; the PR is still open` };
+  if (going) return { status: "running", text: stopped === null || !awaitsMerge ? "running" : `runner failed at ${stopped}; the PR is still open` };
   // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
   const failedSteps = steps.filter((step) => step.state === "failed" && !(merged && (step.key === "rc-publish" || step.key === "bump")));
   const failed = failedSteps.at(-1);
@@ -490,13 +492,15 @@ const isStale = (bump: Bump, head: string | null): boolean => bump.rc !== null &
  * when it can be merged. The release candidate and trailmap's bump PR are the
  * release's smoke test, and GitHub does not hold the PR for either. `bump` is
  * null when no bump PR is open and undefined when GitHub could not say; `head`
- * is the release PR's commit, when known.
+ * is the release PR's commit, null when it could not be read: then nothing
+ * says the PR is still what was tested.
  */
-export function mergeBlockers(steps: RunStep[], bump: Bump | null | undefined, head: string | null = null): string[] {
+export function mergeBlockers(steps: RunStep[], bump: Bump | null | undefined, head: string | null): string[] {
   const step = (key: string): RunStep | undefined => steps.find((s) => s.key === key);
   const blockers: string[] = [];
   const checks = step("checks");
-  if (checks?.state !== "ok") blockers.push(checks?.note.startsWith("red") || checks?.state === "failed" ? "its CI is red" : "its CI has not finished");
+  if (head === null) blockers.push("its head commit and CI could not be read");
+  else if (checks?.state !== "ok") blockers.push(checks?.note.startsWith("red") || checks?.state === "failed" ? "its CI is red" : "its CI has not finished");
   // A run with no trailmap checkout skips the bump, and has no smoke test to wait for.
   if (step("bump")?.state === "skipped") return blockers;
   if (bump === undefined) blockers.push("trailmap's bump PR could not be read");

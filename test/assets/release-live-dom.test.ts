@@ -112,17 +112,17 @@ describe("loadPlan", () => {
     const { plan, start } = dialog();
     const loading = loadPlan(plan, start, async () => new Response('<ul data-blocked="main is red"><li>50 commits</li></ul>'));
     expect([start.disabled, plan.textContent]).toEqual([true, "Checking main…"]);
-    expect(await loading).toBe(false);
+    expect(await loading).toBe("blocked");
     expect(plan.textContent).toBe("50 commits");
     expect([start.disabled, start.title]).toEqual([true, "main is red"]);
 
-    expect(await loadPlan(plan, start, async () => new Response('<ul data-blocked=""></ul>'))).toBe(true);
+    expect(await loadPlan(plan, start, async () => new Response('<ul data-blocked="" data-ci-read></ul>'))).toBe("free");
     expect([start.disabled, start.title]).toEqual([false, ""]);
   });
 
   it("does not refuse a start because the plan could not be read", async () => {
     const { plan, start } = dialog();
-    await loadPlan(plan, start, async () => new Response("no", { status: 502 }));
+    expect(await loadPlan(plan, start, async () => new Response("no", { status: 502 }))).toBe("unread");
     expect(plan.textContent).toContain("could not be read: HTTP 502");
     expect(start.disabled).toBe(false);
   });

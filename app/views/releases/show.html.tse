@@ -82,7 +82,7 @@
       </div></div>
     <% } %>
     <% if (newer !== null) { %><div class="card"><div class="field-note">An earlier run of this version. <a href="<%= releaseRunPath(newer) %>">See its newest run</a>.</div></div><% } %>
-    <% if (release !== null && bump !== null && bump.rc !== null && refreshMs === null) { %>
+    <% if (stalePin && bump !== null) { %>
       <div class="card"><div class="field-note"><a href="<%= trailmapPrUrl(bump.number) %>">trailmap#<%= bump.number %></a> still pins the release candidate (<code>rc.g<%= bump.rc %></code>). ringo moves it to v<%= version %> only at the end of its own run, so do it by hand before merging it.</div></div>
     <% } %>
     <% if (run.error && superseded) { %><div class="card"><div class="field-note muted">Superseded: <%= run.error %>. The release PR's head has moved past that release candidate.</div></div><% } else if (run.error && runner === null) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>

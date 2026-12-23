@@ -63,7 +63,9 @@ function wireNewRelease() {
     }
     life.later(count, 1000);
   })();
+  let opening = 0;
   button.addEventListener("click", () => {
+    opening += 1;
     show(status, "", false);
     dialog.showModal();
     input.focus();
@@ -89,8 +91,14 @@ function wireNewRelease() {
     // main can have gone red since the plan was read.
     show(status, "Checking main again…", false);
     clearTimeout(typing);
-    if (!(await loadPlan(plan, start, life.fetch, version))) {
-      show(status, "Not started: see above.", true);
+    const asked = opening;
+    const answer = await loadPlan(plan, start, life.fetch, version);
+    // Cancel or Esc while it was read calls the start off, also if the dialog is open again by now.
+    if (!dialog.open || opening !== asked) return;
+    if (answer !== "free") {
+      // Undefined: the version was edited meanwhile, and its own plan is on its way.
+      const why = answer === "blocked" ? "Not started: see above." : "Not started: main's CI could not be read again. Try again in a minute.";
+      show(status, answer === undefined ? "" : why, true);
       return;
     }
     start.disabled = true;

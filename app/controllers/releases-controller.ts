@@ -28,7 +28,7 @@ import {
   type Release,
   type ReleaseRun,
 } from "../models/release.ts";
-import { bumpPull, followOnGithub, nextRelease, releasePlan, strayPackages, tagCommit, tagRefusal, type BumpPull } from "../models/release-github.ts";
+import { bumpPull, followOnGithub, nextRelease, openPull, releasePlan, strayPackages, tagCommit, tagRefusal, type BumpPull } from "../models/release-github.ts";
 
 /** How long ringo has to answer for its release runs or one run's log. */
 export const RELEASES_TIMEOUT_MS = 5_000;
@@ -168,6 +168,7 @@ export class ReleasesController extends ApplicationController {
         mainRunning: ci?.state === "running",
         lastAt: ci?.last ? Date.parse(ci.last.at) : 0,
         serverNow: Date.now(),
+        ciRead: ci !== null,
         last: releases[0]?.version ?? null,
         addedProblem: problem ?? plan.added.problem,
       },
@@ -224,15 +225,17 @@ export class ReleasesController extends ApplicationController {
     let endedAt: number | null = null;
     let head: string | undefined;
     const newest = run !== null && run === ofVersion[0];
-    const sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
+    let sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
     if (newest && run.status !== "running") {
       try {
-        ({ steps, going, endedAt, head } = await followOnGithub(steps, version, {
+        const followed = await followOnGithub(steps, version, {
           sha,
           pr,
           endedAt: Date.parse(run.started) + run.seconds * 1000,
           worked: facts.agents.length > 0,
-        }));
+        });
+        ({ steps, going, endedAt, head } = followed);
+        sha ??= followed.sha ?? null;
       } catch (error) {
         githubProblem = (error as Error).message;
       }
@@ -262,19 +265,25 @@ export class ReleasesController extends ApplicationController {
     const tagSha = release !== null || stopped ? await tagCommit(version).catch(() => undefined) : undefined;
     const tagStep = steps.find((step) => step.key === "release-tag" || step.key === "tag");
     const untagged = stopped && release === null && tagSha === null && tagStep?.state === "failed";
-    const mergeSha = sha ?? facts.sha;
     // Undefined when it could not be read: the hand tag is not offered on a commit that may have been refused.
-    const refusal = untagged ? (strayPackages(facts.error ?? run.error ?? "") ?? (mergeSha === null ? null : await tagRefusal(mergeSha).catch(() => undefined))) : null;
+    const refusal = untagged ? (strayPackages(facts.error ?? run.error ?? "") ?? (sha === null ? null : await tagRefusal(sha).catch(() => undefined))) : null;
     // trailmap's bump PR is the rc's smoke test until the merge, and has to move to the release after the publish.
-    const merging = prOpen || (newest && steps.some((step) => step.key === "merge" && step.state === "running"));
+    // While ringo waits for the merge, its log is of the head it last watched: GitHub has the one there now.
+    const waits = newest && run.status === "running" && steps.some((step) => step.key === "merge" && step.state === "running");
+    const live = waits && pr !== null ? await openPull(pr).catch(() => undefined) : undefined;
+    const merging = prOpen || (waits && live !== null);
     let bump: BumpPull | null | undefined;
     if (merging || (newest && release !== null)) bump = await bumpPull(version).catch(() => undefined);
-    const blockers = merging ? mergeBlockers(steps, bump, head ?? null) : null;
+    const blockers = merging ? mergeBlockers(
+      live ? steps.map((step) => (step.key === "checks" ? { ...step, state: live.state, note: live.red ? "red" : step.note } : step)) : steps,
+      bump,
+      head ?? live?.head ?? null,
+    ) : null;
     // ringo resumes a run whose release PR is still open: GitHub says so (`head`), or could not be asked.
     const resume = newest && run.resumable === true && run.status !== "running" && !done("merge") && (prOpen || githubProblem !== null);
     // Without a resume, a run that stopped short of what its PR needs has one way on: the version again.
     const again = stopped && prOpen && !resume && run.kind !== "tag" && needsAnotherRun(steps, bump, head ?? null, facts.agents.length > 0);
-    const stalled = stopped && !running && (done("merge") || run.kind === "tag") && !done("release") && Date.now() - Date.parse(run.started) < RECENT_FAILURE_MS;
+    const stalled = stopped && !running && release === null && (done("merge") || run.kind === "tag") && !done("release") && Date.now() - Date.parse(run.started) < RECENT_FAILURE_MS;
     await this.render({
       locals: {
         version,
@@ -289,17 +298,19 @@ export class ReleasesController extends ApplicationController {
         blockers,
         bump: bump ?? null,
         again,
+        stalePin: published && !running && bump != null && bump.rc !== null,
         handTag: untagged && refusal === null,
         refusal: refusal ?? null,
         tagUnread: tagStep?.state === "failed" && stopped && release === null && (tagSha === undefined || refusal === undefined),
-        mergeSha,
+        mergeSha: sha,
         releaseSha: tagSha ?? release?.sha ?? null,
         newer: run === null || newest ? null : ofVersion[0]!,
         // Between Start and ringo's first marker no step says anything; a log not there yet is the same moment.
         starting: run?.status === "running" && steps.every((step) => step.state === "pending") && (logProblem === null || run.seconds < 60),
         unpublished: prompt === null || prompt.approved ? [] : toPublish(log),
         superseded: run?.error !== undefined && isSuperseded(run.error, head ?? null),
-        retry: badge?.status === "failed" && newest && run?.kind !== "tag" && release === null && (tagSha === null || (tagSha === undefined && !done("merge"))),
+        // One way on at a time: while the PR is open it is Resume or `again`, which says what it force-pushes.
+        retry: badge?.status === "failed" && newest && !prOpen && !resume && run?.kind !== "tag" && release === null && (tagSha === null || (tagSha === undefined && !done("merge"))),
         resume,
         worktree: facts.worktree,
         rc: facts.rc,

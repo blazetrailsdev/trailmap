@@ -216,7 +216,7 @@ describe("runBadge", () => {
     expect(runBadge({ status: "failed" }, false, runSteps(log, "failed"))).toEqual({ status: "failed", text: "failed at Release candidate" });
     // ringo has ended, and the release PR it left open is still going on GitHub.
     expect(runBadge({ status: "failed" }, false, runSteps(log, "failed"), true)).toEqual({ status: "failed", text: "failed at Release candidate" });
-    expect(runBadge({ status: "failed" }, false, runSteps("::release-step checks start\n", "failed"), true)).toEqual({ status: "running", text: "running" });
+    expect(runBadge({ status: "failed" }, false, runSteps("::release-step checks start\n", "failed"), true)).toEqual({ status: "running", text: "runner stopped at CI; the PR is still open" });
     // Once the release PR merges, the re-pin no longer says how the release ends.
     const merged = (tag: StepState, release: StepState) =>
       runSteps(log, "failed").map((step) =>
@@ -557,19 +557,23 @@ describe("mergeBlockers", () => {
   });
 
   it("holds it for trailmap's bump PR: red, unfinished, missing, unread or of an older candidate", () => {
-    expect(mergeBlockers(steps(tested), { ...bump, checks: "red" })).toEqual(["trailmap#287, the release's smoke test, is red"]);
-    expect(mergeBlockers(steps(tested), { ...bump, checks: "running" })).toEqual(["trailmap#287's checks have not finished"]);
-    expect(mergeBlockers(steps(tested), null)).toEqual(["trailmap has no bump PR for it"]);
-    expect(mergeBlockers(steps(tested), undefined)).toEqual(["trailmap's bump PR could not be read"]);
+    expect(mergeBlockers(steps(tested), { ...bump, checks: "red" }, "4dc89a537b")).toEqual(["trailmap#287, the release's smoke test, is red"]);
+    expect(mergeBlockers(steps(tested), { ...bump, checks: "running" }, "4dc89a537b")).toEqual(["trailmap#287's checks have not finished"]);
+    expect(mergeBlockers(steps(tested), null, "4dc89a537b")).toEqual(["trailmap has no bump PR for it"]);
+    expect(mergeBlockers(steps(tested), undefined, "4dc89a537b")).toEqual(["trailmap's bump PR could not be read"]);
     expect(mergeBlockers(steps(tested), bump, "aaaaaaa")).toEqual(["trailmap#287 tests an older release candidate"]);
   });
 
+  it("does not clear a PR whose head could not be read", () => {
+    expect(mergeBlockers(steps(tested), bump, null)).toEqual(["its head commit and CI could not be read"]);
+  });
+
   it("names both what a run killed at its release candidate lacks", () => {
-    expect(mergeBlockers(runSteps("::release-step rc-publish start\n", "error"), null)).toEqual(["its CI has not finished", "no release candidate was tested: trailmap has no bump PR for it"]);
+    expect(mergeBlockers(runSteps("::release-step rc-publish start\n", "error"), null, "4dc89a537b")).toEqual(["its CI has not finished", "no release candidate was tested: trailmap has no bump PR for it"]);
   });
 
   it("waits for no smoke test in a run that skipped it", () => {
-    expect(mergeBlockers(steps("::release-step bump skip\n::release-step checks ok\n::release-step merge start\n"), null)).toEqual([]);
+    expect(mergeBlockers(steps("::release-step bump skip\n::release-step checks ok\n::release-step merge start\n"), null, "4dc89a537b")).toEqual([]);
   });
 });
 
@@ -619,5 +623,20 @@ describe("runBadge for a runner that was killed", () => {
   it("asks for no attention on a run a newer one replaced", () => {
     const steps = runSteps("::release-step release-tag fail\n", "failed");
     expect(runBadge({ status: "failed" }, false, steps, false, false).text).toBe("failed at Tag");
+  });
+});
+
+describe("runBadge while GitHub goes on after the runner", () => {
+  const tagSteps = (log: string) => runSteps(log, "failed", "tag");
+
+  it("says no PR is open for a tag run, which starts after the merge", () => {
+    const steps = tagSteps("::release-step tag ok\n::release-step release start\n");
+    expect(runBadge({ status: "failed", failedStep: "release", kind: "tag" }, false, steps, true)).toEqual({ status: "running", text: "running" });
+    expect(runBadge({ status: "error", kind: "tag" }, false, steps, true)).toEqual({ status: "running", text: "running" });
+  });
+
+  it("says the runner stopped for a run that failed with no step named", () => {
+    const steps = runSteps("::release-step pr ok\n::release-step rc-publish start\n", "failed");
+    expect(runBadge({ status: "failed" }, false, steps, true).text).toBe("runner stopped at Release candidate; the PR is still open");
   });
 });
