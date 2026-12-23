@@ -479,6 +479,12 @@ export function runnerState(run: Pick<ReleaseRun, "status" | "exitCode" | "finis
   return `runner stopped${at === undefined ? "" : ` at ${at.label}`}${when}${code}`;
 }
 
+/** trailmap's bump PR, as `bumpPull` reads it. */
+type Bump = { number: number; rc: string | null; checks: "green" | "red" | "running" };
+
+/** Whether trailmap's bump PR pins a candidate the release PR's head has moved past. */
+const isStale = (bump: Bump, head: string | null): boolean => bump.rc !== null && head !== null && !head.startsWith(bump.rc);
+
 /**
  * What stands between an open release PR and its merge, as short clauses; none
  * when it can be merged. The release candidate and trailmap's bump PR are the
@@ -486,7 +492,7 @@ export function runnerState(run: Pick<ReleaseRun, "status" | "exitCode" | "finis
  * null when no bump PR is open and undefined when GitHub could not say; `head`
  * is the release PR's commit, when known.
  */
-export function mergeBlockers(steps: RunStep[], bump: { number: number; rc: string | null; checks: "green" | "red" | "running" } | null | undefined, head: string | null = null): string[] {
+export function mergeBlockers(steps: RunStep[], bump: Bump | null | undefined, head: string | null = null): string[] {
   const step = (key: string): RunStep | undefined => steps.find((s) => s.key === key);
   const blockers: string[] = [];
   const checks = step("checks");
@@ -495,9 +501,21 @@ export function mergeBlockers(steps: RunStep[], bump: { number: number; rc: stri
   if (step("bump")?.state === "skipped") return blockers;
   if (bump === undefined) blockers.push("trailmap's bump PR could not be read");
   else if (bump === null) blockers.push(step("rc-publish")?.state === "ok" ? "trailmap has no bump PR for it" : "no release candidate was tested: trailmap has no bump PR for it");
-  else if (bump.rc !== null && head !== null && !head.startsWith(bump.rc)) blockers.push(`trailmap#${bump.number} tests an older release candidate`);
+  else if (isStale(bump, head)) blockers.push(`trailmap#${bump.number} tests an older release candidate`);
   else if (bump.checks !== "green") blockers.push(bump.checks === "red" ? `trailmap#${bump.number}, the release's smoke test, is red` : `trailmap#${bump.number}'s checks have not finished`);
   return blockers;
+}
+
+/**
+ * Whether only another run gets a release PR to its merge once its runner is
+ * gone. Checks still running finish on GitHub, an agent on a red PR pushes its
+ * fix, and an answer GitHub did not give says nothing.
+ */
+export function needsAnotherRun(steps: RunStep[], bump: Bump | null | undefined, head: string | null, worked: boolean): boolean {
+  const checks = steps.find((step) => step.key === "checks");
+  if (!worked && (checks?.state === "failed" || checks?.note.startsWith("red"))) return true;
+  if (bump === undefined || steps.some((step) => step.key === "bump" && step.state === "skipped")) return false;
+  return bump === null || isStale(bump, head) || bump.checks === "red";
 }
 
 /** The new packages Bootstrap has still to publish: those Pre-flight found missing, less those npm has since taken. */
@@ -587,4 +605,4 @@ export function npmPrompt(lines: string[]): NpmPrompt | null {
 }
 
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { mergeBlockers, toPublish, stepLabel, failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };
+export const Release = { mergeBlockers, needsAnotherRun, toPublish, stepLabel, failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };

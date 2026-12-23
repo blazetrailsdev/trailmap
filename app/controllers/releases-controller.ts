@@ -11,6 +11,7 @@ import {
   failureCause,
   isSuperseded,
   mergeBlockers,
+  needsAnotherRun,
   nextVersion,
   NPM_LINK_MS,
   npmPrompt,
@@ -271,8 +272,8 @@ export class ReleasesController extends ApplicationController {
     const blockers = merging ? mergeBlockers(steps, bump, head ?? null) : null;
     // ringo resumes a run whose release PR is still open: GitHub says so (`head`), or could not be asked.
     const resume = newest && run.resumable === true && run.status !== "running" && !done("merge") && (prOpen || githubProblem !== null);
-    // Without a resume, a run that stopped short of a mergeable PR has one way on: the version again.
-    const again = stopped && prOpen && !resume && run.kind !== "tag" && blockers !== null && blockers.length > 0;
+    // Without a resume, a run that stopped short of what its PR needs has one way on: the version again.
+    const again = stopped && prOpen && !resume && run.kind !== "tag" && needsAnotherRun(steps, bump, head ?? null, facts.agents.length > 0);
     const stalled = stopped && !running && (done("merge") || run.kind === "tag") && !done("release") && Date.now() - Date.parse(run.started) < RECENT_FAILURE_MS;
     await this.render({
       locals: {

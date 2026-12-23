@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, mergeBlockers, toPublish, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt, stepLines, stepLabel } from "../../app/models/release.ts";
+import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, mergeBlockers, needsAnotherRun, toPublish, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt, stepLines, stepLabel } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -570,6 +570,28 @@ describe("mergeBlockers", () => {
 
   it("waits for no smoke test in a run that skipped it", () => {
     expect(mergeBlockers(steps("::release-step bump skip\n::release-step checks ok\n::release-step merge start\n"), null)).toEqual([]);
+  });
+});
+
+describe("needsAnotherRun", () => {
+  const steps = (checks: string) => runSteps(`::release-step rc-publish ok\n::release-step bump ok\n::release-step checks ${checks}\n`, "error");
+  const bump = { number: 287, rc: "4dc89a5", checks: "green" as const };
+
+  it("is so for a smoke test that is missing, red or of an older candidate", () => {
+    expect(needsAnotherRun(steps("ok"), null, "4dc89a537b", false)).toBe(true);
+    expect(needsAnotherRun(steps("ok"), { ...bump, checks: "red" }, "4dc89a537b", false)).toBe(true);
+    expect(needsAnotherRun(steps("ok"), bump, "aaaaaaa", false)).toBe(true);
+  });
+
+  it("is so for red CI, unless an agent is on it", () => {
+    expect(needsAnotherRun(steps("fail"), bump, "4dc89a537b", false)).toBe(true);
+    expect(needsAnotherRun(steps("fail"), bump, "4dc89a537b", true)).toBe(false);
+  });
+
+  it("is not so for checks that will finish, an unread answer, or a skipped smoke test", () => {
+    expect(needsAnotherRun(steps("ok"), { ...bump, checks: "running" }, "4dc89a537b", false)).toBe(false);
+    expect(needsAnotherRun(steps("ok"), undefined, "4dc89a537b", false)).toBe(false);
+    expect(needsAnotherRun(runSteps("::release-step bump skip\n::release-step checks ok\n", "error"), null, "4dc89a537b", false)).toBe(false);
   });
 });
 

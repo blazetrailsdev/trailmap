@@ -919,6 +919,16 @@ describe("ReleasesController#show on a release its run did not finish", () => {
     expect(body).toContain("force-pushes the release branch");
   });
 
+  it("offers no restart for checks that will finish by themselves", async () => {
+    oneRun = [run({ status: "error", exitCode: 0 })];
+    oneLog = "::release-step pr ok\n::release-step rc-publish ok\n::release-step bump ok\n::release-step checks start\n";
+    github = { ...openPr, ...bumpPr("success"), "commits/4dc89a537b/check-runs?per_page=100": { check_runs: [{ status: "in_progress", conclusion: null }] } };
+    const body = await page();
+    expect(body).toContain("its CI has not finished");
+    expect(body).not.toContain("data-release-retry");
+    expect(body).not.toContain("The runner is gone");
+  });
+
   it("shows trailmap's red smoke test beside CI, and clears the merge once it is green", async () => {
     oneRun = [run({ status: "running", exitCode: undefined, pane: "%41" })];
     oneLog = "::release-step rc-publish ok\n::release-step bump ok\n::release-step checks ok\n::release-step merge start\n";
