@@ -41,6 +41,10 @@ Trails.application!.configure(function () {
   // Change to "debug" to log everything (including potentially personally-identifiable information!)
   this.config.logLevel = env.RAILS_LOG_LEVEL ?? "info";
 
+  // One line per request in place of Started / Processing / Completed.
+  // An exception still logs its own message and backtrace.
+  this.config.lograge.enabled = true;
+
   // Prevent health checks from clogging up the logs.
   this.config.silenceHealthcheckPath = "/up";
 

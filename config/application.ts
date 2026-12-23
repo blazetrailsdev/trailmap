@@ -25,6 +25,10 @@ import "@blazetrails/solid-queue";
 // and the dev-server proxy. Its config is config/vite.json.
 import "@blazetrails/vite-trails";
 
+// lograge's trailtie, loaded as Bundler.require would. It only defines
+// `config.lograge`; config/environments/production.ts turns it on.
+import "@blazetrails/lograge";
+
 export class Trailmap extends Application {
   static {
     // Initialize configuration defaults for originally generated trails version.

@@ -955,7 +955,8 @@ says what was running; `libuv` lists the open sockets, so a pile of held
 relays to ringo shows up as one handle per connection.
 
 **A hang with an idle event loop.** If the report shows the loop idle (no
-JavaScript on the stack) and the hung requests never logged `Started`, the
+JavaScript on the stack), and lograge's one line per request (written when a
+request ENDS, so a hung one has none) stops for every path at once, the
 pool threads were held by abandoned requests: the trails Node server hands each
 request one of 5 pool threads, and before trails#11027 a request whose client
 hung up while it was queued held its thread forever, so once all 5 were held

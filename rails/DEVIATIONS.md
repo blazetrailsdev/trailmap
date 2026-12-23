@@ -86,6 +86,11 @@ route would answer `application/json`.
 
 ## trails differs from Rails
 
+- **Production request lines.** Both apps log one lograge line per request
+  (`config.lograge.enabled` in `production`). Rails prefixes it with the request
+  id, from `config.log_tags`; the trails app has not adopted `logTags`
+  (`config/environments/production.ts`). `allocations=` is always 0 in trails:
+  Node has no counter for `ActiveSupport::Notifications::Event#allocations`.
 - **The health check.** trails names its framework namespace `Trails`
   (trails#9650), so `/up` routes to `trails/health#show` as
   `trails_health_check`, where Rails routes `rails/health#show` as

@@ -33,6 +33,17 @@ docker run -d --name "$name" -p "127.0.0.1:$port:8080" \
 for _ in $(seq 1 60); do
   if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$port/up"; then
     echo "smoke-twin-image: $tag boots and answers /up"
+    # lograge (rails/config/environments/production.rb). With no database the
+    # page is a 500, and it is still one line.
+    curl -sS -o /dev/null --max-time 10 "http://127.0.0.1:$port/rfcs"
+    sleep 1
+    log="$(docker logs "$name" 2>&1)"
+    if ! grep -qE 'method=GET path=/rfcs ' <<<"$log" || grep -qE '(Started GET|Completed [0-9]+) ' <<<"$log"; then
+      echo "smoke-twin-image: GET /rfcs did not log as one lograge line" >&2
+      tail -40 <<<"$log" >&2
+      exit 1
+    fi
+    echo "smoke-twin-image: a request logs one lograge line"
     exit 0
   fi
   if [ "$(docker inspect "$name" --format '{{.State.Running}}')" != true ]; then break; fi
