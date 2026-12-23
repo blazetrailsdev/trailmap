@@ -20,7 +20,9 @@ describe("rfc-actions.js on a restored snapshot", () => {
     vi.resetModules();
     await import("../../app/assets/javascripts/rfc-actions.js");
 
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    // happy-dom has no `confirm` to spy on.
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
     const submit = new Event("submit", { cancelable: true });
     document.querySelector("form[data-confirm]").dispatchEvent(submit);
     expect(submit.defaultPrevented).toBe(true);

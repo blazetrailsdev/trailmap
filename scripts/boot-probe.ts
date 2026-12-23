@@ -34,6 +34,5 @@ console.log("boot-probe: booted");
 // only thing it exists to say. Ending is its job, not the framework's — the
 // same lesson trails#8730 applied to `trails db`, one layer up.
 //
-// `exit` is ruby-compat's, as every other script here uses: this tsconfig
-// carries no @types/node, so a bare `process` does not typecheck.
+// `exit` is ruby-compat's, as every other script here uses.
 exit(0);
