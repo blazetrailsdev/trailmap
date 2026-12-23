@@ -257,12 +257,13 @@ export class ReleasesController extends ApplicationController {
     const prOpen = head !== undefined;
     // The tag says what was released, wherever the release was finished: the
     // stats database's sha is the release PR's merge, which a second PR moves
-    // past. Unread, it is as if there were none.
-    const tagSha = release !== null || stopped ? await tagCommit(version).catch(() => null) : null;
+    // past. Undefined when GitHub could not say, which is not "no tag".
+    const tagSha = release !== null || stopped ? await tagCommit(version).catch(() => undefined) : undefined;
     const tagStep = steps.find((step) => step.key === "release-tag" || step.key === "tag");
     const untagged = stopped && release === null && tagSha === null && tagStep?.state === "failed";
     const mergeSha = sha ?? facts.sha;
-    const refusal = untagged ? (strayPackages(facts.error ?? run.error ?? "") ?? (mergeSha === null ? null : await tagRefusal(mergeSha).catch(() => null))) : null;
+    // Undefined when it could not be read: the hand tag is not offered on a commit that may have been refused.
+    const refusal = untagged ? (strayPackages(facts.error ?? run.error ?? "") ?? (mergeSha === null ? null : await tagRefusal(mergeSha).catch(() => undefined))) : null;
     // trailmap's bump PR is the rc's smoke test until the merge, and has to move to the release after the publish.
     const merging = prOpen || (newest && steps.some((step) => step.key === "merge" && step.state === "running"));
     let bump: BumpPull | null | undefined;
@@ -288,7 +289,8 @@ export class ReleasesController extends ApplicationController {
         bump: bump ?? null,
         again,
         handTag: untagged && refusal === null,
-        refusal,
+        refusal: refusal ?? null,
+        tagUnread: tagStep?.state === "failed" && stopped && release === null && (tagSha === undefined || refusal === undefined),
         mergeSha,
         releaseSha: tagSha ?? release?.sha ?? null,
         newer: run === null || newest ? null : ofVersion[0]!,
@@ -296,7 +298,7 @@ export class ReleasesController extends ApplicationController {
         starting: run?.status === "running" && steps.every((step) => step.state === "pending") && (logProblem === null || run.seconds < 60),
         unpublished: prompt === null || prompt.approved ? [] : toPublish(log),
         superseded: run?.error !== undefined && isSuperseded(run.error, head ?? null),
-        retry: badge?.status === "failed" && newest && run?.kind !== "tag" && release === null && tagSha === null,
+        retry: badge?.status === "failed" && newest && run?.kind !== "tag" && release === null && (tagSha === null || (tagSha === undefined && !done("merge"))),
         resume,
         worktree: facts.worktree,
         rc: facts.rc,
@@ -306,7 +308,7 @@ export class ReleasesController extends ApplicationController {
         agents: facts.agents,
         consumer: facts.consumer,
         // Each is linked once it exists, and said to be still to come until then.
-        tagged: release !== null || tagSha !== null || done("release-tag", "tag"),
+        tagged: release !== null || typeof tagSha === "string" || done("release-tag", "tag"),
         publishUrl: publish?.url ?? null,
         publishing: release !== null || (publish !== undefined && publish.state !== "pending"),
         // Whether anything that could say so was read.

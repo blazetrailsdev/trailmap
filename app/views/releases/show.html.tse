@@ -106,6 +106,7 @@
               <% if (step.url) { %> <a href="<%= step.url %>">workflow run</a><% } %>
               <% if ((step.key === "release-tag" || step.key === "tag") && step.state === "failed") { %>
                 <% if (handTag) { %><button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button><% } %>
+                <% if (tagUnread) { %><div class="field-note">GitHub could not say whether v<%= version %> is tagged or why release-tag.yml failed, so tagging by hand is not offered yet.</div><% } %>
                 <% if (refusal !== null) { %><div class="field-note">release-tag.yml refused <% if (mergeSha !== null) { %><a href="<%= trailsCommitUrl(mergeSha) %>"><code><%= mergeSha.slice(0, 7) %></code></a><% } else { %>the merge commit<% } %>: not every package is at v<%= version %>, <b><%= refusal.join(", ") %></b> among them. Tagging it by hand would fail the publish. Merge a PR with a second <code>pnpm release:version <%= version %></code>, which tags the release (<a href="https://github.com/blazetrailsdev/trails/blob/main/docs/releasing.md">docs/releasing.md</a>).</div><% } %>
               <% } %>
               <% if (step.key === "checks") { %>

@@ -36,3 +36,15 @@ describe("ReleasesHelper", () => {
     expect(h.trailsCommitUrl("87f7f0e")).toBe("https://github.com/blazetrailsdev/trails/commit/87f7f0e");
   });
 });
+
+describe("the page's clocks as the server first draws them", () => {
+  it("counts since a time, never below zero", () => {
+    expect(ReleasesHelper.releaseSince(1_000, 154_900)).toBe("2m 33s");
+    expect(ReleasesHelper.releaseSince(5_000, 1_000)).toBe("0s");
+  });
+
+  it("counts down to an npm link's end, then says it expired", () => {
+    expect(ReleasesHelper.releaseLeft(300_000, 88_000)).toBe("expires in 3m 32s");
+    expect(ReleasesHelper.releaseLeft(300_000, 300_000)).toBe("expired");
+  });
+});

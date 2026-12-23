@@ -951,8 +951,21 @@ describe("ReleasesController#show on a release its run did not finish", () => {
     expect(refused).toContain('data-refresh-ms="60000"');
 
     clearGithubCache();
-    github = { [publishRuns]: { workflow_runs: [] } };
+    github = { [tagRuns]: { workflow_runs: [] }, [publishRuns]: { workflow_runs: [] } };
     expect(await page()).toContain('data-release-tag="0.1.0-alpha0.17">Tag &amp; push by hand</button>');
+  });
+
+  it("does not take GitHub's silence for no tag, or for no refusal", async () => {
+    oneRun = [run({ failedStep: "release-tag" })];
+    oneLog = tagFailed;
+    // An answer with no body is a failed read, where a missing path is a 404.
+    for (const unread of ["git/ref/tags/v0.1.0-alpha0.17", tagRuns]) {
+      clearGithubCache();
+      github = { [publishRuns]: { workflow_runs: [] }, [unread]: undefined };
+      const body = await page();
+      expect(body).toContain("tagging by hand is not offered yet");
+      expect(body).not.toContain("data-release-tag");
+    }
   });
 
   it("follows the version's tag and publish, whatever the log said", async () => {
