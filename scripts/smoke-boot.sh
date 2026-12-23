@@ -110,6 +110,17 @@ if grep -E '^(Started|Processing by|Completed) ' "$work/server.log" >&2; then
   exit 1
 fi
 
+echo "smoke-boot: a routing error still logs its message"
+curl -sS -o /dev/null "http://127.0.0.1:$port/smoke/no/such/route"
+for _ in $(seq 1 10); do
+  if grep -qF 'No route matches [GET] "/smoke/no/such/route"' "$work/server.log"; then break; fi
+  sleep 0.5
+done
+if ! grep -qF 'No route matches [GET] "/smoke/no/such/route"' "$work/server.log"; then
+  echo "smoke-boot: GET /smoke/no/such/route did not log its routing error" >&2
+  exit 1
+fi
+
 # Every asset the page asks for, fetched. A page whose stylesheet 404s still
 # answers 200 with a body full of HTML, which is how the unstyled site passed.
 echo "smoke-boot: the assets /rfcs links"

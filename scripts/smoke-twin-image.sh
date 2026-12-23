@@ -34,16 +34,23 @@ for _ in $(seq 1 60); do
   if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$port/up"; then
     echo "smoke-twin-image: $tag boots and answers /up"
     # lograge (rails/config/environments/production.rb). With no database the
-    # page is a 500, and it is still one line.
+    # page is a 500, and it is still one line. The second path matches no route,
+    # and must still log why.
     curl -sS -o /dev/null --max-time 10 "http://127.0.0.1:$port/rfcs"
+    curl -sS -o /dev/null --max-time 10 "http://127.0.0.1:$port/smoke/no/such/route"
     sleep 1
     log="$(docker logs "$name" 2>&1)"
-    if ! grep -qE 'method=GET path=/rfcs ' <<<"$log" || grep -qE '(Started GET|Completed [0-9]+) ' <<<"$log"; then
+    if [ "$(grep -cE 'method=GET path=/rfcs ' <<<"$log")" != 1 ] || grep -qE '(Started GET|Processing by|Completed [0-9]+) ' <<<"$log"; then
       echo "smoke-twin-image: GET /rfcs did not log as one lograge line" >&2
       tail -40 <<<"$log" >&2
       exit 1
     fi
-    echo "smoke-twin-image: a request logs one lograge line"
+    if ! grep -qF 'No route matches [GET] "/smoke/no/such/route"' <<<"$log"; then
+      echo "smoke-twin-image: a routing error did not log its message" >&2
+      tail -40 <<<"$log" >&2
+      exit 1
+    fi
+    echo "smoke-twin-image: a request logs one lograge line, and a routing error its message"
     exit 0
   fi
   if [ "$(docker inspect "$name" --format '{{.State.Running}}')" != true ]; then break; fi
