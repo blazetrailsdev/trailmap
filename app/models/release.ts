@@ -216,7 +216,7 @@ export const RELEASE_STEPS = [
   ["checkout", "Checkout", "a clean worktree of origin/main"],
   ["install", "Install", "pnpm install"],
   ["bootstrap-dry-run", "Pre-flight", "release:bootstrap --dry-run on main: which packages npm does not have yet"],
-  ["bootstrap", "Bootstrap", "publish the packages npm does not have yet; npm asks you to approve each"],
+  ["bootstrap", "Bootstrap", "publish the packages npm does not have yet; npm asks for your approval, and one can cover them all"],
   ["version", "Version", "release:version sets every package to the new version"],
   ["commit", "Commit", "the version commit"],
   ["push", "Push", "to the release/v<version> branch"],
@@ -397,9 +397,10 @@ export function runFacts(log: string): {
  * A run's badge. A step that failed fails the run, whatever ringo still calls
  * it, and is named; and the newest run of a version npm has is published,
  * however ringo's own watch of it ended: the operator can finish a release
- * ringo gave up on. An older run of that version did fail, and says so.
+ * ringo gave up on. An older run of that version did fail, and says so, but it
+ * needs nobody's attention: `newest` is false for it.
  */
-export function runBadge(run: Pick<ReleaseRun, "status" | "failedStep" | "kind">, published: boolean, steps: RunStep[] = [], going = false): { status: string; text: string } {
+export function runBadge(run: Pick<ReleaseRun, "status" | "failedStep" | "kind">, published: boolean, steps: RunStep[] = [], going = false, newest = true): { status: string; text: string } {
   // After the publish, the run still re-pins trailmap's bump PR: that step says
   // whether the release is done.
   const consumer = steps.find((step) => step.key === "consumer");
@@ -419,11 +420,17 @@ export function runBadge(run: Pick<ReleaseRun, "status" | "failedStep" | "kind">
   // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
   const stopped =
     named === null || steps.some((step) => step.key === named && step.state === "ok") || (merged && (named === "rc-publish" || named === "bump")) ? null : stepLabel(named, run.kind);
+  // A runner that was killed (ringo restarted, its pane went, it timed out) logged no fail: the step it was in did not end.
+  const killed = run.status === "error" || run.status === "timeout";
+  if (going && killed && stopped === null && !merged) {
+    const at = steps.find((step) => step.state === "failed" && !step.ended);
+    return { status: "running", text: `runner stopped${at === undefined ? "" : ` at ${at.label}`}; the PR is still open` };
+  }
   if (going) return { status: "running", text: stopped === null || merged ? "running" : `runner failed at ${stopped}; the PR is still open` };
   // Once the release PR merged, a re-pin that failed before it no longer says how the run ended.
   const failedSteps = steps.filter((step) => step.state === "failed" && !(merged && (step.key === "rc-publish" || step.key === "bump")));
   const failed = failedSteps.at(-1);
-  if (failed !== undefined && ["release-tag", "tag", "release"].includes(failed.key)) return { status: "failed", text: `needs attention: ${failed.label} failed` };
+  if (failed !== undefined && newest && ["release-tag", "tag", "release"].includes(failed.key)) return { status: "failed", text: `needs attention: ${failed.label} failed` };
   if (failed !== undefined) return { status: "failed", text: `failed at ${failed.label}` };
   // No step says it failed (the index reads no log): ringo's row names it.
   if (stopped !== null) return { status: "failed", text: `failed at ${stopped}` };
@@ -467,8 +474,38 @@ export function runnerState(run: Pick<ReleaseRun, "status" | "exitCode" | "finis
   if (run.status === "running") return null;
   const at = steps.filter((step) => step.state === "failed").at(-1) ?? steps.filter((step) => step.ended).at(-1);
   const when = run.finished === undefined ? "" : ` ${utcTime(run.finished)}`;
-  const code = run.exitCode === undefined ? "" : ` (exit ${run.exitCode})`;
+  // ringo sends 0 for a run it lost, which never exited.
+  const code = run.exitCode === undefined || (run.exitCode === 0 && run.status !== "success") ? "" : ` (exit ${run.exitCode})`;
   return `runner stopped${at === undefined ? "" : ` at ${at.label}`}${when}${code}`;
+}
+
+/**
+ * What stands between an open release PR and its merge, as short clauses; none
+ * when it can be merged. The release candidate and trailmap's bump PR are the
+ * release's smoke test, and GitHub does not hold the PR for either. `bump` is
+ * null when no bump PR is open and undefined when GitHub could not say; `head`
+ * is the release PR's commit, when known.
+ */
+export function mergeBlockers(steps: RunStep[], bump: { number: number; rc: string | null; checks: "green" | "red" | "running" } | null | undefined, head: string | null = null): string[] {
+  const step = (key: string): RunStep | undefined => steps.find((s) => s.key === key);
+  const blockers: string[] = [];
+  const checks = step("checks");
+  if (checks?.state !== "ok") blockers.push(checks?.note.startsWith("red") || checks?.state === "failed" ? "its CI is red" : "its CI has not finished");
+  // A run with no trailmap checkout skips the bump, and has no smoke test to wait for.
+  if (step("bump")?.state === "skipped") return blockers;
+  if (bump === undefined) blockers.push("trailmap's bump PR could not be read");
+  else if (bump === null) blockers.push(step("rc-publish")?.state === "ok" ? "trailmap has no bump PR for it" : "no release candidate was tested: trailmap has no bump PR for it");
+  else if (bump.rc !== null && head !== null && !head.startsWith(bump.rc)) blockers.push(`trailmap#${bump.number} tests an older release candidate`);
+  else if (bump.checks !== "green") blockers.push(bump.checks === "red" ? `trailmap#${bump.number}, the release's smoke test, is red` : `trailmap#${bump.number}'s checks have not finished`);
+  return blockers;
+}
+
+/** The new packages Bootstrap has still to publish: those Pre-flight found missing, less those npm has since taken. */
+export function toPublish(log: string): string[] {
+  const missing = stepLines(log, "bootstrap-dry-run").map((line) => /^Not on npm: (.+)$/.exec(line.trim())?.[1]).find((names) => names !== undefined);
+  if (missing === undefined) return [];
+  const done = new Set(stepLines(log, "bootstrap").map((line) => /^\+ (@blazetrails\/[\w-]+)@/.exec(line.trim())?.[1]));
+  return missing.split(/\s+/).filter((name) => !done.has(name)).map((name) => name.replace(/^@blazetrails\//, ""));
 }
 
 /** `iso` in UTC, to the minute: ringo sends its host's local time with an offset. */
@@ -550,4 +587,4 @@ export function npmPrompt(lines: string[]): NpmPrompt | null {
 }
 
 /** The module's constant, as the autoloader names it from the file (`DeployLog` is deploy-log.ts's). */
-export const Release = { stepLabel, failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };
+export const Release = { mergeBlockers, toPublish, stepLabel, failureCause, isSuperseded, runnerState, nextVersion, npmCatalog, releasePullRequests, releasesFrom, runSteps, runFacts, runBadge, utcTime, loginLinks, npmPrompt, stepLines };

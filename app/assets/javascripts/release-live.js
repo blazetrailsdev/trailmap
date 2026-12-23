@@ -62,7 +62,9 @@ export function patchStep(li, fresh) {
  */
 export function pollAction(live, fresh) {
   if (!live || !fresh || !fresh.dataset.runStatus) return "keep";
-  if (fresh.dataset.runStatus !== "running") return "reload";
+  // A run that had already ended is asked about while someone finishes it elsewhere: its steps can still move.
+  const moved = fresh.dataset.runStatus !== live.dataset.runStatus;
+  if (moved && (live.dataset.runStatus || fresh.dataset.runStatus !== "running")) return "reload";
   if (fresh.dataset.shape !== live.dataset.shape) return "reload";
   return "patch";
 }
@@ -88,7 +90,7 @@ export function patchLive(live, fresh) {
   }
 }
 
-/** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. */
+/** Load the dialog's plan. Start is disabled until then, and after if the plan gives a reason; an unread plan gives none. True when Start is free, undefined when a newer ask took over. */
 const planAsks = new WeakMap();
 
 /** Make every plan answer still on its way stale: the version it was asked about is no longer the one in the box. */
@@ -118,6 +120,7 @@ export async function loadPlan(plan, start, fetch, version = "") {
   const blocked = plan.querySelector("[data-blocked]")?.dataset.blocked ?? "";
   start.disabled = blocked !== "";
   start.title = blocked;
+  return blocked === "";
 }
 
 /** `seconds` as `DeploysHelper.deployDuration` writes it. */

@@ -1,5 +1,6 @@
 import { utcTime, type ReleaseRun, type StepState } from "../models/release.ts";
 import { isPaneId } from "../../config/fleet.ts";
+import { DeploysHelper } from "./deploys-helper.ts";
 
 export const ReleasesHelper = {
   /** One release's page. */
@@ -28,6 +29,17 @@ export const ReleasesHelper = {
   },
 
   releaseTime: utcTime,
+
+  /** How long since `since`, as the page's own clock (release-live.js `tickClocks`) goes on to count it. */
+  releaseSince(since: number, now: number): string {
+    return DeploysHelper.deployDuration(Math.max(0, Math.floor((now - since) / 1000)));
+  },
+
+  /** How long an npm link has left, as `tickClocks` goes on to count it. */
+  releaseLeft(until: number, now: number): string {
+    const left = Math.floor((until - now) / 1000);
+    return left > 0 ? `expires in ${DeploysHelper.deployDuration(left)}` : "expired";
+  },
 
   /** The live pane page for tmux pane `%n`. */
   paneLink(pane: string): string {

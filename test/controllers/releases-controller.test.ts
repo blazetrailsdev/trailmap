@@ -44,6 +44,8 @@ const MERGE_SHA = "b9eae38f3d1c66862206cf3b5b5ef88231d9266f";
 let github: Record<string, unknown> = {};
 let preflightLog = "";
 let npmDown = false;
+let oneRun: ReleaseRun[] = [];
+let oneLog = "";
 const workflowRun = { status: "completed", conclusion: "success", html_url: "https://github.com/blazetrailsdev/trails/actions/runs/48913744581", updated_at: new Date().toISOString() };
 /** trails#11360 merged just now, with these workflow runs. */
 const merged = (tag: unknown[], publish: unknown[]) => ({
@@ -93,6 +95,16 @@ beforeAll(async () => {
       const versions = Object.fromEntries(PACKUMENTS[name]!.map((v) => [v, {}]));
       const time = { created: "x", modified: "y", "0.1.0-alpha0.7": "2026-12-03T21:06:12Z", "0.1.0-alpha0.8": "2026-12-05T01:32:19Z" };
       return json({ name, versions, time });
+    }
+    if (url.pathname.startsWith("/github/repos/blazetrailsdev/trailmap/")) {
+      const path = (req.url ?? "").slice("/github/repos/blazetrailsdev/".length);
+      if (path in github) return json(github[path]);
+    }
+    // One run, whatever the test makes of it, and its log.
+    if (url.pathname === "/ringo-one/api/releases") return json(oneRun);
+    if (url.pathname === "/ringo-one/releases/output") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end(oneLog);
     }
     if (url.pathname.startsWith("/github/repos/blazetrailsdev/trails/")) {
       const path = (req.url ?? "").slice("/github/repos/blazetrailsdev/trails/".length);
@@ -541,12 +553,14 @@ describe("ReleasesController#plan", () => {
 
   it("names the last finished run while main's CI is running", async () => {
     at("ringo-idle");
-    github = world([{ ...ciRun(9, "success", SHA), status: "in_progress", conclusion: null }, ciRun(8, "success", "e".repeat(40))]);
+    github = world([{ ...ciRun(9, "success", SHA), status: "in_progress", conclusion: null }, { ...ciRun(8, "success", "e".repeat(40)), updated_at: new Date(Date.now() - 153_000).toISOString() }]);
 
     const body = (await get("plan")).body;
     expect(body).toContain('<li class="rp-wait">');
     expect(body).toContain('<a href="https://github.com/blazetrailsdev/trails/actions/runs/9" target="_blank" rel="noopener">running</a>');
     expect(body).toContain('last completed <a href="https://github.com/blazetrailsdev/trails/actions/runs/8" target="_blank" rel="noopener">green at <code>eeeeeee</code></a>');
+    // Its age, which the open dialog goes on counting.
+    expect(body).toMatch(/<span data-since="\d+">2m 3\ds<\/span> ago/);
     expect(body).toContain('data-blocked=""');
   });
 
@@ -682,7 +696,7 @@ describe("ReleasesController#plan", () => {
     expect(onNpm).toContain('data-blocked="v0.1.0-alpha0.8 is already on npm."');
     expect(onNpm).toContain('<span class="deploy-err">already on npm</span>');
 
-    github = { ...world([ciRun(9, "success", SHA)]), "git/ref/tags/v0.1.0-alpha0.12": { ref: "refs/tags/v0.1.0-alpha0.12" } };
+    github = { ...world([ciRun(9, "success", SHA)]), "git/ref/tags/v0.1.0-alpha0.12": { ref: "refs/tags/v0.1.0-alpha0.12", object: { sha: "a".repeat(40), type: "commit" } } };
     const tagged = (await get("plan", { version: "0.1.0-alpha0.12" })).body;
     expect(tagged).toContain('data-blocked="v0.1.0-alpha0.12 is already a tag on trails."');
     expect(tagged).toContain('<span class="deploy-err">already a tag</span>');
@@ -872,5 +886,127 @@ describe("ReleasesController#index with ringo's failed step", () => {
     const body = (await get("index")).body;
     expect(body).toContain("runs unknown");
     expect(body).not.toContain("no run in flight");
+  });
+});
+
+describe("ReleasesController#show on a release its run did not finish", () => {
+  const run = (over: Partial<ReleaseRun>): ReleaseRun => ({ id: "release-17", version: "0.1.0-alpha0.17", status: "failed", started: new Date(Date.now() - 600_000).toISOString(), seconds: 500, exitCode: 1, pr: "https://github.com/blazetrailsdev/trails/pull/11720", ...over });
+  const page = async () => {
+    at("ringo-one");
+    return (await get("show", { version: "0.1.0-alpha0.17" })).body.replaceAll("&#39;", "'");
+  };
+  const tagRuns = `actions/workflows/release-tag.yml/runs?head_sha=${MERGE_SHA}&per_page=1`;
+  const publishRuns = "actions/workflows/release.yml/runs?branch=v0.1.0-alpha0.17&per_page=1";
+  const tagFailed = `::release-step checks ok\n::release-sha ${MERGE_SHA}\n::release-step merge ok\n::release-step release-tag start\n::release-step release-tag fail\n`;
+  const openPr = { "pulls/11720": { state: "open", merged: false, merge_commit_sha: null, head: { sha: "4dc89a537b" } }, "commits/4dc89a537b/check-runs?per_page=100": { check_runs: [{ status: "completed", conclusion: "success" }] } };
+  const noBump = { "trailmap/pulls?state=open&head=blazetrailsdev:bump/v0.1.0-alpha0.17": [] };
+  const bumpPr = (conclusion: string) => ({
+    "trailmap/pulls?state=open&head=blazetrailsdev:bump/v0.1.0-alpha0.17": [{ number: 287, title: "bump @blazetrails/* to 0.1.0-alpha0.17-rc.g4dc89a5", head: { sha: "b" } }],
+    "trailmap/commits/b/check-runs?per_page=100": { check_runs: [{ status: "completed", conclusion }] },
+  });
+
+  it("says a killed runner stopped, what the PR lacks, and offers the version again", async () => {
+    oneRun = [run({ status: "error", exitCode: 0, error: "btwhooks restarted while this release was running" })];
+    oneLog = "::release-step pr ok\n::release-step rc-publish start\n";
+    github = { ...openPr, ...noBump };
+    const body = await page();
+    expect(body).toContain("runner stopped at Release candidate; the PR is still open");
+    expect(body).not.toContain("(exit 0)");
+    expect(body).toContain("Don't merge");
+    expect(body).toContain("no release candidate was tested");
+    expect(body).not.toContain("trailmap's bump PR could not be read");
+    expect(body).toContain('data-release-retry="0.1.0-alpha0.17">Run v0.1.0-alpha0.17 again</button>');
+    expect(body).toContain("force-pushes the release branch");
+  });
+
+  it("shows trailmap's red smoke test beside CI, and clears the merge once it is green", async () => {
+    oneRun = [run({ status: "running", exitCode: undefined, pane: "%41" })];
+    oneLog = "::release-step rc-publish ok\n::release-step bump ok\n::release-step checks ok\n::release-step merge start\n";
+    github = bumpPr("failure");
+    const red = await page();
+    expect(red).toMatch(/data-step="checks"[\s\S]*?trailmap#287<\/a> is <b>red<\/b>/);
+    expect(red).toContain("trailmap#287, the release's smoke test, is red");
+    clearGithubCache();
+    github = bumpPr("success");
+    const green = await page();
+    expect(green).toContain("is ready to merge.");
+    expect(green).not.toContain("Don't merge");
+  });
+
+  it("offers no hand tag on a commit release-tag.yml refused, but the way to fix it", async () => {
+    oneRun = [run({ failedStep: "release-tag" })];
+    oneLog = tagFailed;
+    github = {
+      [tagRuns]: { workflow_runs: [{ ...workflowRun, id: 5, conclusion: "failure" }] },
+      [publishRuns]: { workflow_runs: [] },
+      "actions/runs/5/jobs": { jobs: [{ id: 77, conclusion: "failure" }] },
+      "check-runs/77/annotations": [{ message: "not at 0.1.0-alpha0.17, so not a lockstep release: packages/devise-security/package.json" }],
+    };
+    const refused = await page();
+    expect(refused).toContain("needs attention: Tag failed");
+    expect(refused).not.toContain("data-release-tag");
+    expect(refused).toContain("<b>devise-security</b>");
+    expect(refused).toContain("pnpm release:version 0.1.0-alpha0.17");
+    // Someone is finishing it elsewhere: the page asks again, slowly.
+    expect(refused).toContain('data-refresh-ms="60000"');
+
+    clearGithubCache();
+    github = { [publishRuns]: { workflow_runs: [] } };
+    expect(await page()).toContain('data-release-tag="0.1.0-alpha0.17">Tag &amp; push by hand</button>');
+  });
+
+  it("follows the version's tag and publish, whatever the log said", async () => {
+    oneRun = [run({ failedStep: "release-tag" })];
+    oneLog = tagFailed;
+    github = { "git/ref/tags/v0.1.0-alpha0.17": { object: { sha: "f76b60a457", type: "commit" } }, [publishRuns]: { workflow_runs: [{ ...workflowRun, conclusion: "failure" }] } };
+    const body = await page();
+    expect(body).toContain('data-step="release-tag" data-state="ok"');
+    expect(body).toContain("v0.1.0-alpha0.17 is on f76b60a");
+    expect(body).toContain('data-step="release" data-state="failed"');
+    expect(body).toContain("needs attention: Publish failed");
+    for (const gone of ["data-release-tag", "data-release-retry", "tag: not yet"]) expect(body).not.toContain(gone);
+  });
+
+  it("links the commit the tag names, and a bump PR still on the rc", async () => {
+    at("ringo-one");
+    oneRun = [run({ id: "release-8", version: "0.1.0-alpha0.8", status: "success", exitCode: 0 })];
+    oneLog = "::release-step release-tag ok\n::release-step release ok\n";
+    github = { "git/ref/tags/v0.1.0-alpha0.8": { object: { sha: "f76b60a45768bde5", type: "commit" } }, "trailmap/pulls?state=open&head=blazetrailsdev:bump/v0.1.0-alpha0.8": [{ number: 9, title: "bump to 0.1.0-alpha0.8-rc.gabcdef0", head: { sha: "b" } }], "trailmap/commits/b/check-runs?per_page=100": { check_runs: [] } };
+    const body = (await get("show", { version: "0.1.0-alpha0.8" })).body;
+    expect(body).toContain('trails/commit/f76b60a45768bde5"><code>f76b60a457</code>');
+    expect(body).toMatch(/trailmap#9<\/a> still pins the release candidate/);
+  });
+
+  it("points an earlier run at the newest, with nothing to do on it", async () => {
+    at("ringo-one");
+    oneRun = [run({ id: "tag-17", kind: "tag", status: "success", exitCode: 0 }), run({ failedStep: "release-tag" })];
+    oneLog = tagFailed;
+    const body = (await get("show", { version: "0.1.0-alpha0.17", run: "release-17" })).body;
+    expect(body).toContain("failed at Tag");
+    expect(body).toContain('href="/releases/0.1.0-alpha0.17?run=tag-17">See its newest run</a>');
+    expect(body).not.toContain("data-release-tag");
+  });
+});
+
+describe("ReleasesController#show in a run's first minutes", () => {
+  it("says a run with no step yet is starting", async () => {
+    at("ringo-one");
+    oneRun = [{ id: "release-17", version: "0.1.0-alpha0.17", status: "running", started: new Date().toISOString(), seconds: 2 }];
+    oneLog = "";
+    expect((await get("show", { version: "0.1.0-alpha0.17" })).body).toContain("Now: <b>starting</b>");
+    oneLog = "::release-step checkout start\n";
+    const begun = (await get("show", { version: "0.1.0-alpha0.17" })).body;
+    expect(begun).not.toContain("Now: <b>starting</b>");
+    // No clock is drawn empty.
+    expect(begun).toMatch(/first seen <span data-since="\d+">\d+s<\/span> ago/);
+  });
+
+  it("names what an approval publishes, and that one can cover it all", async () => {
+    at("ringo-one");
+    oneRun = [{ id: "release-17", version: "0.1.0-alpha0.17", status: "running", started: new Date().toISOString(), seconds: 90 }];
+    oneLog = "::release-step bootstrap-dry-run start\nNot on npm: @blazetrails/dotenv @blazetrails/libxml2-wasm\n::release-step bootstrap-dry-run ok\n::release-step bootstrap start\nhttps://www.npmjs.com/auth/cli/a-1\n";
+    const body = (await get("show", { version: "0.1.0-alpha0.17" })).body;
+    expect(body).toContain("Still to publish: <b>dotenv, libxml2-wasm</b>.");
+    expect(body).toContain("this one approval covers them all");
   });
 });

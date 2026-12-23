@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { env, getFs, setEnv } from "@blazetrails/ruby-compat";
 import { Stats } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
-import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt, stepLines, stepLabel } from "../../app/models/release.ts";
+import { type StepState, cleanLine, clearNpmCache, failureCause, isSuperseded, runnerState, loginLinks, mergeBlockers, toPublish, npmCatalog, releasePullRequests, nextVersion, releasesFrom, releaseTitleVersion, runBadge, runFacts, runSteps, utcTime, npmPrompt, stepLines, stepLabel } from "../../app/models/release.ts";
 
 describe("nextVersion", () => {
   it("bumps the last number, so an alpha stays an alpha", () => {
@@ -544,5 +544,58 @@ describe("runBadge without the log", () => {
     expect(stepLabel("mystery")).toBe("mystery");
     const merged = [{ key: "merge", label: "Merge", note: "", state: "ok" as const, ended: true, tail: "" }];
     expect(runBadge({ status: "failed", failedStep: "rc-publish" }, false, merged).text).toBe("failed");
+  });
+});
+
+describe("mergeBlockers", () => {
+  const steps = (log: string) => runSteps(log, "running");
+  const tested = "::release-step rc-publish ok\n::release-step bump ok\n::release-step checks ok\n::release-step merge start\n";
+  const bump = { number: 287, rc: "4dc89a5", checks: "green" as const };
+
+  it("clears a release PR whose CI and smoke test are green", () => {
+    expect(mergeBlockers(steps(tested), bump, "4dc89a537b")).toEqual([]);
+  });
+
+  it("holds it for trailmap's bump PR: red, unfinished, missing, unread or of an older candidate", () => {
+    expect(mergeBlockers(steps(tested), { ...bump, checks: "red" })).toEqual(["trailmap#287, the release's smoke test, is red"]);
+    expect(mergeBlockers(steps(tested), { ...bump, checks: "running" })).toEqual(["trailmap#287's checks have not finished"]);
+    expect(mergeBlockers(steps(tested), null)).toEqual(["trailmap has no bump PR for it"]);
+    expect(mergeBlockers(steps(tested), undefined)).toEqual(["trailmap's bump PR could not be read"]);
+    expect(mergeBlockers(steps(tested), bump, "aaaaaaa")).toEqual(["trailmap#287 tests an older release candidate"]);
+  });
+
+  it("names both what a run killed at its release candidate lacks", () => {
+    expect(mergeBlockers(runSteps("::release-step rc-publish start\n", "error"), null)).toEqual(["its CI has not finished", "no release candidate was tested: trailmap has no bump PR for it"]);
+  });
+
+  it("waits for no smoke test in a run that skipped it", () => {
+    expect(mergeBlockers(steps("::release-step bump skip\n::release-step checks ok\n::release-step merge start\n"), null)).toEqual([]);
+  });
+});
+
+describe("toPublish", () => {
+  const log = "::release-step bootstrap-dry-run start\nNot on npm: @blazetrails/a @blazetrails/b\n::release-step bootstrap-dry-run ok\n::release-step bootstrap start\n";
+
+  it("lists Pre-flight's missing packages until npm takes each", () => {
+    expect(toPublish(log)).toEqual(["a", "b"]);
+    expect(toPublish(log + "+ @blazetrails/a@1.0.0\n")).toEqual(["b"]);
+    expect(toPublish("::release-step bootstrap-dry-run start\nEvery public package has 1.0.0 on npm.\n")).toEqual([]);
+  });
+});
+
+describe("runBadge for a runner that was killed", () => {
+  it("says where it stopped while its PR is open, with no failed step from ringo", () => {
+    const steps = runSteps("::release-step pr ok\n::release-step rc-publish start\n", "error");
+    expect(runBadge({ status: "error" }, false, steps, true)).toEqual({ status: "running", text: "runner stopped at Release candidate; the PR is still open" });
+    expect(runBadge({ status: "error" }, false, [], true).text).toBe("runner stopped; the PR is still open");
+  });
+
+  it("reports no exit code for it", () => {
+    expect(runnerState({ status: "error", exitCode: 0 }, [])).toBe("runner stopped");
+  });
+
+  it("asks for no attention on a run a newer one replaced", () => {
+    const steps = runSteps("::release-step release-tag fail\n", "failed");
+    expect(runBadge({ status: "failed" }, false, steps, false, false).text).toBe("failed at Tag");
   });
 });

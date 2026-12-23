@@ -7,6 +7,7 @@ import type { RunStep } from "./release.ts";
  * allows 60 requests an hour, so every read is kept for a minute.
  */
 const REPO = "blazetrailsdev/trails";
+const TRAILMAP = "blazetrailsdev/trailmap";
 const WEB = `https://github.com/${REPO}`;
 export const GITHUB_CACHE_MS = 60_000;
 export const GITHUB_TIMEOUT_MS = 8_000;
@@ -31,8 +32,8 @@ export function clearGithubCache(): void {
   cache = new Map();
 }
 
-async function github<T>(path: string, keepMs = GITHUB_CACHE_MS): Promise<T> {
-  const url = `${String(env.GITHUB_API || "https://api.github.com").replace(/\/+$/, "")}/repos/${REPO}/${path}`;
+async function github<T>(path: string, keepMs = GITHUB_CACHE_MS, repo = REPO): Promise<T> {
+  const url = `${String(env.GITHUB_API || "https://api.github.com").replace(/\/+$/, "")}/repos/${repo}/${path}`;
   const kept = cache.get(url);
   // A failure is kept a minute too, or a page polling through a rate limit would spend the next one.
   if (kept && Date.now() - kept.at < (kept.problem ? GITHUB_CACHE_MS : keepMs)) {
@@ -152,16 +153,7 @@ export async function releasePlan(last: string | null, released: Set<string>, ve
     const names = await dirs.then((entries) => new Set(entries.filter((e) => e.type === "dir").map((e) => e.name))).catch(() => new Set<string>());
     return { count: compare.total_commits, url: `${WEB}/compare/v${encodeURIComponent(last)}...main`, read: messages.length, ...commitSummary(messages, names) };
   };
-  const tagOf = async (): Promise<boolean | null> => {
-    if (version === null) return null;
-    try {
-      await github(`git/ref/tags/v${encodeURIComponent(version)}`);
-      return true;
-    } catch (error) {
-      if ((error as { status?: number }).status === 404) return false;
-      throw error;
-    }
-  };
+  const tagOf = async (): Promise<boolean | null> => (version === null ? null : (await tagCommit(version)) !== null);
   const mainCi = async () => {
     const runs = await github<{ workflow_runs: WorkflowRun[] }>("actions/workflows/ci.yml/runs?branch=main&per_page=50");
     return mainCiFrom(runs.workflow_runs, await head);
@@ -201,13 +193,73 @@ function checksOf(runs: WorkflowRun[]): { state: RunStep["state"]; red: boolean 
   return { state: runs.length > 0 && runs.every((run) => run.status === "completed") ? "ok" : "running", red };
 }
 
+/** The commit `v<version>` names now, or null when there is no such tag. A tag can move: v0.1.0-alpha0.17's did. */
+export async function tagCommit(version: string): Promise<string | null> {
+  try {
+    const { object } = await github<{ object: { sha: string; type: string } }>(`git/ref/tags/v${encodeURIComponent(version)}`);
+    if (object.type !== "tag") return object.sha;
+    return (await github<{ object: { sha: string } }>(`git/tags/${object.sha}`)).object.sha;
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
+    throw error;
+  }
+}
+
+/** The start of release-tag.yml's error for a commit on which a public package is not at the release version. */
+const NOT_LOCKSTEP = /^not at (\S+), so not a lockstep release: (.+)$/m;
+
+/**
+ * Why release-tag.yml refused to tag `sha`: the packages that are not at the
+ * release version, or null when that is not what stopped it. GitHub keeps only
+ * the first line of a workflow's error, so the list can be short.
+ */
+export async function tagRefusal(sha: string): Promise<string[] | null> {
+  const runs = await github<{ workflow_runs: WorkflowRun[] }>(`actions/workflows/release-tag.yml/runs?head_sha=${encodeURIComponent(sha)}&per_page=1`);
+  const run = runs.workflow_runs[0];
+  if (run === undefined || run.status !== "completed" || run.conclusion === "success") return null;
+  const { jobs } = await github<{ jobs: { id: number; conclusion: string | null }[] }>(`actions/runs/${run.id}/jobs`);
+  // A job's id is its check run's.
+  const job = jobs.find((j) => j.conclusion === "failure");
+  if (job === undefined) return null;
+  const notes = await github<{ message: string }[]>(`check-runs/${job.id}/annotations`);
+  return notes.map((note) => strayPackages(note.message)).find((names) => names !== null) ?? null;
+}
+
+/** The packages a lockstep refusal names, or null for any other text. */
+export function strayPackages(text: string): string[] | null {
+  const match = NOT_LOCKSTEP.exec(text);
+  return match === null ? null : match[2]!.trim().split(/\s+/).map((file) => file.replace(/^packages\/|\/package\.json$/g, ""));
+}
+
+export interface BumpPull {
+  number: number;
+  /** The rc's commit the PR pins, from ringo's title for it; null once it pins the release. */
+  rc: string | null;
+  checks: "green" | "red" | "running";
+}
+
+/** trailmap's open bump PR for `version`, the smoke test of its release candidate, or null when none is open. */
+export async function bumpPull(version: string): Promise<BumpPull | null> {
+  const pulls = await github<{ number: number; title: string; head: { sha: string } }[]>(
+    `pulls?state=open&head=blazetrailsdev:bump/v${encodeURIComponent(version)}`,
+    GITHUB_CACHE_MS,
+    TRAILMAP,
+  );
+  const pull = pulls[0];
+  if (pull === undefined) return null;
+  const { check_runs } = await github<{ check_runs: WorkflowRun[] }>(`commits/${pull.head.sha}/check-runs?per_page=100`, GITHUB_CACHE_MS, TRAILMAP);
+  const { state, red } = checksOf(check_runs);
+  return { number: pull.number, rc: /-rc\.g([0-9a-f]{7,40})\b/.exec(pull.title)?.[1] ?? null, checks: red ? "red" : state === "ok" ? "green" : "running" };
+}
+
 /**
  * `steps` with what GitHub says once ringo has stopped watching (at `endedAt`).
  * The release PR decides the status: open, its CI step is the head commit's
  * checks and the release is going; closed unmerged, the merge failed; merged,
  * CI is ok and Tag (release-tag.yml on the merge commit) and Publish
  * (release.yml on the `v<version>` tag) follow. A Tag or Publish the log ended
- * is the log's.
+ * well is the log's; one it ended badly can have been finished since, by a
+ * second PR or a re-run, so the tag itself and the tag's newest run decide.
  *
  * The CI step's red is "being worked" only when `known.worked`: the log
  * names an agent started on the PR. A runner that exited before it could start
@@ -225,7 +277,9 @@ export async function followOnGithub(
 ): Promise<{ steps: RunStep[]; going: boolean; endedAt: number | null; head?: string }> {
   const open = (key: string): boolean => steps.some((step) => step.key === key && !step.ended);
   const set = (from: RunStep[], key: string, change: Partial<RunStep>): RunStep[] => from.map((step) => (step.key === key ? overridden(step, change) : step));
-  if (!open("release-tag") && !open("release")) return { steps, going: false, endedAt: null };
+  const unfinished = (key: string): boolean => steps.some((step) => step.key === key && !(step.ended && step.state !== "failed"));
+  const tagKey = steps.some((step) => step.key === "tag") ? "tag" : "release-tag";
+  if (!unfinished(tagKey) && !unfinished("release")) return { steps, going: false, endedAt: null };
   let { sha, endedAt: movedAt } = known;
   if (known.pr !== null && (sha === null || steps.some((step) => step.key === "checks" && step.state !== "ok"))) {
     const pull = await github<{ state: string; merged: boolean; merge_commit_sha: string | null; merged_at: string | null; closed_at: string | null; head: { sha: string } }>(
@@ -247,11 +301,14 @@ export async function followOnGithub(
   if (sha === null) return { steps, going: false, endedAt: null };
   const runsOf = async (workflow: string, query: string): Promise<WorkflowRun | undefined> =>
     (await github<{ workflow_runs: WorkflowRun[] }>(`actions/workflows/${workflow}/runs?${query}&per_page=1`)).workflow_runs[0];
-  const [tag, publish] = await Promise.all([
+  const [tagged, tag, publish] = await Promise.all([
+    unfinished(tagKey) ? tagCommit(version) : null,
     open("release-tag") ? runsOf("release-tag.yml", `head_sha=${encodeURIComponent(sha)}`) : undefined,
-    open("release") ? runsOf("release.yml", `branch=${encodeURIComponent(`v${version}`)}`) : undefined,
+    unfinished("release") ? runsOf("release.yml", `branch=${encodeURIComponent(`v${version}`)}`) : undefined,
   ]);
   const followed = steps.map((step): RunStep => {
+    if (step.key === tagKey && tagged !== null && step.state !== "ok") return overridden(step, { state: "ok", note: `v${version} is on ${tagged.slice(0, 7)}` });
+    if (step.key === "release" && step.state === "failed" && publish !== undefined) return overridden(step, { state: stateOf(publish), url: publish.html_url });
     if (step.ended) return step;
     if (step.key === "merge") return overridden(step, { state: "ok" });
     const run = step.key === "release-tag" ? tag : step.key === "release" ? publish : undefined;
@@ -296,4 +353,4 @@ export async function nextRelease(last: string | null): Promise<Pick<ReleasePlan
 }
 
 /** The module's constant, as the autoloader names it from the file. */
-export const ReleaseGithub = { mainCiFrom, nextRelease, releasePlan, followOnGithub, commitSummary };
+export const ReleaseGithub = { bumpPull, commitSummary, followOnGithub, mainCiFrom, nextRelease, releasePlan, strayPackages, tagCommit, tagRefusal };

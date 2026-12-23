@@ -10,6 +10,7 @@ import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally 
 import {
   failureCause,
   isSuperseded,
+  mergeBlockers,
   nextVersion,
   NPM_LINK_MS,
   npmPrompt,
@@ -21,11 +22,12 @@ import {
   runFacts,
   runnerState,
   runSteps,
+  toPublish,
   VERSION_RE,
   type Release,
   type ReleaseRun,
 } from "../models/release.ts";
-import { followOnGithub, nextRelease, releasePlan } from "../models/release-github.ts";
+import { bumpPull, followOnGithub, nextRelease, releasePlan, strayPackages, tagCommit, tagRefusal, type BumpPull } from "../models/release-github.ts";
 
 /** How long ringo has to answer for its release runs or one run's log. */
 export const RELEASES_TIMEOUT_MS = 5_000;
@@ -34,6 +36,12 @@ export const RELEASES_TIMEOUT_MS = 5_000;
  * patches them in place; the live terminal polls its own screen.
  */
 export const RELEASES_REFRESH_MS = 5_000;
+/**
+ * How often the page of a run that ended between its merge and its publish
+ * asks again. Someone is finishing that release elsewhere (a second PR, a
+ * re-run), and an open tab would go on saying it failed.
+ */
+export const RELEASES_STALLED_MS = 60_000;
 /** How recent a failed run of a version has to be for the dialog to warn of it. */
 export const RECENT_FAILURE_MS = 24 * 60 * 60_000;
 
@@ -157,7 +165,8 @@ export class ReleasesController extends ApplicationController {
         failure,
         // "main" is busy most of the time: running says nothing until the last finished run is named.
         mainRunning: ci?.state === "running",
-        lastAge: ci?.last ? Math.max(0, Math.round((Date.now() - Date.parse(ci.last.at)) / 1000)) : 0,
+        lastAt: ci?.last ? Date.parse(ci.last.at) : 0,
+        serverNow: Date.now(),
         last: releases[0]?.version ?? null,
         addedProblem: problem ?? plan.added.problem,
       },
@@ -214,8 +223,8 @@ export class ReleasesController extends ApplicationController {
     let endedAt: number | null = null;
     let head: string | undefined;
     const newest = run !== null && run === ofVersion[0];
+    const sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
     if (newest && run.status !== "running") {
-      const sha = facts.sha ?? (pr !== null && pr === release?.pr ? release.sha : null);
       try {
         ({ steps, going, endedAt, head } = await followOnGithub(steps, version, {
           sha,
@@ -236,7 +245,7 @@ export class ReleasesController extends ApplicationController {
     // Only the step running now can be waiting on a login: a URL an earlier
     // step printed was answered, or that step would not have ended.
     const waiting = run?.status === "running" ? steps.find((step) => step.state === "running") : undefined;
-    const badge = run === null ? null : runBadge(run, published, steps, going);
+    const badge = run === null ? null : runBadge(run, published, steps, going, newest);
     const prompt = waiting ? npmPrompt(stepLines(log, waiting.key)) : null;
     // A log without times leaves only when this process first saw each, never earlier than that.
     const seen = prompt === null ? null : (prompt.issuedAt ?? seenAt(`${run!.id} ${prompt.link}`));
@@ -244,6 +253,26 @@ export class ReleasesController extends ApplicationController {
     // PR's merge to the operator, and its error stands only until the PR's
     // head moves past the rc it names.
     const runner = run === null ? null : runnerState(run, steps);
+    const stopped = newest && run.status !== "running";
+    const prOpen = head !== undefined;
+    // The tag says what was released, wherever the release was finished: the
+    // stats database's sha is the release PR's merge, which a second PR moves
+    // past. Unread, it is as if there were none.
+    const tagSha = release !== null || stopped ? await tagCommit(version).catch(() => null) : null;
+    const tagStep = steps.find((step) => step.key === "release-tag" || step.key === "tag");
+    const untagged = stopped && release === null && tagSha === null && tagStep?.state === "failed";
+    const mergeSha = sha ?? facts.sha;
+    const refusal = untagged ? (strayPackages(facts.error ?? run.error ?? "") ?? (mergeSha === null ? null : await tagRefusal(mergeSha).catch(() => null))) : null;
+    // trailmap's bump PR is the rc's smoke test until the merge, and has to move to the release after the publish.
+    const merging = prOpen || (newest && steps.some((step) => step.key === "merge" && step.state === "running"));
+    let bump: BumpPull | null | undefined;
+    if (merging || (newest && release !== null)) bump = await bumpPull(version).catch(() => undefined);
+    const blockers = merging ? mergeBlockers(steps, bump, head ?? null) : null;
+    // ringo resumes a run whose release PR is still open: GitHub says so (`head`), or could not be asked.
+    const resume = newest && run.resumable === true && run.status !== "running" && !done("merge") && (prOpen || githubProblem !== null);
+    // Without a resume, a run that stopped short of a mergeable PR has one way on: the version again.
+    const again = stopped && prOpen && !resume && run.kind !== "tag" && blockers !== null && blockers.length > 0;
+    const stalled = stopped && !running && (done("merge") || run.kind === "tag") && !done("release") && Date.now() - Date.parse(run.started) < RECENT_FAILURE_MS;
     await this.render({
       locals: {
         version,
@@ -254,11 +283,21 @@ export class ReleasesController extends ApplicationController {
         badge,
         cause: badge?.status === "failed" ? failureCause(steps, facts.error ?? run?.error ?? null) : null,
         runner,
-        prOpen: head !== undefined,
+        prOpen,
+        blockers,
+        bump: bump ?? null,
+        again,
+        handTag: untagged && refusal === null,
+        refusal,
+        mergeSha,
+        releaseSha: tagSha ?? release?.sha ?? null,
+        newer: run === null || newest ? null : ofVersion[0]!,
+        // Between Start and ringo's first marker no step says anything; a log not there yet is the same moment.
+        starting: run?.status === "running" && steps.every((step) => step.state === "pending") && (logProblem === null || run.seconds < 60),
+        unpublished: prompt === null || prompt.approved ? [] : toPublish(log),
         superseded: run?.error !== undefined && isSuperseded(run.error, head ?? null),
-        retry: badge?.status === "failed" && newest && run?.kind !== "tag",
-        // ringo resumes a run whose release PR is still open: GitHub says so (`head`), or could not be asked.
-        resume: newest && run?.resumable === true && run.status !== "running" && !done("merge") && (head !== undefined || githubProblem !== null),
+        retry: badge?.status === "failed" && newest && run?.kind !== "tag" && release === null && tagSha === null,
+        resume,
         worktree: facts.worktree,
         rc: facts.rc,
         rcRun: facts.rcRun,
@@ -267,7 +306,7 @@ export class ReleasesController extends ApplicationController {
         agents: facts.agents,
         consumer: facts.consumer,
         // Each is linked once it exists, and said to be still to come until then.
-        tagged: release !== null || done("release-tag", "tag"),
+        tagged: release !== null || tagSha !== null || done("release-tag", "tag"),
         publishUrl: publish?.url ?? null,
         publishing: release !== null || (publish !== undefined && publish.state !== "pending"),
         // Whether anything that could say so was read.
@@ -285,7 +324,7 @@ export class ReleasesController extends ApplicationController {
             : { label: waiting.label, since: waiting.startedAt ?? seenAt(`${run!.id} ${waiting.key}`), timed: waiting.startedAt !== undefined },
         serverNow: Date.now(),
         logProblem,
-        refreshMs: running || unknown ? RELEASES_REFRESH_MS : null,
+        refreshMs: running || unknown ? RELEASES_REFRESH_MS : stalled ? RELEASES_STALLED_MS : null,
       },
     });
   }

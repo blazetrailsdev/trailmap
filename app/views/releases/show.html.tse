@@ -10,7 +10,7 @@
       <% } %>
       <% if (release !== null) { %>
         <% if (run !== null) { %> · <% } %>published <%= releaseTime(release.publishedAt ?? "").slice(0, 10) %>
-        <% if (release.sha) { %> · <a href="<%= trailsCommitUrl(release.sha) %>"><code><%= release.sha.slice(0, 10) %></code></a><% } %>
+        <% if (releaseSha !== null) { %> · <a href="<%= trailsCommitUrl(releaseSha) %>"><code><%= releaseSha.slice(0, 10) %></code></a><% } %>
         <% if (release.pr !== null && pr === null) { %> · <a href="<%= trailsPrUrl(release.pr) %>">trails#<%= release.pr %></a><% } %>
       <% } %>
       <% if (run !== null || release !== null) { %>
@@ -22,6 +22,7 @@
   <div class="releases-actions">
     <% if (resume) { %><button type="button" class="btn btn-primary" data-release-resume="<%= run!.id %>">Resume run</button><% } %>
     <% if (retry) { %><button type="button" class="btn btn-primary" data-release-retry="<%= version %>">Retry v<%= version %></button><% } %>
+    <% if (again) { %><button type="button" class="btn btn-primary" data-release-retry="<%= version %>">Run v<%= version %> again</button><% } %>
     <a class="btn" href="<%= releasesPath() %>">All releases</a>
   </div>
 </div>
@@ -32,7 +33,7 @@
 
 <%# data-run-status tells releases.js's poll this answer has the run and its log; without it the poll asks again. %>
 <%# data-shape names what a patch cannot add (the steps, the pane, a readable log, the header's PR link): a poll whose answer differs reloads. %>
-<div class="release-live"<% if (liveStatus !== null) { %> data-run-status="<%= liveStatus %>"<% } %> data-shape="<%= steps.map((s) => s.key).join(",") %>|<%= run?.pane ?? "" %>|<%= logProblem === null ? "log" : "nolog" %>|<%= pr ?? "" %>">
+<div class="release-live"<% if (liveStatus !== null) { %> data-run-status="<%= liveStatus %>"<% } %> data-shape="<%= steps.map((s) => s.key).join(",") %>|<%= run?.pane ?? "" %>|<%= logProblem === null ? "log" : "nolog" %>|<%= pr ?? "" %><% if (resume) { %>|resume<% } %><% if (retry || again) { %>|retry<% } %>">
 <% if (run === null) { %>
   <% if (runsProblem !== null) { %><div class="card"><div class="field-note">Release runs unavailable: <%= runsProblem %></div></div><% } %>
   <% if (release === null && problem !== null) { %><div class="card"><div class="field-note"><%= problem %></div></div><% } %>
@@ -40,10 +41,11 @@
   <%# The poll replaces this region whole: what needs the reader now. %>
   <div id="releaseAlerts" class="release-sticky">
     <%# Only what needs the reader now stays in sight on scroll; the clocks are filled in by releases.js, so a poll's alerts compare equal while they tick. %>
-    <% if (current !== null || prompt !== null) { %>
+    <% if (current !== null || prompt !== null || starting) { %>
       <div>
+        <% if (starting) { %><p class="release-now">Now: <b>starting</b> · ringo is opening the run's window; its first step has not begun</p><% } %>
         <% if (current !== null) { %>
-          <p class="release-now">Now: <b><%= current.label %></b> · <%= current.timed ? "started" : "first seen" %> <span data-since="<%= current.since %>"></span> ago</p>
+          <p class="release-now">Now: <b><%= current.label %></b> · <%= current.timed ? "started" : "first seen" %> <span data-since="<%= current.since %>"><%= releaseSince(current.since, serverNow) %></span> ago</p>
         <% } %>
         <% if (prompt !== null && prompt.approved) { %>
           <div class="release-auth" role="status">
@@ -56,7 +58,8 @@
             <p>
               <b><%= prompt.kind === "login" ? "npm wants you to log in." : "npm wants you to approve with your passkey (2FA)." %></b>
               Approval <%= prompt.nth %> of this step<% if (prompt.replaced) { %>; <b>the previous link expired, this is a new one</b><% } %>.
-              <% if (linkUntil !== null && linkIssued !== null) { %>Link issued <%= releaseTime(linkIssued) %>, <span data-since="<%= linkSeen %>"></span> ago; <span data-until="<%= linkUntil %>"></span> (npm's links last about 5 minutes).<% } else { %>Link first seen <span data-since="<%= linkSeen %>"></span> ago; npm's links last about 5 minutes.<% } %>
+              <% if (linkUntil !== null && linkIssued !== null) { %>Link issued <%= releaseTime(linkIssued) %>, <span data-since="<%= linkSeen %>"><%= releaseSince(linkSeen!, serverNow) %></span> ago; <span data-until="<%= linkUntil %>"><%= releaseLeft(linkUntil, serverNow) %></span> (npm's links last about 5 minutes).<% } else { %>Link first seen <span data-since="<%= linkSeen %>"><%= releaseSince(linkSeen!, serverNow) %></span> ago; npm's links last about 5 minutes.<% } %>
+              <% if (unpublished.length > 0) { %><br>Still to publish: <b><%= unpublished.join(", ") %></b>. <% if (prompt.kind === "login") { %>After the login npm asks for an approval too.<% } else if (unpublished.length > 1) { %>Choose npm's "skip for 5 minutes" and this one approval covers them all.<% } %><% } %>
             </p>
             <a class="btn btn-primary" href="<%= prompt.link %>" target="_blank" rel="noopener"><%= prompt.kind === "login" ? "Open npm login" : "Approve on npm" %> ↗</a>
           </div>
@@ -69,10 +72,18 @@
     <% if (runner !== null) { %>
       <div class="card"><div class="field-note">
         <%= runner %><% if (run.error && !superseded) { %> (<%= run.error %>)<% } %>
-        <% if (prOpen && pr !== null) { %> · <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a> open, CI <%= steps.find((step) => step.key === "checks")?.state === "ok" ? "green" : steps.find((step) => step.key === "checks")?.note.startsWith("red") ? "red" : "running" %>.
-          The rest is yours: merge when green; tag and publish follow on GitHub.<% } %>
         <% if (worktree !== null) { %><br>The run's checkout is kept for 24 hours on ringo's host: <code><%= worktree %></code><% } %>
       </div></div>
+    <% } %>
+    <% if (blockers !== null && pr !== null) { %>
+      <div class="card"><div class="field-note" id="releaseMerge">
+        <% if (blockers.length > 0) { %><b>Don't merge <a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a> yet</b>: <%= blockers.join("; ") %>.<% if (again) { %> The runner is gone, so nothing will finish this by itself: "Run v<%= version %> again" starts over and force-pushes the release branch.<% } %>
+        <% } else { %><b><a href="<%= trailsPrUrl(pr) %>">trails#<%= pr %></a> is ready to merge.</b> Tag and publish follow on GitHub.<% } %>
+      </div></div>
+    <% } %>
+    <% if (newer !== null) { %><div class="card"><div class="field-note">An earlier run of this version. <a href="<%= releaseRunPath(newer) %>">See its newest run</a>.</div></div><% } %>
+    <% if (release !== null && bump !== null && bump.rc !== null && refreshMs === null) { %>
+      <div class="card"><div class="field-note"><a href="<%= trailmapPrUrl(bump.number) %>">trailmap#<%= bump.number %></a> still pins the release candidate (<code>rc.g<%= bump.rc %></code>). ringo moves it to v<%= version %> only at the end of its own run, so do it by hand before merging it.</div></div>
     <% } %>
     <% if (run.error && superseded) { %><div class="card"><div class="field-note muted">Superseded: <%= run.error %>. The release PR's head has moved past that release candidate.</div></div><% } else if (run.error && runner === null) { %><div class="card"><div class="field-note deploy-err"><%= run.error %></div></div><% } %>
     <p class="field-note" id="releaseRetryStatus" hidden></p>
@@ -94,9 +105,11 @@
               <% if ((step.key === "bump" || step.key === "consumer") && consumer !== null) { %> <a href="<%= trailmapPrUrl(consumer) %>">trailmap#<%= consumer %></a> · <a href="<%= trailmapPrUrl(consumer) %>/checks">checks</a><% } %>
               <% if (step.url) { %> <a href="<%= step.url %>">workflow run</a><% } %>
               <% if ((step.key === "release-tag" || step.key === "tag") && step.state === "failed") { %>
-                <button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button>
+                <% if (handTag) { %><button type="button" class="btn btn-sm" data-release-tag="<%= version %>">Tag &amp; push by hand</button><% } %>
+                <% if (refusal !== null) { %><div class="field-note">release-tag.yml refused <% if (mergeSha !== null) { %><a href="<%= trailsCommitUrl(mergeSha) %>"><code><%= mergeSha.slice(0, 7) %></code></a><% } else { %>the merge commit<% } %>: not every package is at v<%= version %>, <b><%= refusal.join(", ") %></b> among them. Tagging it by hand would fail the publish. Merge a PR with a second <code>pnpm release:version <%= version %></code>, which tags the release (<a href="https://github.com/blazetrailsdev/trails/blob/main/docs/releasing.md">docs/releasing.md</a>).</div><% } %>
               <% } %>
               <% if (step.key === "checks") { %>
+                <% if (bump !== null && blockers !== null) { %><div class="field-note">Smoke test: <a href="<%= trailmapPrUrl(bump.number) %>/checks">trailmap#<%= bump.number %></a> is <b><%= bump.checks %></b></div><% } %>
                 <% for (const pane of agents) { %><div class="field-note">CI went red: being worked by the agent in <a href="<%= paneLink(pane) %>">pane <%= pane %></a></div><% } %>
               <% } %>
             </div>

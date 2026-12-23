@@ -44,6 +44,11 @@ describe("pollAction", () => {
     expect(pollAction(live(shape, "running", ""), live(shape, "success", ""))).toBe("reload");
   });
 
+  it("patches a run that had already ended while the release is finished elsewhere", () => {
+    expect(pollAction(live(shape, "failed", ""), live(shape, "failed", ""))).toBe("patch");
+    expect(pollAction(live(shape, "failed", ""), live(shape, "running", ""))).toBe("reload");
+  });
+
   it("reloads when the pane appears after a first load without one", () => {
     expect(pollAction(live("pr,ci||log", "running", ""), live(shape, "running", ""))).toBe("reload");
   });
@@ -107,11 +112,11 @@ describe("loadPlan", () => {
     const { plan, start } = dialog();
     const loading = loadPlan(plan, start, async () => new Response('<ul data-blocked="main is red"><li>50 commits</li></ul>'));
     expect([start.disabled, plan.textContent]).toEqual([true, "Checking main…"]);
-    await loading;
+    expect(await loading).toBe(false);
     expect(plan.textContent).toBe("50 commits");
     expect([start.disabled, start.title]).toEqual([true, "main is red"]);
 
-    await loadPlan(plan, start, async () => new Response('<ul data-blocked=""></ul>'));
+    expect(await loadPlan(plan, start, async () => new Response('<ul data-blocked=""></ul>'))).toBe(true);
     expect([start.disabled, start.title]).toEqual([false, ""]);
   });
 
