@@ -34,13 +34,13 @@ export async function teardown(): Promise<void> {
 
 /**
  * Delete the previous run's per-worker copies, `storage/test.sqlite3_<n>` and
- * their `-wal`/`-shm` sidecars, before any worker opens one. A run killed
+ * `storage/stats_sync.sqlite3_<n>`, with their `-wal`/`-shm` sidecars, before any worker opens one. A run killed
  * mid-way leaves them behind, sometimes still held by an orphaned worker, and
  * the next run then fails its setup with SQLITE_BUSY before any test runs.
  * Unlinking gives this run new files: a process still holding the old inode
- * cannot lock them. `test/test-helper.ts` rebuilds each copy from the schema.
+ * cannot lock them. `test/test-helper.ts` rebuilds each `test` copy from the schema.
  */
 async function removeWorkerCopies(): Promise<void> {
-  const copies = await Dir.globAsync("storage/test.sqlite3_*");
+  const copies = await Dir.globAsync("storage/{test,stats_sync}.sqlite3_*");
   if (copies.length > 0) await FileUtils.rmFAsync(copies);
 }

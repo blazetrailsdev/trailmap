@@ -10,4 +10,8 @@ describe("config/initializers/stats-sync-database", () => {
     expect(Object.getPrototypeOf(PrComment)).toBe(StatsSyncRecord);
     expect(PrComment.connectionSpecificationName).toBe("StatsSync::StatsSyncRecord");
   });
+
+  it("gives each vitest worker its own file, so none finds another's lock on it", () => {
+    expect(StatsSyncRecord.connectionDbConfig().database).toBe(`storage/stats_sync.sqlite3_${process.env.VITEST_POOL_ID}`);
+  });
 });

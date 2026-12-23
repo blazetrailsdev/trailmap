@@ -39,6 +39,9 @@ function show(el, text, failed) {
   el.classList.toggle("deploy-err", failed);
 }
 
+/** The clock of the plan now in the dialog, by its own element: a plan read again brings a new one. */
+let planClock = null;
+
 function wireNewRelease() {
   const button = document.getElementById("newRelease");
   const dialog = document.getElementById("newReleaseDialog");
@@ -51,6 +54,15 @@ function wireNewRelease() {
   // the version box presses, is Start.
   document.getElementById("cancelRelease")?.addEventListener("click", () => dialog.close());
   const plan = document.getElementById("releasePlan");
+  // The plan is read once, but the dialog can stay open for minutes: its ages go on counting.
+  (function count() {
+    const read = plan.querySelector("[data-server-now]");
+    if (read && dialog.open) {
+      if (planClock?.read !== read) planClock = { read, now: serverClock(Number(read.dataset.serverNow)) };
+      tickClocks(read, planClock.now);
+    }
+    life.later(count, 1000);
+  })();
   button.addEventListener("click", () => {
     show(status, "", false);
     dialog.showModal();
@@ -74,6 +86,13 @@ function wireNewRelease() {
     event.preventDefault();
     if (!input.reportValidity()) return;
     const version = input.value.trim();
+    // main can have gone red since the plan was read.
+    show(status, "Checking main again…", false);
+    clearTimeout(typing);
+    if (!(await loadPlan(plan, start, life.fetch, version))) {
+      show(status, "Not started: see above.", true);
+      return;
+    }
     start.disabled = true;
     show(status, "Asking ringo to start the release…", false);
     try {

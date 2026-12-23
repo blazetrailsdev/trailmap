@@ -2,13 +2,13 @@
 <% const ciState = plan.ci.value === null ? "unknown" : plan.ci.value.redStreak > 0 ? "bad" : plan.ci.value.state === "green" ? "ok" : plan.ci.value.state === "running" ? "wait" : "unknown"; %>
 <% const added = addedProblem === null ? plan.added.value! : []; %>
 <% const unconfirmed = untrusted === null ? [] : untrusted.names.filter((name) => !added.includes(name)); %>
-<ul class="release-plan" data-blocked="<%= blocked %>">
+<ul class="release-plan" data-blocked="<%= blocked %>" data-server-now="<%= serverNow %>">
   <li class="rp-<%= ciState %>">
     <span class="rp-dot" aria-hidden="true"></span><span class="rp-label"><code>main</code> CI</span>
     <span class="rp-value">
       <% if (plan.ci.value !== null) { %>
         <% const ci = plan.ci.value; %>
-        <a href="<%= ci.url %>" target="_blank" rel="noopener"><%= ci.state === "unknown" ? "cancelled" : ci.state %></a><% if (mainRunning && ci.last) { %><span class="muted"> · last completed <a href="<%= ci.last.url %>" target="_blank" rel="noopener"><%= ci.last.state %> at <code><%= ci.last.sha.slice(0, 7) %></code></a>, <%= deployDuration(lastAge) %> ago</span><% } %><% if (ci.redStreak > 0) { %><span class="deploy-err"> · <%= ci.redStreak %> red in a row</span><% } %>
+        <a href="<%= ci.url %>" target="_blank" rel="noopener"><%= ci.state === "unknown" ? "cancelled" : ci.state %></a><% if (mainRunning && ci.last) { %><span class="muted"> · last completed <a href="<%= ci.last.url %>" target="_blank" rel="noopener"><%= ci.last.state %> at <code><%= ci.last.sha.slice(0, 7) %></code></a>, <span data-since="<%= lastAt %>"><%= releaseSince(lastAt, serverNow) %></span> ago</span><% } %><% if (ci.redStreak > 0) { %><span class="deploy-err"> · <%= ci.redStreak %> red in a row</span><% } %>
       <% } else { %>
         <span class="muted">unknown: <%= plan.ci.problem %></span>
       <% } %>

@@ -1,7 +1,7 @@
 /** `app/models/release-github.ts` against a stubbed fetch. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env, setEnv } from "@blazetrails/ruby-compat";
-import { clearGithubCache, commitSummary, followOnGithub, mainCiFrom, releasePlan, WORKFLOW_WAIT_MS } from "../../app/models/release-github.ts";
+import { bumpPull, clearGithubCache, commitSummary, followOnGithub, mainCiFrom, releasePlan, strayPackages, tagCommit, tagRefusal, WORKFLOW_WAIT_MS } from "../../app/models/release-github.ts";
 import { runBadge, runSteps } from "../../app/models/release.ts";
 
 const run = (id: number, conclusion: string | null, head_sha = `sha${id}`, event = "push") =>
@@ -17,7 +17,7 @@ beforeEach(() => {
   clearGithubCache();
   setEnv("GITHUB_API", "http://github.test");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    const path = url.replace("http://github.test/repos/blazetrailsdev/trails/", "");
+    const path = url.replace("http://github.test/repos/blazetrailsdev/trails/", "").replace("http://github.test/repos/blazetrailsdev/", "");
     asked.push({ path, authorization: new Headers(init.headers).get("authorization") });
     return path in answers ? Response.json(answers[path]) : new Response("no", { status: 404 });
   });
@@ -77,8 +77,8 @@ describe("followOnGithub", () => {
   const tagRuns = "actions/workflows/release-tag.yml/runs?head_sha=abc&per_page=1";
   const publishRuns = "actions/workflows/release.yml/runs?branch=v1.0.0&per_page=1";
 
-  it("asks nothing when the log ended both steps", async () => {
-    const steps = runSteps("::release-step release-tag ok\n::release-step release fail\n", "failed");
+  it("asks nothing when the log ended both steps well", async () => {
+    const steps = runSteps("::release-step release-tag ok\n::release-step release ok\n", "failed");
     expect(await followOnGithub(steps, "1.0.0", { sha: "abc", pr: 1, endedAt: 0 })).toEqual({ steps, going: false, endedAt: null });
     expect(asked).toEqual([]);
   });
@@ -91,6 +91,29 @@ describe("followOnGithub", () => {
     expect(followed.find((s) => s.key === "release-tag")).toMatchObject({ state: "ok", ended: true });
     expect(followed.find((s) => s.key === "release")).toMatchObject({ state: "failed", url: "https://github.test/runs/9" });
     expect(asked.map((a) => a.path)).toEqual([publishRuns]);
+  });
+
+  it("sees a failed Tag and Publish through once the version is tagged elsewhere, keeping the log's lines", async () => {
+    answers = {
+      "git/ref/tags/v1.0.0": { object: { sha: "f76b60a45768", type: "commit" } },
+      [publishRuns]: { workflow_runs: [run(9, "success")] },
+    };
+    const steps = runSteps("::release-step release-tag start\nrefused\n::release-step release-tag fail\n", "failed");
+    const { steps: followed, going } = await followOnGithub(steps, "1.0.0", { sha: "abc", pr: null, endedAt: 0 });
+    expect(going).toBe(false);
+    expect(followed.find((s) => s.key === "release-tag")).toMatchObject({ state: "ok", note: "v1.0.0 is on f76b60a", tail: "refused" });
+    expect(followed.find((s) => s.key === "release")).toMatchObject({ state: "ok", url: "https://github.test/runs/9" });
+    expect(runBadge({ status: "failed", failedStep: "release-tag" }, false, followed, going)).toEqual({ status: "success", text: "published" });
+  });
+
+  it("follows a re-run of a publish the log says failed, on a hand-tag run too", async () => {
+    const steps = runSteps("::release-step tag ok\n::release-step release start\n::release-step release fail\n", "failed", "tag");
+    const follow = () => followOnGithub(steps, "1.0.0", { sha: "abc", pr: null, endedAt: 0 });
+    answers = { [publishRuns]: { workflow_runs: [run(9, null)] } };
+    expect(await follow()).toMatchObject({ going: true, steps: [{ key: "tag", state: "ok" }, { key: "release", state: "running" }] });
+    clearGithubCache();
+    answers = { [publishRuns]: { workflow_runs: [run(9, "success")] } };
+    expect(await follow()).toMatchObject({ going: false, steps: [{ key: "tag" }, { key: "release", state: "ok" }] });
   });
 
   it("waits for a run that has not appeared, but not forever, and not past a failed tag", async () => {
@@ -201,5 +224,51 @@ describe("followOnGithub on the release PR", () => {
     const { steps: followed, going } = await followOnGithub(steps, "1.0.0", { sha: null, pr: null, endedAt: 0 });
     expect(runBadge({ status: "failed" }, false, followed, going)).toEqual({ status: "failed", text: "failed at Install" });
     expect(asked).toEqual([]);
+  });
+});
+
+describe("tagCommit", () => {
+  it("reads the commit a tag names, through an annotated tag, and null for no tag", async () => {
+    answers = { "git/ref/tags/v1.0.0": { object: { sha: "c0", type: "commit" } }, "git/ref/tags/v2.0.0": { object: { sha: "t0", type: "tag" } }, "git/tags/t0": { object: { sha: "c1" } } };
+    expect([await tagCommit("1.0.0"), await tagCommit("2.0.0"), await tagCommit("3.0.0")]).toEqual(["c0", "c1", null]);
+  });
+});
+
+describe("tagRefusal", () => {
+  const tagRuns = "actions/workflows/release-tag.yml/runs?head_sha=abc&per_page=1";
+
+  it("names the packages release-tag.yml's error does, and nothing for another failure", async () => {
+    answers = {
+      [tagRuns]: { workflow_runs: [run(5, "failure")] },
+      "actions/runs/5/jobs": { jobs: [{ id: 77, conclusion: "failure" }] },
+      "check-runs/77/annotations": [{ message: "Process completed with exit code 1." }, { message: "not at 1.0.0, so not a lockstep release: packages/devise-security/package.json" }],
+    };
+    expect(await tagRefusal("abc")).toEqual(["devise-security"]);
+    clearGithubCache();
+    answers["check-runs/77/annotations"] = [{ message: "Process completed with exit code 1." }];
+    expect(await tagRefusal("abc")).toBeNull();
+    clearGithubCache();
+    answers = { [tagRuns]: { workflow_runs: [run(5, "success")] } };
+    expect(await tagRefusal("abc")).toBeNull();
+  });
+
+  it("reads several packages from ringo's own error", () => {
+    expect(strayPackages("not at 1.0.0, so not a lockstep release: packages/a/package.json packages/b/package.json")).toEqual(["a", "b"]);
+    expect(strayPackages("main stayed red")).toBeNull();
+  });
+});
+
+describe("bumpPull", () => {
+  const pulls = "trailmap/pulls?state=open&head=blazetrailsdev:bump/v1.0.0";
+
+  it("reads trailmap's bump PR, the rc it pins and its checks", async () => {
+    answers = { [pulls]: [{ number: 287, title: "chore(deps): bump @blazetrails/* to 1.0.0-rc.g4dc89a5", head: { sha: "h" } }], "trailmap/commits/h/check-runs?per_page=100": { check_runs: [run(1, "success"), run(2, "failure")] } };
+    expect(await bumpPull("1.0.0")).toEqual({ number: 287, rc: "4dc89a5", checks: "red" });
+    clearGithubCache();
+    answers = { [pulls]: [{ number: 287, title: "chore(deps): bump @blazetrails/* to 1.0.0", head: { sha: "h" } }], "trailmap/commits/h/check-runs?per_page=100": { check_runs: [run(1, "success")] } };
+    expect(await bumpPull("1.0.0")).toEqual({ number: 287, rc: null, checks: "green" });
+    clearGithubCache();
+    answers = { [pulls]: [] };
+    expect(await bumpPull("1.0.0")).toBeNull();
   });
 });
