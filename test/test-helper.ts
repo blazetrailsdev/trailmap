@@ -11,6 +11,10 @@ import { isolateTestEnv } from "./support/test-env.ts";
  */
 if (env.TRAILS_ENV == null) setEnv("TRAILS_ENV", "test");
 isolateTestEnv();
+// The stats sync's file is not in the `test` configurations, so
+// `createAndLoadSchema` below gives it no copy. Several workers switching one
+// new file to WAL get SQLITE_BUSY, which the busy timeout does not wait out.
+setEnv("STATS_SYNC_DB", `storage/stats_sync.sqlite3_${Number(env.VITEST_POOL_ID ?? 0)}`);
 await import("../config/environment.ts");
 await import("@blazetrails/trailties/test-help");
 
