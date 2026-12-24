@@ -40,6 +40,9 @@ importers:
       '@blazetrails/geared-pagination':
         specifier: 0.1.0-alpha0.18
         version: 0.1.0-alpha0.18(@blazetrails/activejob@0.1.0-alpha0.18(@blazetrails/listen@0.1.0-alpha0.18)(@blazetrails/nokogiri@0.1.0-alpha0.18)(@blazetrails/rack@0.1.0-alpha0.18))(@blazetrails/activestorage@0.1.0-alpha0.18)(@blazetrails/jbuilder@0.1.0-alpha0.18)(@blazetrails/listen@0.1.0-alpha0.18)(@blazetrails/nokogiri@0.1.0-alpha0.18)(@blazetrails/pg@0.1.0-alpha0.18(pg@8.23.1))(@blazetrails/rack@0.1.0-alpha0.18)(@blazetrails/sqlite3@0.1.0-alpha0.18(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(happy-dom@20.0.10)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0)))
+      '@blazetrails/lograge':
+        specifier: 0.1.0-alpha0.18
+        version: 0.1.0-alpha0.18(@blazetrails/activestorage@0.1.0-alpha0.18)(@blazetrails/jbuilder@0.1.0-alpha0.18)(@blazetrails/listen@0.1.0-alpha0.18)(@blazetrails/nokogiri@0.1.0-alpha0.18)(@blazetrails/pg@0.1.0-alpha0.18(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.18(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(happy-dom@20.0.10)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0)))
       '@blazetrails/pg':
         specifier: 0.1.0-alpha0.18
         version: 0.1.0-alpha0.18(pg@8.23.1)
@@ -314,6 +317,15 @@ packages:
       '@parcel/watcher': 2.6.0
     peerDependenciesMeta:
       '@parcel/watcher':
+        optional: true
+
+  '@blazetrails/lograge@0.1.0-alpha0.18':
+    resolution: {integrity: sha512-ONxtKHpWWdsBmsyatqLt2rRZ3QCYNeQJGjFLFTvnsk/mSTtucyVaXOOM4t+tMTxaqAFGKqzVHtOhNOjSpnRBFQ==}
+    engines: {node: '>=26'}
+    peerDependencies:
+      '@blazetrails/actioncable': 0.1.0-alpha0.18
+    peerDependenciesMeta:
+      '@blazetrails/actioncable':
         optional: true
 
   '@blazetrails/mail@0.1.0-alpha0.18':
@@ -2223,6 +2235,38 @@ snapshots:
     dependencies:
       '@blazetrails/date': 0.1.0-alpha0.18
       '@blazetrails/ruby-compat': 0.1.0-alpha0.18
+
+  '@blazetrails/lograge@0.1.0-alpha0.18(@blazetrails/activestorage@0.1.0-alpha0.18)(@blazetrails/jbuilder@0.1.0-alpha0.18)(@blazetrails/listen@0.1.0-alpha0.18)(@blazetrails/nokogiri@0.1.0-alpha0.18)(@blazetrails/pg@0.1.0-alpha0.18(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.18(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(happy-dom@20.0.10)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0)))':
+    dependencies:
+      '@blazetrails/actionpack': 0.1.0-alpha0.18(@blazetrails/listen@0.1.0-alpha0.18)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(happy-dom@20.0.10)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0)))
+      '@blazetrails/actionview': 0.1.0-alpha0.18(@blazetrails/listen@0.1.0-alpha0.18)(@blazetrails/rack@0.1.0-alpha0.18)
+      '@blazetrails/activesupport': 0.1.0-alpha0.18(@blazetrails/listen@0.1.0-alpha0.18)(@blazetrails/nokogiri@0.1.0-alpha0.18)(@blazetrails/rack@0.1.0-alpha0.18)
+      '@blazetrails/date': 0.1.0-alpha0.18
+      '@blazetrails/rack': 0.1.0-alpha0.18
+      '@blazetrails/ruby-compat': 0.1.0-alpha0.18
+      '@blazetrails/trailties': 0.1.0-alpha0.18(@blazetrails/activestorage@0.1.0-alpha0.18)(@blazetrails/jbuilder@0.1.0-alpha0.18)(@blazetrails/listen@0.1.0-alpha0.18)(@blazetrails/pg@0.1.0-alpha0.18(pg@8.23.1))(@blazetrails/sqlite3@0.1.0-alpha0.18(better-sqlite3@13.0.3))(better-sqlite3@13.0.3)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(happy-dom@20.0.10)(vite@8.4.5(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.0)))
+    transitivePeerDependencies:
+      - '@blazetrails/actionmailbox'
+      - '@blazetrails/actiontext'
+      - '@blazetrails/activestorage'
+      - '@blazetrails/dalli'
+      - '@blazetrails/jbuilder'
+      - '@blazetrails/libxml-ruby'
+      - '@blazetrails/listen'
+      - '@blazetrails/msgpack'
+      - '@blazetrails/mysql2'
+      - '@blazetrails/nokogiri'
+      - '@blazetrails/pg'
+      - '@blazetrails/rack-cache'
+      - '@blazetrails/redis'
+      - '@blazetrails/sqlite3'
+      - '@parcel/watcher'
+      - better-sqlite3
+      - expo-sqlite
+      - libsql
+      - playwright
+      - vite
+      - vitest
 
   '@blazetrails/mail@0.1.0-alpha0.18':
     dependencies:

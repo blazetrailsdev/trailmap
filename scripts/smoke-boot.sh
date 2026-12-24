@@ -63,7 +63,8 @@ export TRAILS_ENV=production NODE_ENV=production
 export SECRET_KEY_BASE=smoke-boot-not-a-secret
 
 port=8123
-"$trails" server -b 127.0.0.1 -p "$port" &
+# Kept in a file as well as shown, for the log-format check below.
+"$trails" server -b 127.0.0.1 -p "$port" > >(tee "$work/server.log") 2>&1 &
 server=$!
 # Wait for the server to actually exit before removing its tree. The Vite dev
 # server writes into node_modules/.vite as it shuts down, so a `kill` followed
@@ -91,6 +92,34 @@ curl -fsS "http://127.0.0.1:$port/" | grep -qi "<html"
 echo "smoke-boot: GET /rfcs"
 curl -fsS "http://127.0.0.1:$port/rfcs" > "$work/rfcs.html"
 grep -qi "<html" "$work/rfcs.html"
+
+# lograge (config/environments/production.ts): one line for that request, and
+# none of the framework's own. The line is written as the request ends, which can be
+# just after curl has its response.
+echo "smoke-boot: /rfcs logged one lograge line"
+for _ in $(seq 1 10); do
+  if grep -q "path=/rfcs " "$work/server.log"; then break; fi
+  sleep 0.5
+done
+if [ "$(grep -cE '^method=GET path=/rfcs .*status=200 ' "$work/server.log")" != 1 ]; then
+  echo "smoke-boot: GET /rfcs did not log exactly one lograge line" >&2
+  exit 1
+fi
+if grep -E '^(Started|Processing by|Completed) ' "$work/server.log" >&2; then
+  echo "smoke-boot: the framework's own request log is still on beside lograge" >&2
+  exit 1
+fi
+
+echo "smoke-boot: a routing error still logs its message"
+curl -sS -o /dev/null "http://127.0.0.1:$port/smoke/no/such/route"
+for _ in $(seq 1 10); do
+  if grep -qF 'No route matches [GET] "/smoke/no/such/route"' "$work/server.log"; then break; fi
+  sleep 0.5
+done
+if ! grep -qF 'No route matches [GET] "/smoke/no/such/route"' "$work/server.log"; then
+  echo "smoke-boot: GET /smoke/no/such/route did not log its routing error" >&2
+  exit 1
+fi
 
 # Every asset the page asks for, fetched. A page whose stylesheet 404s still
 # answers 200 with a body full of HTML, which is how the unstyled site passed.

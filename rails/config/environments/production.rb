@@ -43,6 +43,10 @@ Rails.application.configure do
   # Change to "debug" to log everything (including potentially personally-identifiable information!)
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
+  # One line per request in place of Started / Processing / Completed, as
+  # ../../../config/environments/production.ts has it.
+  config.lograge.enabled = true
+
   # Prevent health checks from clogging up the logs.
   config.silence_healthcheck_path = "/up"
 

@@ -43,6 +43,7 @@
     "@blazetrails/activesupport": "0.1.0-alpha0.18",
     "@blazetrails/date": "0.1.0-alpha0.18",
     "@blazetrails/geared-pagination": "0.1.0-alpha0.18",
+    "@blazetrails/lograge": "0.1.0-alpha0.18",
     "@blazetrails/pg": "0.1.0-alpha0.18",
     "@blazetrails/rack": "0.1.0-alpha0.18",
     "@blazetrails/ruby-compat": "0.1.0-alpha0.18",
