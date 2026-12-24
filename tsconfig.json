@@ -11,6 +11,7 @@
     "allowArbitraryExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
+    "types": ["node"],
     "rootDir": ".",
     "outDir": "dist",
     "plugins": [
