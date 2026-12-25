@@ -55,8 +55,8 @@
         <% for (const row of rows) { %>
           <tr>
             <td><a class="pkg-name" href="<%= packagePath(row.name) %>"><%= row.name %></a><% if (row.railsCounterpart !== null) { %> <span class="tag"><%= row.railsCounterpart %></span><% } else { %> <span class="muted">trails-only</span><% } %></td>
-            <% for (const ratio of [row.combined, row.api, row.tests]) { %>
-              <td class="num"><% if (ratio === null) { %><span class="muted">—</span><% } else { %><span class="pkg-cell-pct"><span class="pkg-mini"><span class="pkg-fill <%= band(ratio) %>" style="width:<%= Math.min(100, Math.max(0, ratio.percent)) %>%"></span></span><span class="pkg-cell-n"><%= pct(ratio) %>%</span></span><% } %></td>
+            <% for (const [ratio, note] of [[row.combined, null], [row.api, row.apiNote], [row.tests, row.testsNote]] as const) { %>
+              <td class="num"><% if (ratio === null) { %><span class="muted"><%= note ?? "—" %></span><% } else { %><span class="pkg-cell-pct"><span class="pkg-mini"><span class="pkg-fill <%= band(ratio) %>" style="width:<%= Math.min(100, Math.max(0, ratio.percent)) %>%"></span></span><span class="pkg-cell-n"><%= pct(ratio) %>%</span></span><% } %></td>
             <% } %>
             <td class="num"><%= row.api === null ? "—" : row.api.matched.toLocaleString("en-US") %></td>
             <td class="num"><%= row.api === null ? "—" : (row.api.total - row.api.matched).toLocaleString("en-US") %></td>
@@ -77,13 +77,13 @@
           <% if (row.combined !== null) { %><span class="pkg-combined <%= band(row.combined) %>" title="api and tests combined"><%= pct(row.combined) %>%</span><% } %>
         </div>
         <% if (row.railsCounterpart === null) { %><div class="muted">trails-only: no Rails counterpart</div><% } %>
-        <% for (const [label, ratio] of [["api", row.api], ["tests", row.tests]] as const) { %>
+        <% for (const [label, ratio, note] of [["api", row.api, row.apiNote], ["tests", row.tests, row.testsNote]] as const) { %>
           <% if (row.railsCounterpart === null && ratio === null) continue; %>
           <div class="pkg-meter">
             <div class="pkg-meter-line">
               <span class="pkg-meter-label"><%= label %></span>
               <% if (ratio === null) { %>
-                <span class="muted">no data</span>
+                <span class="muted"><%= note ?? "no data" %></span>
               <% } else { %>
                 <span><strong><%= pct(ratio) %>%</strong> <span class="muted"><%= ratio.matched.toLocaleString("en-US") %> / <%= ratio.total.toLocaleString("en-US") %></span></span>
               <% } %>

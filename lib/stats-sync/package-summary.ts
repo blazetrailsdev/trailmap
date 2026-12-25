@@ -4,12 +4,15 @@ import { PackageMarkStat } from "../../app/models/stats-sync/package-mark-stat.t
 import { PackageFileStat } from "../../app/models/stats-sync/package-file-stat.ts";
 import { PackageTagSite } from "../../app/models/stats-sync/package-tag-site.ts";
 import { PackageSkipTest } from "../../app/models/stats-sync/package-skip-test.ts";
+import type { CoverageEntry } from "../../app/models/concerns/gate-coverage.ts";
 import { ClaudeMdSection } from "../../app/models/stats-sync/claude-md-section.ts";
 
 type Ratio = { matched: number; total: number } | null;
 
 /** The shape of trails' `packages/parity/lib/output/package-summary.json` (`Summary`). */
 export interface PackageSummaryJson {
+  /** `scoped` when the run compared one package. Absent before trails emitted it, when every run was full. */
+  scope?: "full" | "scoped";
   packages: {
     name: string;
     railsCounterpart: string | null;
@@ -21,6 +24,8 @@ export interface PackageSummaryJson {
     marks: Record<string, number | null | Record<string, number>>;
     params: Ratio;
     predicates: Ratio;
+    /** By gate, why its figure is there or not. Absent from artifacts built before trails emitted it. */
+    coverage?: Record<string, CoverageEntry>;
     permanentSkips: Record<string, { file: string; line: number; testName: string | null }[]>;
   }[];
   tagSites: {
@@ -74,6 +79,7 @@ export async function storePackageSummary(
       description: pkg.description,
       claude_md: pkg.claudeMd,
       compare_keys: pkg.compareKeys?.join(",") ?? null,
+      coverage: pkg.coverage === undefined ? null : JSON.stringify(pkg.coverage),
     });
     for (const [tag, receipts] of Object.entries(pkg.tags)) {
       for (const [receipt, count] of Object.entries(receipts)) {

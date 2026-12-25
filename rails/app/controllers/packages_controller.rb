@@ -3,12 +3,12 @@
 # trails-only. The list is the latest `package_meta` commit's, so a
 # package no comparison measures is still listed and says "no data".
 class PackagesController < ApplicationController
-  Row = Struct.new(:name, :rails_counterpart, :api, :tests, :combined, :open_stories, :created, keyword_init: true)
+  Row = Struct.new(:name, :rails_counterpart, :api, :tests, :api_note, :tests_note, :combined, :open_stories, :created, keyword_init: true)
   MarkRow = Struct.new(:mark, :latest, :points, keyword_init: true)
   FileRow = Struct.new(:rails_file, :ts_file, :matched, :missing, :test_percent, :stories, keyword_init: true)
 
   Ratio = Struct.new(:matched, :total, :percent, keyword_init: true)
-  Gate = Struct.new(:key, :label, :latest, :history, keyword_init: true)
+  Gate = Struct.new(:key, :label, :coverage, :latest, :history, keyword_init: true)
 
   # The overview's gates, in order; `mark` gates read `package_mark_stats`.
   # calls and call args are not here: api:compare --calls and calls:args write
@@ -16,8 +16,8 @@ class PackagesController < ApplicationController
   GATES = [
     { key: "api", label: "API surface", model: ApiCompareStat },
     { key: "tests", label: "Tests", model: TestCompareStat },
-    { key: "privates", label: "Privates", model: ApiComparePrivatesStat },
-    { key: "assertions", label: "Assertion counts", model: TestCompareStat, assertions: true },
+    { key: "privates", label: "Privates", coverage: "api", model: ApiComparePrivatesStat },
+    { key: "assertions", label: "Assertion counts", coverage: "tests", model: TestCompareStat, assertions: true },
     { key: "params", label: "Param names", mark: "params" },
     { key: "predicates", label: "Predicates", mark: "predicates" }
   ].freeze
@@ -68,6 +68,7 @@ class PackagesController < ApplicationController
         tests_ratio = ratio_for(tests, keys)
         Row.new(name: meta.package, rails_counterpart: meta.rails_counterpart,
                 api: api_ratio, tests: tests_ratio,
+                api_note: meta.gate_note("api"), tests_note: meta.gate_note("tests"),
                 combined: combined_ratio(api_ratio, tests_ratio),
                 open_stories: by_package[meta.package],
                 created: measured.select { |key, _| keys.include?(key) }.map(&:last).min || listed[meta.package])
@@ -110,13 +111,16 @@ class PackagesController < ApplicationController
             { pr: pr, **sum_ratios(ratios) }
           end
         end
-      Gate.new(key: gate[:key], label: gate[:label], latest: history.last, history: history)
+      Gate.new(key: gate[:key], label: gate[:label], coverage: gate[:coverage] || gate[:key], latest: history.last, history: history)
     end
     @measured = gates.select(&:latest).map do |gate|
       percent = gate.latest[:percent]
       { label: gate.label, latest: gate.latest, tone: percent >= 90 ? "good" : percent >= 60 ? "fair" : "poor" }
     end
-    @unmeasured = gates.reject(&:latest).map(&:label)
+    @unmeasured = gates.reject(&:latest).map do |gate|
+      note = @meta.gate_note(gate.coverage)
+      note ? "#{gate.label} (#{note})" : gate.label
+    end
     by_key = gates.index_by(&:key)
     title = ->(label, p) { "#{label} · ##{p[:pr]} · #{format("%.1f", p[:percent])}% (#{p[:matched].to_fs(:delimited)} / #{p[:total].to_fs(:delimited)})" }
 
@@ -172,7 +176,8 @@ class PackagesController < ApplicationController
   # cited CLAUDE.md sections.
   def deviations
     @name = params[:name].to_s
-    @sha = latest_meta(@name).merge_commit_sha
+    meta = latest_meta(@name)
+    @sha = meta.merge_commit_sha
     @blob = "#{TRAILS_BLOB}/#{@sha}"
     key = { merge_commit_sha: @sha, package: @name }
     @tags = PackageTagStat.where(key).order(:tag, :receipt).to_a
@@ -181,7 +186,7 @@ class PackagesController < ApplicationController
 
     @marks = PackageMarkStat.where(package: @name).order(:pr_number).group_by(&:mark).sort.map do |mark, rows|
       last = rows.last
-      MarkRow.new(mark: mark, latest: mark_latest(last),
+      MarkRow.new(mark: mark, latest: mark_latest(last, meta.gate_note(mark)),
                   points: sparkline(rows.map { |r| r.value || r.matched || 0 }))
     end
 
@@ -281,7 +286,8 @@ class PackagesController < ApplicationController
     end
 
     # A mark's latest value: its value, else matched of total (NULL matched as 0), else a dash.
-    def mark_latest(row)
+    def mark_latest(row, note)
+      return note if note && row.value.to_i.zero? && row.total.nil?
       return row.value.to_s unless row.value.nil?
       return "—" if row.total.nil?
       "#{row.matched || 0} / #{row.total}"

@@ -137,6 +137,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_14_000001 }, async
     t.text("description");
     t.string("claude_md");
     t.string("compare_keys");
+    t.text("coverage");
     t.index(["merge_commit_sha", "package"], { name: "index_package_meta_on_merge_commit_sha_and_package", unique: true });
   });
 
