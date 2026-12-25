@@ -24,9 +24,11 @@ import { ExpiredJobLog } from "../../app/models/stats-sync/expired-job-log.ts";
 import { EmptyJobAnnotation } from "../../app/models/stats-sync/empty-job-annotation.ts";
 import { CheckedMergeCommit } from "../../app/models/stats-sync/checked-merge-commit.ts";
 import { SyncLog } from "../../app/models/stats-sync/sync-log.ts";
+import { extractStepLogs } from "./extract-step-logs.ts";
+import { MISSING_STATS_PREDICATE } from "./missing-stats-predicate.ts";
+import { parseApiCompareFromLogs } from "./parse-api-compare.ts";
 import { parseTestCompareFromLogs } from "./parse-test-compare.ts";
 import { parseCallSummariesFromLogs } from "./parse-call-summaries.ts";
-import { classifyCompareStep } from "./classify-compare-step.ts";
 import { isTransientGhError } from "./gh-transient-error.ts";
 import { isExpiredJobLogError } from "./expired-job-log.ts";
 import { isSettledMerge } from "./settled-merge.ts";
@@ -961,116 +963,6 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
   return synced;
 }
 
-// ---------------------------------------------------------------------------
-// CI log parsing
-// ---------------------------------------------------------------------------
-
-function extractStepLogs(rawLog: string): Map<string, string> {
-  const steps = new Map<string, string>();
-
-  // Collect ALL ##[group] positions as step boundaries (not just "Run" groups).
-  // This prevents the last comparison step from including post-job cleanup noise.
-  const allGroups: number[] = [];
-  const groupPattern = /##\[group\]/g;
-  let gm;
-  while ((gm = groupPattern.exec(rawLog)) !== null) {
-    allGroups.push(gm.index);
-  }
-
-  // Find comparison steps by matching "##[group]Run <command>"
-  const runPattern = /##\[group\]Run (.+)/g;
-  let m;
-  while ((m = runPattern.exec(rawLog)) !== null) {
-    const command = m[1].trim();
-    const stepName = classifyCompareStep(command);
-
-    if (!stepName) continue;
-
-    // End boundary is the next ##[group] (any kind), not just the next "Run".
-    // For the last step, fall back to "Post job cleanup." as the boundary.
-    const stepStart = m.index;
-    const nextGroup = allGroups.find((pos) => pos > stepStart);
-    let stepEnd: number;
-    if (nextGroup) {
-      stepEnd = nextGroup;
-    } else {
-      const cleanupIdx = rawLog.indexOf("Post job cleanup.", stepStart);
-      stepEnd = cleanupIdx !== -1 ? cleanupIdx : rawLog.length;
-    }
-    const stepContent = rawLog.slice(stepStart, stepEnd);
-
-    const cleaned = stepContent
-      .split("\n")
-      .map((line) => line.replace(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s?/, ""))
-      .join("\n")
-      .trim();
-
-    steps.set(stepName, cleaned);
-  }
-
-  return steps;
-}
-
-export function parseApiCompareFromLogs(logs: string) {
-  const results = new Map<
-    string,
-    {
-      matched: number;
-      total: number;
-      percent: number;
-      misplaced: number;
-      missing: number;
-    }
-  >();
-
-  // Match new method-centric format: "  arel  —  335/442 methods (75.8%)  |  files: 50/80"
-  const reNew = /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) methods \(([\d.]+)%\)\s+\|\s+files: (\d+)\/(\d+)/g;
-  // Also match old format for parsing historical CI logs
-  const reOld =
-    /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) classes\/modules \(([\d.]+)%\)\s+\|\s+(\d+) misplaced\s+\|\s+(\d+) missing/g;
-
-  let m;
-  while ((m = reNew.exec(logs)) !== null) {
-    if (m[1] === "Overall") continue;
-    results.set(m[1], {
-      matched: parseInt(m[2]),
-      total: parseInt(m[3]),
-      percent: parseFloat(m[4]),
-      misplaced: 0,
-      missing: parseInt(m[3]) - parseInt(m[2]),
-    });
-  }
-  // Fall back to old format if no new-format matches found
-  if (results.size === 0) {
-    while ((m = reOld.exec(logs)) !== null) {
-      if (m[1] === "Overall") continue;
-      results.set(m[1], {
-        matched: parseInt(m[2]),
-        total: parseInt(m[3]),
-        percent: parseFloat(m[4]),
-        misplaced: parseInt(m[5]),
-        missing: parseInt(m[6]),
-      });
-    }
-  }
-  // Fall back to earliest format: "  arel: 100% (152/152)"
-  // Use [a-z] to match only lowercase package names, skipping PascalCase class-level lines
-  if (results.size === 0) {
-    const reEarliest = / {2}([a-z][\w-]*): ([\d.]+)% \((\d+)\/(\d+)\)/g;
-    while ((m = reEarliest.exec(logs)) !== null) {
-      if (m[1] === "Overall") continue;
-      results.set(m[1], {
-        matched: parseInt(m[3]),
-        total: parseInt(m[4]),
-        percent: parseFloat(m[2]),
-        misplaced: 0,
-        missing: parseInt(m[4]) - parseInt(m[3]),
-      });
-    }
-  }
-  return results;
-}
-
 /**
  * Store the annotations of finished jobs. A job with none is recorded in
  * `empty_job_annotations` and not asked about again; a failed call records
@@ -1240,53 +1132,6 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
   }
   return fetched;
 }
-
-const MISSING_STATS_PREDICATE = `
-      NOT EXISTS (
-        SELECT 1 FROM test_compare_stats tcs
-        WHERE tcs.merge_commit_sha = rjl.merge_commit_sha
-      )
-      OR NOT EXISTS (
-        SELECT 1 FROM api_compare_stats acs
-        WHERE acs.merge_commit_sha = rjl.merge_commit_sha
-      )
-      OR (
-        -- Only gate on privates stats when the job actually ran the
-        -- --privates step. Historical logs from before the step was
-        -- added would otherwise loop forever on --refresh.
-        rjl.log_output LIKE '%compare.ts --privates%'
-        AND NOT EXISTS (
-          SELECT 1 FROM api_compare_privates_stats acps
-          WHERE acps.merge_commit_sha = rjl.merge_commit_sha
-        )
-      )
-      OR (
-        -- Same shape as the privates gate: only expect calls stats from a job
-        -- that actually ran the --calls step, so pre-RFC-0095 logs don't make
-        -- --refresh reprocess the whole history on every run.
-        (
-          rjl.log_output LIKE '%compare.ts --calls%'
-          OR rjl.log_output LIKE '%compare.ts --wide-calls%'
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM api_calls_stats acls
-          WHERE acls.merge_commit_sha = rjl.merge_commit_sha
-        )
-      )
-      OR EXISTS (
-        WITH expected(step_name, required) AS (
-          VALUES
-            ('api_compare', 1),
-            ('test_compare', 1),
-            ('api_compare_privates',
-              CASE WHEN rjl.log_output LIKE '%compare.ts --privates%' THEN 1 ELSE 0 END)
-        )
-        SELECT 1 FROM expected e
-        LEFT JOIN compare_logs cl
-          ON cl.merge_commit_sha = rjl.merge_commit_sha AND cl.step_name = e.step_name
-        WHERE e.required = 1 AND cl.step_name IS NULL
-      )
-`;
 
 async function syncCompareStats(
   mode: "latest" | "refresh" | "backfill" | "reparse",
