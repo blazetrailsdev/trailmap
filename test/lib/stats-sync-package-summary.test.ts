@@ -15,6 +15,7 @@ withoutFixtures(TestCase);
 
 const FIXTURE = getPath().resolve("test/fixtures/stats-sync/package-summary.json");
 const BARE = getPath().resolve("test/fixtures/stats-sync/package-summary-bare.json");
+const SCOPED = getPath().resolve("test/fixtures/stats-sync/package-summary-scoped.json");
 // trails#9743–#9751 shipped the summary before it carried `files`.
 const EARLY = getPath().resolve("test/fixtures/stats-sync/package-summary-early.json");
 // `run download <run> ... --name parity-outputs-<sha> --dir <dir>`: run 1 has
@@ -32,6 +33,10 @@ case "$*" in
     for last; do :; done
     mkdir -p "$last/packages/parity/lib/output"
     cp "${BARE}" "$last/packages/parity/lib/output/package-summary.json" ;;
+  "run download 9 "*)
+    for last; do :; done
+    mkdir -p "$last/packages/parity/lib/output"
+    cp "${SCOPED}" "$last/packages/parity/lib/output/package-summary.json" ;;
   "run download 6 "*|"run download 7 "*|"run download 8 "*)
     for last; do :; done
     mkdir -p "$last/coverage" && touch "$last/api-compare.json" ;;
@@ -229,6 +234,23 @@ describe("syncPackageSummaries", () => {
       expect(
         await q("SELECT COUNT(*) AS n FROM package_file_stats WHERE merge_commit_sha = 'early'"),
       ).toEqual([{ n: 0 }]);
+      // `coverage` is stored as it came, and is NULL for a summary without it.
+      const coverage = { params: { state: "not-enrolled", enrollment: "paramNames" } };
+      const [arel] = summary.packages;
+      await storePackageSummary({ ...summary, scope: "full", packages: [{ ...arel, coverage }] }, "covered", 9744, false);
+      expect(
+        await q("SELECT merge_commit_sha, coverage FROM package_meta WHERE merge_commit_sha IN ('covered', 'early') ORDER BY 1"),
+      ).toEqual([
+        { merge_commit_sha: "covered", coverage: JSON.stringify(coverage) },
+        { merge_commit_sha: "early", coverage: null },
+      ]);
+      // A scoped run's summary holds one package, so it settles its commit and stores nothing.
+      await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
+        VALUES (9, 'scoped', 9999, 'push', 'success', 'CI')`);
+      expect(await syncPackageSummaries("latest")).toBe(0);
+      expect(await q("SELECT COUNT(*) AS n FROM package_meta WHERE merge_commit_sha = 'scoped'")).toEqual([{ n: 0 }]);
+      expect(await q("SELECT COUNT(*) AS n FROM sync_log WHERE missing_artifact = 'scoped'")).toEqual([{ n: 1 }]);
+      expect(await q("SELECT DISTINCT merge_commit_sha FROM claude_md_sections")).toEqual([{ merge_commit_sha: "new" }]);
       // A run that fills the 50-row cap says so in STATS_SYNC_LOG.
       const values = Array.from({ length: 50 }, (_, i) => `(${100 + i}, 'cap${i}', ${100 + i}, 'push', 'success', 'CI')`);
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)

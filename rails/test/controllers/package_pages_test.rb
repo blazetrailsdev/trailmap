@@ -224,4 +224,32 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
     get "/packages/nope/work"
     assert_response :not_found
   end
+
+  test "a gate's coverage stands in for a 0 or a blank, and a summary without it reads as before" do
+    coverage = { "params" => "not-enrolled", "predicates" => "not-run", "api" => "not-enrolled", "tests" => "not-run",
+                 "callMismatchesExclude" => "not-enrolled", "rubyCompatBaseline" => "not-run", "extraSurface" => "enrolled",
+                 "sends" => "enrolled" }.transform_values { |state| { state: state, enrollment: nil } }
+    key = { merge_commit_sha: "sha4", pr_number: 4, package: "racc" }
+    meta = PackageMeta.create!(**key, rails_counterpart: "racc", coverage: coverage.to_json)
+    { "callMismatchesExclude" => 0, "rubyCompatBaseline" => 0, "extraSurfaceNovel" => nil, "sends" => 7 }.each do |mark, value|
+      PackageMarkStat.create!(**key, mark: mark, value: value)
+    end
+    marks = lambda do
+      get "/packages/racc/deviations"
+      %w[callMismatchesExclude rubyCompatBaseline extraSurfaceNovel sends].map { |mark| response.body[%r{<code>#{mark}</code></td><td><strong>(.*?)</strong>}, 1] }
+    end
+
+    assert_equal [ "not enrolled", "not run", "0", "7" ], marks.call
+    get "/packages/racc"
+    assert_includes response.body, "Not measured for this package: API surface (not enrolled), Tests (not run), Privates (not enrolled), " \
+                                   "Assertion counts (not run), Param names (not enrolled), Predicates (not run)."
+    get "/packages?view=table"
+    assert_includes response.body, '<span class="muted">not enrolled</span>'
+    assert_equal 2, response.body.scan('<td class="num">not enrolled</td>').size
+
+    meta.update!(coverage: nil)
+    assert_equal [ "0", "0", "—", "7" ], marks.call
+    get "/packages"
+    assert_includes response.body, '<span class="muted">no data</span>'
+  end
 end

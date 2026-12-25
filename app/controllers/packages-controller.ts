@@ -34,6 +34,9 @@ export interface PackageRow {
   railsCounterpart: string | null;
   api: Ratio | null;
   tests: Ratio | null;
+  /** What stands in for a missing `api` or `tests` ratio, or null when the summary gives no reason. */
+  apiNote?: string | null;
+  testsNote?: string | null;
   /** api and tests pooled: matched over total, summed across both. */
   combined: Ratio | null;
   openStories: number;
@@ -112,6 +115,8 @@ export interface FileRow {
 export interface Gate {
   key: string;
   label: string;
+  /** The gate its figures come from in the summary's `coverage`. */
+  coverage: string;
   latest: Ratio | null;
   history: (Ratio & { pr: number })[];
 }
@@ -122,11 +127,11 @@ export interface Gate {
  * here: api:compare --calls and calls:args write only the synthetic `all`
  * key, so a package page could only ever say "no data" for them.
  */
-const GATES: { key: string; label: string; model?: typeof CompareRun; mark?: string; assertions?: boolean }[] = [
+const GATES: { key: string; label: string; coverage?: string; model?: typeof CompareRun; mark?: string; assertions?: boolean }[] = [
   { key: "api", label: "API surface", model: ApiCompareStat },
   { key: "tests", label: "Tests", model: TestCompareStat },
-  { key: "privates", label: "Privates", model: ApiComparePrivatesStat },
-  { key: "assertions", label: "Assertion counts", model: TestCompareStat, assertions: true },
+  { key: "privates", label: "Privates", coverage: "api", model: ApiComparePrivatesStat },
+  { key: "assertions", label: "Assertion counts", coverage: "tests", model: TestCompareStat, assertions: true },
   { key: "params", label: "Param names", mark: "params" },
   { key: "predicates", label: "Predicates", mark: "predicates" },
 ];
@@ -173,8 +178,12 @@ async function hasPackageData(): Promise<boolean> {
   return hasStatsDatabase() && (await PackageMeta.tableExists());
 }
 
-/** A mark's latest value: its value, else matched of total (NULL matched as 0), else a dash. */
-function markLatest(row: { value: number | null; matched: number | null; total: number | null }): string {
+/** A mark's latest value: its value, else matched of total (NULL matched as 0), else a dash. `note` replaces a 0 or a dash. */
+function markLatest(
+  row: { value: number | null; matched: number | null; total: number | null },
+  note: string | null,
+): string {
+  if (note !== null && !row.value && row.total == null) return note;
   if (row.value != null) return String(row.value);
   if (row.total == null) return "—";
   return `${row.matched ?? 0} / ${row.total}`;
@@ -276,6 +285,8 @@ export class PackagesController extends ApplicationController {
           railsCounterpart: meta.rails_counterpart ?? null,
           api: apiRatio,
           tests: testsRatio,
+          apiNote: meta.gateNote("api"),
+          testsNote: meta.gateNote("tests"),
           combined: combinedRatio(apiRatio, testsRatio),
           openStories: byPackage.get(name) ?? 0,
           created: firsts[0] ?? listed.get(name) ?? null,
@@ -353,7 +364,7 @@ export class PackagesController extends ApplicationController {
         }
         history = [...byPr].map(([pr, group]) => ({ pr, ...sumRatios(group)! }));
       }
-      gates.push({ key: gate.key, label: gate.label, latest: history.at(-1) ?? null, history });
+      gates.push({ key: gate.key, label: gate.label, coverage: gate.coverage ?? gate.key, latest: history.at(-1) ?? null, history });
     }
     const measured = gates.flatMap((gate) =>
       gate.latest ? [{ label: gate.label, latest: gate.latest, tone: gate.latest.percent >= 90 ? "good" : gate.latest.percent >= 60 ? "fair" : "poor" }] : [],
@@ -409,7 +420,12 @@ export class PackagesController extends ApplicationController {
         sha,
         blob: `${TRAILS_BLOB}/${sha}`,
         measured,
-        unmeasured: gates.filter((gate) => gate.latest === null).map((gate) => gate.label),
+        unmeasured: gates
+          .filter((gate) => gate.latest === null)
+          .map((gate) => {
+            const note = meta.gateNote(gate.coverage);
+            return note === null ? gate.label : `${gate.label} (${note})`;
+          }),
         percentChart,
         surfaceCharts,
         parity: await packageParityConfig(name),
@@ -487,7 +503,7 @@ export class PackagesController extends ApplicationController {
       const values = rows.map((r) => r.value ?? r.matched ?? 0);
       return {
         mark,
-        latest: markLatest(last),
+        latest: markLatest(last, meta.gateNote(mark)),
         points: sparkline(values),
       };
     });

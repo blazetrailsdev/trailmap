@@ -294,3 +294,56 @@ describe("PackagesController#work", () => {
     await expect(tc.get("work", { params: { name: "nope" } })).rejects.toThrow("No package nope");
   });
 });
+
+describe("a gate's coverage", () => {
+  const COVERAGE = {
+    params: { state: "not-enrolled", enrollment: "paramNames" },
+    predicates: { state: "not-run", enrollment: "compareApi" },
+    api: { state: "not-enrolled", enrollment: "compareApi" },
+    tests: { state: "not-run", enrollment: null },
+    callMismatchesExclude: { state: "not-enrolled", enrollment: "compareApi" },
+    rubyCompatBaseline: { state: "not-run", enrollment: "compareApi" },
+    callArgsBaseline: { state: "enrolled", enrollment: "compareApi" },
+    extraSurface: { state: "enrolled", enrollment: "compareApi" },
+    sends: { state: "enrolled", enrollment: null },
+  };
+
+  /** `racc`, on the newest commit, with no ratio in any gate. */
+  async function racc(coverage: unknown): Promise<void> {
+    await stats(`INSERT INTO package_meta (merge_commit_sha, pr_number, package, rails_counterpart, coverage) VALUES
+      ('sha4', 4, 'racc', 'racc', ${coverage === null ? "NULL" : `'${JSON.stringify(coverage)}'`})`);
+    await stats(`INSERT INTO package_mark_stats (merge_commit_sha, pr_number, package, mark, value) VALUES
+      ('sha4', 4, 'racc', 'callMismatchesExclude', 0), ('sha4', 4, 'racc', 'rubyCompatBaseline', 0),
+      ('sha4', 4, 'racc', 'callArgsBaseline', 0), ('sha4', 4, 'racc', 'extraSurfaceNovel', NULL), ('sha4', 4, 'racc', 'sends', 7)`);
+  }
+  const mark = (body: string, name: string) => new RegExp(`<code>${name}</code></td><td><strong>(.*?)</strong>`).exec(body)?.[1];
+
+  it("says not enrolled or not run in place of a 0 or a blank, and keeps every other figure", async () => {
+    await racc(COVERAGE);
+    const body = await page("deviations", { name: "racc" });
+    expect(mark(body, "callMismatchesExclude")).toBe("not enrolled");
+    expect(mark(body, "rubyCompatBaseline")).toBe("not run");
+    expect(mark(body, "callArgsBaseline")).toBe("0");
+    expect(mark(body, "extraSurfaceNovel")).toBe("0");
+    expect(mark(body, "sends")).toBe("7");
+    expect(await page("show", { name: "racc" })).toContain(
+      "Not measured for this package: API surface (not enrolled), Tests (not run), Privates (not enrolled), Assertion counts (not run), Param names (not enrolled), Predicates (not run).",
+    );
+    for (const view of ["grid", "table"]) {
+      const index = await page("index", { view });
+      expect(index).toContain('<span class="muted">not enrolled</span>');
+      expect(index).toContain('<span class="muted">not run</span>');
+    }
+    const table = await page("index", { view: "table" });
+    expect(table.split('<td class="num">not enrolled</td>')).toHaveLength(3);
+  });
+
+  it("renders a summary without coverage as before", async () => {
+    await racc(null);
+    const body = await page("deviations", { name: "racc" });
+    expect(mark(body, "callMismatchesExclude")).toBe("0");
+    expect(mark(body, "extraSurfaceNovel")).toBe("—");
+    expect(await page("show", { name: "racc" })).toContain("Not measured for this package: API surface, Tests, Privates,");
+    expect(await page("index", {})).toContain('<span class="muted">no data</span>');
+  });
+});

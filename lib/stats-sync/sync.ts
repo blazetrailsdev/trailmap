@@ -1445,8 +1445,15 @@ export async function syncPackageSummaries(
         missing++;
         continue;
       }
+      const summary = JSON.parse(text) as PackageSummaryJson;
+      if (summary.scope === "scoped") {
+        console.warn(`  parity-outputs-${sha} (PR #${prNumber}) holds one package's scoped summary; not stored`);
+        await recordMissingArtifact(sha);
+        missing++;
+        continue;
+      }
       const isLatest = prNumber != null && prNumber >= latestPr;
-      await storePackageSummary(JSON.parse(text) as PackageSummaryJson, sha, prNumber, isLatest);
+      await storePackageSummary(summary, sha, prNumber, isLatest);
       if (isLatest) latestPr = prNumber;
       stored++;
     } catch (err) {
@@ -1465,7 +1472,7 @@ export async function syncPackageSummaries(
 
   console.log(`  Stored ${stored} package summaries`);
   if (missing > 0)
-    console.log(`  ${missing} commit(s) had no parity-outputs artifact — will not be retried`);
+    console.log(`  ${missing} commit(s) had no full parity-outputs artifact — will not be retried`);
   return stored;
 }
 
