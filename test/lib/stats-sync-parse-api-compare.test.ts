@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseApiCompareFromLogs } from "../../lib/stats-sync/sync.ts";
+import { parseApiCompareFromLogs } from "../../lib/stats-sync/parse-api-compare.ts";
 
 describe("parseApiCompareFromLogs", () => {
   it("reads a package whose key has a hyphen", () => {
