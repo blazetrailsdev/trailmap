@@ -285,7 +285,7 @@ class PackagesController < ApplicationController
       stories.to_h { |s| [ s.id, EffectiveStatus.of(rfc_status[s.rfc_id], s.status) || s.status ] }
     end
 
-    # A mark's latest value: its value, else matched of total (NULL matched as 0), else a dash.
+    # A mark's latest value: its value, else matched of total (NULL matched as 0), else a dash. `note` replaces a 0 or a dash.
     def mark_latest(row, note)
       return note if note && row.value.to_i.zero? && row.total.nil?
       return row.value.to_s unless row.value.nil?

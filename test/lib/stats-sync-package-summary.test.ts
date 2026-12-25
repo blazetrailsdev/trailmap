@@ -15,8 +15,8 @@ withoutFixtures(TestCase);
 
 const FIXTURE = getPath().resolve("test/fixtures/stats-sync/package-summary.json");
 const BARE = getPath().resolve("test/fixtures/stats-sync/package-summary-bare.json");
-// trails#9743–#9751 shipped the summary before it carried `files`.
 const SCOPED = getPath().resolve("test/fixtures/stats-sync/package-summary-scoped.json");
+// trails#9743–#9751 shipped the summary before it carried `files`.
 const EARLY = getPath().resolve("test/fixtures/stats-sync/package-summary-early.json");
 // `run download <run> ... --name parity-outputs-<sha> --dir <dir>`: run 1 has
 // the artifact, run 2's has expired, runs 3 and 5 carry FIXTURE, run 4 BARE

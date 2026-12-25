@@ -334,6 +334,8 @@ describe("a gate's coverage", () => {
       expect(index).toContain('<span class="muted">not enrolled</span>');
       expect(index).toContain('<span class="muted">not run</span>');
     }
+    const table = await page("index", { view: "table" });
+    expect(table.split('<td class="num">not enrolled</td>')).toHaveLength(3);
   });
 
   it("renders a summary without coverage as before", async () => {

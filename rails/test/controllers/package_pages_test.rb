@@ -245,6 +245,7 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
                                    "Assertion counts (not run), Param names (not enrolled), Predicates (not run)."
     get "/packages?view=table"
     assert_includes response.body, '<span class="muted">not enrolled</span>'
+    assert_equal 2, response.body.scan('<td class="num">not enrolled</td>').size
 
     meta.update!(coverage: nil)
     assert_equal [ "0", "0", "—", "7" ], marks.call

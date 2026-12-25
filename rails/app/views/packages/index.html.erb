@@ -59,8 +59,8 @@
             <% [ [ row.combined, nil ], [ row.api, row.api_note ], [ row.tests, row.tests_note ] ].each do |ratio, note| %>
               <td class="num"><% if ratio.nil? %><span class="muted"><%= note || "—" %></span><% else %><span class="pkg-cell-pct"><span class="pkg-mini"><span class="pkg-fill <%= band.(ratio) %>" style="width:<%= width.(ratio) %>%"></span></span><span class="pkg-cell-n"><%= pct.(ratio) %>%</span></span><% end %></td>
             <% end %>
-            <td class="num"><%= row.api.nil? ? "—" : number_with_delimiter(row.api[:matched]) %></td>
-            <td class="num"><%= row.api.nil? ? "—" : number_with_delimiter(row.api[:total] - row.api[:matched]) %></td>
+            <td class="num"><%= row.api.nil? ? (row.api_note || "—") : number_with_delimiter(row.api[:matched]) %></td>
+            <td class="num"><%= row.api.nil? ? (row.api_note || "—") : number_with_delimiter(row.api[:total] - row.api[:matched]) %></td>
             <td class="num"><%= row.open_stories %></td>
             <td class="num muted"><%= row.created || "—" %></td>
           </tr>
