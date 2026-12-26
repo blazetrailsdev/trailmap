@@ -45,6 +45,8 @@ case "$*" in
 esac
 `;
 
+const TRAILS = "blazetrailsdev/trails";
+
 describe("syncPackageSummaries", () => {
   it("lands a fixture artifact's rows and records an expired one in sync_log", async () => {
     const writable = env as Record<string, string | undefined>;
@@ -215,7 +217,7 @@ describe("syncPackageSummaries", () => {
       const summary = JSON.parse(getFs().readFileSync(FIXTURE, "utf-8"));
       const insertAll = vi.spyOn(PackageTagSite, "insertAll").mockRejectedValue(new Error("boom"));
       try {
-        await expect(storePackageSummary(summary, "boom", 10, true)).rejects.toThrow("boom");
+        await expect(storePackageSummary(summary, TRAILS, "boom", 10, true)).rejects.toThrow("boom");
       } finally {
         insertAll.mockRestore();
       }
@@ -227,7 +229,7 @@ describe("syncPackageSummaries", () => {
       ]);
       // An early summary with no `files` still lands its per-package rows, so the commit is settled.
       const early = JSON.parse(getFs().readFileSync(EARLY, "utf-8"));
-      await storePackageSummary(early, "early", 9743, false);
+      await storePackageSummary(early, TRAILS, "early", 9743, false);
       expect(
         await q("SELECT package FROM package_meta WHERE merge_commit_sha = 'early'"),
       ).toEqual([{ package: "arel" }]);
@@ -237,13 +239,28 @@ describe("syncPackageSummaries", () => {
       // `coverage` is stored as it came, and is NULL for a summary without it.
       const coverage = { params: { state: "not-enrolled", enrollment: "paramNames" } };
       const [arel] = summary.packages;
-      await storePackageSummary({ ...summary, scope: "full", packages: [{ ...arel, coverage }] }, "covered", 9744, false);
+      await storePackageSummary({ ...summary, scope: "full", packages: [{ ...arel, coverage }] }, TRAILS, "covered", 9744, false);
       expect(
         await q("SELECT merge_commit_sha, coverage FROM package_meta WHERE merge_commit_sha IN ('covered', 'early') ORDER BY 1"),
       ).toEqual([
         { merge_commit_sha: "covered", coverage: JSON.stringify(coverage) },
         { merge_commit_sha: "early", coverage: null },
       ]);
+      // Another repository's latest commit replaces its own latest-only rows, and nobody else's.
+      const latestOnly = async (repository: string) =>
+        Promise.all(
+          ["package_tag_sites", "package_skip_tests", "claude_md_sections"].map(async (table) =>
+            q(`SELECT DISTINCT merge_commit_sha FROM ${table} WHERE repository = 'blazetrailsdev/${repository}'`),
+          ),
+        );
+      const trailsRows = await latestOnly("trails");
+      await storePackageSummary(summary, "blazetrailsdev/one", "one", 10, true);
+      await storePackageSummary(summary, "blazetrailsdev/two", "two", 10, true);
+      await storePackageSummary(summary, "blazetrailsdev/two", "two-later", 11, true);
+      expect(await latestOnly("trails")).toEqual(trailsRows);
+      expect(await latestOnly("one")).toEqual(Array(3).fill([{ merge_commit_sha: "one" }]));
+      expect(await latestOnly("two")).toEqual(Array(3).fill([{ merge_commit_sha: "two-later" }]));
+      await adapter.execute(`DELETE FROM claude_md_sections WHERE repository <> '${TRAILS}'`);
       // A scoped run's summary holds one package, so it settles its commit and stores nothing.
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES (9, 'scoped', 9999, 'push', 'success', 'CI')`);

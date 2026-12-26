@@ -205,7 +205,7 @@ async function latestRatios(
   const table = model.tableName;
   const rows = await model
     .where(
-      `(package, pr_number) IN (SELECT package, MAX(pr_number) FROM ${table} GROUP BY package)`,
+      `(repository, package, pr_number) IN (SELECT repository, package, MAX(pr_number) FROM ${table} GROUP BY repository, package)`,
     )
     .toArray();
   return new Map(

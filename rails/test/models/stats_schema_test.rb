@@ -10,8 +10,9 @@ class StatsSchemaTest < ActiveSupport::TestCase
     connection = PackageMeta.connection
     tables.each do |table, options, body|
       columns = connection.columns(table).to_h { |c| [ c.name, c.type ] }
-      primary = options[/primaryKey: "(\w+)"/, 1] || "id"
-      assert_includes columns.keys, primary, table
+      primary = options[/primaryKey: (\[.*?\]|"\w+")/, 1]&.scan(/\w+/) || [ "id" ]
+      assert_equal primary, Array(connection.primary_key(table)), table
+      assert_empty primary - columns.keys, table
       body.scan(/t\.(\w+)\("(\w+)"/).each do |type, name|
         next if type == "index"
         assert_equal type.to_sym, columns[name], "#{table}.#{name}"

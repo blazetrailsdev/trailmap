@@ -1,0 +1,61 @@
+import { env, getFs, getOs, getPath } from "@blazetrails/ruby-compat";
+import { Base, MigrationContext } from "@blazetrails/activerecord";
+import { describe, expect, it } from "vitest";
+import { STATS_SYNC_MIGRATIONS_PATH, statsSyncDatabaseConfig } from "../../config/database.ts";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
+
+// Migrates its own stats-sync database, as stats-sync-package-summary.test.ts does.
+withoutTransactionalTests(TestCase);
+withoutFixtures(TestCase);
+
+describe("AddRepositoryToStatsTables", () => {
+  it("gives existing rows to trails, keeps their values, and keys by repository", async () => {
+    const writable = env as Record<string, string | undefined>;
+    const dir = getFs().mkdtempSync!(getPath().join(getOs().tmpdir!(), "stats-sync-repository-"));
+    writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
+    await Base.establishConnection(statsSyncDatabaseConfig());
+    try {
+      const context = new MigrationContext([getPath().resolve(STATS_SYNC_MIGRATIONS_PATH)]);
+      await context.migrate(20261224000001);
+      const adapter = await Base.leaseConnection();
+      const q = async (sql: string) => (await adapter.selectAll(sql)).toArray();
+      await adapter.execute(`INSERT INTO pull_requests (number, title, merged_at, additions, timeline_synced)
+        VALUES (12, 'twelve', '2026-12-01', 3, 1), (13, 'thirteen', NULL, NULL, 0)`);
+      await adapter.execute(`INSERT INTO checked_merge_commits (pr_number, merge_commit_sha, checked_at)
+        VALUES (12, 'abc', '2026-12-02')`);
+      await adapter.execute("INSERT INTO pr_files (pr_number, filename, changes) VALUES (12, 'a.ts', 3)");
+      const [pullRequests, checked] = [
+        await q("SELECT * FROM pull_requests ORDER BY number"),
+        await q("SELECT * FROM checked_merge_commits"),
+      ];
+
+      await context.migrate();
+
+      const repository = "blazetrailsdev/trails";
+      const withRepository = (row: Record<string, unknown>) => ({ ...row, repository });
+      expect(await q("SELECT * FROM pull_requests ORDER BY number")).toEqual(pullRequests.map(withRepository));
+      expect(await q("SELECT * FROM checked_merge_commits")).toEqual(checked.map(withRepository));
+      expect(await q("SELECT repository, changes FROM pr_files")).toEqual([{ repository, changes: 3 }]);
+
+      const other = "blazetrailsdev/other";
+      await adapter.execute(`INSERT INTO pull_requests (number, repository) VALUES (12, '${other}')`);
+      await adapter.execute(`INSERT INTO pr_files (pr_number, repository, filename) VALUES (12, '${other}', 'a.ts')`);
+      await expect(
+        adapter.execute(`INSERT INTO pull_requests (number, repository) VALUES (12, '${other}')`),
+      ).rejects.toThrow(/UNIQUE/);
+    } finally {
+      await Base.establishConnection();
+      delete writable["STATS_SYNC_DB"];
+      getFs().rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("gives every table with a PR number a repository", async () => {
+    const dump = getFs().readFileSync(getPath().resolve("db/statsSync_schema.ts"), "utf-8");
+    const tables = dump.split("createTable(").slice(1);
+    const keyed = tables.filter((table) => table.startsWith('"pull_requests"') || table.includes('"pr_number"'));
+    expect(keyed.length).toBeGreaterThan(20);
+    expect(keyed.filter((table) => !table.includes('t.string("repository"'))).toEqual([]);
+  });
+});

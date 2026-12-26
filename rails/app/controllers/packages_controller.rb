@@ -329,7 +329,7 @@ class PackagesController < ApplicationController
 
     def latest_ratios(model)
       table = model.table_name
-      model.where("(package, pr_number) IN (SELECT package, MAX(pr_number) FROM #{table} GROUP BY package)")
+      model.where("(repository, package, pr_number) IN (SELECT repository, package, MAX(pr_number) FROM #{table} GROUP BY repository, package)")
            .to_h { |row| [ row.package, row.slice(:matched, :total, :percent).symbolize_keys.merge(pr: row.pr_number) ] }
     end
 end

@@ -411,6 +411,7 @@ function mapPr(pr: GhPrData) {
     endDate && pr.createdAt ? new Date(endDate).getTime() - new Date(pr.createdAt).getTime() : null;
   return {
     number: pr.number,
+    repository: REPO,
     title: pr.title,
     author: pr.author?.login ?? null,
     branch: pr.headRefName,
@@ -438,7 +439,7 @@ function mapPr(pr: GhPrData) {
 
 
 async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
-  const rows = await PullRequest.findBySql("SELECT MAX(number) as number FROM pull_requests");
+  const rows = await PullRequest.findBySql(`SELECT MAX(number) as number FROM pull_requests WHERE repository = '${REPO}'`);
   const lastSynced = (rows[0]?.readAttribute("number") as number) ?? 0;
   console.log(`Last synced PR: #${lastSynced}`);
 
@@ -452,7 +453,7 @@ async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
   console.log(`Found ${allPrs.length} new PRs to sync`);
 
   if (allPrs.length > 0) {
-    await PullRequest.upsertAll(allPrs.map(mapPr), { uniqueBy: "number" });
+    await PullRequest.upsertAll(allPrs.map(mapPr), { uniqueBy: ["number", "repository"] });
   }
 
   if (mode === "refresh") {
@@ -480,7 +481,7 @@ async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
   }
 
   const openRows = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE state = 'open' OR state IS NULL ORDER BY number DESC`,
+    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND (state = 'open' OR state IS NULL) ORDER BY number DESC`,
   );
   if (openRows.length > 0) {
     console.log(`Re-fetching ${openRows.length} open PRs to check for state changes...`);
@@ -488,7 +489,7 @@ async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
       const num = row.readAttribute("number") as number;
       try {
         const pr = await ghJson<GhPrData>(`pr view ${num} --repo ${REPO} --json ${fields}`);
-        await PullRequest.upsertAll([mapPr(pr)], { uniqueBy: "number" });
+        await PullRequest.upsertAll([mapPr(pr)], { uniqueBy: ["number", "repository"] });
       } catch (err) {
         if (stopsTheRun(err)) throw err;
         console.warn(`  Failed to refresh PR #${num}: ${err instanceof Error ? err.message : err}`);
@@ -502,9 +503,9 @@ async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
 async function syncPrFiles() {
   const prsToSync = await PullRequest.findBySql(`
     SELECT p.number, p.changed_files FROM pull_requests p
-    LEFT JOIN (SELECT pr_number, COUNT(*) as cnt FROM pr_files GROUP BY pr_number) f
-      ON f.pr_number = p.number
-    WHERE f.cnt IS NULL OR f.cnt != p.changed_files
+    LEFT JOIN (SELECT pr_number, repository, COUNT(*) as cnt FROM pr_files GROUP BY pr_number, repository) f
+      ON f.pr_number = p.number AND f.repository = p.repository
+    WHERE p.repository = '${REPO}' AND (f.cnt IS NULL OR f.cnt != p.changed_files)
     ORDER BY p.number
   `);
 
@@ -517,11 +518,12 @@ async function syncPrFiles() {
       const files = await ghJson<GhPrFile[]>(`api repos/${REPO}/pulls/${number}/files --paginate`);
       await (
         await PrFile.leaseConnection()
-      ).execDelete(`DELETE FROM pr_files WHERE pr_number = ?`, null, [number]);
+      ).execDelete(`DELETE FROM pr_files WHERE pr_number = ? AND repository = ?`, null, [number, REPO]);
       if (files.length > 0) {
         await PrFile.insertAll(
           files.map((f) => ({
             pr_number: number,
+            repository: REPO,
             filename: f.filename,
             status: f.status,
             additions: f.additions,
@@ -542,7 +544,7 @@ async function syncPrFiles() {
 
 async function syncPrCommits() {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE commit_count = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND commit_count = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -554,11 +556,12 @@ async function syncPrCommits() {
       const commits = await ghJson<GhPrCommit[]>(`api repos/${REPO}/pulls/${number}/commits --paginate`);
       await (
         await PrCommit.leaseConnection()
-      ).execDelete(`DELETE FROM pr_commits WHERE pr_number = ?`, null, [number]);
+      ).execDelete(`DELETE FROM pr_commits WHERE pr_number = ? AND repository = ?`, null, [number, REPO]);
       if (commits.length > 0) {
         await PrCommit.insertAll(
           commits.map((c) => ({
             pr_number: number,
+            repository: REPO,
             sha: c.sha,
             message: c.commit.message,
             author: c.commit.author.name,
@@ -566,7 +569,7 @@ async function syncPrCommits() {
           })),
         );
       }
-      await PullRequest.where({ number }).updateAll({ commit_count: commits.length });
+      await PullRequest.where({ number, repository: REPO }).updateAll({ commit_count: commits.length });
     } catch (err) {
       if (stopsTheRun(err)) throw err;
       console.warn(
@@ -578,7 +581,7 @@ async function syncPrCommits() {
 
 async function syncPrComments() {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE review_count = -1 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND review_count = -1 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -596,6 +599,7 @@ async function syncPrComments() {
           issueComments.map((c) => ({
             id: c.id,
             pr_number: number,
+            repository: REPO,
             author: c.user?.login ?? null,
             body: c.body,
             created_at: c.created_at,
@@ -618,6 +622,7 @@ async function syncPrComments() {
           reviewComments.map((c) => ({
             id: c.id,
             pr_number: number,
+            repository: REPO,
             author: c.user?.login ?? null,
             body: c.body,
             created_at: c.created_at,
@@ -638,6 +643,7 @@ async function syncPrComments() {
           reviews.map((r) => ({
             id: r.id,
             pr_number: number,
+            repository: REPO,
             author: r.user?.login ?? null,
             state: r.state,
             body: r.body,
@@ -647,7 +653,7 @@ async function syncPrComments() {
         );
       }
 
-      await PullRequest.where({ number }).updateAll({
+      await PullRequest.where({ number, repository: REPO }).updateAll({
         comment_count: totalComments,
         review_count: reviews.length,
       });
@@ -677,7 +683,7 @@ async function syncPrComments() {
 
 async function syncPrRequestedReviewers() {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE reviewers_synced = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND reviewers_synced = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -689,19 +695,19 @@ async function syncPrRequestedReviewers() {
       const resp = await ghJson<GhRequestedReviewers>(
         `api repos/${REPO}/pulls/${number}/requested_reviewers`,
       );
-      const records: { pr_number: number; reviewer: string; reviewer_type: string }[] = [];
+      const records: { pr_number: number; repository: string; reviewer: string; reviewer_type: string }[] = [];
       for (const user of resp.users) {
-        records.push({ pr_number: number, reviewer: user.login, reviewer_type: "user" });
+        records.push({ pr_number: number, repository: REPO, reviewer: user.login, reviewer_type: "user" });
       }
       for (const team of resp.teams) {
-        records.push({ pr_number: number, reviewer: team.slug, reviewer_type: "team" });
+        records.push({ pr_number: number, repository: REPO, reviewer: team.slug, reviewer_type: "team" });
       }
       if (records.length > 0) {
         await PrRequestedReviewer.upsertAll(records, {
-          uniqueBy: ["pr_number", "reviewer", "reviewer_type"],
+          uniqueBy: ["pr_number", "repository", "reviewer", "reviewer_type"],
         });
       }
-      await PullRequest.where({ number }).updateAll({ reviewers_synced: 1 });
+      await PullRequest.where({ number, repository: REPO }).updateAll({ reviewers_synced: 1 });
     } catch (err) {
       if (stopsTheRun(err)) throw err;
       console.warn(
@@ -713,7 +719,7 @@ async function syncPrRequestedReviewers() {
 
 async function syncPrLinkedIssues() {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE linked_issues_synced = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND linked_issues_synced = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -751,14 +757,15 @@ async function syncPrLinkedIssues() {
         await PrLinkedIssue.upsertAll(
           nodes.map((n) => ({
             pr_number: number,
+            repository: REPO,
             issue_number: n.number,
             issue_title: n.title,
             issue_state: n.state,
           })),
-          { uniqueBy: ["pr_number", "issue_number"] },
+          { uniqueBy: ["pr_number", "repository", "issue_number"] },
         );
       }
-      await PullRequest.where({ number }).updateAll({ linked_issues_synced: 1 });
+      await PullRequest.where({ number, repository: REPO }).updateAll({ linked_issues_synced: 1 });
     } catch (err) {
       if (stopsTheRun(err)) throw err;
       console.warn(
@@ -770,7 +777,7 @@ async function syncPrLinkedIssues() {
 
 async function syncPrTimelineEvents() {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE timeline_synced = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND timeline_synced = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -784,11 +791,12 @@ async function syncPrTimelineEvents() {
       );
       await (
         await PrTimelineEvent.leaseConnection()
-      ).execDelete(`DELETE FROM pr_timeline_events WHERE pr_number = ?`, null, [number]);
+      ).execDelete(`DELETE FROM pr_timeline_events WHERE pr_number = ? AND repository = ?`, null, [number, REPO]);
       if (events.length > 0) {
         await PrTimelineEvent.insertAll(
           events.map((e) => ({
             pr_number: number,
+            repository: REPO,
             event_type: e.event,
             actor: e.actor?.login ?? null,
             created_at: e.created_at ?? null,
@@ -797,7 +805,7 @@ async function syncPrTimelineEvents() {
           })),
         );
       }
-      await PullRequest.where({ number }).updateAll({ timeline_synced: 1 });
+      await PullRequest.where({ number, repository: REPO }).updateAll({ timeline_synced: 1 });
     } catch (err) {
       if (stopsTheRun(err)) throw err;
       console.warn(
@@ -823,9 +831,11 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
   const limitClause = latestLimit(mode);
   const missingRuns = await PullRequest.findBySql(`
     SELECT DISTINCT merge_commit_sha, number, merged_at FROM pull_requests
-    WHERE merge_commit_sha IS NOT NULL
+    WHERE pull_requests.repository = '${REPO}'
+    AND merge_commit_sha IS NOT NULL
     AND NOT EXISTS (
-      SELECT 1 FROM checked_merge_commits cmc WHERE cmc.pr_number = pull_requests.number
+      SELECT 1 FROM checked_merge_commits cmc
+      WHERE cmc.pr_number = pull_requests.number AND cmc.repository = pull_requests.repository
     )
     AND (
       merge_commit_sha NOT IN (SELECT head_sha FROM workflow_runs)
@@ -872,6 +882,7 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
               id: run.id,
               head_sha: run.head_sha,
               pr_number: number,
+              repository: REPO,
               event: run.event,
               status: run.status,
               conclusion: run.conclusion,
@@ -948,8 +959,8 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
 
       if (isSettledMerge(row.readAttribute("merged_at") as string | null, resp.workflow_runs)) {
         await CheckedMergeCommit.upsertAll(
-          [{ pr_number: number, merge_commit_sha: sha, checked_at: new Date().toISOString() }],
-          { uniqueBy: "pr_number" },
+          [{ pr_number: number, repository: REPO, merge_commit_sha: sha, checked_at: new Date().toISOString() }],
+          { uniqueBy: ["pr_number", "repository"] },
         );
       }
     } catch (err) {
@@ -1023,6 +1034,7 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
             {
               job_id: jobId,
               pr_number: row.pr_number as number,
+              repository: REPO,
               checked_at: new Date().toISOString(),
             },
           ],
@@ -1089,6 +1101,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
             job_name: jobName,
             merge_commit_sha: headSha,
             pr_number: prNumber,
+            repository: REPO,
             log_output: logs,
           },
         ],
@@ -1108,6 +1121,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
               job_id: jobId,
               job_name: jobName,
               pr_number: prNumber,
+              repository: REPO,
               checked_at: new Date().toISOString(),
             },
           ],
@@ -1200,6 +1214,7 @@ export async function syncCompareStats(
         [...stepLogs.entries()].map(([stepName, output]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
+          repository: REPO,
           step_name: stepName,
           log_output: output,
         })),
@@ -1224,6 +1239,7 @@ export async function syncCompareStats(
         [...testStats.entries()].map(([pkg, s]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
+          repository: REPO,
           package: pkg,
           matched: s.matched,
           total: s.total,
@@ -1256,6 +1272,7 @@ export async function syncCompareStats(
         [...apiStats.entries()].map(([pkg, s]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
+          repository: REPO,
           package: pkg,
           matched: s.matched,
           total: s.total,
@@ -1282,6 +1299,7 @@ export async function syncCompareStats(
         [...apiPrivatesStats.entries()].map(([pkg, s]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
+          repository: REPO,
           package: pkg,
           matched: s.matched,
           total: s.total,
@@ -1302,6 +1320,7 @@ export async function syncCompareStats(
           {
             merge_commit_sha: headSha,
             pr_number: prNumber,
+            repository: REPO,
             package: "all",
             matched: calls.matched,
             total: calls.total,
@@ -1318,6 +1337,7 @@ export async function syncCompareStats(
           {
             merge_commit_sha: headSha,
             pr_number: prNumber,
+            repository: REPO,
             package: "all",
             matched: callArgs.matched,
             total: callArgs.total,
@@ -1451,7 +1471,7 @@ export async function syncPackageSummaries(
   }
 
   const newest = (
-    await connection.selectAll("SELECT MAX(pr_number) AS n FROM package_meta")
+    await connection.selectAll(`SELECT MAX(pr_number) AS n FROM package_meta WHERE repository = '${REPO}'`)
   ).toArray()[0] as { n: number | null } | undefined;
   let latestPr = newest?.n ?? -1;
   const fs = getFs();
@@ -1499,7 +1519,7 @@ export async function syncPackageSummaries(
         continue;
       }
       const isLatest = prNumber != null && prNumber >= latestPr;
-      await storePackageSummary(summary, sha, prNumber, isLatest);
+      await storePackageSummary(summary, REPO, sha, prNumber, isLatest);
       if (isLatest) latestPr = prNumber;
       stored++;
     } catch (err) {

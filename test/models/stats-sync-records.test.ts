@@ -22,6 +22,7 @@ describe("the stats sync models, whose attributes come from the schema", () => {
     StatsSyncRecord: typeof import("../../app/models/stats-sync/stats-sync-record.ts").StatsSyncRecord;
     PrComment: typeof import("../../app/models/stats-sync/pr-comment.ts").PrComment;
     PrFile: typeof import("../../app/models/stats-sync/pr-file.ts").PrFile;
+    PullRequest: typeof import("../../app/models/stats-sync/pull-request.ts").PullRequest;
   };
 
   beforeAll(async () => {
@@ -31,6 +32,7 @@ describe("the stats sync models, whose attributes come from the schema", () => {
       ...(await import("../../app/models/stats-sync/stats-sync-record.ts")),
       ...(await import("../../app/models/stats-sync/pr-comment.ts")),
       ...(await import("../../app/models/stats-sync/pr-file.ts")),
+      ...(await import("../../app/models/stats-sync/pull-request.ts")),
     };
     // Point the writers at this test's scratch database, as the initializer does at boot.
     await models.StatsSyncRecord.establishConnection(statsSyncDatabaseConfig());
@@ -58,5 +60,16 @@ describe("the stats sync models, whose attributes come from the schema", () => {
     await models.PrFile.insertAll([{ pr_number: 1, filename: "a.ts", changes: 3 }]);
     const file = await models.PrFile.first();
     expect(file?.readAttribute("changes")).toBe(3);
+  });
+
+  it("keeps two repositories' pull requests with one number apart", async () => {
+    const { PullRequest } = models;
+    const upsert = (repository: string, title: string) =>
+      PullRequest.upsertAll([{ number: 12, repository, title }], { uniqueBy: ["number", "repository"] });
+    await upsert("blazetrailsdev/trails", "trails");
+    await upsert("blazetrailsdev/other", "other");
+    await upsert("blazetrailsdev/other", "other, retitled");
+    const rows = await PullRequest.where({ number: 12 }).order("repository").toArray();
+    expect(rows.map((row) => row.title)).toEqual(["other, retitled", "trails"]);
   });
 });
