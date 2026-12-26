@@ -4,15 +4,15 @@
  * `scripts/page-equivalence.ts` diffs trailmap's `/rfc/<id>` and `/story/<id>`
  * against ringo's over the whole database. It cannot run in CI — ringo serves
  * from a checkout and a database that exist only on the box — and it has a
- * quieter failure mode than that: `land-the-ringo-read-model-deletion` moves
- * ringo's `loadIndex` onto trailmap's own API, after which ringo's
+ * quieter failure mode than that: ringo's `loadIndex` reads trailmap's own API
+ * and its read model is deleted (btwhooks 3409c5d, 8cfc9cb), so ringo's
  * `HandleRFCPage` and `HandleStoryPage` render from data trailmap produced.
- * The gate would keep running and keep reporting EQUIVALENT while comparing
- * trailmap against itself. It goes circular, not red — and a green check that
- * proves nothing is indistinguishable from one that proves something.
+ * The gate still runs, comparing trailmap against itself. It went circular,
+ * not red — and a green check that proves nothing is indistinguishable from
+ * one that proves something.
  *
- * So ringo's answers are captured here while ringo still has its own read
- * model, and replayed in CI by `scripts/gate-page-snapshot.ts` with no ringo
+ * So ringo's answers were captured here while ringo still had its own read
+ * model, and are replayed in CI by `scripts/gate-page-snapshot.ts` with no ringo
  * present. What is captured is the extracted FACTS, not the HTML: the markup
  * is deliberately different on the two sides and was never what the gate
  * compared.

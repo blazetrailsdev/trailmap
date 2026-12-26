@@ -17,13 +17,14 @@
  *
  * It is a MANUAL gate, not a CI job, and that is forced: ringo serves from a
  * checkout and a database that exist only on the box, and CI has neither. It
- * has to be run — and to keep working, it has to be run BEFORE ringo's read
- * model is deleted (`land-the-ringo-read-model-deletion`), after which there
- * is no reference implementation left to diff against. Worse than that: after
- * that story lands this gate still RUNS, comparing trailmap against pages
- * ringo now renders from trailmap's own API. It goes circular, not red.
+ * has to be run by hand. It is also no longer an independent check: ringo's
+ * read model is deleted (btwhooks 8cfc9cb), so there is no reference
+ * implementation left to diff against, yet this gate still RUNS, comparing
+ * trailmap against pages ringo renders from trailmap's own API. It went
+ * circular, not red.
  *
- * `--record` is the answer to that deadline. It rides along with an ordinary
+ * `--record` was the answer to that, used while the read model stood; a
+ * recording made now would prove nothing. It rides along with an ordinary
  * run and, if the run is equivalent, writes what ringo said for every page —
  * and the database rows it said it over — to the two fixtures `pnpm
  * gate:snapshot` replays in CI with no ringo present. See README,
