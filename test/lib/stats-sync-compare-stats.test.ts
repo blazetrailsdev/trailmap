@@ -79,7 +79,7 @@ describe("syncCompareStats", () => {
   it("warns when a successful job's log holds no step the classifier recognises", async () => {
     expect(await warningsOf(step("pnpm exec parity comparison", API_ROW, testRow(630)))).toEqual([
       expect.stringMatching(/^WARNING: PR #7 has a job log with no compare step the classifier recognises/),
-      expect.stringMatching(/^WARNING: 1 successful job log\(s\) held no compare step/),
+      expect.stringMatching(/^WARNING: 1 successful job log\(s\) held no compare step.*may hold wrong numbers/),
     ]);
     expect(await select("SELECT matched FROM test_compare_stats")).toEqual([{ matched: 630 }]);
   }, 60_000);

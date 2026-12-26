@@ -1367,7 +1367,9 @@ export async function syncCompareStats(
   if (noRecognisedStep > 0) {
     console.warn(
       `\n  WARNING: ${noRecognisedStep} successful job log(s) held no compare step the classifier recognises. ` +
-        `Every compare feed is going stale — check classifyCompareStep against the job's step commands.`,
+        `The api and test rows were read from the whole log instead, where a later table of the same shape overwrites an earlier one, ` +
+        `so those feeds may hold wrong numbers; the privates and calls feeds got no rows. ` +
+        `Check classifyCompareStep against the job's step commands.`,
     );
   }
 

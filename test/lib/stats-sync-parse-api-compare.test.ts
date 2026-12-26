@@ -16,13 +16,13 @@ describe("parseApiCompareFromLogs", () => {
   it("reads the misplaced cell of a row that has one", () => {
     const log = [
       "  nokogiri  —  340/447 methods (76.1%)  |  files: 28/41  |  1 misplaced  |  inheritance: 13/25 (52%)  |  arity: 234/234 (100%)",
-      "  jwt  —  68/321 methods (21.2%)  |  files: 14/46  |  inheritance: 8/8 (100%)",
+      "  activerecord-test-support  —  43/58 methods (74.1%)  |  files: 10/10  |  inheritance: 2/2 (100%)",
       "  turbo-rails  —  223/223 methods (100%)  |  files: 27/27  |  6 misplaced",
     ].join("\n");
     const stats = parseApiCompareFromLogs(log);
     expect(Object.fromEntries(stats)).toEqual({
       nokogiri: { matched: 340, total: 447, percent: 76.1, misplaced: 1, missing: 107 },
-      jwt: { matched: 68, total: 321, percent: 21.2, misplaced: 0, missing: 253 },
+      "activerecord-test-support": { matched: 43, total: 58, percent: 74.1, misplaced: 0, missing: 15 },
       "turbo-rails": { matched: 223, total: 223, percent: 100, misplaced: 6, missing: 0 },
     });
   });
