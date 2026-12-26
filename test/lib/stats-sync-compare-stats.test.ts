@@ -88,4 +88,16 @@ describe("syncCompareStats", () => {
     await warningsOf(...GOOD, step("pnpm exec tsx scripts/other.ts", testRow(1)));
     expect(await select("SELECT matched FROM test_compare_stats")).toEqual([{ matched: 630 }]);
   }, 60_000);
+
+  it("reparses a log whose rows are already stored, which latest leaves alone", async () => {
+    await warningsOf(...GOOD);
+    const adapter = await StatsSyncRecord.leaseConnection();
+    await adapter.execute("INSERT INTO api_calls_stats (merge_commit_sha, package) VALUES ('abc', 'all')");
+    await adapter.execute("UPDATE api_compare_stats SET misplaced = 0");
+
+    expect(await syncCompareStats("latest")).toBe(0);
+    expect(await select("SELECT misplaced FROM api_compare_stats")).toEqual([{ misplaced: 0 }]);
+    expect(await syncCompareStats("reparse")).toBe(1);
+    expect(await select("SELECT misplaced FROM api_compare_stats")).toEqual([{ misplaced: 2 }]);
+  }, 60_000);
 });
