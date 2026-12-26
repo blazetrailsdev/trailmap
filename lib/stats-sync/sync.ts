@@ -988,7 +988,8 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
     SELECT wj.id as job_id, wr.id as run_id, wr.pr_number
     FROM workflow_jobs wj
     JOIN workflow_runs wr ON wr.id = wj.run_id
-    WHERE wj.conclusion IS NOT NULL
+    WHERE wr.repository = '${REPO}'
+    AND wj.conclusion IS NOT NULL
     AND wj.conclusion <> 'skipped'
     AND NOT EXISTS (
       SELECT 1 FROM check_annotations ca WHERE ca.job_id = wj.id
@@ -1060,7 +1061,8 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
            wr.head_sha, wr.pr_number
     FROM workflow_jobs wj
     JOIN workflow_runs wr ON wr.id = wj.run_id
-    WHERE wj.conclusion IS NOT NULL
+    WHERE wr.repository = '${REPO}'
+    AND wj.conclusion IS NOT NULL
     AND wj.name = 'Rails API/Test Comparison'
     AND NOT EXISTS (
       SELECT 1 FROM raw_job_logs rjl WHERE rjl.job_id = wj.id
@@ -1159,7 +1161,8 @@ export async function syncCompareStats(
     SELECT rjl.job_id, rjl.merge_commit_sha, rjl.pr_number
     FROM raw_job_logs rjl
     JOIN workflow_jobs wj ON wj.id = rjl.job_id
-    WHERE wj.name = 'Rails API/Test Comparison'
+    WHERE rjl.repository = '${REPO}'
+    AND wj.name = 'Rails API/Test Comparison'
     AND wj.conclusion = 'success'
     AND rjl.job_id = (
       SELECT rjl2.job_id FROM raw_job_logs rjl2
@@ -1455,7 +1458,7 @@ export async function syncPackageSummaries(
     await connection.selectAll(`
     SELECT wr.head_sha AS merge_commit_sha, wr.pr_number, MAX(wr.id) AS run_id
     FROM workflow_runs wr
-    WHERE wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
+    WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM package_meta pm WHERE pm.merge_commit_sha = wr.head_sha)
     AND NOT EXISTS (SELECT 1 FROM sync_log sl WHERE sl.missing_artifact = wr.head_sha)
     GROUP BY wr.head_sha, wr.pr_number
