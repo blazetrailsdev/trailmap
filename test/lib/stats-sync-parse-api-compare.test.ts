@@ -13,6 +13,20 @@ describe("parseApiCompareFromLogs", () => {
     expect(stats.get("solid-queue")).toMatchObject({ matched: 667, total: 703, percent: 94.9, missing: 36 });
   });
 
+  it("reads the misplaced cell of a row that has one", () => {
+    const log = [
+      "  nokogiri  —  340/447 methods (76.1%)  |  files: 28/41  |  1 misplaced  |  inheritance: 13/25 (52%)  |  arity: 234/234 (100%)",
+      "  jwt  —  68/321 methods (21.2%)  |  files: 14/46  |  inheritance: 8/8 (100%)",
+      "  turbo-rails  —  223/223 methods (100%)  |  files: 27/27  |  6 misplaced",
+    ].join("\n");
+    const stats = parseApiCompareFromLogs(log);
+    expect(Object.fromEntries(stats)).toEqual({
+      nokogiri: { matched: 340, total: 447, percent: 76.1, misplaced: 1, missing: 107 },
+      jwt: { matched: 68, total: 321, percent: 21.2, misplaced: 0, missing: 253 },
+      "turbo-rails": { matched: 223, total: 223, percent: 100, misplaced: 6, missing: 0 },
+    });
+  });
+
   it("reads a hyphenated package in the classes/modules format", () => {
     const log = [
       "  arel  —  40/50 classes/modules (80%)  |  3 misplaced  |  7 missing",

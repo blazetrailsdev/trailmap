@@ -11,7 +11,9 @@ export function parseApiCompareFromLogs(logs: string) {
   >();
 
   // Match new method-centric format: "  arel  —  335/442 methods (75.8%)  |  files: 50/80"
-  const reNew = /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) methods \(([\d.]+)%\)\s+\|\s+files: (\d+)\/(\d+)/g;
+  // Cells of varying number follow, "  |  6 misplaced" one of them when it is not 0.
+  const reNew =
+    /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) methods \(([\d.]+)%\)\s+\|\s+files: (\d+)\/(\d+)(?:[^\n]*?\|[ \t]+(\d+) misplaced\b)?/g;
   // Also match old format for parsing historical CI logs
   const reOld =
     /\s{2}([\w-]+)\s+—\s+(\d+)\/(\d+) classes\/modules \(([\d.]+)%\)\s+\|\s+(\d+) misplaced\s+\|\s+(\d+) missing/g;
@@ -23,7 +25,7 @@ export function parseApiCompareFromLogs(logs: string) {
       matched: parseInt(m[2]),
       total: parseInt(m[3]),
       percent: parseFloat(m[4]),
-      misplaced: 0,
+      misplaced: m[7] ? parseInt(m[7]) : 0,
       missing: parseInt(m[3]) - parseInt(m[2]),
     });
   }

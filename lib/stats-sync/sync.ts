@@ -1133,7 +1133,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
   return fetched;
 }
 
-async function syncCompareStats(
+export async function syncCompareStats(
   mode: "latest" | "refresh" | "backfill" | "reparse",
 ): Promise<number> {
   const limitClause = latestLimit(mode);
@@ -1171,6 +1171,9 @@ async function syncCompareStats(
   console.log(`Parsing compare stats from ${runsToProcess.length} job logs...`);
   let parsed = 0;
   let zeroParseTestCompare = 0;
+  let zeroParseApiCompare = 0;
+  let zeroParseApiComparePrivates = 0;
+  let noRecognisedStep = 0;
 
   for (const row of runsToProcess) {
     const jobId = row.job_id as number;
@@ -1186,6 +1189,12 @@ async function syncCompareStats(
     const logs = logRows[0].log_output as string;
 
     const stepLogs = extractStepLogs(logs);
+    if (stepLogs.size === 0) {
+      noRecognisedStep++;
+      console.warn(
+        `  WARNING: PR #${prNumber} has a job log with no compare step the classifier recognises — step command drift?`,
+      );
+    }
     if (stepLogs.size > 0) {
       await CompareLog.upsertAll(
         [...stepLogs.entries()].map(([stepName, output]) => ({
@@ -1198,7 +1207,12 @@ async function syncCompareStats(
       );
     }
 
-    const testStats = parseTestCompareFromLogs(logs);
+    // Parse the test_compare step in isolation, as the public-API step is below:
+    // a second step printing the same summary shape would overwrite its rows.
+    const testStepLog = stepLogs.get("test_compare") ?? "";
+    const testStats = testStepLog
+      ? parseTestCompareFromLogs(testStepLog)
+      : parseTestCompareFromLogs(logs);
     if (testStats.size === 0 && stepLogs.has("test_compare")) {
       zeroParseTestCompare++;
       console.warn(
@@ -1231,6 +1245,12 @@ async function syncCompareStats(
     const apiStats = apiStepLog
       ? parseApiCompareFromLogs(apiStepLog)
       : parseApiCompareFromLogs(logs);
+    if (apiStats.size === 0 && stepLogs.has("api_compare")) {
+      zeroParseApiCompare++;
+      console.warn(
+        `  WARNING: PR #${prNumber} has an api_compare step log but 0 packages parsed — summary-line format drift?`,
+      );
+    }
     if (apiStats.size > 0) {
       await ApiCompareStat.upsertAll(
         [...apiStats.entries()].map(([pkg, s]) => ({
@@ -1251,6 +1271,12 @@ async function syncCompareStats(
     const apiPrivatesStats = apiPrivatesStepLog
       ? parseApiCompareFromLogs(apiPrivatesStepLog)
       : parseApiCompareFromLogs("");
+    if (apiPrivatesStats.size === 0 && stepLogs.has("api_compare_privates")) {
+      zeroParseApiComparePrivates++;
+      console.warn(
+        `  WARNING: PR #${prNumber} has an api_compare_privates step log but 0 packages parsed — summary-line format drift?`,
+      );
+    }
     if (apiPrivatesStats.size > 0) {
       await ApiComparePrivatesStat.upsertAll(
         [...apiPrivatesStats.entries()].map(([pkg, s]) => ({
@@ -1324,6 +1350,24 @@ async function syncCompareStats(
     console.warn(
       `\n  WARNING: ${zeroParseTestCompare} job log(s) had a test_compare step but produced no package rows. ` +
         `The test_compare_stats feed is going stale — check parseTestCompareFromLogs against the current summary format.`,
+    );
+  }
+  if (zeroParseApiCompare > 0) {
+    console.warn(
+      `\n  WARNING: ${zeroParseApiCompare} job log(s) had an api_compare step but produced no package rows. ` +
+        `The api_compare_stats feed is going stale — check parseApiCompareFromLogs against the current summary format.`,
+    );
+  }
+  if (zeroParseApiComparePrivates > 0) {
+    console.warn(
+      `\n  WARNING: ${zeroParseApiComparePrivates} job log(s) had an api_compare_privates step but produced no package rows. ` +
+        `The api_compare_privates_stats feed is going stale — check parseApiCompareFromLogs against the current summary format.`,
+    );
+  }
+  if (noRecognisedStep > 0) {
+    console.warn(
+      `\n  WARNING: ${noRecognisedStep} successful job log(s) held no compare step the classifier recognises. ` +
+        `Every compare feed is going stale — check classifyCompareStep against the job's step commands.`,
     );
   }
 

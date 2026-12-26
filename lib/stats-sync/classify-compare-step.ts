@@ -12,6 +12,11 @@
  * forever, not just until the next backfill.
  */
 export function classifyCompareStep(command: string): string | null {
+  // The commands of the first merges (trails#1 to #8), which name no path.
+  if (/^npm run api:compare$/.test(command)) return "api_compare";
+  if (/^npm run (?:test|convention):compare$/.test(command)) return "test_compare";
+  const historicCd = /^cd scripts\/(api|test)-compare && .*\b(?:compare|convention-compare)\.ts$/.exec(command);
+  if (historicCd) return `${historicCd[1]}_compare`;
   if (command.includes("api-compare/compare.ts")) {
     if (command.includes("--privates")) return "api_compare_privates";
     // `--wide-calls` is the pre-rename flag for the same run (CI step "API
