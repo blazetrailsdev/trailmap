@@ -444,15 +444,16 @@ describe.skipIf(!hasHubTestDatabase())("the hub models", () => {
       expect(await Repository.spawnChoices()).toEqual(fleetRepos());
     });
 
-    it("puts trails, trailmap and tasks first, in that order, ahead of the alphabet", async () => {
+    it("puts trails, trailmap, tasks and sidekiq first, in that order, ahead of the alphabet", async () => {
       setX("fleet", "repoPaths",
-        "blazetrailsdev/tasks=/c/tasks,acme/abc=/c/abc,blazetrailsdev/trailmap=/c/trailmap,blazetrailsdev/trails=/c/trails",
+        "blazetrailsdev/sidekiq=/c/sidekiq,blazetrailsdev/tasks=/c/tasks,acme/abc=/c/abc,blazetrailsdev/trailmap=/c/trailmap,blazetrailsdev/trails=/c/trails",
       );
 
       expect((await Repository.spawnChoices()).map((choice) => choice.name)).toEqual([
         "blazetrailsdev/trails",
         "blazetrailsdev/trailmap",
         "blazetrailsdev/tasks",
+        "blazetrailsdev/sidekiq",
         "acme/abc",
       ]);
     });

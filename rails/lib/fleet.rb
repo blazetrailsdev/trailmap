@@ -43,7 +43,7 @@ module Fleet
 
   # The repos the spawn dialog offers first, in this order: the ones spawned
   # into most. Every other repo follows them by name.
-  SPAWN_ORDER = %w[blazetrailsdev/trails blazetrailsdev/trailmap blazetrailsdev/tasks].freeze
+  SPAWN_ORDER = %w[blazetrailsdev/trails blazetrailsdev/trailmap blazetrailsdev/tasks blazetrailsdev/sidekiq].freeze
 
   # ringo's controls the page may reach. An allowlist: this route forwards
   # to a process that can merge pull requests.
