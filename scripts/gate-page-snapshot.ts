@@ -8,11 +8,10 @@
  * offer, deps returned alphabetically — and it cannot run here: ringo serves
  * from a checkout and a database that exist only on the box.
  *
- * Worse, it is about to stop being a check at all. `land-the-ringo-read-model-
- * deletion` moves ringo's `loadIndex` onto trailmap's own API, after which
+ * Worse, it is no longer a check at all. ringo's `loadIndex` reads trailmap's
+ * own API and its read model is deleted (btwhooks 3409c5d, 8cfc9cb), so
  * ringo's show pages render from data trailmap produced. `pnpm gate:pages`
- * would keep reporting EQUIVALENT while comparing trailmap against itself: it
- * goes circular, not red.
+ * compares trailmap against itself: it went circular, not red.
  *
  * So this replays a recording instead. `pnpm gate:pages --record` captured
  * what ringo's pages SAID, page by page, while ringo still had its own read
