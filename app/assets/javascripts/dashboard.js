@@ -1444,7 +1444,7 @@ const spawnDialog = byId("spawnDialog");
 const spawnTask = byId(SPAWN_TASK);
 const repoSelect = byId("repo");
 
-/** The repos the server offered, in its order (trails, trailmap, tasks, then by name). */
+/** The repos the server offered, in its order (`SPAWN_ORDER` in config/fleet.ts, then by name). */
 const offeredRepos = [...repoSelect.options].filter((o) => !o.disabled).map((o) => ({ name: o.textContent.trim(), path: o.value }));
 // No repo to offer: the select's own option says why, so it shows instead of an empty row.
 if (!offeredRepos.length) repoSelect.hidden = false;

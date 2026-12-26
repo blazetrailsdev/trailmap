@@ -167,8 +167,8 @@ export class Repository extends Hub {
    *
    * IN `SPAWN_ORDER`, then alphabetical. The head of the list is the default
    * spawn target and the dialog's first repo, so it is the repo spawned into
-   * most: trails, then trailmap, then tasks. Any other repo follows them by
-   * name. A viewer can rearrange the dialog's row (kept in their browser);
+   * most. Any repo `SPAWN_ORDER` does not name follows by name. A viewer can
+   * rearrange the dialog's row (kept in their browser);
    * this is the order before they do, and the one ⌥0 puts back.
    *
    * The empty-hub case falls out of the merge rather than being a special
