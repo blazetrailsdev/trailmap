@@ -20,15 +20,18 @@ trailmap's writable connection sets it for everyone.
 ringo is Go in another repository and cannot import the constant. Instead,
 `scripts/vendor-ringo.sh` vendors every ringo Go file that opens a handle,
 executes a statement or spells a SQL write
-(today `webhook/tasksdb.go` and `webhook/parity.go`) into `vendor/ringo/db/`,
-and the test requires each DSN there to carry:
+(today `webhook/parity.go`, `webhook/tasksdb.go` and `webhook/taskswrite.go`)
+into `vendor/ringo/db/`, and the test requires each DSN there to carry:
 
 ```text
 _pragma=busy_timeout(5000)
 ```
 
-and, while ringo owns no table, `mode=ro` as well. Both sites open
-`file:<path>?mode=ro&_pragma=busy_timeout(5000)` at the vendored pin. A ringo
+and, while ringo owns no table, `mode=ro` as well. The two `sql.Open` sites, in
+`parity.go` (the stats database) and `tasksdb.go` (the tasks database), open
+`file:<path>?mode=ro&_pragma=busy_timeout(5000)` at the vendored pin.
+`tasksdb.go` is only the path lookup and that handle, `openTasksDB`, which has
+no caller: ringo reads and writes story and RFC state through trailmap. A ringo
 change is caught when the pin is bumped, which `pnpm ringo:pin` flags on the
 box.
 
@@ -90,8 +93,8 @@ ringo must not drop a webhook event because trailmap is busy or redeploying.
 - **ringo restarting while events are queued**: GitHub redelivers anything that
   was not acknowledged, which is why the acknowledgement follows the commit.
 
-ringo implements this in `vendor/ringo/db/taskswrite.go`, vendored at ringo pin
-`bd783e9` (`webhook/taskswrite.go` in ringo's own source, btwhooks `0eeb2e1`):
+ringo implements this in `vendor/ringo/db/taskswrite.go`, vendored since ringo
+pin `bd783e9` (`webhook/taskswrite.go` in ringo's own source, btwhooks `0eeb2e1`):
 `tasksWriter.Commit` queues a transaction and returns once it is committed,
 retrying `SQLITE_BUSY`, `SQLITE_LOCKED` and the schema errors (`no such column`,
 `no such table`, `has no column named`) on that backoff, and `AckAfterCommit`
