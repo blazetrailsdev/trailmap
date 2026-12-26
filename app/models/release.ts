@@ -179,7 +179,7 @@ async function readCatalog(registry: string): Promise<Catalog> {
 export async function releasePullRequests(): Promise<Map<string, { pr: number; sha: string | null }>> {
   const byVersion = new Map<string, { pr: number; sha: string | null }>();
   if (!hasStatsDatabase()) return byVersion;
-  const rows = await PullRequest.where("title LIKE ?", "chore(release): v%").toArray();
+  const rows = await PullRequest.where({ repository: "blazetrailsdev/trails" }).where("title LIKE ?", "chore(release): v%").toArray();
   for (const row of rows) {
     const version = releaseTitleVersion(row.title);
     if (version !== null && row.merged_at) byVersion.set(version, { pr: row.number, sha: row.merge_commit_sha });

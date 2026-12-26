@@ -100,4 +100,16 @@ describe("syncCompareStats", () => {
     expect(await syncCompareStats("reparse")).toBe(1);
     expect(await select("SELECT misplaced FROM api_compare_stats")).toEqual([{ misplaced: 2 }]);
   }, 60_000);
+
+  it("leaves another repository's log alone", async () => {
+    await warningsOf(...GOOD);
+    const adapter = await StatsSyncRecord.leaseConnection();
+    await adapter.execute("UPDATE raw_job_logs SET repository = 'blazetrailsdev/other', merge_commit_sha = 'theirs'");
+
+    expect(await syncCompareStats("latest")).toBe(0);
+    expect(await syncCompareStats("reparse")).toBe(0);
+    expect(await select("SELECT DISTINCT merge_commit_sha, repository FROM api_compare_stats")).toEqual([
+      { merge_commit_sha: "abc", repository: "blazetrailsdev/trails" },
+    ]);
+  }, 60_000);
 });

@@ -163,6 +163,32 @@ describe("syncWorkflowRuns", () => {
   }, 120_000);
 });
 
+describe("with another repository's rows", () => {
+  const OTHER = "blazetrailsdev/other";
+
+  it("asks for a commit whose number only the other repository has settled", async () => {
+    await execute(`INSERT INTO pull_requests (number, repository, merge_commit_sha, merged_at) VALUES
+      (12, 'blazetrailsdev/trails', 'ours', '${OLD}'), (12, '${OTHER}', 'theirs', '${OLD}'), (13, '${OTHER}', 'theirs13', '${OLD}')`);
+    await execute(`INSERT INTO checked_merge_commits (pr_number, repository) VALUES (12, '${OTHER}')`);
+
+    const calls = await callsOf(() => syncWorkflowRuns("latest"));
+    expect(calls.flatMap((c) => /head_sha=(\w+)/.exec(c)?.[1] ?? [])).toEqual(["ours"]);
+    expect(await values("SELECT repository FROM checked_merge_commits ORDER BY repository")).toEqual([
+      OTHER,
+      "blazetrailsdev/trails",
+    ]);
+  }, 120_000);
+
+  it("asks for no annotations of the other repository's jobs", async () => {
+    await execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, repository) VALUES
+      (1, 'ours', 12, 'blazetrailsdev/trails'), (2, 'theirs', 12, '${OTHER}')`);
+    await execute(`INSERT INTO workflow_jobs (id, run_id, name, conclusion) VALUES (10, 1, 'Lint', 'success'), (20, 2, 'Lint', 'success')`);
+
+    const calls = await callsOf(() => syncCheckAnnotations("latest"));
+    expect(calls.flatMap((c) => /check-runs\/(\d+)/.exec(c)?.[1] ?? [])).toEqual(["10"]);
+  }, 120_000);
+});
+
 describe("isSettledMerge", () => {
   const now = Date.parse("2026-12-14T12:00:00Z");
   const ago = (ms: number) => new Date(now - ms).toISOString();

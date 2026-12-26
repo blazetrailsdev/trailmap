@@ -57,16 +57,17 @@ export interface PackageSummaryJson {
 
 /**
  * Upsert one commit's summary. The per-commit tables gain its rows; the three
- * latest-only tables are replaced, but only when `latest` says this commit is
- * the newest one synced so far.
+ * latest-only tables have the repository's rows replaced, but only when `latest`
+ * says this commit is the newest one of that repository synced so far.
  */
 export async function storePackageSummary(
   summary: PackageSummaryJson,
+  repository: string,
   mergeCommitSha: string,
   prNumber: number,
   latest: boolean,
 ): Promise<void> {
-  const key = { merge_commit_sha: mergeCommitSha, pr_number: prNumber };
+  const key = { merge_commit_sha: mergeCommitSha, pr_number: prNumber, repository };
   const meta: Record<string, unknown>[] = [];
   const tags: Record<string, unknown>[] = [];
   const marks: Record<string, unknown>[] = [];
@@ -167,9 +168,9 @@ export async function storePackageSummary(
     }
     if (!latest) return;
 
-    await PackageTagSite.deleteAll();
-    await PackageSkipTest.deleteAll();
-    await ClaudeMdSection.deleteAll();
+    await PackageTagSite.where({ repository }).deleteAll();
+    await PackageSkipTest.where({ repository }).deleteAll();
+    await ClaudeMdSection.where({ repository }).deleteAll();
     const sites = summary.tagSites.map((s) => ({
       ...key,
       package: s.package,

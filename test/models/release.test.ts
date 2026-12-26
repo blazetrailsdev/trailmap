@@ -367,6 +367,10 @@ describe("releasePullRequests", () => {
            (11127, 'chore(release): v0.1.0-alpha0.9', 'abc', ''),
            (11128, 'fix(arel): chore(release): v1', 'def', '2026-12-05T02:00:00Z')`,
       );
+      await adapter.execute(
+        `INSERT INTO pull_requests (number, repository, title, merge_commit_sha, merged_at) VALUES
+           (11126, 'blazetrailsdev/other', 'chore(release): v0.1.0-alpha0.8', 'other', '2026-12-06T01:07:16Z')`,
+      );
       const prs = await releasePullRequests();
       expect([...prs]).toEqual([["0.1.0-alpha0.8", { pr: 11126, sha: "87f7f0e" }]]);
     } finally {

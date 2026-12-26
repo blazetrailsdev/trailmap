@@ -1,15 +1,15 @@
 import { Stats } from "./stats.ts";
 
 /**
- * A merged trails PR, as the stats cron recorded it.
+ * A merged PR, as the stats cron recorded it.
  *
  * Only two of its columns matter to the parity page, and they are the reason
  * this model exists at all: the comparison tables carry no timestamp, so the
  * time axis of every chart comes from `merged_at` here.
  *
- * `number` is the primary key, not `id` — the cron keys on the GitHub PR
- * number and the table has no `id` column. `primaryKey` says so; without it
- * trails looks for `id` and every lookup fails on a column that is not there.
+ * `(number, repository)` is the primary key, not `id`: a PR number is unique
+ * only within its repository, and the table has no `id` column. `primaryKey`
+ * says so; without it trails looks for `id` and every lookup fails.
  *
  * The comparison tables are joined on `merge_commit_sha`, not on
  * `pr_number`, even though both columns exist and `pr_number` is the obvious
@@ -22,12 +22,14 @@ import { Stats } from "./stats.ts";
  */
 export class PullRequest extends Stats {
   static {
-    this.primaryKey = "number";
+    this.primaryKey = ["number", "repository"];
   }
 
   // The stats-sync cron owns this schema, so trails-tsc has none to read.
   // Story: trails-tsc-type-models-on-unowned-schema.
   declare number: number;
+  /** `owner/name`. */
+  declare repository: string;
   declare title: string | null;
   declare author: string | null;
   declare branch: string | null;

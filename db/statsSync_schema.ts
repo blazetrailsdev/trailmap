@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async (ctx) => {
+await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_26_000001 }, async (ctx) => {
   await ctx.createTable("api_call_args_stats", { force: "cascade" }, (t) => {
     t.string("merge_commit_sha");
     t.integer("pr_number");
@@ -22,6 +22,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("total");
     t.float("percent");
     t.integer("mismatched", { default: 0 });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package"], { name: "index_api_call_args_stats_on_merge_commit_sha_and_package", unique: true });
   });
 
@@ -33,6 +34,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("total");
     t.float("percent");
     t.integer("mismatched", { default: 0 });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package"], { name: "index_api_calls_stats_on_merge_commit_sha_and_package", unique: true });
   });
 
@@ -44,6 +46,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("total");
     t.float("percent");
     t.integer("missing", { default: 0 });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package"], { name: "idx_on_merge_commit_sha_package_f79e5b7e56", unique: true });
   });
 
@@ -56,6 +59,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.float("percent");
     t.integer("misplaced", { default: 0 });
     t.integer("missing", { default: 0 });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package"], { name: "index_api_compare_stats_on_merge_commit_sha_and_package", unique: true });
   });
 
@@ -72,7 +76,9 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.index(["run_id"], { name: "index_check_annotations_on_run_id" });
   });
 
-  await ctx.createTable("checked_merge_commits", { primaryKey: "pr_number", force: "cascade" }, (t) => {
+  await ctx.createTable("checked_merge_commits", { primaryKey: ["pr_number","repository"], force: "cascade" }, (t) => {
+    t.integer("pr_number", { null: false });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.string("merge_commit_sha");
     t.string("checked_at");
   });
@@ -84,6 +90,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("heading");
     t.string("anchor");
     t.text("lede");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
   });
 
   await ctx.createTable("compare_logs", { force: "cascade" }, (t) => {
@@ -91,18 +98,21 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("pr_number");
     t.string("step_name");
     t.text("log_output");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "step_name"], { name: "index_compare_logs_on_merge_commit_sha_and_step_name", unique: true });
   });
 
   await ctx.createTable("empty_job_annotations", { primaryKey: "job_id", force: "cascade" }, (t) => {
     t.integer("pr_number");
     t.string("checked_at");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
   });
 
   await ctx.createTable("expired_job_logs", { primaryKey: "job_id", force: "cascade" }, (t) => {
     t.string("job_name");
     t.integer("pr_number");
     t.string("checked_at");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
   });
 
   await ctx.createTable("package_file_stats", { force: "cascade" }, (t) => {
@@ -115,6 +125,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("methods_missing");
     t.integer("tests_matched");
     t.integer("tests_total");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package", "rails_file"], { name: "idx_on_merge_commit_sha_package_rails_file_25cf215e57", unique: true });
   });
 
@@ -126,6 +137,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("value");
     t.integer("matched");
     t.integer("total");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package", "mark"], { name: "idx_on_merge_commit_sha_package_mark_03723efcc0", unique: true });
   });
 
@@ -138,6 +150,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("claude_md");
     t.string("compare_keys");
     t.text("coverage");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package"], { name: "index_package_meta_on_merge_commit_sha_and_package", unique: true });
   });
 
@@ -148,6 +161,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("file");
     t.string("test_name");
     t.string("cited_anchor");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
   });
 
   await ctx.createTable("package_tag_sites", { force: "cascade" }, (t) => {
@@ -160,6 +174,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("line");
     t.string("declaration");
     t.string("cited_anchor");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
   });
 
   await ctx.createTable("package_tag_stats", { force: "cascade" }, (t) => {
@@ -169,6 +184,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("tag");
     t.string("receipt");
     t.integer("count");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package", "tag", "receipt"], { name: "idx_on_merge_commit_sha_package_tag_receipt_b6f2630c7a", unique: true });
   });
 
@@ -182,7 +198,8 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("path");
     t.text("diff_hunk");
     t.integer("in_reply_to_id");
-    t.index(["pr_number"], { name: "index_pr_comments_on_pr_number" });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository"], { name: "index_pr_comments_on_pr_number_and_repository" });
   });
 
   await ctx.createTable("pr_commits", { force: "cascade" }, (t) => {
@@ -191,7 +208,8 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.text("message");
     t.string("author");
     t.string("authored_at");
-    t.index(["pr_number", "sha"], { name: "index_pr_commits_on_pr_number_and_sha", unique: true });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository", "sha"], { name: "index_pr_commits_on_pr_number_and_repository_and_sha", unique: true });
   });
 
   await ctx.createTable("pr_files", { force: "cascade" }, (t) => {
@@ -202,7 +220,8 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("deletions");
     t.integer("changes");
     t.text("patch");
-    t.index(["pr_number", "filename"], { name: "index_pr_files_on_pr_number_and_filename", unique: true });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository", "filename"], { name: "index_pr_files_on_pr_number_and_repository_and_filename", unique: true });
   });
 
   await ctx.createTable("pr_linked_issues", { force: "cascade" }, (t) => {
@@ -210,7 +229,8 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("issue_number");
     t.string("issue_title");
     t.string("issue_state");
-    t.index(["pr_number", "issue_number"], { name: "index_pr_linked_issues_on_pr_number_and_issue_number", unique: true });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository", "issue_number"], { name: "idx_on_pr_number_repository_issue_number_f7aa03e38b", unique: true });
   });
 
   await ctx.createTable("pr_reactions", { primaryKey: "reaction_id", force: "cascade" }, (t) => {
@@ -218,7 +238,8 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("user");
     t.string("content");
     t.string("created_at");
-    t.index(["pr_number"], { name: "index_pr_reactions_on_pr_number" });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository"], { name: "index_pr_reactions_on_pr_number_and_repository" });
     t.index(["reaction_id"], { name: "index_pr_reactions_on_reaction_id", unique: true });
   });
 
@@ -226,7 +247,8 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("pr_number");
     t.string("reviewer");
     t.string("reviewer_type");
-    t.index(["pr_number", "reviewer", "reviewer_type"], { name: "idx_on_pr_number_reviewer_reviewer_type_f471de1c8d", unique: true });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository", "reviewer", "reviewer_type"], { name: "idx_on_pr_number_repository_reviewer_reviewer_type_2a50c15453", unique: true });
   });
 
   await ctx.createTable("pr_reviews", { force: "cascade" }, (t) => {
@@ -237,7 +259,8 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("submitted_at");
     t.string("source", { default: "github" });
     t.string("source_path");
-    t.index(["pr_number"], { name: "index_pr_reviews_on_pr_number" });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository"], { name: "index_pr_reviews_on_pr_number_and_repository" });
     t.index(["source_path"], { name: "index_pr_reviews_on_source_path", unique: true });
   });
 
@@ -248,10 +271,13 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("created_at");
     t.string("label_name");
     t.text("body");
-    t.index(["pr_number"], { name: "index_pr_timeline_events_on_pr_number" });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
+    t.index(["pr_number", "repository"], { name: "index_pr_timeline_events_on_pr_number_and_repository" });
   });
 
-  await ctx.createTable("pull_requests", { primaryKey: "number", force: "cascade" }, (t) => {
+  await ctx.createTable("pull_requests", { primaryKey: ["number","repository"], force: "cascade" }, (t) => {
+    t.integer("number", { null: false });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.string("title");
     t.string("author");
     t.string("branch");
@@ -284,6 +310,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.string("merge_commit_sha");
     t.integer("pr_number");
     t.text("log_output");
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha"], { name: "index_raw_job_logs_on_merge_commit_sha" });
     t.index(["run_id"], { name: "index_raw_job_logs_on_run_id" });
   });
@@ -309,6 +336,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("misplaced", { default: 0 });
     t.integer("assertion_count_mismatch", { default: 0 });
     t.integer("assertion_kind_mismatch", { default: 0 });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["merge_commit_sha", "package"], { name: "index_test_compare_stats_on_merge_commit_sha_and_package", unique: true });
   });
 
@@ -335,6 +363,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_24_000001 }, async
     t.integer("duration_seconds");
     t.string("workflow_name");
     t.integer("run_attempt", { default: 1 });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["head_sha"], { name: "index_workflow_runs_on_head_sha" });
   });
 
