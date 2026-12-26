@@ -36,6 +36,18 @@ describe("classifyCompareStep", () => {
     }
   });
 
+  it("maps the commands of the first merges", () => {
+    expect(classifyCompareStep("npm run api:compare")).toBe("api_compare");
+    expect(classifyCompareStep("npm run test:compare")).toBe("test_compare");
+    expect(classifyCompareStep("npm run convention:compare")).toBe("test_compare");
+    expect(
+      classifyCompareStep("cd scripts/api-compare && npx tsx extract-ts-api.ts && npx tsx compare.ts"),
+    ).toBe("api_compare");
+    expect(classifyCompareStep("cd scripts/test-compare && npx tsx convention-compare.ts")).toBe("test_compare");
+    expect(classifyCompareStep("cd scripts/api-compare && ruby extract-ruby-api.rb")).toBeNull();
+    expect(classifyCompareStep("cd scripts/test-compare && ruby extract-ruby-tests.rb")).toBeNull();
+  });
+
   it("ignores steps the sync does not parse", () => {
     for (const cmd of [
       "pnpm install --frozen-lockfile",
