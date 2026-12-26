@@ -10,7 +10,8 @@ known = [
   [ "trails", "The framework. Rails, in TypeScript." ],
   [ "trailmap", "The task domain as a trails application — this app." ],
   [ RepoScope::CONTENT_REPO, "RFCs, stories and the CLI that ingests them." ],
-  [ "ringo", "The fleet's webhook process and dashboard." ]
+  [ "ringo", "The fleet's webhook process and dashboard." ],
+  [ "sidekiq", "Sidekiq, in TypeScript. LGPL-3.0, apart from trails." ]
 ]
 known.each do |name, description|
   if (existing = Repository.find_by_nwo(owner.login, name))

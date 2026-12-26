@@ -57,6 +57,7 @@ if (!hasHubDatabase()) {
     ["trailmap", "The task domain as a trails application — this app."],
     [CONTENT_REPO, "RFCs, stories and the CLI that ingests them."],
     ["ringo", "The fleet's webhook process and dashboard."],
+    ["sidekiq", "Sidekiq, in TypeScript. LGPL-3.0, apart from trails."],
   ];
   for (const [name, description] of known) {
     const existing = await Repository.findByNwo(owner.login, name);

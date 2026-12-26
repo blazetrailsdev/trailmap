@@ -51,7 +51,12 @@ export function fleetRepos(): FleetRepo[] {
  * The repos the spawn dialog offers first, in this order: the ones spawned
  * into most. Every other repo follows them by name.
  */
-export const SPAWN_ORDER: readonly string[] = ["blazetrailsdev/trails", "blazetrailsdev/trailmap", "blazetrailsdev/tasks"];
+export const SPAWN_ORDER: readonly string[] = [
+  "blazetrailsdev/trails",
+  "blazetrailsdev/trailmap",
+  "blazetrailsdev/tasks",
+  "blazetrailsdev/sidekiq",
+];
 
 /**
  * ringo's origin does NOT live here. It is `Setting.ringoBase()`
