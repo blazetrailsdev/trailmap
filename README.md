@@ -305,13 +305,13 @@ a 302 to the login page, which the gate reports as such rather than diffing a
 redirect. Every difference lands in `tmp/page-equivalence-problems.txt`; the
 terminal shows the first twenty.
 
-It has a deadline, and a quieter one than "cannot run". Once
-`land-the-ringo-read-model-deletion` moves ringo's `loadIndex` onto trailmap's
-own API, ringo's show pages render from data trailmap produced — and this gate
-keeps running and keeps reporting EQUIVALENT while comparing trailmap against
-itself. It goes circular, not red. A green check that proves nothing looks
-exactly like one that proves something, so the window in which it is an
-independent check closes the moment that story lands.
+**It is no longer an independent check.** ringo reads its index from trailmap's
+own API since btwhooks `3409c5d`, and `8cfc9cb` deleted its read model, so
+ringo's show pages render from data trailmap produced. This gate still runs and
+can still report EQUIVALENT, but it compares trailmap against itself: it went
+circular, not red. A green check that proves nothing looks exactly like one
+that proves something, so do not cite a run of it as evidence. The recording
+below is the independent check that remains.
 
 One divergence is expected and is counted rather than failed: ringo serves its
 story show page through the BACKLOG's query, which hides every story under a
@@ -320,7 +320,7 @@ closed RFC, so a permalink to finished work 404s there and renders here.
 ## The recorded show-page snapshot, and when to re-record it
 
 `pnpm gate:snapshot` (`scripts/gate-page-snapshot.ts`) is the CI half, and it
-exists because of that deadline. `pnpm gate:pages --record` captured what
+exists because that was coming. `pnpm gate:pages --record` captured what
 ringo's pages SAY — extracted facts, never HTML — for all 8,953 pages while
 ringo still had its own read model, and this replays them:
 
@@ -361,7 +361,8 @@ page saying so — ringo never did — and the stories recorded as `exempt` (pag
 ringo hid) are checked for being served, not for their pill.
 
 **Re-recording is deliberate, and a diff to either file is reviewed as a change
-to what the pages say.** It is legitimate in exactly two cases:
+to what the pages say.** While ringo had its own read model it was legitimate
+in exactly two cases (it no longer is; see the end of this section):
 
 - **A show page's markup changed on trailmap's side** in a way the extractors
   in `scripts/page-extract.ts` read — a class rename, a moved badge. Fix the
@@ -380,10 +381,11 @@ dump finds nothing moved. It gives up, writing nothing, after five rounds.
 
 It is NOT legitimate to re-record because the gate went red and the fixture is
 what stands between you and a green check. That is the defect the gate exists
-to find. Re-recording also needs ringo's own read model still standing: the
-recorder refuses to write anything unless the run it rides along with is
-equivalent, and after `land-the-ringo-read-model-deletion` an equivalent run no
-longer proves anything, so the fixture cannot honestly be regenerated at all.
+to find. Re-recording also needed ringo's own read model: the recorder refuses
+to write anything unless the run it rides along with is equivalent, and with
+that model deleted (btwhooks `8cfc9cb`) an equivalent run no longer proves
+anything. So the fixture cannot honestly be regenerated at all, and the one
+committed is the last.
 
 ## The two ringo gates in CI
 
