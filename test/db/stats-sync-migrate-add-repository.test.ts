@@ -44,6 +44,9 @@ describe("AddRepositoryToStatsTables", () => {
       await expect(
         adapter.execute(`INSERT INTO pull_requests (number, repository) VALUES (12, '${other}')`),
       ).rejects.toThrow(/UNIQUE/);
+
+      await expect(context.rollback()).rejects.toThrow(/not reversible/);
+      expect(await q("SELECT COUNT(*) AS n FROM pull_requests")).toEqual([{ n: 3 }]);
     } finally {
       await Base.establishConnection();
       delete writable["STATS_SYNC_DB"];
