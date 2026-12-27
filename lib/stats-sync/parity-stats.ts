@@ -5,15 +5,6 @@ import { ApiCompareStat } from "../../app/models/stats-sync/api-compare-stat.ts"
 import { RunCoverage } from "../../app/models/stats-sync/run-coverage.ts";
 import { TestCompareStat } from "../../app/models/stats-sync/test-compare-stat.ts";
 
-/** Where a `parity-outputs-<sha>` artifact holds the file. */
-export const PARITY_STATS_PATH = "packages/parity/lib/output/parity-stats.v1.json";
-
-/**
- * When the push run of trails#11883, the first to upload the file, was created.
- * It is a time because PRs do not merge in number order.
- */
-export const FIRST_PARITY_STATS_RUN_AT = "2026-12-26T13:39:36Z";
-
 type Figures = Record<string, number>;
 
 /** The shape of trails' `packages/parity/lib/parity-stats.v1.schema.json`. */

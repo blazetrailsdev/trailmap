@@ -7,6 +7,8 @@ import { syncCompareStats } from "../../lib/stats-sync/sync.ts";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
 
+const TRAILS = "blazetrailsdev/trails";
+
 // Rails' `self.use_transactional_tests = false`: this file opens, migrates and
 // deletes its own stats-sync database, as test/lib/stats-sync.test.ts does.
 withoutTransactionalTests(TestCase);
@@ -52,7 +54,7 @@ async function warningsOf(...steps: string[]): Promise<string[]> {
   await adapter.execute(`INSERT INTO raw_job_logs (job_id, run_id, job_name, merge_commit_sha, pr_number, log_output)
     VALUES (1, 1, 'Rails API/Test Comparison', 'abc', 7, '${steps.join("\n")}')`);
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  await syncCompareStats("latest");
+  await syncCompareStats(TRAILS, "latest");
   return warn.mock.calls.map(([line]) => String(line).trim());
 }
 
@@ -95,9 +97,9 @@ describe("syncCompareStats", () => {
     await adapter.execute("INSERT INTO api_calls_stats (merge_commit_sha, package) VALUES ('abc', 'all')");
     await adapter.execute("UPDATE api_compare_stats SET misplaced = 0");
 
-    expect(await syncCompareStats("latest")).toBe(0);
+    expect(await syncCompareStats(TRAILS, "latest")).toBe(0);
     expect(await select("SELECT misplaced FROM api_compare_stats")).toEqual([{ misplaced: 0 }]);
-    expect(await syncCompareStats("reparse")).toBe(1);
+    expect(await syncCompareStats(TRAILS, "reparse")).toBe(1);
     expect(await select("SELECT misplaced FROM api_compare_stats")).toEqual([{ misplaced: 2 }]);
   }, 60_000);
 
@@ -106,8 +108,8 @@ describe("syncCompareStats", () => {
     const adapter = await StatsSyncRecord.leaseConnection();
     await adapter.execute("UPDATE raw_job_logs SET repository = 'blazetrailsdev/other', merge_commit_sha = 'theirs'");
 
-    expect(await syncCompareStats("latest")).toBe(0);
-    expect(await syncCompareStats("reparse")).toBe(0);
+    expect(await syncCompareStats(TRAILS, "latest")).toBe(0);
+    expect(await syncCompareStats(TRAILS, "reparse")).toBe(0);
     expect(await select("SELECT DISTINCT merge_commit_sha, repository FROM api_compare_stats")).toEqual([
       { merge_commit_sha: "abc", repository: "blazetrailsdev/trails" },
     ]);

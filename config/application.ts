@@ -43,6 +43,7 @@ export class Trailmap extends Application {
     this.config.x.tasks.dir = env.TASKS_DIR;
     this.config.x.trails.dir = env.TRAILS_DIR;
     this.config.x.deploys.logsDir = env.DEPLOY_LOGS_DIR;
+    this.config.x.statsSync.repositories = env.STATS_SYNC_REPOS;
     this.config.x.preview.pr = env.TRAILMAP_PREVIEW;
     this.config.x.webPush.publicKey = env.VAPID_PUBLIC_KEY;
     this.config.x.webPush.privateKey = env.VAPID_PRIVATE_KEY;

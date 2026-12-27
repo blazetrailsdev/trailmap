@@ -2,6 +2,7 @@ import { RunCoverage } from "../../app/models/stats-sync/run-coverage.ts";
 
 /** A commit whose compare stats no run could read yet, and why. */
 export interface UnreadStats {
+  repository: string;
   sha: string;
   prNumber: number;
   problem: string;
@@ -15,6 +16,7 @@ export async function unmailedUnreadStats(): Promise<UnreadStats[]> {
     .order({ pr_number: "desc" })
     .toArray();
   return rows.map((row) => ({
+    repository: String(row.repository),
     sha: String(row.merge_commit_sha),
     prNumber: Number(row.pr_number),
     problem: String(row.reason),

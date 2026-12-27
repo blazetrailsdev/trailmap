@@ -72,7 +72,7 @@ describe("syncParityOutputs", () => {
         VALUES (1, 'abc', 7, 'push', 'success', 'CI'), (2, 'def', 6, 'push', 'success', 'CI'),
         (3, 'old', 5, 'push', 'success', 'CI')`);
 
-      expect(await syncParityOutputs("latest")).toEqual({ summaries: 2, stats: 0 });
+      expect(await syncParityOutputs(TRAILS, "latest")).toEqual({ summaries: 2, stats: 0 });
       const q = async (sql: string) => (await adapter.selectAll(sql)).toArray();
 
       expect(
@@ -165,7 +165,7 @@ describe("syncParityOutputs", () => {
       ]);
 
       getFs().writeFileSync(getPath().join(dir, "calls"), "");
-      expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
+      expect(await syncParityOutputs(TRAILS, "latest")).toEqual({ summaries: 0, stats: 0 });
       // An artifact recorded as gone is not asked for again.
       expect(getFs().readFileSync(getPath().join(dir, "calls"), "utf-8")).not.toContain("run download 2 ");
 
@@ -174,7 +174,7 @@ describe("syncParityOutputs", () => {
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES (4, 'new', 9, 'push', 'success', 'CI'), (5, 'mid', 8, 'push', 'success', 'CI'),
         (6, 'bare', 4, 'push', 'success', 'CI')`);
-      expect(await syncParityOutputs("latest")).toEqual({ summaries: 2, stats: 0 });
+      expect(await syncParityOutputs(TRAILS, "latest")).toEqual({ summaries: 2, stats: 0 });
       expect(await q("SELECT COUNT(*) AS n FROM package_tag_sites")).toEqual([{ n: 0 }]);
       expect(await q("SELECT COUNT(*) AS n FROM package_skip_tests")).toEqual([{ n: 0 }]);
       expect(await q("SELECT merge_commit_sha, anchor FROM claude_md_sections")).toEqual([
@@ -202,12 +202,12 @@ describe("syncParityOutputs", () => {
         .mockImplementationOnce(create as never)
         .mockRejectedValueOnce(new RateLimitExhaustedError(0));
       try {
-        await expect(syncParityOutputs("latest")).rejects.toThrow(RateLimitExhaustedError);
+        await expect(syncParityOutputs(TRAILS, "latest")).rejects.toThrow(RateLimitExhaustedError);
       } finally {
         record.mockRestore();
       }
       expect(takeSummarylessArtifacts()).toEqual([
-        { sha: "moved", prNumber: 9800, entries: ["api-compare.json", "coverage"] },
+        { repository: TRAILS, sha: "moved", prNumber: 9800, entries: ["api-compare.json", "coverage"] },
       ]);
       expect(takeSummarylessArtifacts()).toEqual([]);
       await adapter.execute("DELETE FROM workflow_runs WHERE id = 8");
@@ -264,7 +264,7 @@ describe("syncParityOutputs", () => {
       // A scoped run's summary holds one package, so it settles its commit and stores nothing.
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES (9, 'scoped', 9999, 'push', 'success', 'CI')`);
-      expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
+      expect(await syncParityOutputs(TRAILS, "latest")).toEqual({ summaries: 0, stats: 0 });
       expect(await q("SELECT COUNT(*) AS n FROM package_meta WHERE merge_commit_sha = 'scoped'")).toEqual([{ n: 0 }]);
       expect(await q("SELECT COUNT(*) AS n FROM sync_log WHERE missing_artifact = 'scoped'")).toEqual([{ n: 1 }]);
       expect(await q("SELECT DISTINCT merge_commit_sha FROM claude_md_sections")).toEqual([{ merge_commit_sha: "new" }]);
@@ -273,9 +273,9 @@ describe("syncParityOutputs", () => {
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES ${values.join(", ")}`);
       writable["STATS_SYNC_LOG"] = getPath().join(dir, "sync.log");
-      await syncParityOutputs("latest");
+      await syncParityOutputs(TRAILS, "latest");
       expect(getFs().readFileSync(writable["STATS_SYNC_LOG"], "utf-8")).toContain(
-        "[sync-stats] parity outputs: filled the 50-row cap; any rows left wait for the next run\n",
+        "[sync-stats] blazetrailsdev/trails parity outputs: filled the 50-row cap; any rows left wait for the next run\n",
       );
       delete writable["STATS_SYNC_LOG"];
       await StatsSyncRecord.removeConnection();

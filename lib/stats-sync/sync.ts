@@ -34,10 +34,9 @@ import { isTransientGhError } from "./gh-transient-error.ts";
 import { isExpiredJobLogError } from "./expired-job-log.ts";
 import { isSettledMerge } from "./settled-merge.ts";
 import { storePackageSummary, type PackageSummaryJson } from "./package-summary.ts";
-import { FIRST_PARITY_STATS_RUN_AT, PARITY_STATS_PATH, ParityStatsShapeError, parseParityStats, storeParityStats } from "./parity-stats.ts";
+import { ParityStatsShapeError, parseParityStats, storeParityStats } from "./parity-stats.ts";
+import { layoutOf } from "./repository-layout.ts";
 
-const REPO = "blazetrailsdev/trails";
-const [REPO_OWNER, REPO_NAME] = REPO.split("/");
 /** The CI job that runs the whole comparison and uploads `parity-outputs-<sha>`. */
 const FULL_JOB = "Rails API/Test Comparison";
 
@@ -90,7 +89,8 @@ export function logGhFailure(error: unknown): void {
 
 /**
  * Every `--latest` work query takes at most this many rows. Each was kept, not
- * raised or paged: an hourly run drains 1,200 rows a day per queue, and the run
+ * raised or paged: an hourly run drains 1,200 rows a day per queue and
+ * repository, whatever the others have waiting, and the run
  * deadline (`syncLatest`) bounds a run's length better than a smaller cap could.
  * A run that fills a cap says so, so a backlog is visible in STATS_SYNC_LOG. A
  * queue of exactly 50 also fills it: the line says more rows may be waiting.
@@ -101,9 +101,9 @@ function latestLimit(mode: string): string {
   return mode === "latest" ? `LIMIT ${LATEST_BATCH}` : "";
 }
 
-async function noteCap(mode: string, queue: string, rows: number): Promise<void> {
+async function noteCap(repository: string, mode: string, queue: string, rows: number): Promise<void> {
   if (mode !== "latest" || rows < LATEST_BATCH) return;
-  await note(`${queue}: filled the ${LATEST_BATCH}-row cap; any rows left wait for the next run`);
+  await note(`${repository} ${queue}: filled the ${LATEST_BATCH}-row cap; any rows left wait for the next run`);
 }
 
 /** One `[sync-stats]` line, on the console and in the job's log (STATS_SYNC_LOG). */
@@ -119,15 +119,15 @@ async function note(text: string): Promise<void> {
   }
 }
 
-/** Raised by `gh` once `syncLatest`'s wall-clock deadline has passed. */
+/** Raised by `gh` once the repository's share of `syncLatest`'s deadline has passed. */
 export class SyncDeadlineExceededError extends Error {
   constructor(minutes: number) {
-    super(`Stopping: the run passed its ${minutes}-minute deadline`);
+    super(`Stopping: the sync passed its ${Math.round(minutes)}-minute deadline`);
   }
 }
 
-// A per-item `catch` rethrows these: each ends the whole run, not one item.
-function stopsTheRun(err: unknown): boolean {
+// A per-item `catch` rethrows these: each ends the repository's sync, not one item.
+function stopsTheRepository(err: unknown): boolean {
   return err instanceof RateLimitExhaustedError || err instanceof SyncDeadlineExceededError;
 }
 
@@ -157,6 +157,9 @@ function banner(name: string) {
 export function currentStage(): string {
   return stage;
 }
+
+/** What `gh` says when GitHub refuses a call for its rate. */
+export const RATE_LIMIT_RE = /rate limit|secondary rate|abuse detection/i;
 
 export class RateLimitExhaustedError extends Error {
   constructor(remaining: number) {
@@ -237,7 +240,7 @@ async function gh(args: string): Promise<string> {
       logGhFailure(err);
       checkDeadline();
       const msg = err instanceof Error ? err.message : String(err);
-      if (/rate limit|secondary rate|abuse detection/i.test(msg) && attempt < MAX_RETRIES) {
+      if (RATE_LIMIT_RE.test(msg) && attempt < MAX_RETRIES) {
         const backoffMs = Math.min(120_000, 5_000 * Math.pow(2, attempt));
         rateLimitCooldownUntil = Date.now() + backoffMs;
         console.warn(
@@ -414,13 +417,13 @@ const PR_FIELDS = [
   "isDraft",
 ].join(",");
 
-function mapPr(pr: GhPrData) {
+function mapPr(repository: string, pr: GhPrData) {
   const endDate = pr.mergedAt ?? pr.closedAt;
   const timeOpenMs =
     endDate && pr.createdAt ? new Date(endDate).getTime() - new Date(pr.createdAt).getTime() : null;
   return {
     number: pr.number,
-    repository: REPO,
+    repository,
     title: pr.title,
     author: pr.author?.login ?? null,
     branch: pr.headRefName,
@@ -447,8 +450,8 @@ function mapPr(pr: GhPrData) {
 
 
 
-async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
-  const rows = await PullRequest.findBySql(`SELECT MAX(number) as number FROM pull_requests WHERE repository = '${REPO}'`);
+async function syncPullRequests(repository: string, mode: "latest" | "refresh"): Promise<number> {
+  const rows = await PullRequest.findBySql(`SELECT MAX(number) as number FROM pull_requests WHERE repository = '${repository}'`);
   const lastSynced = (rows[0]?.readAttribute("number") as number) ?? 0;
   console.log(`Last synced PR: #${lastSynced}`);
 
@@ -456,20 +459,20 @@ async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
 
   const limit = mode === "latest" ? 1000 : 5000;
   const allPrs = await ghJson<GhPrData[]>(
-    `pr list --repo ${REPO} --state all --limit ${limit} --json ${fields} --jq '[.[] | select(.number > ${lastSynced})]'`,
+    `pr list --repo ${repository} --state all --limit ${limit} --json ${fields} --jq '[.[] | select(.number > ${lastSynced})]'`,
   );
 
   console.log(`Found ${allPrs.length} new PRs to sync`);
 
   if (allPrs.length > 0) {
-    await PullRequest.upsertAll(allPrs.map(mapPr), { uniqueBy: ["number", "repository"] });
+    await PullRequest.upsertAll(allPrs.map((pr) => mapPr(repository, pr)), { uniqueBy: ["number", "repository"] });
   }
 
   if (mode === "refresh") {
     const staleCount = (
       await (
         await StatsSyncRecord.leaseConnection()
-      ).selectAll(`SELECT COUNT(*) as cnt FROM pull_requests WHERE state IS NULL`)
+      ).selectAll(`SELECT COUNT(*) as cnt FROM pull_requests WHERE repository = '${repository}' AND state IS NULL`)
     ).toArray();
     const cnt = (staleCount[0] as { cnt: number }).cnt;
     if (cnt > 0) {
@@ -481,26 +484,26 @@ async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
           WHEN merged_at IS NOT NULL THEN 'merged'
           WHEN closed_at IS NOT NULL THEN 'closed'
           ELSE 'open'
-        END WHERE state IS NULL`,
+        END WHERE repository = '${repository}' AND state IS NULL`,
       );
       await (
         await StatsSyncRecord.leaseConnection()
-      ).execute(`UPDATE pull_requests SET is_draft = 0 WHERE is_draft IS NULL`);
+      ).execute(`UPDATE pull_requests SET is_draft = 0 WHERE repository = '${repository}' AND is_draft IS NULL`);
     }
   }
 
   const openRows = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND (state = 'open' OR state IS NULL) ORDER BY number DESC`,
+    `SELECT number FROM pull_requests WHERE repository = '${repository}' AND (state = 'open' OR state IS NULL) ORDER BY number DESC`,
   );
   if (openRows.length > 0) {
     console.log(`Re-fetching ${openRows.length} open PRs to check for state changes...`);
     for (const row of openRows) {
       const num = row.readAttribute("number") as number;
       try {
-        const pr = await ghJson<GhPrData>(`pr view ${num} --repo ${REPO} --json ${fields}`);
-        await PullRequest.upsertAll([mapPr(pr)], { uniqueBy: ["number", "repository"] });
+        const pr = await ghJson<GhPrData>(`pr view ${num} --repo ${repository} --json ${fields}`);
+        await PullRequest.upsertAll([mapPr(repository, pr)], { uniqueBy: ["number", "repository"] });
       } catch (err) {
-        if (stopsTheRun(err)) throw err;
+        if (stopsTheRepository(err)) throw err;
         console.warn(`  Failed to refresh PR #${num}: ${err instanceof Error ? err.message : err}`);
       }
     }
@@ -509,12 +512,12 @@ async function syncPullRequests(mode: "latest" | "refresh"): Promise<number> {
   return allPrs.length;
 }
 
-async function syncPrFiles() {
+async function syncPrFiles(repository: string) {
   const prsToSync = await PullRequest.findBySql(`
     SELECT p.number, p.changed_files FROM pull_requests p
     LEFT JOIN (SELECT pr_number, repository, COUNT(*) as cnt FROM pr_files GROUP BY pr_number, repository) f
       ON f.pr_number = p.number AND f.repository = p.repository
-    WHERE p.repository = '${REPO}' AND (f.cnt IS NULL OR f.cnt != p.changed_files)
+    WHERE p.repository = '${repository}' AND (f.cnt IS NULL OR f.cnt != p.changed_files)
     ORDER BY p.number
   `);
 
@@ -524,15 +527,15 @@ async function syncPrFiles() {
   for (const pr of prsToSync) {
     const number = pr.readAttribute("number") as number;
     try {
-      const files = await ghJson<GhPrFile[]>(`api repos/${REPO}/pulls/${number}/files --paginate`);
+      const files = await ghJson<GhPrFile[]>(`api repos/${repository}/pulls/${number}/files --paginate`);
       await (
         await PrFile.leaseConnection()
-      ).execDelete(`DELETE FROM pr_files WHERE pr_number = ? AND repository = ?`, null, [number, REPO]);
+      ).execDelete(`DELETE FROM pr_files WHERE pr_number = ? AND repository = ?`, null, [number, repository]);
       if (files.length > 0) {
         await PrFile.insertAll(
           files.map((f) => ({
             pr_number: number,
-            repository: REPO,
+            repository,
             filename: f.filename,
             status: f.status,
             additions: f.additions,
@@ -543,7 +546,7 @@ async function syncPrFiles() {
         );
       }
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch files for PR #${number}: ${err instanceof Error ? err.message : err}`,
       );
@@ -551,9 +554,9 @@ async function syncPrFiles() {
   }
 }
 
-async function syncPrCommits() {
+async function syncPrCommits(repository: string) {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND commit_count = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${repository}' AND commit_count = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -562,15 +565,15 @@ async function syncPrCommits() {
   for (const pr of prsToSync) {
     const number = pr.readAttribute("number") as number;
     try {
-      const commits = await ghJson<GhPrCommit[]>(`api repos/${REPO}/pulls/${number}/commits --paginate`);
+      const commits = await ghJson<GhPrCommit[]>(`api repos/${repository}/pulls/${number}/commits --paginate`);
       await (
         await PrCommit.leaseConnection()
-      ).execDelete(`DELETE FROM pr_commits WHERE pr_number = ? AND repository = ?`, null, [number, REPO]);
+      ).execDelete(`DELETE FROM pr_commits WHERE pr_number = ? AND repository = ?`, null, [number, repository]);
       if (commits.length > 0) {
         await PrCommit.insertAll(
           commits.map((c) => ({
             pr_number: number,
-            repository: REPO,
+            repository,
             sha: c.sha,
             message: c.commit.message,
             author: c.commit.author.name,
@@ -578,9 +581,9 @@ async function syncPrCommits() {
           })),
         );
       }
-      await PullRequest.where({ number, repository: REPO }).updateAll({ commit_count: commits.length });
+      await PullRequest.where({ number, repository }).updateAll({ commit_count: commits.length });
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch commits for PR #${number}: ${err instanceof Error ? err.message : err}`,
       );
@@ -588,9 +591,9 @@ async function syncPrCommits() {
   }
 }
 
-async function syncPrComments() {
+async function syncPrComments(repository: string) {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND review_count = -1 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${repository}' AND review_count = -1 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -601,14 +604,14 @@ async function syncPrComments() {
     let totalComments = 0;
     try {
       const issueComments = await ghJson<GhIssueComment[]>(
-        `api repos/${REPO}/issues/${number}/comments --paginate`,
+        `api repos/${repository}/issues/${number}/comments --paginate`,
       );
       if (issueComments.length > 0) {
         await PrComment.upsertAll(
           issueComments.map((c) => ({
             id: c.id,
             pr_number: number,
-            repository: REPO,
+            repository,
             author: c.user?.login ?? null,
             body: c.body,
             created_at: c.created_at,
@@ -624,14 +627,14 @@ async function syncPrComments() {
       totalComments += issueComments.length;
 
       const reviewComments = await ghJson<GhReviewComment[]>(
-        `api repos/${REPO}/pulls/${number}/comments --paginate`,
+        `api repos/${repository}/pulls/${number}/comments --paginate`,
       );
       if (reviewComments.length > 0) {
         await PrComment.upsertAll(
           reviewComments.map((c) => ({
             id: c.id,
             pr_number: number,
-            repository: REPO,
+            repository,
             author: c.user?.login ?? null,
             body: c.body,
             created_at: c.created_at,
@@ -646,13 +649,13 @@ async function syncPrComments() {
       }
       totalComments += reviewComments.length;
 
-      const reviews = await ghJson<GhReview[]>(`api repos/${REPO}/pulls/${number}/reviews --paginate`);
+      const reviews = await ghJson<GhReview[]>(`api repos/${repository}/pulls/${number}/reviews --paginate`);
       if (reviews.length > 0) {
         await PrReview.upsertAll(
           reviews.map((r) => ({
             id: r.id,
             pr_number: number,
-            repository: REPO,
+            repository,
             author: r.user?.login ?? null,
             state: r.state,
             body: r.body,
@@ -662,12 +665,12 @@ async function syncPrComments() {
         );
       }
 
-      await PullRequest.where({ number, repository: REPO }).updateAll({
+      await PullRequest.where({ number, repository }).updateAll({
         comment_count: totalComments,
         review_count: reviews.length,
       });
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch comments for PR #${number}: ${err instanceof Error ? err.message : err}`,
       );
@@ -690,9 +693,9 @@ async function syncPrComments() {
 // review count only. Aggregate over pr_reviews rows when a local-inclusive count
 // is needed.
 
-async function syncPrRequestedReviewers() {
+async function syncPrRequestedReviewers(repository: string) {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND reviewers_synced = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${repository}' AND reviewers_synced = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -702,23 +705,23 @@ async function syncPrRequestedReviewers() {
     const number = pr.readAttribute("number") as number;
     try {
       const resp = await ghJson<GhRequestedReviewers>(
-        `api repos/${REPO}/pulls/${number}/requested_reviewers`,
+        `api repos/${repository}/pulls/${number}/requested_reviewers`,
       );
       const records: { pr_number: number; repository: string; reviewer: string; reviewer_type: string }[] = [];
       for (const user of resp.users) {
-        records.push({ pr_number: number, repository: REPO, reviewer: user.login, reviewer_type: "user" });
+        records.push({ pr_number: number, repository, reviewer: user.login, reviewer_type: "user" });
       }
       for (const team of resp.teams) {
-        records.push({ pr_number: number, repository: REPO, reviewer: team.slug, reviewer_type: "team" });
+        records.push({ pr_number: number, repository, reviewer: team.slug, reviewer_type: "team" });
       }
       if (records.length > 0) {
         await PrRequestedReviewer.upsertAll(records, {
           uniqueBy: ["pr_number", "repository", "reviewer", "reviewer_type"],
         });
       }
-      await PullRequest.where({ number, repository: REPO }).updateAll({ reviewers_synced: 1 });
+      await PullRequest.where({ number, repository }).updateAll({ reviewers_synced: 1 });
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch requested reviewers for PR #${number}: ${err instanceof Error ? err.message : err}`,
       );
@@ -726,9 +729,10 @@ async function syncPrRequestedReviewers() {
   }
 }
 
-async function syncPrLinkedIssues() {
+async function syncPrLinkedIssues(repository: string) {
+  const [owner, name] = repository.split("/");
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND linked_issues_synced = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${repository}' AND linked_issues_synced = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -754,7 +758,7 @@ async function syncPrLinkedIssues() {
             };
           };
         }>(
-          `api graphql -f query='{ repository(owner:"${REPO_OWNER}", name:"${REPO_NAME}") { pullRequest(number: ${number}) { closingIssuesReferences(first:50${afterArg}) { nodes { number title state } pageInfo { hasNextPage endCursor } } } } }'`,
+          `api graphql -f query='{ repository(owner:"${owner}", name:"${name}") { pullRequest(number: ${number}) { closingIssuesReferences(first:50${afterArg}) { nodes { number title state } pageInfo { hasNextPage endCursor } } } } }'`,
         );
         const connection = resp.data.repository.pullRequest.closingIssuesReferences;
         nodes.push(...connection.nodes);
@@ -766,7 +770,7 @@ async function syncPrLinkedIssues() {
         await PrLinkedIssue.upsertAll(
           nodes.map((n) => ({
             pr_number: number,
-            repository: REPO,
+            repository,
             issue_number: n.number,
             issue_title: n.title,
             issue_state: n.state,
@@ -774,9 +778,9 @@ async function syncPrLinkedIssues() {
           { uniqueBy: ["pr_number", "repository", "issue_number"] },
         );
       }
-      await PullRequest.where({ number, repository: REPO }).updateAll({ linked_issues_synced: 1 });
+      await PullRequest.where({ number, repository }).updateAll({ linked_issues_synced: 1 });
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch linked issues for PR #${number}: ${err instanceof Error ? err.message : err}`,
       );
@@ -784,9 +788,9 @@ async function syncPrLinkedIssues() {
   }
 }
 
-async function syncPrTimelineEvents() {
+async function syncPrTimelineEvents(repository: string) {
   const prsToSync = await PullRequest.findBySql(
-    `SELECT number FROM pull_requests WHERE repository = '${REPO}' AND timeline_synced = 0 ORDER BY number`,
+    `SELECT number FROM pull_requests WHERE repository = '${repository}' AND timeline_synced = 0 ORDER BY number`,
   );
 
   if (prsToSync.length === 0) return;
@@ -796,16 +800,16 @@ async function syncPrTimelineEvents() {
     const number = pr.readAttribute("number") as number;
     try {
       const events = await ghJson<GhTimelineEvent[]>(
-        `api repos/${REPO}/issues/${number}/timeline --paginate`,
+        `api repos/${repository}/issues/${number}/timeline --paginate`,
       );
       await (
         await PrTimelineEvent.leaseConnection()
-      ).execDelete(`DELETE FROM pr_timeline_events WHERE pr_number = ? AND repository = ?`, null, [number, REPO]);
+      ).execDelete(`DELETE FROM pr_timeline_events WHERE pr_number = ? AND repository = ?`, null, [number, repository]);
       if (events.length > 0) {
         await PrTimelineEvent.insertAll(
           events.map((e) => ({
             pr_number: number,
-            repository: REPO,
+            repository,
             event_type: e.event,
             actor: e.actor?.login ?? null,
             created_at: e.created_at ?? null,
@@ -814,9 +818,9 @@ async function syncPrTimelineEvents() {
           })),
         );
       }
-      await PullRequest.where({ number, repository: REPO }).updateAll({ timeline_synced: 1 });
+      await PullRequest.where({ number, repository }).updateAll({ timeline_synced: 1 });
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch timeline events for PR #${number}: ${err instanceof Error ? err.message : err}`,
       );
@@ -837,11 +841,11 @@ async function syncPrReactions() {
  * asked about again. A failed call, an unfinished run or a recent merge is not.
  * A run stored before it finished is asked about until it has a conclusion.
  */
-export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"): Promise<number> {
+export async function syncWorkflowRuns(repository: string, mode: "latest" | "refresh" | "backfill"): Promise<number> {
   const limitClause = latestLimit(mode);
   const missingRuns = await PullRequest.findBySql(`
     SELECT DISTINCT merge_commit_sha, number, merged_at FROM pull_requests
-    WHERE pull_requests.repository = '${REPO}'
+    WHERE pull_requests.repository = '${repository}'
     AND merge_commit_sha IS NOT NULL
     AND NOT EXISTS (
       SELECT 1 FROM checked_merge_commits cmc
@@ -860,7 +864,7 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
     ${limitClause}
   `);
 
-  await noteCap(mode, "workflow runs", missingRuns.length);
+  await noteCap(repository, mode, "workflow runs", missingRuns.length);
   if (missingRuns.length === 0) {
     console.log("All workflow runs already synced");
     return 0;
@@ -874,13 +878,13 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
     const number = row.readAttribute("number") as number;
     try {
       const resp = await ghJson<{ workflow_runs: GhWorkflowRun[] }>(
-        `api repos/${REPO}/actions/runs?head_sha=${sha}&per_page=100`,
+        `api repos/${repository}/actions/runs?head_sha=${sha}&per_page=100`,
       );
 
       // Every job list first: a run stored as finished without its jobs reads as one that had none.
       const jobsOf = new Map<number, GhWorkflowJob[]>();
       for (const { id } of resp.workflow_runs)
-        jobsOf.set(id, (await ghJson<{ jobs: GhWorkflowJob[] }>(`api repos/${REPO}/actions/runs/${id}/jobs?per_page=100`)).jobs);
+        jobsOf.set(id, (await ghJson<{ jobs: GhWorkflowJob[] }>(`api repos/${repository}/actions/runs/${id}/jobs?per_page=100`)).jobs);
       for (const run of resp.workflow_runs) {
         const duration =
           run.run_started_at && run.updated_at
@@ -896,7 +900,7 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
               id: run.id,
               head_sha: run.head_sha,
               pr_number: number,
-              repository: REPO,
+              repository,
               event: run.event,
               status: run.status,
               conclusion: run.conclusion,
@@ -970,12 +974,12 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
 
       if (isSettledMerge(row.readAttribute("merged_at") as string | null, resp.workflow_runs)) {
         await CheckedMergeCommit.upsertAll(
-          [{ pr_number: number, repository: REPO, merge_commit_sha: sha, checked_at: new Date().toISOString() }],
+          [{ pr_number: number, repository, merge_commit_sha: sha, checked_at: new Date().toISOString() }],
           { uniqueBy: ["pr_number", "repository"] },
         );
       }
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch workflow runs for PR #${number} (${sha}): ${err instanceof Error ? err.message : err}`,
       );
@@ -990,7 +994,7 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
  * `empty_job_annotations` and not asked about again; a failed call records
  * nothing. A skipped job never ran, so it has none and is never asked about.
  */
-export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfill") {
+export async function syncCheckAnnotations(repository: string, mode: "latest" | "refresh" | "backfill") {
   const limitClause = latestLimit(mode);
   const jobsToSync = (
     await (
@@ -999,7 +1003,7 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
     SELECT wj.id as job_id, wr.id as run_id, wr.pr_number
     FROM workflow_jobs wj
     JOIN workflow_runs wr ON wr.id = wj.run_id
-    WHERE wr.repository = '${REPO}'
+    WHERE wr.repository = '${repository}'
     AND wj.conclusion IS NOT NULL
     AND wj.conclusion <> 'skipped'
     AND NOT EXISTS (
@@ -1013,7 +1017,7 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
   `)
   ).toArray();
 
-  await noteCap(mode, "check annotations", jobsToSync.length);
+  await noteCap(repository, mode, "check annotations", jobsToSync.length);
   if (jobsToSync.length === 0) return;
   console.log(`Backfilling annotations for ${jobsToSync.length} jobs...`);
 
@@ -1022,7 +1026,7 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
     const runId = row.run_id as number;
     try {
       const annotations = await ghJson<GhCheckAnnotation[]>(
-        `api repos/${REPO}/check-runs/${jobId}/annotations --paginate`,
+        `api repos/${repository}/check-runs/${jobId}/annotations --paginate`,
       );
       await (
         await CheckAnnotation.leaseConnection()
@@ -1046,7 +1050,7 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
             {
               job_id: jobId,
               pr_number: row.pr_number as number,
-              repository: REPO,
+              repository,
               checked_at: new Date().toISOString(),
             },
           ],
@@ -1054,7 +1058,7 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
         );
       }
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       console.warn(
         `  Failed to fetch annotations for job ${jobId}: ${err instanceof Error ? err.message : err}`,
       );
@@ -1062,7 +1066,7 @@ export async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfil
   }
 }
 
-async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<number> {
+async function syncJobLogs(repository: string, mode: "latest" | "refresh" | "backfill"): Promise<number> {
   const limitClause = latestLimit(mode);
   const jobsToFetch = (
     await (
@@ -1072,7 +1076,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
            wr.head_sha, wr.pr_number
     FROM workflow_jobs wj
     JOIN workflow_runs wr ON wr.id = wj.run_id
-    WHERE wr.repository = '${REPO}'
+    WHERE wr.repository = '${repository}'
     AND wj.conclusion IS NOT NULL
     AND wj.name = 'Rails API/Test Comparison'
     AND NOT EXISTS (
@@ -1086,7 +1090,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
   `)
   ).toArray();
 
-  await noteCap(mode, "job logs", jobsToFetch.length);
+  await noteCap(repository, mode, "job logs", jobsToFetch.length);
   if (jobsToFetch.length === 0) {
     console.log("All job logs already synced");
     return 0;
@@ -1105,7 +1109,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
     const prNumber = job.pr_number as number;
 
     try {
-      const logs = await gh(`api --allow-escape-sequences repos/${REPO}/actions/jobs/${jobId}/logs`);
+      const logs = await gh(`api --allow-escape-sequences repos/${repository}/actions/jobs/${jobId}/logs`);
       await RawJobLog.upsertAll(
         [
           {
@@ -1114,7 +1118,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
             job_name: jobName,
             merge_commit_sha: headSha,
             pr_number: prNumber,
-            repository: REPO,
+            repository,
             log_output: logs,
           },
         ],
@@ -1125,7 +1129,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
         console.log(`  Fetched ${fetched}/${jobsToFetch.length} job logs...`);
       }
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       const message = err instanceof Error ? err.message : String(err);
       if (isExpiredJobLogError(message)) {
         await ExpiredJobLog.upsertAll(
@@ -1134,7 +1138,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
               job_id: jobId,
               job_name: jobName,
               pr_number: prNumber,
-              repository: REPO,
+              repository,
               checked_at: new Date().toISOString(),
             },
           ],
@@ -1162,6 +1166,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
 
 /** Reads job logs of commits older than `parity-stats.v1.json` only, in any mode; see `syncParityOutputs`. */
 export async function syncCompareStats(
+  repository: string,
   mode: "latest" | "refresh" | "backfill" | "reparse",
 ): Promise<number> {
   const limitClause = latestLimit(mode);
@@ -1173,10 +1178,10 @@ export async function syncCompareStats(
     SELECT rjl.job_id, rjl.merge_commit_sha, rjl.pr_number
     FROM raw_job_logs rjl
     JOIN workflow_jobs wj ON wj.id = rjl.job_id
-    WHERE rjl.repository = '${REPO}'
+    WHERE rjl.repository = '${repository}'
     AND NOT EXISTS (
       SELECT 1 FROM workflow_runs wr
-      WHERE wr.id = rjl.run_id AND wr.created_at >= '${FIRST_PARITY_STATS_RUN_AT}'
+      WHERE wr.id = rjl.run_id AND ${uploadsStats(repository, "wr.created_at")}
     )
     AND wj.name = 'Rails API/Test Comparison'
     AND wj.conclusion = 'success'
@@ -1195,7 +1200,7 @@ export async function syncCompareStats(
   `)
   ).toArray();
 
-  await noteCap(mode, "compare stats", runsToProcess.length);
+  await noteCap(repository, mode, "compare stats", runsToProcess.length);
   if (runsToProcess.length === 0) {
     console.log("All compare stats already synced");
     return 0;
@@ -1233,7 +1238,7 @@ export async function syncCompareStats(
         [...stepLogs.entries()].map(([stepName, output]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
-          repository: REPO,
+          repository,
           step_name: stepName,
           log_output: output,
         })),
@@ -1258,7 +1263,7 @@ export async function syncCompareStats(
         [...testStats.entries()].map(([pkg, s]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
-          repository: REPO,
+          repository,
           package: pkg,
           matched: s.matched,
           total: s.total,
@@ -1291,7 +1296,7 @@ export async function syncCompareStats(
         [...apiStats.entries()].map(([pkg, s]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
-          repository: REPO,
+          repository,
           package: pkg,
           matched: s.matched,
           total: s.total,
@@ -1318,7 +1323,7 @@ export async function syncCompareStats(
         [...apiPrivatesStats.entries()].map(([pkg, s]) => ({
           merge_commit_sha: headSha,
           pr_number: prNumber,
-          repository: REPO,
+          repository,
           package: pkg,
           matched: s.matched,
           total: s.total,
@@ -1339,7 +1344,7 @@ export async function syncCompareStats(
           {
             merge_commit_sha: headSha,
             pr_number: prNumber,
-            repository: REPO,
+            repository,
             package: "all",
             matched: calls.matched,
             total: calls.total,
@@ -1356,7 +1361,7 @@ export async function syncCompareStats(
           {
             merge_commit_sha: headSha,
             pr_number: prNumber,
-            repository: REPO,
+            repository,
             package: "all",
             matched: callArgs.matched,
             total: callArgs.total,
@@ -1430,6 +1435,7 @@ async function recordMissingArtifact(sha: string): Promise<void> {
 }
 
 export interface SummarylessArtifact {
+  repository: string;
   sha: string;
   prNumber: number;
   entries: string[];
@@ -1440,25 +1446,19 @@ export interface SummarylessArtifact {
 const summaryless: SummarylessArtifact[] = [];
 
 /**
- * The downloaded artifacts from trails#9743 on with no summary at any
- * `PACKAGE_SUMMARY_PATHS` entry since the last call. Those commits are never
+ * The downloaded artifacts with no summary at any of their repository's
+ * `summaryPaths`, from its `firstSummaryPr` on, since the last call. Those commits are never
  * retried, so StatsSyncJob reports them whether or not the run finished.
  */
 export function takeSummarylessArtifacts(): SummarylessArtifact[] {
   return summaryless.splice(0);
 }
 
-/** trails#9743 added the package summary to the artifact. */
-const FIRST_SUMMARY_PR = 9743;
-
-/**
- * Where an artifact holds `package-summary.json`: trails#11028 moved it from
- * `scripts/parity/output/` into `packages/parity/lib/output/`.
- */
-const PACKAGE_SUMMARY_PATHS = [
-  "packages/parity/lib/output/package-summary.json",
-  "scripts/parity/output/package-summary.json",
-];
+/** SQL: a run created at `createdAt` should have uploaded `parity-stats.v1.json`. */
+function uploadsStats(repository: string, createdAt: string): string {
+  const { statsSince } = layoutOf(repository);
+  return statsSince === null ? "FALSE" : `${createdAt} >= '${statsSince}'`;
+}
 
 /** SQL: the run's job list is known. A run with no stored jobs may only have had its jobs call fail. */
 const jobsKnown = (runId: string, sha: string) =>
@@ -1466,14 +1466,14 @@ const jobsKnown = (runId: string, sha: string) =>
     OR EXISTS (SELECT 1 FROM checked_merge_commits WHERE merge_commit_sha = ${sha}))`;
 
 /** Records why a commit has no compare stats: `not-run` settles it, `unread` puts it last in the queue. */
-async function recordNoStats(scope: "not-run" | "unread", sha: string, prNumber: number, reason: string): Promise<void> {
-  if (scope === "unread") await note(`no compare stats for PR #${prNumber} (${sha}), will be retried: ${reason}`);
-  const key = { merge_commit_sha: sha, pr_number: prNumber, repository: REPO, scope };
+async function recordNoStats(repository: string, scope: "not-run" | "unread", sha: string, prNumber: number, reason: string): Promise<void> {
+  if (scope === "unread") await note(`no compare stats for ${repository}#${prNumber} (${sha}), will be retried: ${reason}`);
+  const key = { merge_commit_sha: sha, pr_number: prNumber, repository, scope };
   await RunCoverage.upsertAll([{ ...key, reason, recorded_at: new Date().toISOString() }], { uniqueBy: ["merge_commit_sha", "scope"] });
 }
 
 /** Settles the stats of a commit whose full job, or whole run, was skipped or cancelled, unless the job may have uploaded its file. */
-async function recordSkippedRuns(): Promise<void> {
+async function recordSkippedRuns(repository: string): Promise<void> {
   const connection = await StatsSyncRecord.leaseConnection();
   await connection.execute(`
     INSERT INTO run_coverage (merge_commit_sha, pr_number, repository, scope, reason, recorded_at)
@@ -1484,14 +1484,14 @@ async function recordSkippedRuns(): Promise<void> {
     LEFT JOIN workflow_jobs wj ON wj.id = (
       SELECT MAX(id) FROM workflow_jobs WHERE run_id = wr.id AND name = '${FULL_JOB}'
     )
-    WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI'
+    WHERE wr.repository = '${repository}' AND wr.event = 'push' AND wr.workflow_name = 'CI'
     AND wr.id = (
       SELECT MAX(id) FROM workflow_runs
       WHERE head_sha = wr.head_sha AND event = 'push' AND workflow_name = 'CI'
     )
     AND wr.conclusion IS NOT NULL AND ${jobsKnown("wr.id", "wr.head_sha")}
     AND CASE WHEN wj.id IS NULL THEN wr.conclusion ELSE wj.conclusion END IN ('skipped', 'cancelled')
-    AND NOT (wj.conclusion IS 'cancelled' AND wr.created_at >= '${FIRST_PARITY_STATS_RUN_AT}')
+    AND NOT (wj.conclusion IS 'cancelled' AND ${uploadsStats(repository, "wr.created_at")})
     AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha)
     AND NOT EXISTS (SELECT 1 FROM api_compare_stats acs WHERE acs.merge_commit_sha = wr.head_sha)
   `);
@@ -1518,9 +1518,10 @@ async function readFirst(dir: string, paths: string[]): Promise<string | null> {
  * older one is in the compare tables from its log (`syncCompareStats`).
  */
 export async function syncParityOutputs(
+  repository: string,
   mode: "latest" | "refresh" | "backfill",
 ): Promise<{ summaries: number; stats: number }> {
-  await recordSkippedRuns();
+  await recordSkippedRuns(repository);
   const connection = await StatsSyncRecord.leaseConnection();
   const commits = (
     await connection.selectAll(`
@@ -1530,11 +1531,11 @@ export async function syncParityOutputs(
       SELECT wr.head_sha AS merge_commit_sha, wr.pr_number, MAX(wr.id) AS run_id,
         NOT EXISTS (SELECT 1 FROM package_meta pm WHERE pm.merge_commit_sha = wr.head_sha)
           AND NOT EXISTS (SELECT 1 FROM sync_log sl WHERE sl.missing_artifact = wr.head_sha) AS needs_summary,
-        MAX(wr.created_at) >= '${FIRST_PARITY_STATS_RUN_AT}'
+        ${uploadsStats(repository, "MAX(wr.created_at)")}
           AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha AND rc.scope != 'unread') AS needs_stats,
         (SELECT recorded_at FROM run_coverage WHERE merge_commit_sha = wr.head_sha AND scope = 'unread') AS tried_at
       FROM workflow_runs wr
-      WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
+      WHERE wr.repository = '${repository}' AND wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
       GROUP BY wr.head_sha, wr.pr_number
     ) c
     WHERE needs_stats AND ${jobsKnown("c.run_id", "c.merge_commit_sha")} OR needs_summary AND needs_stats IS NOT TRUE
@@ -1543,16 +1544,17 @@ export async function syncParityOutputs(
   `)
   ).toArray();
 
-  await noteCap(mode, "parity outputs", commits.length);
+  await noteCap(repository, mode, "parity outputs", commits.length);
   if (commits.length === 0) {
     console.log("All parity outputs already synced");
     return { summaries: 0, stats: 0 };
   }
 
   const newest = (
-    await connection.selectAll(`SELECT MAX(pr_number) AS n FROM package_meta WHERE repository = '${REPO}'`)
+    await connection.selectAll(`SELECT MAX(pr_number) AS n FROM package_meta WHERE repository = '${repository}'`)
   ).toArray()[0] as { n: number | null } | undefined;
   let latestPr = newest?.n ?? -1;
+  const layout = layoutOf(repository);
   const fs = getFs();
   const path = getPath();
   let summaries = 0;
@@ -1567,44 +1569,43 @@ export async function syncParityOutputs(
     /** Settles a commit with no stats file: true if it will not be retried. */
     const settleWithoutStats = async (what: string): Promise<boolean> => {
       if (commit.job === "success") {
-        await recordNoStats("unread", sha, prNumber, `the full job succeeded, but there is ${what}`);
+        await recordNoStats(repository, "unread", sha, prNumber, `the full job succeeded, but there is ${what}`);
         return false;
       }
       const reason = commit.job ? `job ${commit.job}, with ${what}` : `the run has no "${FULL_JOB}" job`;
-      await recordNoStats("not-run", sha, prNumber, reason);
+      await recordNoStats(repository, "not-run", sha, prNumber, reason);
       return true;
     };
     const dir = await fs.mkdtemp!(path.join((await getOsAsync()).tmpdir(), "parity-outputs-"));
     try {
       await gh(
-        `run download ${commit.run_id} --repo ${REPO} --name parity-outputs-${sha} --dir ${dir}`,
+        `run download ${commit.run_id} --repo ${repository} --name parity-outputs-${sha} --dir ${dir}`,
       );
       if (needsStats) {
-        const file = await readFirst(dir, [PARITY_STATS_PATH]);
+        const file = await readFirst(dir, [layout.statsPath]);
         if (file === null) {
           await settleWithoutStats("no parity-stats.v1.json in its artifact");
         } else {
           try {
-            await storeParityStats(parseParityStats(file, sha), REPO, prNumber);
+            await storeParityStats(parseParityStats(file, sha), repository, prNumber);
             stats++;
           } catch (err) {
             if (!(err instanceof ParityStatsShapeError)) throw err;
-            await recordNoStats("unread", sha, prNumber, err.message);
+            await recordNoStats(repository, "unread", sha, prNumber, err.message);
           }
         }
       }
       if (!needsSummary) continue;
-      const text = await readFirst(dir, PACKAGE_SUMMARY_PATHS);
+      const text = await readFirst(dir, layout.summaryPaths);
       if (text === null) {
-        // An artifact from before trails#9743 carries no package summary. A newer
-        // one without it means trails moved the file again, as trails#11028 did:
-        // add the new path above, since the commit is recorded and not retried.
-        if (prNumber != null && prNumber >= FIRST_SUMMARY_PR) {
+        // A summary missing from `firstSummaryPr` on means the repository moved the
+        // file: add the new path to its layout, since the commit is not retried.
+        if (prNumber != null && prNumber >= layout.firstSummaryPr) {
           const entries = (await fs.readdir!(dir)).sort();
           console.warn(
             `  No package-summary.json in parity-outputs-${sha} (PR #${prNumber}); artifact holds: ${entries.join(", ")}`,
           );
-          summaryless.push({ sha, prNumber, entries });
+          summaryless.push({ repository, sha, prNumber, entries });
         }
         await recordMissingArtifact(sha);
         missing++;
@@ -1618,11 +1619,11 @@ export async function syncParityOutputs(
         continue;
       }
       const isLatest = prNumber != null && prNumber >= latestPr;
-      await storePackageSummary(summary, REPO, sha, prNumber, isLatest);
+      await storePackageSummary(summary, repository, sha, prNumber, isLatest);
       if (isLatest) latestPr = prNumber;
       summaries++;
     } catch (err) {
-      if (stopsTheRun(err)) throw err;
+      if (stopsTheRepository(err)) throw err;
       const message = err instanceof Error ? err.message : String(err);
       if (MISSING_ARTIFACT_ERROR_RE.test(message)) {
         const settled = !needsStats || (await settleWithoutStats("no parity-outputs artifact"));
@@ -1644,7 +1645,7 @@ export async function syncParityOutputs(
   return { summaries, stats };
 }
 
-async function printSummary() {
+async function printSummary(repositories: string[]) {
   const count = async (table: string) => {
     const rows = (
       await (await StatsSyncRecord.leaseConnection()).selectAll(`SELECT COUNT(*) as cnt FROM ${table}`)
@@ -1731,9 +1732,11 @@ async function printSummary() {
   console.log(`  Commits with parity:api --privates stats: ${apiPrivatesStatCount}`);
   console.log(`  Commits with compare logs: ${logCount}`);
 
-  await printLatest("parity:test", "test_compare_stats", "skipped");
-  await printLatest("parity:api", "api_compare_stats", "missing");
-  await printLatest("parity:api --privates", "api_compare_privates_stats", "missing");
+  for (const repository of repositories) {
+    await printLatest(repository, "parity:test", "test_compare_stats", "skipped");
+    await printLatest(repository, "parity:api", "api_compare_stats", "missing");
+    await printLatest(repository, "parity:api --privates", "api_compare_privates_stats", "missing");
+  }
 }
 
 /**
@@ -1741,17 +1744,18 @@ async function printSummary() {
  * it. Only runs with the same `coverage_hash` are compared: another hash is a
  * change of coverage, and NULL, a run read from its log, is not known.
  */
-export async function printLatest(label: string, table: string, extra: string): Promise<void> {
+export async function printLatest(repository: string, label: string, table: string, extra: string): Promise<void> {
   const connection = await StatsSyncRecord.leaseConnection();
   const [latest, previous] = (await connection.selectAll(`
-    SELECT merge_commit_sha, pr_number, MAX(coverage_hash) AS coverage_hash FROM ${table} WHERE scope = 'full'
+    SELECT merge_commit_sha, pr_number, MAX(coverage_hash) AS coverage_hash FROM ${table}
+    WHERE repository = '${repository}' AND scope = 'full'
     GROUP BY merge_commit_sha ORDER BY pr_number DESC LIMIT 2`)).toArray() as { merge_commit_sha: string; pr_number: number; coverage_hash: string | null }[];
   if (!latest) return;
   const rowsOf = async (sha: string) =>
     (await connection.execQuery(`SELECT package, matched, total, percent, ${extra} AS extra FROM ${table}
       WHERE merge_commit_sha = ? AND scope = 'full' ORDER BY package`, "SQL", [sha])).toArray() as { package: string; matched: number; total: number; percent: number; extra: number }[];
 
-  console.log(`\n  Latest ${label}:`);
+  console.log(`\n  Latest ${label} of ${repository}:`);
   let before = new Map<string, number>();
   if (previous) {
     if (latest.coverage_hash === null || previous.coverage_hash === null)
@@ -1772,60 +1776,112 @@ export async function printLatest(label: string, table: string, extra: string): 
 // Main
 // ---------------------------------------------------------------------------
 
-/**
- * One `stats:sync --latest` run. Imported only when a job runs: importing this
- * module opens STATS_SYNC_DB on its own connection, apart from the read-only
- * `Stats` pool, because this one writes.
- */
-/**
- * `deadlineMinutes`, when given, stops the run with a SyncDeadlineExceededError
- * at the first `gh` call past it, and kills a call still running at it.
- */
-export async function syncLatest(options: { deadlineMinutes?: number } = {}): Promise<void> {
-  stage = "startup";
-  deadlineMinutes = options.deadlineMinutes ?? 0;
-  deadlineAt = options.deadlineMinutes ? Date.now() + options.deadlineMinutes * 60_000 : null;
-  try {
-    banner("Syncing PR data");
-    const prsSynced = await syncPullRequests("latest");
-    banner("Syncing PR files");
-    await syncPrFiles();
-    banner("Syncing PR commits");
-    await syncPrCommits();
-    banner("Syncing PR comments & reviews");
-    await syncPrComments();
-    banner("Syncing PR requested reviewers");
-    await syncPrRequestedReviewers();
-    banner("Syncing PR linked issues");
-    await syncPrLinkedIssues();
-    banner("Syncing PR timeline events");
-    await syncPrTimelineEvents();
-    await syncPrReactions();
-    banner("Syncing workflow runs");
-    const runsSynced = await syncWorkflowRuns("latest");
-    banner("Syncing job logs");
-    await syncJobLogs("latest");
-    banner("Syncing compare stats from CI logs");
-    const logsParsed = await syncCompareStats("latest");
-    banner("Syncing check annotations");
-    await syncCheckAnnotations("latest");
-    banner("Syncing parity outputs");
-    const { stats } = await syncParityOutputs("latest");
-    await note(`compare stats: ${stats} commit(s) read from the parity-outputs artifact, ${logsParsed} from job logs`);
+/** One repository whose sync stopped, and where. */
+export interface RepositoryFailure {
+  repository: string;
+  stage: string;
+  error: Error;
+}
 
-    await SyncLog.create({
-      synced_at: new Date().toISOString(),
-      prs_synced: prsSynced,
-      runs_synced: runsSynced,
-      logs_parsed: logsParsed,
-    });
-    await printSummary();
-  } catch (err) {
-    if (!(err instanceof RateLimitExhaustedError)) throw err;
-    console.warn(`\n${err.message}`);
-    console.warn("Run again later to continue syncing remaining data.");
-    await printSummary();
+/** Raised once every repository had its turn, when at least one of them stopped. */
+export class StatsSyncError extends Error {
+  readonly failures: RepositoryFailure[];
+
+  constructor(failures: RepositoryFailure[]) {
+    super(failures.map(({ repository, error }) => `${repository}: ${error.message}`).join("\n"));
+    this.failures = failures;
+  }
+}
+
+/** `repositories` rotated by the hour, so the same one is not always last when the API budget runs out. */
+export function inTurn(repositories: string[], now = Date.now()): string[] {
+  const first = Math.floor(now / 3_600_000) % (repositories.length || 1);
+  return [...repositories.slice(first), ...repositories.slice(0, first)];
+}
+
+async function syncRepository(repository: string): Promise<void> {
+  const begin = (name: string) => banner(`${name} (${repository})`);
+  begin("Syncing PR data");
+  const prsSynced = await syncPullRequests(repository, "latest");
+  begin("Syncing PR files");
+  await syncPrFiles(repository);
+  begin("Syncing PR commits");
+  await syncPrCommits(repository);
+  begin("Syncing PR comments & reviews");
+  await syncPrComments(repository);
+  begin("Syncing PR requested reviewers");
+  await syncPrRequestedReviewers(repository);
+  begin("Syncing PR linked issues");
+  await syncPrLinkedIssues(repository);
+  begin("Syncing PR timeline events");
+  await syncPrTimelineEvents(repository);
+  await syncPrReactions();
+  begin("Syncing workflow runs");
+  const runsSynced = await syncWorkflowRuns(repository, "latest");
+  begin("Syncing job logs");
+  await syncJobLogs(repository, "latest");
+  begin("Syncing compare stats from CI logs");
+  const logsParsed = await syncCompareStats(repository, "latest");
+  begin("Syncing check annotations");
+  await syncCheckAnnotations(repository, "latest");
+  begin("Syncing parity outputs");
+  const { stats } = await syncParityOutputs(repository, "latest");
+  await note(
+    `${repository} compare stats: ${stats} commit(s) read from the parity-outputs artifact, ${logsParsed} from job logs`,
+  );
+
+  await SyncLog.create({
+    synced_at: new Date().toISOString(),
+    prs_synced: prsSynced,
+    runs_synced: runsSynced,
+    logs_parsed: logsParsed,
+  });
+}
+
+/**
+ * One `stats:sync --latest` run over `repositories`, one after another. Imported
+ * only when a job runs: importing this module opens STATS_SYNC_DB on its own
+ * connection, apart from the read-only `Stats` pool, because this one writes.
+ *
+ * Each repository gets an equal share of what is left of `deadlineMinutes`, and
+ * a SyncDeadlineExceededError stops it at the first `gh` call past its share,
+ * killing a call still running. An error stops only its own repository: the rest
+ * still run, and a StatsSyncError then names every one that stopped. The rate
+ * limit is the token's, so running out of it ends the whole run.
+ */
+export async function syncLatest(options: { repositories: string[]; deadlineMinutes?: number }): Promise<void> {
+  stage = "startup";
+  const endsAt = options.deadlineMinutes ? Date.now() + options.deadlineMinutes * 60_000 : null;
+  const failures: RepositoryFailure[] = [];
+  const waiting = inTurn(options.repositories);
+  try {
+    while (waiting.length > 0) {
+      if (endsAt !== null) {
+        const share = Math.max(0, endsAt - Date.now()) / waiting.length;
+        deadlineAt = Date.now() + share;
+        deadlineMinutes = share / 60_000;
+      }
+      const repository = waiting.shift()!;
+      try {
+        await syncRepository(repository);
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        const spent = error instanceof RateLimitExhaustedError;
+        if (spent) console.warn(`\n${error.message}\nRun again later to continue syncing remaining data.`);
+        else failures.push({ repository, stage, error });
+        const outOfCalls = spent || RATE_LIMIT_RE.test(error.message);
+        if (waiting.length > 0) {
+          await note(
+            `${repository} stopped at stage "${stage}": ${error.message.split("\n")[0]}; ` +
+              (outOfCalls ? `not synced this run: ${waiting.join(", ")}` : `going on with ${waiting.join(", ")}`),
+          );
+        }
+        if (outOfCalls) break;
+      }
+    }
   } finally {
     deadlineAt = null;
   }
+  if (failures.length > 0) throw new StatsSyncError(failures);
+  await printSummary(options.repositories);
 }

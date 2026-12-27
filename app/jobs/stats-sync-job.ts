@@ -1,8 +1,9 @@
 import { Duration } from "@blazetrails/activesupport";
 import { env, getFs, getPath } from "@blazetrails/ruby-compat";
 import { isTransientGhError } from "../../lib/stats-sync/gh-transient-error.ts";
-import { StatsSyncMailer } from "../mailers/stats-sync-mailer.ts";
-import type { SummarylessArtifact } from "../../lib/stats-sync/sync.ts";
+import { statsSyncRepositories } from "../../config/stats-sync.ts";
+import { StatsSyncMailer, type RepositoryMissingCompareData } from "../mailers/stats-sync-mailer.ts";
+import type { RepositoryFailure, SummarylessArtifact } from "../../lib/stats-sync/sync.ts";
 import { ApplicationJob } from "./application-job.ts";
 
 const STALE_HOURS = 3;
@@ -97,6 +98,8 @@ function requiredEnv(name: string): string {
  */
 export class StatsSyncJob extends ApplicationJob {
   private failedStage: string | null = null;
+  /** The repositories this run stopped in; empty when it failed outside any of them. */
+  private failedRepositories: string[] = [];
 
   static {
     // A sync (~13 min) can outlive its retries' waits; a second one would race the first.
@@ -109,9 +112,12 @@ export class StatsSyncJob extends ApplicationJob {
   }
 
   async perform(): Promise<void> {
+    this.failedStage = null;
+    this.failedRepositories = [];
     const log = requiredEnv("STATS_SYNC_LOG");
     requiredEnv("STATS_SYNC_DB");
-    const { currentStage, SyncDeadlineExceededError, syncLatest, takeSummarylessArtifacts } = await import(
+    const repositories = statsSyncRepositories();
+    const { currentStage, StatsSyncError, syncLatest, takeSummarylessArtifacts } = await import(
       "../../lib/stats-sync/sync.ts"
     );
     getFs().mkdirSync(getPath().dirname(log), { recursive: true });
@@ -124,10 +130,15 @@ export class StatsSyncJob extends ApplicationJob {
     // Whole seconds, as the wrapper's `date -Iseconds`: btwhooks' run-header pattern has no `.`.
     getFs().appendFileSync(log, `=== ${new Date().toISOString().replace(/\.\d+Z$/, "Z")} ===\n`);
 
+    let retrying = false;
     try {
-      await syncLatest({ deadlineMinutes: RUN_DEADLINE_MINUTES });
+      await syncLatest({ repositories, deadlineMinutes: RUN_DEADLINE_MINUTES });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const failures: Pick<RepositoryFailure, "stage" | "error">[] =
+        error instanceof StatsSyncError ? error.failures : [{ stage: currentStage(), error: new Error(message) }];
+      if (error instanceof StatsSyncError) this.failedRepositories = error.failures.map((f) => f.repository);
+      const stages = failures.map((f) => `"${f.stage}"`).join(", ");
       const retried = /rate limit|secondary rate|abuse detection/i.test(message)
         ? RateLimitedSync
         : isTransientGhError(message)
@@ -135,21 +146,22 @@ export class StatsSyncJob extends ApplicationJob {
           : null;
       const attempts = retried?.attempts ?? 1;
       const execution = this.executions ?? 1;
-      const verdict =
-        error instanceof SyncDeadlineExceededError
-          ? `stats sync failed at stage "${currentStage()}" (execution ${execution}): deadline of ${RUN_DEADLINE_MINUTES} min exceeded`
-          : execution < attempts
-          ? `retrying at stage "${currentStage()}" (execution ${execution} of ${attempts})`
-          : `stats sync failed at stage "${currentStage()}" (execution ${execution}): ${message.split("\n")[0]}`;
+      retrying = execution < attempts;
+      const verdict = retrying
+        ? `retrying at stage ${stages} (execution ${execution} of ${attempts})`
+        : `stats sync failed at stage ${stages} (execution ${execution}): ${failures.map((f) => f.error.message.split("\n")[0]).join("; ")}`;
       getFs().appendFileSync(log, `${message}\n[cron-wrapper] ${verdict}\n`);
-      this.failedStage = currentStage();
+      this.failedStage = failures.map((f) => f.stage).join(", ");
       throw retried ? new retried(message) : error;
     } finally {
       await this.reportSummarylessArtifacts(log, takeSummarylessArtifacts());
       await this.reportUnreadStats(log);
+      if (this.failedStage === null) getFs().appendFileSync(log, "[cron-wrapper] ok\n");
+      // A repository that stopped was not read to its end, and a retry checks the others.
+      if (!retrying && (this.failedStage === null || this.failedRepositories.length > 0)) {
+        await this.reportMissingCompareData(log, repositories.filter((r) => !this.failedRepositories.includes(r)));
+      }
     }
-    getFs().appendFileSync(log, "[cron-wrapper] ok\n");
-    await this.reportMissingCompareData(log);
   }
 
   /**
@@ -160,7 +172,7 @@ export class StatsSyncJob extends ApplicationJob {
     if (artifacts.length === 0) return;
     getFs().appendFileSync(
       log,
-      `[cron-wrapper] no package summary: ${artifacts.map((a) => `PR #${a.prNumber} (${a.sha})`).join(", ")}\n`,
+      `[cron-wrapper] no package summary: ${artifacts.map((a) => `${a.repository}#${a.prNumber} (${a.sha})`).join(", ")}\n`,
     );
     const to = env.EMAIL;
     if (!to) return;
@@ -174,7 +186,7 @@ export class StatsSyncJob extends ApplicationJob {
 
   /**
    * Mail `EMAIL` the commits whose compare stats could not be read, so a format
-   * change or a broken upload in trails does not stop the series unseen. Each is
+   * change or a broken upload does not stop the series unseen. Each is
    * marked mailed only after the send, so a mail that fails goes out next run.
    */
   private async reportUnreadStats(log: string): Promise<void> {
@@ -196,20 +208,21 @@ export class StatsSyncJob extends ApplicationJob {
    * Mail `EMAIL` the packages the packages pages would show "no data" for
    * without a reason, so a parser or summary gap is not found by eye.
    */
-  private async reportMissingCompareData(log: string): Promise<void> {
-    let packages;
-    try {
-      const { packagesMissingCompareData } = await import("../../lib/stats-sync/missing-compare-data.ts");
-      packages = await packagesMissingCompareData();
-    } catch (error) {
-      const cause = error instanceof Error ? error.message : String(error);
-      getFs().appendFileSync(log, `[cron-wrapper] missing-data check failed: ${cause}\n`);
-      return;
+  private async reportMissingCompareData(log: string, repositories: string[]): Promise<void> {
+    const packages: RepositoryMissingCompareData[] = [];
+    for (const repository of repositories) {
+      try {
+        const { packagesMissingCompareData } = await import("../../lib/stats-sync/missing-compare-data.ts");
+        packages.push(...(await packagesMissingCompareData(repository)).map((p) => ({ repository, ...p })));
+      } catch (error) {
+        const cause = error instanceof Error ? error.message : String(error);
+        getFs().appendFileSync(log, `[cron-wrapper] missing-data check of ${repository} failed: ${cause}\n`);
+      }
     }
     if (packages.length === 0) return;
     getFs().appendFileSync(
       log,
-      `[cron-wrapper] missing compare data: ${packages.map((p) => `${p.package} (${p.missing.join(", ")})`).join(", ")}\n`,
+      `[cron-wrapper] missing compare data: ${packages.map((p) => `${p.repository} ${p.package} (${p.missing.join(", ")})`).join(", ")}\n`,
     );
     const to = env.EMAIL;
     if (!to) return;
@@ -224,25 +237,31 @@ export class StatsSyncJob extends ApplicationJob {
   /**
    * Mail once per outage: on the `FAILED_RUNS_BEFORE_MAIL`th run in a row to fail
    * for good, counted from the log's `[cron-wrapper]` verdicts since its last `ok`.
-   * A failure before the sync started (no env, no log directory, a failed import)
-   * writes its verdict here, as perform's `catch` never saw it. Without a log to
-   * count in, every failure mails.
+   * Each repository is counted alone, so one that stays broken does not hide the
+   * outage of another. A failure before the sync started (no env, no log
+   * directory, a failed import) writes its verdict here, as perform's `catch`
+   * never saw it. Without a log to count in, every failure mails.
    */
   override async mailFailure(exception: unknown): Promise<void> {
-    const failed = this.consecutiveFailedRuns(exception);
-    if (failed !== null && failed !== FAILED_RUNS_BEFORE_MAIL) {
-      this.failureMailNotSent(
-        failed < FAILED_RUNS_BEFORE_MAIL
-          ? `no alert email sent: ${failed} failed run(s) in a row, mailing at ${FAILED_RUNS_BEFORE_MAIL}`
-          : `no alert email sent: ${failed} failed runs in a row, mailed at ${FAILED_RUNS_BEFORE_MAIL}`,
-      );
+    const counts = this.consecutiveFailedRuns(exception);
+    if (counts !== null && !counts.includes(FAILED_RUNS_BEFORE_MAIL)) {
+      const reasons = counts.map((failed, i) => {
+        const of = counts.length > 1 ? `${this.failedRepositories[i]}: ` : "";
+        return failed < FAILED_RUNS_BEFORE_MAIL
+          ? `${of}${failed} failed run(s) in a row, mailing at ${FAILED_RUNS_BEFORE_MAIL}`
+          : `${of}${failed} failed runs in a row, mailed at ${FAILED_RUNS_BEFORE_MAIL}`;
+      });
+      this.failureMailNotSent(`no alert email sent: ${reasons.join("; ")}`);
       return;
     }
     await super.mailFailure(exception);
   }
 
-  /** `null` where there is no log to count in. */
-  private consecutiveFailedRuns(exception: unknown): number | null {
+  /**
+   * How many runs in a row failed, for each of `failedRepositories`, or one count
+   * when the failure names none. `null` where there is no log to count in.
+   */
+  private consecutiveFailedRuns(exception: unknown): number[] | null {
     const log = env.STATS_SYNC_LOG;
     if (!log) return null;
     try {
@@ -253,12 +272,25 @@ export class StatsSyncJob extends ApplicationJob {
           `[cron-wrapper] stats sync failed before the sync started: ${message.split("\n")[0]}\n`,
         );
       }
-      const countFailed = (text: string) => [...text.matchAll(/^\[cron-wrapper\] stats sync failed /gm)].length;
+      // Newest first: the failed verdicts since the last `ok`.
+      const failedRuns = (text: string) =>
+        [...(text.split("[cron-wrapper] ok\n").at(-1) ?? "").matchAll(/^\[cron-wrapper\] stats sync failed .*$/gm)]
+          .map((m) => m[0])
+          .reverse();
       const tail = readLogTail(
         log,
-        (text) => text.includes("[cron-wrapper] ok\n") || countFailed(text) > FAILED_RUNS_BEFORE_MAIL,
+        (text) => text.includes("[cron-wrapper] ok\n") || failedRuns(text).length > FAILED_RUNS_BEFORE_MAIL,
       );
-      return countFailed(tail.split("[cron-wrapper] ok\n").at(-1) ?? "");
+      const runs = failedRuns(tail);
+      if (this.failedRepositories.length === 0) return [runs.length];
+      return this.failedRepositories.map((repository) => {
+        // A verdict whose stages name only other repositories is a run this one finished.
+        const finished = runs.findIndex((run) => {
+          const named = [...run.matchAll(/ \(([\w.-]+\/[\w.-]+)\)"/g)].map((m) => m[1]);
+          return named.length > 0 && !named.includes(repository);
+        });
+        return finished === -1 ? runs.length : finished;
+      });
     } catch {
       return null;
     }

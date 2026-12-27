@@ -8,6 +8,8 @@ import { LATEST_BATCH, syncCheckAnnotations, syncWorkflowRuns } from "../../lib/
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
 
+const TRAILS = "blazetrailsdev/trails";
+
 // Rails' `self.use_transactional_tests = false`: this file opens, migrates and
 // deletes its own stats-sync database, as test/lib/stats-sync.test.ts does.
 withoutTransactionalTests(TestCase);
@@ -100,13 +102,13 @@ describe("syncCheckAnnotations", () => {
     answer(11, "FAIL");
     answer(12, [{ path: "a.ts", start_line: 1, end_line: 1, annotation_level: "warning", message: "m" }]);
 
-    expect(await asked(() => syncCheckAnnotations("latest"))).toEqual([10, 11, 12]);
+    expect(await asked(() => syncCheckAnnotations(TRAILS, "latest"))).toEqual([10, 11, 12]);
     expect(await values("SELECT job_id FROM empty_job_annotations")).toEqual([10]);
     expect(await values("SELECT message FROM check_annotations ORDER BY job_id")).toEqual(["m", "before"]);
 
-    expect(await asked(() => syncCheckAnnotations("latest"))).toEqual([11]);
-    expect(await asked(() => syncCheckAnnotations("refresh"))).toEqual([11]);
-    expect(await asked(() => syncCheckAnnotations("backfill"))).toEqual([11]);
+    expect(await asked(() => syncCheckAnnotations(TRAILS, "latest"))).toEqual([11]);
+    expect(await asked(() => syncCheckAnnotations(TRAILS, "refresh"))).toEqual([11]);
+    expect(await asked(() => syncCheckAnnotations(TRAILS, "backfill"))).toEqual([11]);
   }, 60_000);
 
   it("reaches an older job on the run after a full batch of empty ones", async () => {
@@ -114,8 +116,8 @@ describe("syncCheckAnnotations", () => {
     const jobs = Array.from({ length: LATEST_BATCH }, (_, i) => `(${100 + i}, 2, 'success')`);
     await execute(`INSERT INTO workflow_jobs (id, run_id, conclusion) VALUES (1, 1, 'success'), ${jobs.join(", ")}`);
 
-    expect(await asked(() => syncCheckAnnotations("latest"))).not.toContain(1);
-    expect(await asked(() => syncCheckAnnotations("latest"))).toEqual([1]);
+    expect(await asked(() => syncCheckAnnotations(TRAILS, "latest"))).not.toContain(1);
+    expect(await asked(() => syncCheckAnnotations(TRAILS, "latest"))).toEqual([1]);
   }, 120_000);
 });
 
@@ -126,12 +128,12 @@ describe("syncWorkflowRuns", () => {
     await execute("INSERT INTO workflow_jobs (id, run_id) VALUES (10, 1)");
     answer("abc", { workflow_runs: [run(1, "abc")] });
     answer(1, "FAIL");
-    expect(await asked(() => syncWorkflowRuns("latest"))).toEqual(["abc"]);
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "latest"))).toEqual(["abc"]);
     expect(await values("SELECT conclusion FROM workflow_runs")).toEqual([null]);
     answer(1, { jobs: [] });
-    expect(await asked(() => syncWorkflowRuns("latest"))).toEqual(["abc"]);
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "latest"))).toEqual(["abc"]);
     expect(await values("SELECT conclusion FROM workflow_runs")).toEqual(["cancelled"]);
-    expect(await asked(() => syncWorkflowRuns("latest"))).toEqual([]);
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "latest"))).toEqual([]);
   }, 60_000);
 
   const asked = (sync: () => Promise<unknown>) =>
@@ -156,13 +158,13 @@ describe("syncWorkflowRuns", () => {
     answer("justdone", { workflow_runs: [run(30, "justdone", "completed", now)] });
 
     const all = ["noruns", "nojobs", "runsfail", "jobsfail", "queued", "recent", "justdone"];
-    expect(await asked(() => syncWorkflowRuns("latest"))).toEqual(all);
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "latest"))).toEqual(all);
     expect(
       await values("SELECT merge_commit_sha FROM checked_merge_commits ORDER BY pr_number DESC"),
     ).toEqual(["noruns", "nojobs"]);
-    expect(await asked(() => syncWorkflowRuns("latest"))).toEqual(all.slice(2));
-    expect(await asked(() => syncWorkflowRuns("refresh"))).toEqual(all.slice(2));
-    expect(await asked(() => syncWorkflowRuns("backfill"))).toEqual(all.slice(2));
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "latest"))).toEqual(all.slice(2));
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "refresh"))).toEqual(all.slice(2));
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "backfill"))).toEqual(all.slice(2));
   }, 120_000);
 
   it("reaches an older commit on the run after a full batch of empty ones", async () => {
@@ -171,8 +173,8 @@ describe("syncWorkflowRuns", () => {
     answer("old", { workflow_runs: [run(5, "old")] });
     answer(5, { jobs: [{ id: 55, name: "Lint", status: "completed", conclusion: "success" }] });
 
-    expect(await asked(() => syncWorkflowRuns("latest"))).not.toContain("old");
-    expect(await asked(() => syncWorkflowRuns("latest"))).toEqual(["old"]);
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "latest"))).not.toContain("old");
+    expect(await asked(() => syncWorkflowRuns(TRAILS, "latest"))).toEqual(["old"]);
     expect(await values("SELECT id FROM workflow_jobs")).toEqual([55]);
   }, 120_000);
 });
@@ -185,7 +187,7 @@ describe("with another repository's rows", () => {
       (12, 'blazetrailsdev/trails', 'ours', '${OLD}'), (12, '${OTHER}', 'theirs', '${OLD}'), (13, '${OTHER}', 'theirs13', '${OLD}')`);
     await execute(`INSERT INTO checked_merge_commits (pr_number, repository) VALUES (12, '${OTHER}')`);
 
-    const calls = await callsOf(() => syncWorkflowRuns("latest"));
+    const calls = await callsOf(() => syncWorkflowRuns(TRAILS, "latest"));
     expect(calls.flatMap((c) => /head_sha=(\w+)/.exec(c)?.[1] ?? [])).toEqual(["ours"]);
     expect(await values("SELECT repository FROM checked_merge_commits ORDER BY repository")).toEqual([
       OTHER,
@@ -198,7 +200,7 @@ describe("with another repository's rows", () => {
       (1, 'ours', 12, 'blazetrailsdev/trails'), (2, 'theirs', 12, '${OTHER}')`);
     await execute(`INSERT INTO workflow_jobs (id, run_id, name, conclusion) VALUES (10, 1, 'Lint', 'success'), (20, 2, 'Lint', 'success')`);
 
-    const calls = await callsOf(() => syncCheckAnnotations("latest"));
+    const calls = await callsOf(() => syncCheckAnnotations(TRAILS, "latest"));
     expect(calls.flatMap((c) => /check-runs\/(\d+)/.exec(c)?.[1] ?? [])).toEqual(["10"]);
   }, 120_000);
 });

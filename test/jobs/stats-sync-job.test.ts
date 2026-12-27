@@ -3,11 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const syncLatest = vi.hoisted(() => vi.fn());
 const takeSummarylessArtifacts = vi.hoisted(() => vi.fn());
-const SyncDeadlineExceededError = vi.hoisted(() => class SyncDeadlineExceededError extends Error {});
+type Failure = { repository: string; stage: string; error: Error };
+const StatsSyncError = vi.hoisted(
+  () =>
+    class StatsSyncError extends Error {
+      readonly failures: Failure[];
+      constructor(failures: Failure[]) {
+        super(failures.map((f) => `${f.repository}: ${f.error.message}`).join("\n"));
+        this.failures = failures;
+      }
+    },
+);
 vi.mock("../../lib/stats-sync/sync.ts", () => ({
   syncLatest,
   takeSummarylessArtifacts,
-  SyncDeadlineExceededError,
+  StatsSyncError,
   currentStage: () => "Syncing job logs",
 }));
 const packagesMissingCompareData = vi.hoisted(() => vi.fn());
@@ -21,6 +31,7 @@ import { LOG_TRIM_BYTES, RUN_DEADLINE_MINUTES, StatsSyncJob, trimLog } from "../
 import { ApplicationMailer } from "../../app/mailers/application-mailer.ts";
 import { RunCoverage } from "../../app/models/stats-sync/run-coverage.ts";
 import { StatsSyncRecord } from "../../app/models/stats-sync/stats-sync-record.ts";
+import { setX } from "../support/config-x.ts";
 import { STATS_SYNC_MIGRATIONS_PATH, statsSyncDatabaseConfig } from "../../config/database.ts";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
 
@@ -68,25 +79,25 @@ describe("StatsSyncJob", () => {
     ApplicationMailer.deliveries.length = 0;
     packagesMissingCompareData.mockResolvedValue([{ package: "rack-test", missing: ["api"] }]);
     await new StatsSyncJob().perform();
-    expect(read()).toContain("[cron-wrapper] missing compare data: rack-test (api)\n");
+    expect(read()).toContain("[cron-wrapper] missing compare data: blazetrailsdev/trails rack-test (api)\n");
     expect(ApplicationMailer.deliveries).toHaveLength(1);
     const mail = ApplicationMailer.deliveries[0]!;
     expect(String(mail.subject())).toBe("[stats-sync] 1 package has no compare data");
-    expect(String(mail.body())).toContain("rack-test: no api rows");
+    expect(String(mail.body())).toContain("blazetrailsdev/trails rack-test: no api rows");
   });
 
   it("mails EMAIL the summary-less artifacts a run recorded, even when the run fails", async () => {
     writable["EMAIL"] = "ops@example.com";
     ApplicationMailer.deliveryMethod = "test";
     ApplicationMailer.deliveries.length = 0;
-    takeSummarylessArtifacts.mockReturnValue([{ sha: "abc", prNumber: 11029, entries: ["coverage", "packages"] }]);
+    takeSummarylessArtifacts.mockReturnValue([{ repository: "blazetrailsdev/trails", sha: "abc", prNumber: 11029, entries: ["coverage", "packages"] }]);
     syncLatest.mockRejectedValue(new Error("no such table: x"));
     await expect(new StatsSyncJob().perform()).rejects.toThrow("no such table");
-    expect(read()).toContain("[cron-wrapper] no package summary: PR #11029 (abc)\n");
+    expect(read()).toContain("[cron-wrapper] no package summary: blazetrailsdev/trails#11029 (abc)\n");
     expect(ApplicationMailer.deliveries).toHaveLength(1);
     const mail = ApplicationMailer.deliveries[0]!;
     expect(String(mail.subject())).toBe("[stats-sync] 1 parity-outputs artifact has no package summary");
-    expect(String(mail.body())).toContain("PR #11029 (abc): coverage, packages");
+    expect(String(mail.body())).toContain("blazetrailsdev/trails#11029 (abc): coverage, packages");
   });
 
   it("sends no summary-less artifact mail when a run recorded none", async () => {
@@ -127,13 +138,13 @@ describe("StatsSyncJob", () => {
       leaveUnread(gone);
       await new StatsSyncJob().perform();
       expect(String(ApplicationMailer.deliveries[0]!.subject())).toBe("[stats-sync] 1 commit has no compare stats");
-      expect(bodies()).toEqual([expect.stringContaining(`PR #11883 (abc): ${gone}`)]);
+      expect(bodies()).toEqual([expect.stringContaining(`blazetrailsdev/trails#11883 (abc): ${gone}`)]);
       await new StatsSyncJob().perform();
       expect(bodies()).toHaveLength(1);
       leaveUnread("parity-stats.v1.json: the file is not JSON");
       await new StatsSyncJob().perform();
       expect(bodies()).toHaveLength(2);
-      expect(bodies()[1]).toContain("PR #11883 (abc): parity-stats.v1.json: the file is not JSON");
+      expect(bodies()[1]).toContain("blazetrailsdev/trails#11883 (abc): parity-stats.v1.json: the file is not JSON");
     });
 
     it("mails nothing when a run leaves no commit unread", async () => {
@@ -163,7 +174,7 @@ describe("StatsSyncJob", () => {
       expect(read()).toContain("[cron-wrapper] unread-stats report to ops@example.com failed: connection refused\n[cron-wrapper] ok\n");
       ApplicationMailer.deliveryMethod = "test";
       await new StatsSyncJob().perform();
-      expect(bodies()).toEqual([expect.stringContaining(`PR #11883 (abc): ${gone}`)]);
+      expect(bodies()).toEqual([expect.stringContaining(`blazetrailsdev/trails#11883 (abc): ${gone}`)]);
     });
 
     it("mails a commit found unread while EMAIL was unset once it is set", async () => {
@@ -176,10 +187,85 @@ describe("StatsSyncJob", () => {
     });
   });
 
+  describe("over two repositories", () => {
+    const TRAILS = "blazetrailsdev/trails";
+    const OTHER = "blazetrailsdev/other";
+    const stopped = (repository: string, message = "boom"): Failure => ({
+      repository,
+      stage: `Syncing PR data (${repository})`,
+      error: new Error(message),
+    });
+    const run = async (...failures: Failure[]) => {
+      if (failures.length > 0) syncLatest.mockRejectedValueOnce(new StatsSyncError(failures));
+      const job = new StatsSyncJob() as unknown as { performNow(): Promise<unknown> };
+      await job.performNow().catch(() => {});
+    };
+
+    beforeEach(() => {
+      setX("statsSync", "repositories", `${TRAILS},${OTHER}`);
+      writable["EMAIL"] = "ops@example.com";
+      ApplicationMailer.deliveryMethod = "test";
+      ApplicationMailer.deliveries.length = 0;
+    });
+    afterEach(() => setX("statsSync", "repositories", undefined));
+
+    it("syncs the configured repositories and checks each one's data, one failed check not stopping the next", async () => {
+      packagesMissingCompareData.mockImplementation(async (repository: string) => {
+        if (repository === TRAILS) throw new Error("locked");
+        return [{ package: "arel", missing: ["tests"] }];
+      });
+      await run();
+      expect(syncLatest).toHaveBeenCalledWith(expect.objectContaining({ repositories: [TRAILS, OTHER] }));
+      expect(read()).toContain(`[cron-wrapper] missing-data check of ${TRAILS} failed: locked\n`);
+      expect(read()).toContain(`[cron-wrapper] missing compare data: ${OTHER} arel (tests)\n`);
+      expect(String(ApplicationMailer.deliveries[0]!.body())).toContain(`${OTHER} arel: no tests rows`);
+    });
+
+    it("names every repository that stopped, and checks the data of the ones that did not", async () => {
+      await run(stopped(OTHER));
+      expect(read()).toContain(
+        `${OTHER}: boom\n[cron-wrapper] stats sync failed at stage "Syncing PR data (${OTHER})" (execution 1): boom\n`,
+      );
+      expect(read()).not.toContain("[cron-wrapper] ok");
+      expect(packagesMissingCompareData.mock.calls).toEqual([[TRAILS]]);
+      await run(stopped(TRAILS, "one"), stopped(OTHER, "two"));
+      expect(read()).toContain(
+        `stats sync failed at stage "Syncing PR data (${TRAILS})", "Syncing PR data (${OTHER})" (execution 1): one; two\n`,
+      );
+      expect(packagesMissingCompareData).toHaveBeenCalledOnce();
+    });
+
+    it("leaves the data check to the retry when one is due", async () => {
+      syncLatest.mockRejectedValue(new StatsSyncError([stopped(OTHER, "502 Bad Gateway")]));
+      const job = new StatsSyncJob() as unknown as { performNow(): Promise<unknown>; retryJob(options: unknown): Promise<void> };
+      vi.spyOn(job, "retryJob").mockResolvedValue();
+      await job.performNow();
+      expect(read()).toContain(`retrying at stage "Syncing PR data (${OTHER})" (execution 1 of 2)`);
+      expect(packagesMissingCompareData).not.toHaveBeenCalled();
+    });
+
+    it("mails a repository's third failed run in a row while another has been failing for longer", async () => {
+      const mails = () => ApplicationMailer.deliveries.length;
+      for (let i = 0; i < 3; i++) await run(stopped(OTHER));
+      expect(mails()).toBe(1);
+      for (let i = 0; i < 2; i++) await run(stopped(TRAILS), stopped(OTHER));
+      expect(mails()).toBe(1);
+      expect(read()).toContain(
+        `no alert email sent: ${TRAILS}: 2 failed run(s) in a row, mailing at 3; ${OTHER}: 5 failed runs in a row, mailed at 3\n`,
+      );
+      await run(stopped(TRAILS), stopped(OTHER));
+      expect(mails()).toBe(2);
+      await run(stopped(OTHER));
+      await run(stopped(TRAILS));
+      expect(read()).toContain("no alert email sent: 1 failed run(s) in a row, mailing at 3\n");
+      expect(mails()).toBe(2);
+    });
+  });
+
   it("logs a failed missing-data check without failing a good run", async () => {
     packagesMissingCompareData.mockRejectedValue(new Error("no such table: package_meta"));
     await new StatsSyncJob().perform();
-    expect(read()).toContain("[cron-wrapper] ok\n[cron-wrapper] missing-data check failed: no such table: package_meta\n");
+    expect(read()).toContain("[cron-wrapper] ok\n[cron-wrapper] missing-data check of blazetrailsdev/trails failed: no such table: package_meta\n");
   });
 
   it("writes its run header in whole seconds, as the wrapper did", async () => {
@@ -189,16 +275,18 @@ describe("StatsSyncJob", () => {
 
   it("gives the sync a deadline below the lock's 2 hours", async () => {
     await new StatsSyncJob().perform();
-    expect(syncLatest).toHaveBeenCalledWith({ deadlineMinutes: RUN_DEADLINE_MINUTES });
+    expect(syncLatest).toHaveBeenCalledWith({ repositories: ["blazetrailsdev/trails"], deadlineMinutes: RUN_DEADLINE_MINUTES });
     expect(RUN_DEADLINE_MINUTES).toBeLessThan(120);
   });
 
   it("fails a run that passes its deadline with its own verdict, and does not retry it", async () => {
-    syncLatest.mockRejectedValue(new SyncDeadlineExceededError("Stopping: the run passed its 100-minute deadline"));
+    const stage = "Syncing job logs (blazetrailsdev/trails)";
+    const error = new Error("Stopping: the sync passed its 100-minute deadline");
+    syncLatest.mockRejectedValue(new StatsSyncError([{ repository: "blazetrailsdev/trails", stage, error }]));
     const job = new StatsSyncJob() as unknown as { performNow(): Promise<unknown> };
     await expect(job.performNow()).rejects.toThrow("deadline");
     expect(read()).toContain(
-      `[cron-wrapper] stats sync failed at stage "Syncing job logs" (execution 1): deadline of ${RUN_DEADLINE_MINUTES} min exceeded\n`,
+      `[cron-wrapper] stats sync failed at stage "${stage}" (execution 1): Stopping: the sync passed its 100-minute deadline\n`,
     );
   });
 
