@@ -114,7 +114,6 @@ describe.skipIf(!hasHubTestDatabase())("refreshProjectionIfStale", () => {
     await seedApiCompare([
       { pr: 14, mergedAt: "2026-05-05T08:00:00Z", package: "arel", matched: 111, total: 999, percent: 11.1, scope: "scoped" },
     ]);
-
     try {
       expect(await projectionIsStale()).toBe(false);
     } finally {

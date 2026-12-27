@@ -120,12 +120,15 @@ describe("syncCheckAnnotations", () => {
 });
 
 describe("syncWorkflowRuns", () => {
-  it("asks again about a run stored before it finished, and stores its conclusion", async () => {
+  it("asks again about a run stored before it finished, and stores its conclusion once its jobs are listed", async () => {
     await merge(9, "abc");
     await execute("INSERT INTO workflow_runs (id, head_sha, pr_number, status) VALUES (1, 'abc', 9, 'in_progress')");
     await execute("INSERT INTO workflow_jobs (id, run_id) VALUES (10, 1)");
     answer("abc", { workflow_runs: [run(1, "abc")] });
-
+    answer(1, "FAIL");
+    expect(await asked(() => syncWorkflowRuns("latest"))).toEqual(["abc"]);
+    expect(await values("SELECT conclusion FROM workflow_runs")).toEqual([null]);
+    answer(1, { jobs: [] });
     expect(await asked(() => syncWorkflowRuns("latest"))).toEqual(["abc"]);
     expect(await values("SELECT conclusion FROM workflow_runs")).toEqual(["cancelled"]);
     expect(await asked(() => syncWorkflowRuns("latest"))).toEqual([]);

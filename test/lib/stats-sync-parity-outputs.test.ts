@@ -8,8 +8,7 @@ import { printLatest, syncCompareStats, syncParityOutputs } from "../../lib/stat
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
 
-// Rails' `self.use_transactional_tests = false`: this file opens, migrates and
-// deletes its own stats-sync database, as test/lib/stats-sync.test.ts does.
+// Migrates its own stats-sync database, as test/lib/stats-sync.test.ts does.
 withoutTransactionalTests(TestCase);
 withoutFixtures(TestCase);
 
@@ -24,10 +23,8 @@ const HASH = "a".repeat(64);
 function statsFile(commit: string, scope = "full", hash = HASH, matched = 9) {
   const api = { matched, total: 10, percent: 90, misplaced: 2, missing: 1 };
   const calls = { matched: 5, total: 6, percent: 83.3, mismatched: 1 };
-  const tests = {
-    matched: 3, total: 4, percent: 75, skipped: 1, filesMapped: 2, filesTotal: 5, misplaced: 6,
-    assertionCountMismatch: 7, assertionKindMismatch: 8,
-  };
+  const files = { skipped: 1, filesMapped: 2, filesTotal: 5, misplaced: 6 };
+  const tests = { matched: 3, total: 4, percent: 75, ...files, assertionCountMismatch: 7, assertionKindMismatch: 8 };
   const gate = (enrollment: string) => ({ packages: ["arel"], enrollment, enrollmentHash: hash });
   return {
     version: 1,
@@ -50,7 +47,6 @@ function statsFile(commit: string, scope = "full", hash = HASH, matched = 9) {
     },
   };
 }
-
 const writable = env as Record<string, string | undefined>;
 const join = (...parts: string[]) => getPath().join(...parts);
 let dir: string;
@@ -104,11 +100,7 @@ cp -r "${dir}/artifacts/$3/." "$last"
   writable["STATS_SYNC_DB"] = join(dir, "stats.db");
   await StatsSyncRecord.establishConnection(statsSyncDatabaseConfig());
   await Base.establishConnection(statsSyncDatabaseConfig());
-  try {
-    await new MigrationContext([getPath().resolve(STATS_SYNC_MIGRATIONS_PATH)]).migrate();
-  } finally {
-    await Base.establishConnection();
-  }
+  await new MigrationContext([getPath().resolve(STATS_SYNC_MIGRATIONS_PATH)]).migrate().finally(() => Base.establishConnection());
   writable["STATS_SYNC_LOG"] = join(dir, "sync.log");
 });
 
@@ -126,7 +118,6 @@ describe("syncParityOutputs", () => {
     await commit(1);
     await jobLog(1, "no compare step here");
     artifact(1, { [PARITY_STATS_PATH]: JSON.stringify(statsFile(sha(1))), [SUMMARY_PATH]: summary() });
-
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 1, stats: 1 });
     expect(downloads()).toEqual(["1"]);
     const rows = (table: string, columns: string) =>
@@ -143,7 +134,6 @@ describe("syncParityOutputs", () => {
     const { packages, excluded, gates } = statsFile(sha(1)).coverage;
     const [coverage] = await select("SELECT packages, excluded, gates FROM run_coverage WHERE scope = 'full'");
     expect(Object.values(coverage).map((json) => JSON.parse(json as string))).toEqual([packages, excluded, gates]);
-
     // Neither path selects it again, though its log holds no compare step.
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
     expect(await syncCompareStats("latest")).toBe(0);
@@ -156,14 +146,12 @@ describe("syncParityOutputs", () => {
     await commit(2, { at: OLD });
     await jobLog(1, "##[group]Run pnpm exec tsx packages/parity/lib/api-compare/compare.ts\n  arel  —  335/442 methods (75.8%)  |  files: 50/80");
     artifact(1, { [SUMMARY_PATH]: summary() });
-
     expect(await syncCompareStats("latest")).toBe(1);
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 1, stats: 0 });
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
     expect(downloads()).toEqual(["2", "1"]);
-    expect(await select("SELECT matched, scope, coverage_hash FROM api_compare_stats")).toEqual([
-      { matched: 335, scope: "full", coverage_hash: null },
-    ]);
+    const fromLog = { matched: 335, scope: "full", coverage_hash: null };
+    expect(await select("SELECT matched, scope, coverage_hash FROM api_compare_stats")).toEqual([fromLog]);
     expect(reports()).toEqual([]);
   }, 60_000);
 
@@ -173,7 +161,6 @@ describe("syncParityOutputs", () => {
     await execute(`INSERT INTO api_compare_stats (merge_commit_sha, pr_number, package, matched) VALUES
       ('${sha(1)}', 1, 'arel', 1), ('${sha(1)}', 1, 'gone', 1)`);
     artifact(1, { [PARITY_STATS_PATH]: JSON.stringify(statsFile(sha(1))) });
-
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 1 });
     expect(await select("SELECT package, matched FROM api_compare_stats")).toEqual([{ package: "arel", matched: 9 }]);
   }, 60_000);
@@ -183,7 +170,6 @@ describe("syncParityOutputs", () => {
     await commit(2);
     await jobLog(1, "  arel  —  335/442 methods (75.8%)  |  files: 50/80");
     artifact(2, { [SUMMARY_PATH]: summary() });
-
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 1, stats: 0 });
     const problems = [
       "2: the full job succeeded, but there is no parity-stats.v1.json in its artifact",
@@ -193,31 +179,37 @@ describe("syncParityOutputs", () => {
     expect(await syncCompareStats("latest")).toBe(0);
     expect(await select("SELECT id FROM api_compare_stats")).toEqual([]);
     expect(await select("SELECT id FROM sync_log")).toEqual([]);
-
     artifact(1, { [PARITY_STATS_PATH]: JSON.stringify(statsFile(sha(1))), [SUMMARY_PATH]: summary() });
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 1, stats: 1 });
     expect(reports()).toEqual(problems.slice(0, 1));
+    expect(await select("SELECT pr_number, scope FROM run_coverage ORDER BY 1")).toEqual([{ pr_number: 1, scope: "full" }, { pr_number: 2, scope: "unread" }]);
   }, 60_000);
 
   it("reports a file that is not v1, and stores nothing of it", async () => {
-    await commit(1);
     await commit(2);
-    artifact(1, { [PARITY_STATS_PATH]: JSON.stringify({ ...statsFile(sha(1)), version: 2 }), [SUMMARY_PATH]: summary() });
-    artifact(2, { [PARITY_STATS_PATH]: "{", [SUMMARY_PATH]: summary() });
-
+    await commit(3);
+    artifact(2, { [PARITY_STATS_PATH]: JSON.stringify({ ...statsFile(sha(2)), version: 2 }), [SUMMARY_PATH]: summary() });
+    artifact(3, { [PARITY_STATS_PATH]: "{", [SUMMARY_PATH]: summary() });
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 2, stats: 0 });
-    expect(reports()).toEqual([
-      "2: parity-stats.v1.json: the file is not JSON",
-      "1: parity-stats.v1.json: unknown version 2",
-    ]);
-    expect(await select("SELECT id FROM run_coverage UNION ALL SELECT id FROM api_compare_stats")).toEqual([]);
+    expect(reports()).toEqual(["3: parity-stats.v1.json: the file is not JSON", "2: parity-stats.v1.json: unknown version 2"]);
+    expect(await select("SELECT id FROM api_compare_stats")).toEqual([]);
+    // One never tried goes first, then the one tried longest ago.
+    await commit(1);
+    await syncParityOutputs("latest");
+    expect(downloads()).toEqual(["3", "2", "1", "3", "2"]);
+  }, 60_000);
+
+  it("stores a failed full job's file as a full run", async () => {
+    await commit(1, { run: "failure", job: "failure" });
+    artifact(1, { [PARITY_STATS_PATH]: JSON.stringify(statsFile(sha(1))) });
+    expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 1 });
+    expect(await select("SELECT matched, scope FROM api_compare_stats")).toEqual([{ matched: 9, scope: "full" }]);
   }, 60_000);
 
   it.each(["scoped", "changed"])("writes a %s file's covered packages under its own scope, and no total", async (scope) => {
     await commit(1);
     await execute(`INSERT INTO api_compare_stats (merge_commit_sha, pr_number, package, matched) VALUES ('${sha(1)}', 1, 'arel', 1)`);
     artifact(1, { [PARITY_STATS_PATH]: JSON.stringify(statsFile(sha(1), scope)) });
-
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 1 });
     expect(await select("SELECT package, matched, scope FROM api_compare_stats ORDER BY matched")).toEqual([
       { package: "arel", matched: 1, scope: "full" },
@@ -233,15 +225,24 @@ describe("syncParityOutputs", () => {
     await commit(3, { run: "cancelled", job: "cancelled" });
     await commit(4, { run: "failure", job: "failure" });
     await commit(5, { job: null });
-
+    await commit(6, { run: "cancelled", job: null });
+    const checked = (id: number) =>
+      execute(`INSERT INTO checked_merge_commits (pr_number, merge_commit_sha, checked_at) VALUES (${id}, '${sha(id)}', '${OLD}')`);
+    await checked(2);
+    // Neither 5 nor 6 is settled, or asked for, while its job list is not known.
+    expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
+    expect(await select("SELECT pr_number FROM run_coverage WHERE pr_number > 4")).toEqual([]);
+    await checked(5);
+    await checked(6);
     for (let i = 0; i < 2; i++) expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
-    expect(downloads()).toEqual(["5", "4"]);
+    expect(downloads()).toEqual(["4", "5"]);
     expect(await select("SELECT pr_number, scope, reason FROM run_coverage ORDER BY pr_number")).toEqual([
       { pr_number: 1, scope: "not-run", reason: "job skipped" },
       { pr_number: 2, scope: "not-run", reason: "run cancelled" },
       { pr_number: 3, scope: "not-run", reason: "job cancelled" },
       { pr_number: 4, scope: "not-run", reason: "job failure, with no parity-outputs artifact" },
       { pr_number: 5, scope: "not-run", reason: `the run has no "${JOB}" job` },
+      { pr_number: 6, scope: "not-run", reason: "run cancelled" },
     ]);
     expect(reports()).toEqual([]);
   }, 60_000);
@@ -268,9 +269,14 @@ describe("parseParityStats", () => {
   it("answers a v1 file, with or without the ledger", () => {
     expect(parseParityStats(JSON.stringify(file()), sha(1))).toEqual(file());
     const ledger = file();
-    ledger.gates["parity:api:pins:ledger"] = { rows: [] };
+    const row: Record<string, unknown> = { source: "rails", package: "all", kind: "none", rows: 0 };
+    ledger.gates["parity:api:pins:ledger"] = { rows: [row] };
     ledger.coverage.gates["parity:api:pins:ledger"] = { packages: [], enrollment: "sources", enrollmentHash: HASH };
     expect(parseParityStats(JSON.stringify(ledger), sha(1))).toEqual(ledger);
+    for (const key of Object.keys(row)) {
+      ledger.gates["parity:api:pins:ledger"].rows = [{ ...row, [key]: null }];
+      expect(() => parseParityStats(JSON.stringify(ledger), sha(1))).toThrow(`rows[].${key} is not`);
+    }
   });
 });
 
@@ -288,11 +294,8 @@ describe("printLatest", () => {
     await run(1, 4, null);
     await run(2, 5, "a");
     await run(2, 1, "a", "scoped");
-    expect(await printed()).toEqual([
-      "Latest parity:api:",
-      "not compared with PR #1: its coverage or this run's is not known",
-      "arel: 5/10 (50%)",
-    ]);
+    const unknown = "not compared with PR #1: its coverage or this run's is not known";
+    expect(await printed()).toEqual(["Latest parity:api:", unknown, "arel: 5/10 (50%)"]);
     await run(3, 7, "a");
     expect(await printed()).toEqual(["Latest parity:api:", "arel: 7/10 (50%) [+2 since PR #2]"]);
     await run(4, 9, "b");

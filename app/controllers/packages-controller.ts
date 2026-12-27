@@ -217,10 +217,10 @@ async function latestRatios(
   );
 }
 
-/** Each key's first merge date in `rows`, as `YYYY-MM-DD`. */
-async function firstMerged(rows: Relation<CompareRun> | Relation<PackageMeta>): Promise<Map<string, string>> {
-  const table = rows.tableName!;
-  const firsts = (await rows
+/** Each key's first merge date in `model`'s table, as `YYYY-MM-DD`. */
+async function firstMerged(model: Relation<CompareRun> | Relation<PackageMeta>): Promise<Map<string, string>> {
+  const table = model.tableName!;
+  const firsts = (await model
     .joins(`JOIN pull_requests p ON p.merge_commit_sha = ${table}.merge_commit_sha`)
     .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
     .group(`${table}.package`)

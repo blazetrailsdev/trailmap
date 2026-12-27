@@ -5,15 +5,9 @@ const TABLES = [
 ];
 
 /**
- * What the run behind each compare row covered (trails RFC 0423, "What
- * `parity-stats.v1.json` holds"). Every row so far was read from the log of a
- * full run, so it becomes `scope = 'full'`; `coverage_hash` stays NULL, which
- * says its population is not known. A column added with a default does not
- * rewrite the table.
- *
- * `run_coverage` has one row per commit and scope: `packages`, `excluded` and
- * `gates` are the file's, as JSON, and NULL on a `not-run` row, which has a
- * `reason` instead.
+ * Every compare row so far came from a full run's log: `scope = 'full'`, and a
+ * NULL `coverage_hash`, as its population is not known. A `run_coverage` row
+ * holds the file's coverage as JSON, or the `reason` there is none.
  */
 export class AddCoverageToCompareStats extends Migration.get(8) {
   async up(): Promise<void> {

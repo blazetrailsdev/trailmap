@@ -9,17 +9,10 @@ import { TestCompareStat } from "../../app/models/stats-sync/test-compare-stat.t
 export const PARITY_STATS_PATH = "packages/parity/lib/output/parity-stats.v1.json";
 
 /**
- * When the push run of trails#11883, the first commit whose full job uploads
- * the file, was created. PRs do not merge in number order, so the run's time
- * decides which commits are read from the file and which from their job log.
+ * When the push run of trails#11883, the first to upload the file, was created.
+ * It is a time because PRs do not merge in number order.
  */
 export const FIRST_PARITY_STATS_RUN_AT = "2026-12-26T13:39:36Z";
-
-interface GateCoverage {
-  packages: string[];
-  enrollment: string;
-  enrollmentHash: string;
-}
 
 type Figures = Record<string, number>;
 
@@ -31,7 +24,7 @@ export interface ParityStats {
     scope: "full" | "scoped" | "changed";
     packages: string[];
     excluded: { package: string; reason: string }[];
-    gates: Record<string, GateCoverage>;
+    gates: Record<string, { packages: string[]; enrollment: string; enrollmentHash: string }>;
   };
   gates: Record<string, { packages?: Record<string, Figures>; total?: Figures | null }>;
 }
@@ -121,7 +114,15 @@ export function parseParityStats(text: string, sha: string): ParityStats {
     const { total } = object(gates[gate], gate);
     if (total !== null) figures(total, CALLS, `${gate}.total`);
   }
-  if (LEDGER in gates) check(Array.isArray(object(gates[LEDGER], LEDGER).rows), `${LEDGER}.rows is not a list`);
+  if (LEDGER in gates) {
+    const { rows } = object(gates[LEDGER], LEDGER);
+    check(Array.isArray(rows), `${LEDGER}.rows is not a list`);
+    for (const entry of rows) {
+      const row = object(entry, `${LEDGER}.rows[]`);
+      for (const key of ["source", "package", "kind"]) check(typeof row[key] === "string", `${LEDGER}.rows[].${key} is not a string`);
+      check(Number.isInteger(row.rows), `${LEDGER}.rows[].rows is not an integer`);
+    }
+  }
   return json as ParityStats;
 }
 
@@ -163,6 +164,7 @@ export async function storeParityStats(stats: ParityStats, repository: string, p
       await model.where({ merge_commit_sha: stats.sha, scope }).deleteAll();
       if (rows.length > 0) await model.insertAll(rows);
     }
+    await RunCoverage.where({ merge_commit_sha: stats.sha, scope: "unread" }).deleteAll();
     const coverage = { packages: JSON.stringify(packages), excluded: JSON.stringify(excluded), gates: JSON.stringify(gates) };
     await RunCoverage.insertAll([{ ...key, ...coverage, recorded_at: new Date().toISOString() }]);
   });

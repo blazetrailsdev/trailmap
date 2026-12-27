@@ -50,10 +50,7 @@ export class CompareRun extends Stats {
   declare total: number;
   /** What CI wrote, to one decimal. Authoritative for a native metric. */
   declare percent: number;
-  /**
-   * `full`, `scoped` or `changed`: how much of the workspace the run compared.
-   * One commit may have rows under several, so every reader starts at `fullRuns`.
-   */
+  /** `full`, `scoped` or `changed`. One commit may have rows under several. */
   declare scope: string;
 
   /** The rows of full runs, the only ones a page, chart or check reads. */

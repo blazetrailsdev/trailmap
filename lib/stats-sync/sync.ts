@@ -877,6 +877,10 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
         `api repos/${REPO}/actions/runs?head_sha=${sha}&per_page=100`,
       );
 
+      // Every job list first: a run stored as finished without its jobs reads as one that had none.
+      const jobsOf = new Map<number, GhWorkflowJob[]>();
+      for (const { id } of resp.workflow_runs)
+        jobsOf.set(id, (await ghJson<{ jobs: GhWorkflowJob[] }>(`api repos/${REPO}/actions/runs/${id}/jobs?per_page=100`)).jobs);
       for (const run of resp.workflow_runs) {
         const duration =
           run.run_started_at && run.updated_at
@@ -907,13 +911,10 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
           { uniqueBy: "id" },
         );
 
-        const jobsResp = await ghJson<{ jobs: GhWorkflowJob[] }>(
-          `api repos/${REPO}/actions/runs/${run.id}/jobs?per_page=100`,
-        );
-
-        if (jobsResp.jobs.length > 0) {
+        const jobs = jobsOf.get(run.id)!;
+        if (jobs.length > 0) {
           await WorkflowJob.upsertAll(
-            jobsResp.jobs.map((job) => {
+            jobs.map((job) => {
               const jobDuration =
                 job.started_at && job.completed_at
                   ? Math.round(
@@ -935,7 +936,7 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
             { uniqueBy: "id" },
           );
 
-          for (const job of jobsResp.jobs) {
+          for (const job of jobs) {
             if (job.steps && job.steps.length > 0) {
               await WorkflowStep.upsertAll(
                 job.steps.map((step) => {
@@ -1159,11 +1160,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
   return fetched;
 }
 
-/**
- * Read the compare stats of commits older than `parity-stats.v1.json` from
- * their job logs. A newer commit is never read here, in any mode:
- * `syncParityOutputs` reads its file, or reports that it could not.
- */
+/** Reads job logs of commits older than `parity-stats.v1.json` only, in any mode; see `syncParityOutputs`. */
 export async function syncCompareStats(
   mode: "latest" | "refresh" | "backfill" | "reparse",
 ): Promise<number> {
@@ -1463,16 +1460,19 @@ const PACKAGE_SUMMARY_PATHS = [
   "scripts/parity/output/package-summary.json",
 ];
 
-/** Reports a commit whose compare stats should be in its artifact and could not be read. */
-async function reportUnreadStats(sha: string, prNumber: number, problem: string): Promise<void> {
-  await note(`no compare stats for PR #${prNumber} (${sha}), will be retried: ${problem}`);
+/** SQL: the run's job list is known. A run with no stored jobs may only have had its jobs call fail. */
+const jobsKnown = (runId: string, sha: string) =>
+  `(EXISTS (SELECT 1 FROM workflow_jobs WHERE run_id = ${runId})
+    OR EXISTS (SELECT 1 FROM checked_merge_commits WHERE merge_commit_sha = ${sha}))`;
+
+/** Records why a commit has no compare stats: `not-run` settles it, `unread` puts it last in the queue. */
+async function recordNoStats(scope: "not-run" | "unread", sha: string, prNumber: number, reason: string): Promise<void> {
+  if (scope === "unread") await note(`no compare stats for PR #${prNumber} (${sha}), will be retried: ${reason}`);
+  const key = { merge_commit_sha: sha, pr_number: prNumber, repository: REPO, scope };
+  await RunCoverage.upsertAll([{ ...key, reason, recorded_at: new Date().toISOString() }], { uniqueBy: ["merge_commit_sha", "scope"] });
 }
 
-/**
- * Give every commit whose full job was skipped or cancelled, or whose run was
- * cancelled before it had one, a `not-run` row in `run_coverage`. It has no
- * artifact, so none is asked for.
- */
+/** Settles every commit whose full job, or whole run, was skipped or cancelled: it has no artifact to ask for. */
 async function recordSkippedRuns(): Promise<void> {
   const connection = await StatsSyncRecord.leaseConnection();
   await connection.execute(`
@@ -1489,7 +1489,7 @@ async function recordSkippedRuns(): Promise<void> {
       SELECT MAX(id) FROM workflow_runs
       WHERE head_sha = wr.head_sha AND event = 'push' AND workflow_name = 'CI'
     )
-    AND wr.conclusion IS NOT NULL
+    AND wr.conclusion IS NOT NULL AND ${jobsKnown("wr.id", "wr.head_sha")}
     AND CASE WHEN wj.id IS NULL THEN wr.conclusion ELSE wj.conclusion END IN ('skipped', 'cancelled')
     AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha)
     AND NOT EXISTS (SELECT 1 FROM api_compare_stats acs WHERE acs.merge_commit_sha = wr.head_sha)
@@ -1514,8 +1514,8 @@ async function readFirst(dir: string, paths: string[]): Promise<string | null> {
  *
  * A commit with no artifact is recorded in `sync_log` and never retried,
  * unless its full job succeeded and should have uploaded the compare stats:
- * that commit is reported and retried. An older one is in the compare tables
- * from its log (`syncCompareStats`).
+ * that commit is reported and retried, after every commit not tried yet. An
+ * older one is in the compare tables from its log (`syncCompareStats`).
  */
 export async function syncParityOutputs(
   mode: "latest" | "refresh" | "backfill",
@@ -1531,14 +1531,15 @@ export async function syncParityOutputs(
         NOT EXISTS (SELECT 1 FROM package_meta pm WHERE pm.merge_commit_sha = wr.head_sha)
           AND NOT EXISTS (SELECT 1 FROM sync_log sl WHERE sl.missing_artifact = wr.head_sha) AS needs_summary,
         MAX(wr.created_at) >= '${FIRST_PARITY_STATS_RUN_AT}'
-          AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha) AS needs_stats
+          AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha AND rc.scope != 'unread') AS needs_stats,
+        (SELECT recorded_at FROM run_coverage WHERE merge_commit_sha = wr.head_sha AND scope = 'unread') AS tried_at
       FROM workflow_runs wr
       WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha AND rc.scope = 'not-run')
       GROUP BY wr.head_sha, wr.pr_number
     ) c
-    WHERE needs_summary OR needs_stats
-    ORDER BY pr_number DESC
+    WHERE needs_stats AND ${jobsKnown("c.run_id", "c.merge_commit_sha")} OR needs_summary AND needs_stats IS NOT TRUE
+    ORDER BY tried_at, pr_number DESC
     ${latestLimit(mode)}
   `)
   ).toArray();
@@ -1567,12 +1568,11 @@ export async function syncParityOutputs(
     /** Settles a commit with no stats file: true if it will not be retried. */
     const settleWithoutStats = async (what: string): Promise<boolean> => {
       if (commit.job === "success") {
-        await reportUnreadStats(sha, prNumber, `the full job succeeded, but there is ${what}`);
+        await recordNoStats("unread", sha, prNumber, `the full job succeeded, but there is ${what}`);
         return false;
       }
       const reason = commit.job ? `job ${commit.job}, with ${what}` : `the run has no "${FULL_JOB}" job`;
-      const key = { merge_commit_sha: sha, pr_number: prNumber, repository: REPO, scope: "not-run" };
-      await RunCoverage.insertAll([{ ...key, reason, recorded_at: new Date().toISOString() }]);
+      await recordNoStats("not-run", sha, prNumber, reason);
       return true;
     };
     const dir = await fs.mkdtemp!(path.join((await getOsAsync()).tmpdir(), "parity-outputs-"));
@@ -1590,7 +1590,7 @@ export async function syncParityOutputs(
             stats++;
           } catch (err) {
             if (!(err instanceof ParityStatsShapeError)) throw err;
-            await reportUnreadStats(sha, prNumber, err.message);
+            await recordNoStats("unread", sha, prNumber, err.message);
           }
         }
       }
@@ -1744,23 +1744,13 @@ async function printSummary() {
  */
 export async function printLatest(label: string, table: string, extra: string): Promise<void> {
   const connection = await StatsSyncRecord.leaseConnection();
-  const [latest, previous] = (
-    await connection.selectAll(`
-    SELECT merge_commit_sha, pr_number, MAX(coverage_hash) AS coverage_hash
-    FROM ${table} WHERE scope = 'full'
-    GROUP BY merge_commit_sha ORDER BY pr_number DESC LIMIT 2
-  `)
-  ).toArray() as { merge_commit_sha: string; pr_number: number; coverage_hash: string | null }[];
+  const [latest, previous] = (await connection.selectAll(`
+    SELECT merge_commit_sha, pr_number, MAX(coverage_hash) AS coverage_hash FROM ${table} WHERE scope = 'full'
+    GROUP BY merge_commit_sha ORDER BY pr_number DESC LIMIT 2`)).toArray() as { merge_commit_sha: string; pr_number: number; coverage_hash: string | null }[];
   if (!latest) return;
   const rowsOf = async (sha: string) =>
-    (
-      await connection.execQuery(
-        `SELECT package, matched, total, percent, ${extra} AS extra FROM ${table}
-         WHERE merge_commit_sha = ? AND scope = 'full' ORDER BY package`,
-        "SQL",
-        [sha],
-      )
-    ).toArray() as { package: string; matched: number; total: number; percent: number; extra: number }[];
+    (await connection.selectAll(`SELECT package, matched, total, percent, ${extra} AS extra FROM ${table}
+      WHERE merge_commit_sha = '${sha}' AND scope = 'full' ORDER BY package`)).toArray() as { package: string; matched: number; total: number; percent: number; extra: number }[];
 
   console.log(`\n  Latest ${label}:`);
   let before = new Map<string, number>();
