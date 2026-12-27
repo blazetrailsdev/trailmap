@@ -1,3 +1,4 @@
+import { Duration } from "@blazetrails/activesupport";
 import { env } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
 
@@ -53,6 +54,10 @@ Trails.application!.configure(function () {
   // Replace the default in-process and non-durable queuing backend for Active Job.
   this.config.activeJob.queueAdapter = "solid_queue";
   this.config.solidQueue.connectsTo = { database: { writing: ":queue" } };
+  // How long a stopping worker waits for its jobs: a tasks sync takes up to 35 s,
+  // plus its wait on a held `index.lock`. dokku's stop-timeout-seconds must stay
+  // above it (docs/deploy.md, "The Solid Queue worker").
+  this.config.solidQueue.shutdownTimeout = Duration.seconds(120);
 
   // Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   // the I18n.defaultLocale when a translation cannot be found).
