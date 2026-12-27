@@ -142,6 +142,14 @@ describe("StatsSyncJob", () => {
       expect(read()).not.toContain("unread-stats");
     });
 
+    it("mails nothing about an unread commit since settled as not run", async () => {
+      leaveUnread(gone);
+      await RunCoverage.insertAll([{ merge_commit_sha: "abc", pr_number: 11883, scope: "not-run", reason: "job cancelled" }]);
+      await new StatsSyncJob().perform();
+      expect(bodies()).toEqual([]);
+      expect(read()).not.toContain("unread-stats");
+    });
+
     it("notes a mail it could not send without failing the run, and the next run sends it", async () => {
       const addDeliveryMethod = ApplicationMailer.addDeliveryMethod as (name: string, klass: unknown) => void;
       addDeliveryMethod.call(ApplicationMailer, "refused", class {

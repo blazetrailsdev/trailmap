@@ -7,10 +7,11 @@ export interface UnreadStats {
   problem: string;
 }
 
-/** The unread commits whose current problem no mail has reported. */
+/** The unread commits whose current problem no mail has reported. One since settled `not-run` is not retried, so not among them. */
 export async function unmailedUnreadStats(): Promise<UnreadStats[]> {
   const rows = await RunCoverage.where({ scope: "unread" })
     .where("mailed_reason IS NOT reason")
+    .where("merge_commit_sha NOT IN (SELECT merge_commit_sha FROM run_coverage WHERE scope = 'not-run')")
     .order({ pr_number: "desc" })
     .toArray();
   return rows.map((row) => ({
