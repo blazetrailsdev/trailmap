@@ -2,9 +2,11 @@ import { env, getFs, getOs, getPath } from "@blazetrails/ruby-compat";
 import { Base, MigrationContext } from "@blazetrails/activerecord";
 import { describe, expect, it } from "vitest";
 import { STATS_SYNC_MIGRATIONS_PATH, statsSyncDatabaseConfig } from "../../config/database.ts";
-import { SyncDeadlineExceededError, syncLatest } from "../../lib/stats-sync/sync.ts";
+import { type StatsSyncError, SyncDeadlineExceededError, syncLatest } from "../../lib/stats-sync/sync.ts";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
+
+const TRAILS = "blazetrailsdev/trails";
 
 // Rails' `self.use_transactional_tests = false`: this file opens, migrates and
 // deletes its own stats-sync database, which a test's fixture transaction
@@ -16,8 +18,8 @@ withoutFixtures(TestCase);
 
 describe("syncLatest", () => {
   it("stops with SyncDeadlineExceededError once its deadline has passed", async () => {
-    const error = await syncLatest({ deadlineMinutes: Number.MIN_VALUE }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(SyncDeadlineExceededError);
+    const error = await syncLatest({ repositories: [TRAILS], deadlineMinutes: Number.MIN_VALUE }).catch((e: unknown) => e);
+    expect((error as StatsSyncError).failures[0]!.error).toBeInstanceOf(SyncDeadlineExceededError);
     expect((error as Error).message).toContain("deadline");
   });
 
@@ -39,8 +41,8 @@ describe("syncLatest", () => {
         await Base.establishConnection();
       }
       const started = Date.now();
-      const error = await syncLatest({ deadlineMinutes: 2 / 60 }).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(SyncDeadlineExceededError);
+      const error = await syncLatest({ repositories: [TRAILS], deadlineMinutes: 2 / 60 }).catch((e: unknown) => e);
+      expect((error as StatsSyncError).failures[0]!.error).toBeInstanceOf(SyncDeadlineExceededError);
       expect(Date.now() - started).toBeLessThan(30_000);
     } finally {
       await StatsSyncRecord.removeConnection();

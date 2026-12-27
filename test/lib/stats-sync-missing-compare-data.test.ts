@@ -10,6 +10,8 @@ import { packagesMissingCompareData } from "../../lib/stats-sync/missing-compare
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
 
+const TRAILS = "blazetrailsdev/trails";
+
 // Rails' `self.use_transactional_tests = false`: this file opens, migrates and
 // deletes its own stats-sync database, which a test's fixture transaction
 // would outlive. vitest isolates each file, so this reaches no other. It
@@ -36,8 +38,8 @@ const meta = (pkg: string, attributes: Partial<Row> = {}): Row => ({
   ...attributes,
 });
 
-async function seed(metas: Row[], apiKeys: string[], testKeys: string[], sha = "new", pr = 2): Promise<void> {
-  const key = { merge_commit_sha: sha, pr_number: pr };
+async function seed(metas: Row[], apiKeys: string[], testKeys: string[], sha = "new", pr = 2, repository = TRAILS): Promise<void> {
+  const key = { merge_commit_sha: sha, pr_number: pr, repository };
   await PackageMeta.insertAll(metas.map((m) => ({ ...key, ...m })));
   if (apiKeys.length > 0) await ApiCompareStat.insertAll(apiKeys.map((p) => ({ ...key, package: p })));
   if (testKeys.length > 0) await TestCompareStat.insertAll(testKeys.map((p) => ({ ...key, package: p })));
@@ -86,7 +88,7 @@ describe("packagesMissingCompareData", () => {
     );
     await ApiCompareStat.insertAll([{ merge_commit_sha: "new", pr_number: 2, package: "no-api", scope: "scoped" }]);
     await TestCompareStat.insertAll([{ merge_commit_sha: "new", pr_number: 2, package: "no-tests", scope: "scoped" }]);
-    expect(await packagesMissingCompareData()).toEqual([{ package: "no-api", missing: ["api"] }]);
+    expect(await packagesMissingCompareData(TRAILS)).toEqual([{ package: "no-api", missing: ["api"] }]);
   });
 
   it("skips a trails-only package and reads every compare key", async () => {
@@ -95,13 +97,21 @@ describe("packagesMissingCompareData", () => {
       ["actioncontroller"],
       ["actiondispatch"],
     );
-    expect(await packagesMissingCompareData()).toEqual([]);
+    expect(await packagesMissingCompareData(TRAILS)).toEqual([]);
   });
 
   it("reads package_meta at the latest commit only", async () => {
     await seed([meta("gone")], [], [], "old", 1);
     await seed([meta("rack-test"), meta("rack")], ["rack"], ["rack", "rack-test"]);
-    expect(await packagesMissingCompareData()).toEqual([{ package: "rack-test", missing: ["api"] }]);
+    expect(await packagesMissingCompareData(TRAILS)).toEqual([{ package: "rack-test", missing: ["api"] }]);
+  });
+
+  it("reads each repository's own newest commit and compare keys", async () => {
+    const other = "blazetrailsdev/other";
+    await seed([meta("arel"), meta("rack")], ["arel"], ["arel", "rack"], "ours", 900);
+    await seed([meta("arel"), meta("rack")], ["rack"], ["arel", "rack"], "theirs", 3, other);
+    expect(await packagesMissingCompareData(TRAILS)).toEqual([{ package: "rack", missing: ["api"] }]);
+    expect(await packagesMissingCompareData(other)).toEqual([{ package: "arel", missing: ["api"] }]);
   });
 
   it("reports the no-data packages of a real stats snapshot", async () => {
@@ -109,7 +119,7 @@ describe("packagesMissingCompareData", () => {
       await getFs().readFile("test/fixtures/stats-sync/missing-compare-data-real-snapshot.json", "utf8"),
     ) as { merge_commit_sha: string; pr_number: number; package_meta: Row[]; api_compare_keys: string[]; test_compare_keys: string[] };
     await seed(snapshot.package_meta, snapshot.api_compare_keys, snapshot.test_compare_keys, snapshot.merge_commit_sha, snapshot.pr_number);
-    const found = await packagesMissingCompareData();
+    const found = await packagesMissingCompareData(TRAILS);
     expect(found).toEqual([]);
   });
 });

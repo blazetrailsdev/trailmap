@@ -37,12 +37,12 @@ export function missingCompareData(
   return found.sort((a, b) => a.package.localeCompare(b.package));
 }
 
-/** `missingCompareData` over STATS_SYNC_DB's `package_meta` at its latest commit. */
-export async function packagesMissingCompareData(): Promise<MissingCompareData[]> {
-  const latest = await PackageMeta.order({ pr_number: "desc" }).first();
+/** `missingCompareData` over one repository's rows in STATS_SYNC_DB, its `package_meta` at its latest commit. */
+export async function packagesMissingCompareData(repository: string): Promise<MissingCompareData[]> {
+  const latest = await PackageMeta.where({ repository }).order({ pr_number: "desc" }).first();
   if (latest == null) return [];
   const metas = await PackageMeta.where({ merge_commit_sha: latest.merge_commit_sha }).toArray();
-  const apiKeys = new Set((await ApiCompareStat.where({ scope: "full" }).distinct().pluck("package")) as string[]);
-  const testKeys = new Set((await TestCompareStat.where({ scope: "full" }).distinct().pluck("package")) as string[]);
+  const apiKeys = new Set((await ApiCompareStat.where({ repository, scope: "full" }).distinct().pluck("package")) as string[]);
+  const testKeys = new Set((await TestCompareStat.where({ repository, scope: "full" }).distinct().pluck("package")) as string[]);
   return missingCompareData(metas, apiKeys, testKeys);
 }

@@ -1034,7 +1034,7 @@ scripts/seed-stats-job-db.sh /home/dean/github/blazetrailsdev/stats.db \
   /home/dean/github/blazetrailsdev/stats-job.db
 
 dokku config:set --no-restart trailmap \
-  GH_TOKEN=<token with read access to blazetrailsdev/trails> \
+  GH_TOKEN=<token with read access to every repository it syncs> \
   STATS_SYNC_DB=/home/dean/github/blazetrailsdev/stats-job.db \
   STATS_SYNC_LOG=/home/dean/github/blazetrailsdev/stats-sync-job.log
 
@@ -1059,6 +1059,15 @@ dokku ps:scale trailmap worker=1
 Seed and stamp before the first deploy that sets `STATS_SYNC_DB`: the release task
 runs `db:prepare` on that file, an unstamped one is wiped, and a missing one gets
 empty tables and a sync from scratch.
+
+`STATS_SYNC_REPOS` lists the repositories to sync, `owner/repo` names separated by
+commas. Unset, the job syncs trails alone; set, the list is exactly what it names, so
+keep `blazetrailsdev/trails` in it. They run one after another in one job, and an error
+in one is logged and does not stop the rest, though the run still ends as failed. Each
+has its own batch caps and an equal share of the time left; the API budget is the
+token's, so a different one goes first each hour. A repository whose CI does not
+write the published `@blazetrails/parity` layout needs an entry in
+`lib/stats-sync/repository-layout.ts`.
 
 `StatsSyncJob` runs at 03:00 America/Detroit, three hours ahead of the crontab
 so the two do not draw on the same GitHub API budget at once. During the trial it writes

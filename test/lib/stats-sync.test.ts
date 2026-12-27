@@ -5,6 +5,8 @@ import { STATS_SYNC_MIGRATIONS_PATH, statsSyncDatabaseConfig } from "../../confi
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
 
+const TRAILS = "blazetrailsdev/trails";
+
 // Rails' `self.use_transactional_tests = false`: this file opens, migrates and
 // deletes its own stats-sync database, which a test's fixture transaction
 // would outlive. vitest isolates each file, so this reaches no other. It
@@ -78,7 +80,7 @@ describe("syncLatest", () => {
       await adapter.execute(`INSERT INTO raw_job_logs (job_id, merge_commit_sha, pr_number, repository, log_output)
         VALUES (901, 'other-sha', 7, '${OTHER}', 'no compare output')`);
 
-      await syncLatest();
+      await syncLatest({ repositories: [TRAILS] });
 
       const calls = getFs().readFileSync(getPath().join(dir, "calls"), "utf-8");
       expect(calls).toContain("api repos/blazetrailsdev/trails/pulls/7/files");
@@ -91,7 +93,7 @@ describe("syncLatest", () => {
       expect((await adapter.selectAll("SELECT missing_artifact FROM sync_log WHERE missing_artifact IS NOT NULL")).toArray()).toEqual([]);
 
       expect(getFs().readFileSync(writable["STATS_SYNC_LOG"]!, "utf-8")).toContain(
-        "[sync-stats] compare stats: 0 commit(s) read from the parity-outputs artifact, 0 from job logs\n",
+        "[sync-stats] blazetrailsdev/trails compare stats: 0 commit(s) read from the parity-outputs artifact, 0 from job logs\n",
       );
       expect(currentStage()).toBe("Database Summary");
       const rows = (await adapter.selectAll("SELECT COUNT(*) AS n FROM sync_log")).toArray();
