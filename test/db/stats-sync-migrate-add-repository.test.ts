@@ -53,9 +53,8 @@ describe("AddRepositoryToStatsTables", () => {
         adapter.execute(`INSERT INTO api_calls_stats (merge_commit_sha, package${scope && ", scope"}) VALUES ('abc', 'all'${scope})`);
       await insert();
       await context.migrate();
-      expect(await q("SELECT package, scope, coverage_hash FROM api_calls_stats")).toEqual([
-        { package: "all", scope: "full", coverage_hash: null },
-      ]);
+      await expect(context.rollback()).rejects.toThrow(/not reversible/);
+      expect(await q("SELECT scope, coverage_hash FROM api_calls_stats")).toEqual([{ scope: "full", coverage_hash: null }]);
       await insert(", 'scoped'");
       await expect(insert()).rejects.toThrow(/UNIQUE/);
     } finally {

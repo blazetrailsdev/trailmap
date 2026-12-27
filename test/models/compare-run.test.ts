@@ -20,8 +20,8 @@ beforeAll(async () => {
     { pr: 11, mergedAt: "2026-05-01T17:30:00Z", package: "arel", matched: 15, total: 20, percent: 75 },
     // A second package on the same day, and a day with a single merge.
     { pr: 11, mergedAt: "2026-05-01T17:30:00Z", package: "i18n", matched: 5, total: 10, percent: 50 },
-    // A scoped run of the same commit is never the day's row.
-    { pr: 12, mergedAt: "2026-05-03T12:00:00Z", package: "arel", matched: 111, total: 999, percent: 11.1, scope: "scoped" },
+    // A scoped run gives its package no row, even on a day with no full run of it.
+    { pr: 12, mergedAt: "2026-05-03T12:00:00Z", package: "i18n", matched: 111, total: 999, percent: 11.1, scope: "scoped" },
     { pr: 12, mergedAt: "2026-05-03T12:00:00Z", package: "arel", matched: 18, total: 20, percent: 90, missing: 2 },
     // A PR that was closed without merging contributes nothing.
     { pr: 13, mergedAt: "", package: "arel", matched: 0, total: 20, percent: 0 },

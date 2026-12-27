@@ -58,8 +58,8 @@ class ModelMethodsTest < ActiveSupport::TestCase
       ApiCompareStat.create!(merge_commit_sha: sha, pr_number: i + 1, package: "ar", matched: matched, total: 100, percent: matched)
     end
     ApiCompareStat.create!(merge_commit_sha: "a", pr_number: 1, package: "other", matched: 1, total: 1, percent: 100)
-    ApiCompareStat.create!(merge_commit_sha: "c", pr_number: 3, package: "ar", matched: 99, total: 100, percent: 99, scope: "scoped")
-    rows = ApiCompareStat.daily_rollup(packages: [ "ar" ], columns: %w[matched nope]).to_a
+    ApiCompareStat.create!(merge_commit_sha: "c", pr_number: 3, package: "only-scoped", matched: 99, total: 100, percent: 99, scope: "scoped")
+    rows = ApiCompareStat.daily_rollup(packages: [ "ar", "only-scoped" ], columns: %w[matched nope]).to_a
     assert_equal [ [ "2026-01-01", 2, 20 ], [ "2026-01-02", 3, 30 ] ], rows.map { |r| [ r.day, r.pr_number, r.matched ] }
     assert_equal [ "2026-01-02" ], ApiCompareStat.daily_rollup(packages: [ "ar" ], columns: %w[matched], since: "2026-01-02").map(&:day)
   end

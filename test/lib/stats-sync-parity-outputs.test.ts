@@ -73,7 +73,6 @@ function reports(): string[] {
   return [...text.matchAll(/^\[sync-stats\] no compare stats for PR #(\d+) \(\w{40}\), will be retried: (.*)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
 }
 const summary = () => getFs().readFileSync(SUMMARY, "utf-8") as string;
-
 const select = async (sql: string) => (await (await StatsSyncRecord.leaseConnection()).selectAll(sql)).toArray();
 const execute = async (sql: string) => (await StatsSyncRecord.leaseConnection()).execute(sql);
 /** Commit `sha(id)` of PR `id`: its CI run, and its full job unless `job` is null. */
