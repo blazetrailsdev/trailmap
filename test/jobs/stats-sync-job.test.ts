@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const syncLatest = vi.hoisted(() => vi.fn());
 const takeSummarylessArtifacts = vi.hoisted(() => vi.fn());
+const takeUnreadStats = vi.hoisted(() => vi.fn());
 const SyncDeadlineExceededError = vi.hoisted(() => class SyncDeadlineExceededError extends Error {});
 vi.mock("../../lib/stats-sync/sync.ts", () => ({
   syncLatest,
   takeSummarylessArtifacts,
+  takeUnreadStats,
   SyncDeadlineExceededError,
   currentStage: () => "Syncing job logs",
 }));
@@ -36,6 +38,7 @@ describe("StatsSyncJob", () => {
     writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
     syncLatest.mockReset();
     takeSummarylessArtifacts.mockReset().mockReturnValue([]);
+    takeUnreadStats.mockReset().mockReturnValue([]);
     packagesMissingCompareData.mockReset().mockResolvedValue([]);
   });
 
@@ -86,6 +89,39 @@ describe("StatsSyncJob", () => {
     await new StatsSyncJob().perform();
     expect(takeSummarylessArtifacts).toHaveBeenCalledOnce();
     expect(ApplicationMailer.deliveries).toHaveLength(0);
+  });
+
+  it("mails EMAIL the commits a run left with no compare stats, and nothing when a later run hands none over", async () => {
+    writable["EMAIL"] = "ops@example.com";
+    ApplicationMailer.deliveryMethod = "test";
+    ApplicationMailer.deliveries.length = 0;
+    takeUnreadStats.mockReturnValueOnce([
+      { sha: "abc", prNumber: 11883, problem: "parity-stats.v1.json: unknown version 2" },
+    ]);
+    await new StatsSyncJob().perform();
+    expect(ApplicationMailer.deliveries).toHaveLength(1);
+    const mail = ApplicationMailer.deliveries[0]!;
+    expect(String(mail.subject())).toBe("[stats-sync] 1 commit has no compare stats");
+    expect(String(mail.body())).toContain("PR #11883 (abc): parity-stats.v1.json: unknown version 2");
+    await new StatsSyncJob().perform();
+    expect(takeUnreadStats).toHaveBeenCalledTimes(2);
+    expect(ApplicationMailer.deliveries).toHaveLength(1);
+  });
+
+  it("notes an unread-stats mail it could not send, without failing the run", async () => {
+    writable["EMAIL"] = "ops@example.com";
+    const addDeliveryMethod = ApplicationMailer.addDeliveryMethod as (name: string, klass: unknown) => void;
+    addDeliveryMethod.call(ApplicationMailer, "refused", class {
+      deliverBang(): never {
+        throw new Error("connection refused");
+      }
+    });
+    ApplicationMailer.deliveryMethod = "refused";
+    takeUnreadStats.mockReturnValue([{ sha: "abc", prNumber: 11883, problem: "gone" }]);
+    await new StatsSyncJob().perform();
+    ApplicationMailer.deliveryMethod = "test";
+    expect(read()).toContain("[cron-wrapper] unread-stats email to ops@example.com could not be sent: connection refused\n");
+    expect(read()).toContain("[cron-wrapper] ok\n");
   });
 
   it("logs a failed missing-data check without failing a good run", async () => {

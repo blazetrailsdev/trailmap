@@ -1465,9 +1465,30 @@ const jobsKnown = (runId: string, sha: string) =>
   `(EXISTS (SELECT 1 FROM workflow_jobs WHERE run_id = ${runId})
     OR EXISTS (SELECT 1 FROM checked_merge_commits WHERE merge_commit_sha = ${sha}))`;
 
+/** A commit whose compare stats a run could not read, and why. */
+export interface UnreadStats {
+  sha: string;
+  prNumber: number;
+  problem: string;
+}
+
+const unread: UnreadStats[] = [];
+
+/**
+ * The commits left unread since the last call. One already recorded unread for the
+ * same problem is not among them, so StatsSyncJob mails each once, not every hour.
+ */
+export function takeUnreadStats(): UnreadStats[] {
+  return unread.splice(0);
+}
+
 /** Records why a commit has no compare stats: `not-run` settles it, `unread` puts it last in the queue. */
 async function recordNoStats(scope: "not-run" | "unread", sha: string, prNumber: number, reason: string): Promise<void> {
-  if (scope === "unread") await note(`no compare stats for PR #${prNumber} (${sha}), will be retried: ${reason}`);
+  if (scope === "unread") {
+    await note(`no compare stats for PR #${prNumber} (${sha}), will be retried: ${reason}`);
+    const known = await RunCoverage.findBy({ merge_commit_sha: sha, scope, reason });
+    if (known === null) unread.push({ sha, prNumber, problem: reason });
+  }
   const key = { merge_commit_sha: sha, pr_number: prNumber, repository: REPO, scope };
   await RunCoverage.upsertAll([{ ...key, reason, recorded_at: new Date().toISOString() }], { uniqueBy: ["merge_commit_sha", "scope"] });
 }

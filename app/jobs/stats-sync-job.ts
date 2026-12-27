@@ -2,7 +2,7 @@ import { Duration } from "@blazetrails/activesupport";
 import { env, getFs, getPath } from "@blazetrails/ruby-compat";
 import { isTransientGhError } from "../../lib/stats-sync/gh-transient-error.ts";
 import { StatsSyncMailer } from "../mailers/stats-sync-mailer.ts";
-import type { SummarylessArtifact } from "../../lib/stats-sync/sync.ts";
+import type { SummarylessArtifact, UnreadStats } from "../../lib/stats-sync/sync.ts";
 import { ApplicationJob } from "./application-job.ts";
 
 const STALE_HOURS = 3;
@@ -111,9 +111,8 @@ export class StatsSyncJob extends ApplicationJob {
   async perform(): Promise<void> {
     const log = requiredEnv("STATS_SYNC_LOG");
     requiredEnv("STATS_SYNC_DB");
-    const { currentStage, SyncDeadlineExceededError, syncLatest, takeSummarylessArtifacts } = await import(
-      "../../lib/stats-sync/sync.ts"
-    );
+    const { currentStage, SyncDeadlineExceededError, syncLatest, takeSummarylessArtifacts, takeUnreadStats } =
+      await import("../../lib/stats-sync/sync.ts");
     getFs().mkdirSync(getPath().dirname(log), { recursive: true });
     try {
       await trimLog(log);
@@ -146,6 +145,7 @@ export class StatsSyncJob extends ApplicationJob {
       throw retried ? new retried(message) : error;
     } finally {
       await this.reportSummarylessArtifacts(log, takeSummarylessArtifacts());
+      await this.reportUnreadStats(log, takeUnreadStats());
     }
     getFs().appendFileSync(log, "[cron-wrapper] ok\n");
     await this.reportMissingCompareData(log);
@@ -168,6 +168,21 @@ export class StatsSyncJob extends ApplicationJob {
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
       getFs().appendFileSync(log, `[cron-wrapper] summary-less artifact email to ${to} could not be sent: ${cause}\n`);
+    }
+  }
+
+  /**
+   * Mail `EMAIL` the commits whose compare stats this run could not read, so a
+   * format change or a broken upload in trails does not stop the series unseen.
+   */
+  private async reportUnreadStats(log: string, commits: UnreadStats[]): Promise<void> {
+    const to = env.EMAIL;
+    if (commits.length === 0 || !to) return;
+    try {
+      await StatsSyncMailer.unreadStats({ to, commits }).deliverNow();
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      getFs().appendFileSync(log, `[cron-wrapper] unread-stats email to ${to} could not be sent: ${cause}\n`);
     }
   }
 
