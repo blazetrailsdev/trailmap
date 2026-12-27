@@ -48,6 +48,7 @@ export async function seedApiCompare(
     percent: number;
     misplaced?: number;
     missing?: number;
+    scope?: string;
   }[],
 ): Promise<void> {
   const adapter = await Stats.connectionPool().leaseConnection();
@@ -63,9 +64,9 @@ export async function seedApiCompare(
     }
     await adapter.execute(
       `INSERT INTO api_compare_stats
-         (merge_commit_sha, pr_number, package, matched, total, percent, misplaced, missing)
+         (merge_commit_sha, pr_number, package, matched, total, percent, misplaced, missing, scope)
        VALUES ('${sha}', ${row.pr}, '${row.package}', ${row.matched}, ${row.total},
-               ${row.percent}, ${row.misplaced ?? 0}, ${row.missing ?? 0})`,
+               ${row.percent}, ${row.misplaced ?? 0}, ${row.missing ?? 0}, '${row.scope ?? "full"}')`,
     );
   }
 }

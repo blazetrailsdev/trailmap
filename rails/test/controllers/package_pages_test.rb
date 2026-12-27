@@ -47,6 +47,8 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
                .update!(rails_counterpart: "arel", description: "SQL AST", claude_md: "packages/arel/CLAUDE.md")
     ApiCompareStat.create!(merge_commit_sha: "sha1", pr_number: 1, package: "arel", matched: 40, total: 100, percent: 40.0)
     ApiCompareStat.create!(**key, matched: 50, total: 100, percent: 50.0)
+    # A scoped run's row on the same commit changes nothing below.
+    ApiCompareStat.create!(**key, matched: 111, total: 999, percent: 11.1, scope: "scoped")
     TestCompareStat.create!(**key, matched: 20, total: 80, percent: 25.0, assertion_count_mismatch: 5)
     rfc!("0002-arel-only", packages: [ "arel" ])
     [ %w[arel-ready-b ready], %w[arel-ready-a ready], %w[arel-blocked blocked], %w[arel-wip in-progress], %w[arel-shipped done] ].each do |id, status|

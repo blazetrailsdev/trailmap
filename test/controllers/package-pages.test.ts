@@ -56,6 +56,9 @@ beforeEach(async () => {
     `UPDATE package_meta SET rails_counterpart = 'arel', description = 'SQL AST', claude_md = 'packages/arel/CLAUDE.md' WHERE merge_commit_sha = 'sha2' AND package = 'arel'`,
     `INSERT INTO api_compare_stats (merge_commit_sha, pr_number, package, matched, total, percent) VALUES
        ('sha1', 1, 'arel', 40, 100, 40.0), ('sha2', 2, 'arel', 50, 100, 50.0)`,
+    // A scoped run's row on the same commit changes nothing below.
+    `INSERT INTO api_compare_stats (merge_commit_sha, pr_number, package, matched, total, percent, scope) VALUES
+       ('sha2', 2, 'arel', 111, 999, 11.1, 'scoped')`,
     `INSERT INTO test_compare_stats (merge_commit_sha, pr_number, package, matched, total, percent, assertion_count_mismatch) VALUES
        ('sha2', 2, 'arel', 20, 80, 25.0, 5)`,
   ]) {

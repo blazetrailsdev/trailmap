@@ -30,7 +30,7 @@ describe("AddRepositoryToStatsTables", () => {
         await q("SELECT * FROM checked_merge_commits"),
       ];
 
-      await context.migrate();
+      await context.migrate(20261226000001);
 
       const repository = "blazetrailsdev/trails";
       const withRepository = (row: Record<string, unknown>) => ({ ...row, repository });
@@ -47,6 +47,17 @@ describe("AddRepositoryToStatsTables", () => {
 
       await expect(context.rollback()).rejects.toThrow(/not reversible/);
       expect(await q("SELECT COUNT(*) AS n FROM pull_requests")).toEqual([{ n: 3 }]);
+
+      // AddCoverageToCompareStats: a stored row was read from a full run's log, and its population is not known.
+      const insert = (scope = "") =>
+        adapter.execute(`INSERT INTO api_calls_stats (merge_commit_sha, package${scope && ", scope"}) VALUES ('abc', 'all'${scope})`);
+      await insert();
+      await context.migrate();
+      expect(await q("SELECT package, scope, coverage_hash FROM api_calls_stats")).toEqual([
+        { package: "all", scope: "full", coverage_hash: null },
+      ]);
+      await insert(", 'scoped'");
+      await expect(insert()).rejects.toThrow(/UNIQUE/);
     } finally {
       await Base.establishConnection();
       delete writable["STATS_SYNC_DB"];

@@ -60,7 +60,7 @@ class PackagesController < ApplicationController
       metas = latest ? PackageMeta.where(merge_commit_sha: latest.merge_commit_sha).order(:package) : []
       api = latest_ratios(ApiCompareStat)
       tests = latest_ratios(TestCompareStat)
-      measured = first_merged(ApiCompareStat).to_a + first_merged(TestCompareStat).to_a
+      measured = first_merged(ApiCompareStat.full_runs).to_a + first_merged(TestCompareStat.full_runs).to_a
       listed = first_merged(PackageMeta)
       rows = metas.map do |meta|
         keys = meta.compare_keys
@@ -102,7 +102,7 @@ class PackagesController < ApplicationController
             { pr: row.pr_number, matched: matched, total: row.total, percent: row.total.positive? ? (matched * 1000.0 / row.total).round / 10.0 : 0 }
           end
         else
-          gate[:model].where(package: @meta.compare_keys).order(:pr_number).group_by(&:pr_number).map do |pr, rows|
+          gate[:model].full_runs.where(package: @meta.compare_keys).order(:pr_number).group_by(&:pr_number).map do |pr, rows|
             ratios = rows.map do |row|
               next { matched: row.matched, total: row.total, percent: row.percent } unless gate[:assertions]
               matched = row.matched - (row.assertion_count_mismatch || 0)
@@ -329,7 +329,8 @@ class PackagesController < ApplicationController
 
     def latest_ratios(model)
       table = model.table_name
-      model.where("(repository, package, pr_number) IN (SELECT repository, package, MAX(pr_number) FROM #{table} GROUP BY repository, package)")
+      model.full_runs
+           .where("(repository, package, pr_number) IN (SELECT repository, package, MAX(pr_number) FROM #{table} WHERE scope = 'full' GROUP BY repository, package)")
            .to_h { |row| [ row.package, row.slice(:matched, :total, :percent).symbolize_keys.merge(pr: row.pr_number) ] }
     end
 end

@@ -13,6 +13,7 @@ import { WorkflowRun } from "../../app/models/stats-sync/workflow-run.ts";
 import { WorkflowJob } from "../../app/models/stats-sync/workflow-job.ts";
 import { WorkflowStep } from "../../app/models/stats-sync/workflow-step.ts";
 import { CheckAnnotation } from "../../app/models/stats-sync/check-annotation.ts";
+import { RunCoverage } from "../../app/models/stats-sync/run-coverage.ts";
 import { TestCompareStat } from "../../app/models/stats-sync/test-compare-stat.ts";
 import { ApiCompareStat } from "../../app/models/stats-sync/api-compare-stat.ts";
 import { ApiComparePrivatesStat } from "../../app/models/stats-sync/api-compare-privates-stat.ts";
@@ -33,9 +34,12 @@ import { isTransientGhError } from "./gh-transient-error.ts";
 import { isExpiredJobLogError } from "./expired-job-log.ts";
 import { isSettledMerge } from "./settled-merge.ts";
 import { storePackageSummary, type PackageSummaryJson } from "./package-summary.ts";
+import { FIRST_PARITY_STATS_RUN_AT, PARITY_STATS_PATH, ParityStatsShapeError, parseParityStats, storeParityStats } from "./parity-stats.ts";
 
 const REPO = "blazetrailsdev/trails";
 const [REPO_OWNER, REPO_NAME] = REPO.split("/");
+/** The CI job that runs the whole comparison and uploads `parity-outputs-<sha>`. */
+const FULL_JOB = "Rails API/Test Comparison";
 
 // Throttle gh calls to stay under GitHub's secondary rate limit (~80 req/min
 // for bursty patterns). Compute requests/minute from the interval so the
@@ -99,7 +103,12 @@ function latestLimit(mode: string): string {
 
 async function noteCap(mode: string, queue: string, rows: number): Promise<void> {
   if (mode !== "latest" || rows < LATEST_BATCH) return;
-  const line = `[sync-stats] ${queue}: filled the ${LATEST_BATCH}-row cap; any rows left wait for the next run\n`;
+  await note(`${queue}: filled the ${LATEST_BATCH}-row cap; any rows left wait for the next run`);
+}
+
+/** One `[sync-stats]` line, on the console and in the job's log (STATS_SYNC_LOG). */
+async function note(text: string): Promise<void> {
+  const line = `[sync-stats] ${text}\n`;
   console.log(`  ${line.trimEnd()}`);
   const log = env.STATS_SYNC_LOG;
   if (!log) return;
@@ -826,6 +835,7 @@ async function syncPrReactions() {
  * no runs, or with a run cancelled before it had jobs, still lacks them after a
  * good answer, so a settled one is recorded in `checked_merge_commits` and not
  * asked about again. A failed call, an unfinished run or a recent merge is not.
+ * A run stored before it finished is asked about until it has a conclusion.
  */
 export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"): Promise<number> {
   const limitClause = latestLimit(mode);
@@ -843,7 +853,7 @@ export async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"):
         SELECT 1 FROM workflow_runs wr
         LEFT JOIN workflow_jobs wj ON wj.run_id = wr.id
         WHERE wr.head_sha = pull_requests.merge_commit_sha
-        GROUP BY wr.id HAVING COUNT(wj.id) = 0
+        GROUP BY wr.id HAVING COUNT(wj.id) = 0 OR wr.conclusion IS NULL
       )
     )
     ORDER BY number DESC
@@ -1149,6 +1159,11 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
   return fetched;
 }
 
+/**
+ * Read the compare stats of commits older than `parity-stats.v1.json` from
+ * their job logs. A newer commit is never read here, in any mode:
+ * `syncParityOutputs` reads its file, or reports that it could not.
+ */
 export async function syncCompareStats(
   mode: "latest" | "refresh" | "backfill" | "reparse",
 ): Promise<number> {
@@ -1162,6 +1177,10 @@ export async function syncCompareStats(
     FROM raw_job_logs rjl
     JOIN workflow_jobs wj ON wj.id = rjl.job_id
     WHERE rjl.repository = '${REPO}'
+    AND NOT EXISTS (
+      SELECT 1 FROM workflow_runs wr
+      WHERE wr.id = rjl.run_id AND wr.created_at >= '${FIRST_PARITY_STATS_RUN_AT}'
+    )
     AND wj.name = 'Rails API/Test Comparison'
     AND wj.conclusion = 'success'
     AND rjl.job_id = (
@@ -1254,7 +1273,7 @@ export async function syncCompareStats(
           assertion_count_mismatch: s.assertionCountMismatch,
           assertion_kind_mismatch: s.assertionKindMismatch,
         })),
-        { uniqueBy: ["merge_commit_sha", "package"] },
+        { uniqueBy: ["merge_commit_sha", "package", "scope"] },
       );
     }
 
@@ -1283,7 +1302,7 @@ export async function syncCompareStats(
           misplaced: s.misplaced,
           missing: s.missing,
         })),
-        { uniqueBy: ["merge_commit_sha", "package"] },
+        { uniqueBy: ["merge_commit_sha", "package", "scope"] },
       );
     }
 
@@ -1309,7 +1328,7 @@ export async function syncCompareStats(
           percent: s.percent,
           missing: s.missing,
         })),
-        { uniqueBy: ["merge_commit_sha", "package"] },
+        { uniqueBy: ["merge_commit_sha", "package", "scope"] },
       );
     }
 
@@ -1331,7 +1350,7 @@ export async function syncCompareStats(
             mismatched: calls.mismatched,
           },
         ],
-        { uniqueBy: ["merge_commit_sha", "package"] },
+        { uniqueBy: ["merge_commit_sha", "package", "scope"] },
       );
     }
     if (callArgs) {
@@ -1348,7 +1367,7 @@ export async function syncCompareStats(
             mismatched: callArgs.mismatched,
           },
         ],
-        { uniqueBy: ["merge_commit_sha", "package"] },
+        { uniqueBy: ["merge_commit_sha", "package", "scope"] },
       );
     }
 
@@ -1444,33 +1463,90 @@ const PACKAGE_SUMMARY_PATHS = [
   "scripts/parity/output/package-summary.json",
 ];
 
+/** Reports a commit whose compare stats should be in its artifact and could not be read. */
+async function reportUnreadStats(sha: string, prNumber: number, problem: string): Promise<void> {
+  await note(`no compare stats for PR #${prNumber} (${sha}), will be retried: ${problem}`);
+}
+
 /**
- * Download each merged commit's `parity-outputs-<sha>` artifact and store its
- * package summary (RFC 0222). A commit whose artifact is missing or expired is
- * recorded in `sync_log` and never retried; nothing is recomputed.
+ * Give every commit whose full job was skipped or cancelled, or whose run was
+ * cancelled before it had one, a `not-run` row in `run_coverage`. It has no
+ * artifact, so none is asked for.
  */
-export async function syncPackageSummaries(
+async function recordSkippedRuns(): Promise<void> {
+  const connection = await StatsSyncRecord.leaseConnection();
+  await connection.execute(`
+    INSERT INTO run_coverage (merge_commit_sha, pr_number, repository, scope, reason, recorded_at)
+    SELECT wr.head_sha, wr.pr_number, wr.repository, 'not-run',
+           CASE WHEN wj.id IS NULL THEN 'run ' || wr.conclusion ELSE 'job ' || wj.conclusion END,
+           '${new Date().toISOString()}'
+    FROM workflow_runs wr
+    LEFT JOIN workflow_jobs wj ON wj.id = (
+      SELECT MAX(id) FROM workflow_jobs WHERE run_id = wr.id AND name = '${FULL_JOB}'
+    )
+    WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI'
+    AND wr.id = (
+      SELECT MAX(id) FROM workflow_runs
+      WHERE head_sha = wr.head_sha AND event = 'push' AND workflow_name = 'CI'
+    )
+    AND wr.conclusion IS NOT NULL
+    AND CASE WHEN wj.id IS NULL THEN wr.conclusion ELSE wj.conclusion END IN ('skipped', 'cancelled')
+    AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha)
+    AND NOT EXISTS (SELECT 1 FROM api_compare_stats acs WHERE acs.merge_commit_sha = wr.head_sha)
+  `);
+}
+
+async function readFirst(dir: string, paths: string[]): Promise<string | null> {
+  for (const file of paths) {
+    try {
+      return await getFs().readFile(getPath().join(dir, file), "utf-8");
+    } catch (err) {
+      if ((err as { code?: string }).code !== "ENOENT") throw err;
+    }
+  }
+  return null;
+}
+
+/**
+ * Download each merged commit's `parity-outputs-<sha>` artifact, once, and
+ * store what it is still missing: its package summary (RFC 0222) and, from
+ * trails#11883 on, its compare stats (RFC 0423). Nothing is recomputed.
+ *
+ * A commit with no artifact is recorded in `sync_log` and never retried,
+ * unless its full job succeeded and should have uploaded the compare stats:
+ * that commit is reported and retried. An older one is in the compare tables
+ * from its log (`syncCompareStats`).
+ */
+export async function syncParityOutputs(
   mode: "latest" | "refresh" | "backfill",
-): Promise<number> {
-  const limitClause = latestLimit(mode);
+): Promise<{ summaries: number; stats: number }> {
+  await recordSkippedRuns();
   const connection = await StatsSyncRecord.leaseConnection();
   const commits = (
     await connection.selectAll(`
-    SELECT wr.head_sha AS merge_commit_sha, wr.pr_number, MAX(wr.id) AS run_id
-    FROM workflow_runs wr
-    WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM package_meta pm WHERE pm.merge_commit_sha = wr.head_sha)
-    AND NOT EXISTS (SELECT 1 FROM sync_log sl WHERE sl.missing_artifact = wr.head_sha)
-    GROUP BY wr.head_sha, wr.pr_number
-    ORDER BY wr.pr_number DESC
-    ${limitClause}
+    SELECT c.*, (
+      SELECT conclusion FROM workflow_jobs WHERE run_id = c.run_id AND name = '${FULL_JOB}' ORDER BY id DESC LIMIT 1
+    ) AS job FROM (
+      SELECT wr.head_sha AS merge_commit_sha, wr.pr_number, MAX(wr.id) AS run_id,
+        NOT EXISTS (SELECT 1 FROM package_meta pm WHERE pm.merge_commit_sha = wr.head_sha)
+          AND NOT EXISTS (SELECT 1 FROM sync_log sl WHERE sl.missing_artifact = wr.head_sha) AS needs_summary,
+        MAX(wr.created_at) >= '${FIRST_PARITY_STATS_RUN_AT}'
+          AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha) AS needs_stats
+      FROM workflow_runs wr
+      WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha AND rc.scope = 'not-run')
+      GROUP BY wr.head_sha, wr.pr_number
+    ) c
+    WHERE needs_summary OR needs_stats
+    ORDER BY pr_number DESC
+    ${latestLimit(mode)}
   `)
   ).toArray();
 
-  await noteCap(mode, "package summaries", commits.length);
+  await noteCap(mode, "parity outputs", commits.length);
   if (commits.length === 0) {
-    console.log("All package summaries already synced");
-    return 0;
+    console.log("All parity outputs already synced");
+    return { summaries: 0, stats: 0 };
   }
 
   const newest = (
@@ -1479,26 +1555,47 @@ export async function syncPackageSummaries(
   let latestPr = newest?.n ?? -1;
   const fs = getFs();
   const path = getPath();
-  let stored = 0;
+  let summaries = 0;
+  let stats = 0;
   let missing = 0;
 
   for (const commit of commits) {
     const sha = commit.merge_commit_sha as string;
     const prNumber = commit.pr_number as number;
+    const needsSummary = Boolean(commit.needs_summary);
+    const needsStats = Boolean(commit.needs_stats);
+    /** Settles a commit with no stats file: true if it will not be retried. */
+    const settleWithoutStats = async (what: string): Promise<boolean> => {
+      if (commit.job === "success") {
+        await reportUnreadStats(sha, prNumber, `the full job succeeded, but there is ${what}`);
+        return false;
+      }
+      const reason = commit.job ? `job ${commit.job}, with ${what}` : `the run has no "${FULL_JOB}" job`;
+      const key = { merge_commit_sha: sha, pr_number: prNumber, repository: REPO, scope: "not-run" };
+      await RunCoverage.insertAll([{ ...key, reason, recorded_at: new Date().toISOString() }]);
+      return true;
+    };
     const dir = await fs.mkdtemp!(path.join((await getOsAsync()).tmpdir(), "parity-outputs-"));
     try {
       await gh(
         `run download ${commit.run_id} --repo ${REPO} --name parity-outputs-${sha} --dir ${dir}`,
       );
-      let text: string | null = null;
-      for (const summaryPath of PACKAGE_SUMMARY_PATHS) {
-        try {
-          text = await fs.readFile(path.join(dir, summaryPath), "utf-8");
-          break;
-        } catch (err) {
-          if ((err as { code?: string }).code !== "ENOENT") throw err;
+      if (needsStats) {
+        const file = await readFirst(dir, [PARITY_STATS_PATH]);
+        if (file === null) {
+          await settleWithoutStats("no parity-stats.v1.json in its artifact");
+        } else {
+          try {
+            await storeParityStats(parseParityStats(file, sha), REPO, prNumber);
+            stats++;
+          } catch (err) {
+            if (!(err instanceof ParityStatsShapeError)) throw err;
+            await reportUnreadStats(sha, prNumber, err.message);
+          }
         }
       }
+      if (!needsSummary) continue;
+      const text = await readFirst(dir, PACKAGE_SUMMARY_PATHS);
       if (text === null) {
         // An artifact from before trails#9743 carries no package summary. A newer
         // one without it means trails moved the file again, as trails#11028 did:
@@ -1524,25 +1621,28 @@ export async function syncPackageSummaries(
       const isLatest = prNumber != null && prNumber >= latestPr;
       await storePackageSummary(summary, REPO, sha, prNumber, isLatest);
       if (isLatest) latestPr = prNumber;
-      stored++;
+      summaries++;
     } catch (err) {
       if (stopsTheRun(err)) throw err;
       const message = err instanceof Error ? err.message : String(err);
       if (MISSING_ARTIFACT_ERROR_RE.test(message)) {
-        await recordMissingArtifact(sha);
-        missing++;
+        const settled = !needsStats || (await settleWithoutStats("no parity-outputs artifact"));
+        if (settled && needsSummary) {
+          await recordMissingArtifact(sha);
+          missing++;
+        }
         continue;
       }
-      console.warn(`  Failed to sync package summary for ${sha} (PR #${prNumber}): ${message}`);
+      console.warn(`  Failed to sync parity outputs for ${sha} (PR #${prNumber}): ${message}`);
     } finally {
       await fs.rm!(dir, { recursive: true, force: true });
     }
   }
 
-  console.log(`  Stored ${stored} package summaries`);
+  console.log(`  Stored ${summaries} package summaries and ${stats} commits' compare stats`);
   if (missing > 0)
     console.log(`  ${missing} commit(s) had no full parity-outputs artifact — will not be retried`);
-  return stored;
+  return { summaries, stats };
 }
 
 async function printSummary() {
@@ -1576,9 +1676,9 @@ async function printSummary() {
     count("workflow_runs"),
     count("workflow_jobs"),
     count("workflow_steps"),
-    countDistinct("test_compare_stats", "merge_commit_sha"),
-    countDistinct("api_compare_stats", "merge_commit_sha"),
-    countDistinct("api_compare_privates_stats", "merge_commit_sha"),
+    countDistinct("test_compare_stats WHERE scope = 'full'", "merge_commit_sha"),
+    countDistinct("api_compare_stats WHERE scope = 'full'", "merge_commit_sha"),
+    countDistinct("api_compare_privates_stats WHERE scope = 'full'", "merge_commit_sha"),
     countDistinct("compare_logs", "merge_commit_sha"),
     count("raw_job_logs"),
   ]);
@@ -1632,70 +1732,50 @@ async function printSummary() {
   console.log(`  Commits with parity:api --privates stats: ${apiPrivatesStatCount}`);
   console.log(`  Commits with compare logs: ${logCount}`);
 
-  const latestTestStats = await TestCompareStat.findBySql(`
-    SELECT package, matched, total, percent, skipped
-    FROM test_compare_stats
-    WHERE merge_commit_sha = (
-      SELECT merge_commit_sha FROM test_compare_stats ORDER BY pr_number DESC LIMIT 1
-    )
-    ORDER BY package
-  `);
+  await printLatest("parity:test", "test_compare_stats", "skipped");
+  await printLatest("parity:api", "api_compare_stats", "missing");
+  await printLatest("parity:api --privates", "api_compare_privates_stats", "missing");
+}
 
-  if (latestTestStats.length > 0) {
-    console.log("\n  Latest parity:test:");
-    for (const row of latestTestStats) {
-      const pkg = row.readAttribute("package");
-      const matched = row.readAttribute("matched");
-      const total = row.readAttribute("total");
-      const percent = row.readAttribute("percent");
-      const skipped = row.readAttribute("skipped") as number;
-      const skipStr = skipped > 0 ? ` (${skipped} skipped)` : "";
-      console.log(`    ${pkg}: ${matched}/${total} (${percent}%)${skipStr}`);
-    }
+/**
+ * The latest full run's rows, each with its change since the full run before
+ * it. Only runs with the same `coverage_hash` are compared: another hash is a
+ * change of coverage, and NULL, a run read from its log, is not known.
+ */
+export async function printLatest(label: string, table: string, extra: string): Promise<void> {
+  const connection = await StatsSyncRecord.leaseConnection();
+  const [latest, previous] = (
+    await connection.selectAll(`
+    SELECT merge_commit_sha, pr_number, MAX(coverage_hash) AS coverage_hash
+    FROM ${table} WHERE scope = 'full'
+    GROUP BY merge_commit_sha ORDER BY pr_number DESC LIMIT 2
+  `)
+  ).toArray() as { merge_commit_sha: string; pr_number: number; coverage_hash: string | null }[];
+  if (!latest) return;
+  const rowsOf = async (sha: string) =>
+    (
+      await connection.execQuery(
+        `SELECT package, matched, total, percent, ${extra} AS extra FROM ${table}
+         WHERE merge_commit_sha = ? AND scope = 'full' ORDER BY package`,
+        "SQL",
+        [sha],
+      )
+    ).toArray() as { package: string; matched: number; total: number; percent: number; extra: number }[];
+
+  console.log(`\n  Latest ${label}:`);
+  let before = new Map<string, number>();
+  if (previous) {
+    if (latest.coverage_hash === null || previous.coverage_hash === null)
+      console.log(`    not compared with PR #${previous.pr_number}: its coverage or this run's is not known`);
+    else if (latest.coverage_hash !== previous.coverage_hash)
+      console.log(`    coverage changed since PR #${previous.pr_number}: not compared`);
+    else before = new Map((await rowsOf(previous.merge_commit_sha)).map((row) => [row.package, row.matched]));
   }
-
-  const latestApiStats = await ApiCompareStat.findBySql(`
-    SELECT package, matched, total, percent, missing
-    FROM api_compare_stats
-    WHERE merge_commit_sha = (
-      SELECT merge_commit_sha FROM api_compare_stats ORDER BY pr_number DESC LIMIT 1
-    )
-    ORDER BY package
-  `);
-
-  if (latestApiStats.length > 0) {
-    console.log("\n  Latest parity:api:");
-    for (const row of latestApiStats) {
-      const pkg = row.readAttribute("package");
-      const matched = row.readAttribute("matched");
-      const total = row.readAttribute("total");
-      const percent = row.readAttribute("percent");
-      const missing = row.readAttribute("missing") as number;
-      const missStr = missing > 0 ? ` (${missing} missing)` : "";
-      console.log(`    ${pkg}: ${matched}/${total} (${percent}%)${missStr}`);
-    }
-  }
-
-  const latestApiPrivatesStats = await ApiComparePrivatesStat.findBySql(`
-    SELECT package, matched, total, percent, missing
-    FROM api_compare_privates_stats
-    WHERE merge_commit_sha = (
-      SELECT merge_commit_sha FROM api_compare_privates_stats ORDER BY pr_number DESC LIMIT 1
-    )
-    ORDER BY package
-  `);
-
-  if (latestApiPrivatesStats.length > 0) {
-    console.log("\n  Latest parity:api --privates:");
-    for (const row of latestApiPrivatesStats) {
-      const pkg = row.readAttribute("package");
-      const matched = row.readAttribute("matched");
-      const total = row.readAttribute("total");
-      const percent = row.readAttribute("percent");
-      const missing = row.readAttribute("missing") as number;
-      const missStr = missing > 0 ? ` (${missing} missing)` : "";
-      console.log(`    ${pkg}: ${matched}/${total} (${percent}%)${missStr}`);
-    }
+  for (const row of await rowsOf(latest.merge_commit_sha)) {
+    const extraStr = row.extra > 0 ? ` (${row.extra} ${extra})` : "";
+    const change = row.matched - (before.get(row.package) ?? row.matched);
+    const changeStr = change === 0 ? "" : ` [${change > 0 ? "+" : ""}${change} since PR #${previous.pr_number}]`;
+    console.log(`    ${row.package}: ${row.matched}/${row.total} (${row.percent}%)${extraStr}${changeStr}`);
   }
 }
 
@@ -1740,8 +1820,9 @@ export async function syncLatest(options: { deadlineMinutes?: number } = {}): Pr
     const logsParsed = await syncCompareStats("latest");
     banner("Syncing check annotations");
     await syncCheckAnnotations("latest");
-    banner("Syncing package summaries");
-    await syncPackageSummaries("latest");
+    banner("Syncing parity outputs");
+    const { stats } = await syncParityOutputs("latest");
+    await note(`compare stats: ${stats} commit(s) read from the parity-outputs artifact, ${logsParsed} from job logs`);
 
     await SyncLog.create({
       synced_at: new Date().toISOString(),

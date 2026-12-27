@@ -74,6 +74,7 @@ export async function projectionIsStale(): Promise<boolean> {
  */
 async function newestMeasuredDay(model: (typeof PARITY_METRICS)[number]["model"]): Promise<string | null> {
   const [row] = (await model
+    .fullRuns()
     .joins(
       "INNER JOIN pull_requests p ON p.merge_commit_sha = " +
         `${model.tableName}.merge_commit_sha`,

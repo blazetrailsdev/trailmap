@@ -3,6 +3,10 @@
 class CompareRun < Stats
   self.abstract_class = true
 
+  # The rows of full runs, the only ones a page, chart or check reads: one
+  # commit may also have `scoped` or `changed` rows.
+  scope :full_runs, -> { where(scope: "full") }
+
   # Which of these columns this table actually has — the stats schema is the
   # cron's, and may predate a counter.
   def self.present_columns(wanted)
@@ -21,7 +25,7 @@ class CompareRun < Stats
                                 ORDER BY p.merged_at DESC, s.pr_number DESC) AS rn
         FROM pull_requests p
         JOIN #{table_name} s ON s.merge_commit_sha = p.merge_commit_sha
-       WHERE p.merged_at IS NOT NULL AND p.merged_at != ''
+       WHERE s.scope = 'full' AND p.merged_at IS NOT NULL AND p.merged_at != ''
     SQL
     rollup = from("(\n#{inner}) #{table_name}").select(:day, :package, :pr_number, *selected)
                                                .where(rn: 1, package: packages).order(:day)

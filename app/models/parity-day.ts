@@ -88,7 +88,7 @@ export class ParityDay extends Hub {
 
     for (const metric of PARITY_METRICS) {
       const model = metric.model;
-      const packages = (await model.distinct().pluck("package")).filter(
+      const packages = (await model.fullRuns().distinct().pluck("package")).filter(
         (name): name is string => typeof name === "string" && name.length > 0,
       );
       if (packages.length === 0) continue;

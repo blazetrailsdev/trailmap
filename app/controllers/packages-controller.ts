@@ -17,7 +17,7 @@ import { PackageFileStat } from "../models/package-file-stat.ts";
 import { ClaudeMdSection } from "../models/claude-md-section.ts";
 import { effectiveStoryStatus } from "../models/concerns/effective-status.ts";
 import { OPEN_STORY_STATUSES } from "../models/concerns/ranking.ts";
-import { RecordNotFound } from "@blazetrails/activerecord";
+import { RecordNotFound, type Relation } from "@blazetrails/activerecord";
 import { lineChart } from "../../lib/package-chart.ts";
 import { packageParityConfig } from "../../lib/package-parity-config.ts";
 
@@ -204,8 +204,9 @@ async function latestRatios(
 ): Promise<Map<string, Ratio & { pr: number }>> {
   const table = model.tableName;
   const rows = await model
+    .fullRuns()
     .where(
-      `(repository, package, pr_number) IN (SELECT repository, package, MAX(pr_number) FROM ${table} GROUP BY repository, package)`,
+      `(repository, package, pr_number) IN (SELECT repository, package, MAX(pr_number) FROM ${table} WHERE scope = 'full' GROUP BY repository, package)`,
     )
     .toArray();
   return new Map(
@@ -216,10 +217,10 @@ async function latestRatios(
   );
 }
 
-/** Each key's first merge date in `model`'s table, as `YYYY-MM-DD`. */
-async function firstMerged(model: typeof CompareRun | typeof PackageMeta): Promise<Map<string, string>> {
-  const table = model.tableName!;
-  const firsts = (await model
+/** Each key's first merge date in `rows`, as `YYYY-MM-DD`. */
+async function firstMerged(rows: Relation<CompareRun> | Relation<PackageMeta>): Promise<Map<string, string>> {
+  const table = rows.tableName!;
+  const firsts = (await rows
     .joins(`JOIN pull_requests p ON p.merge_commit_sha = ${table}.merge_commit_sha`)
     .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
     .group(`${table}.package`)
@@ -272,8 +273,8 @@ export class PackagesController extends ApplicationController {
         : [];
       const api = await latestRatios(ApiCompareStat);
       const tests = await latestRatios(TestCompareStat);
-      const measured = [...(await firstMerged(ApiCompareStat)), ...(await firstMerged(TestCompareStat))];
-      const listed = await firstMerged(PackageMeta);
+      const measured = [...(await firstMerged(ApiCompareStat.fullRuns())), ...(await firstMerged(TestCompareStat.fullRuns()))];
+      const listed = await firstMerged(PackageMeta.all());
       for (const meta of metas) {
         const name = String(meta.package);
         const keys = meta.compareKeys();
@@ -354,7 +355,7 @@ export class PackagesController extends ApplicationController {
             return { pr: row.pr_number, matched, total: row.total!, percent: row.total! > 0 ? Math.round((matched * 1000) / row.total!) / 10 : 0 };
           });
       } else {
-        const rows = await gate.model!.where({ package: meta.compareKeys() }).order("pr_number").toArray();
+        const rows = await gate.model!.fullRuns().where({ package: meta.compareKeys() }).order("pr_number").toArray();
         const byPr = new Map<number, Ratio[]>();
         for (const row of rows) {
           const matched = gate.assertions ? row.matched - ((row as TestCompareStat).assertion_count_mismatch ?? 0) : row.matched;

@@ -17,6 +17,14 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     TestCompareStat.create!(merge_commit_sha: "sha2", pr_number: 2, package: "actiondispatch", matched: 1, total: 2, percent: 50)
     TestCompareStat.create!(merge_commit_sha: "sha2", pr_number: 2, package: "actioncontroller", matched: 1, total: 2, percent: 50)
     TestCompareStat.create!(merge_commit_sha: "sha2", pr_number: 2, package: "ruby-compat", matched: 7, total: 8, percent: 87.5)
+    # A scoped run's rows, on a full run's commit and on a newer one of its own, change nothing below.
+    [ ApiCompareStat, TestCompareStat ].each do |model|
+      [ [ "sha2", 2, "arel" ], [ "sha3", 3, "arel" ], [ "sha0", 0, "arel" ], [ "sha3", 3, "activerecord" ] ].each do |sha, pr, pkg|
+        model.create!(merge_commit_sha: sha, pr_number: pr, package: pkg, matched: 111, total: 999, percent: 11.1, scope: "scoped")
+      end
+    end
+    PullRequest.create!(number: 3, merge_commit_sha: "sha3", merged_at: "2026-11-03")
+    PullRequest.create!(number: 0, merge_commit_sha: "sha0", merged_at: "2020-01-01")
     rfc!("0001-wide", packages: %w[arel activerecord])
     story!("open-arel", rfc_id: "0001-wide", packages: [ "arel" ])
     story!("done-arel", rfc_id: "0001-wide", status: "done", packages: [ "arel" ])

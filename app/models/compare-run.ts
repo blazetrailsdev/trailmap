@@ -50,6 +50,16 @@ export class CompareRun extends Stats {
   declare total: number;
   /** What CI wrote, to one decimal. Authoritative for a native metric. */
   declare percent: number;
+  /**
+   * `full`, `scoped` or `changed`: how much of the workspace the run compared.
+   * One commit may have rows under several, so every reader starts at `fullRuns`.
+   */
+  declare scope: string;
+
+  /** The rows of full runs, the only ones a page, chart or check reads. */
+  static fullRuns<T extends typeof CompareRun>(this: T): Relation<InstanceType<T>> {
+    return this.where({ scope: "full" }) as Relation<InstanceType<T>>;
+  }
 
   /**
    * Which of these columns this table actually has.
@@ -117,7 +127,7 @@ export class CompareRun extends Stats {
       `                          ORDER BY p.merged_at DESC, s.pr_number DESC) AS rn`,
       `  FROM pull_requests p`,
       `  JOIN ${table} s ON s.merge_commit_sha = p.merge_commit_sha`,
-      ` WHERE p.merged_at IS NOT NULL AND p.merged_at != ''`,
+      ` WHERE s.scope = 'full' AND p.merged_at IS NOT NULL AND p.merged_at != ''`,
     ].join("\n");
 
     let rollup = this.from(`(\n${inner}\n) ${table}`, table)
