@@ -1472,7 +1472,7 @@ async function recordNoStats(scope: "not-run" | "unread", sha: string, prNumber:
   await RunCoverage.upsertAll([{ ...key, reason, recorded_at: new Date().toISOString() }], { uniqueBy: ["merge_commit_sha", "scope"] });
 }
 
-/** Settles every commit whose full job, or whole run, was skipped or cancelled: it has no artifact to ask for. */
+/** Settles the stats of a commit whose full job, or whole run, was skipped or cancelled, unless the job may have uploaded its file. */
 async function recordSkippedRuns(): Promise<void> {
   const connection = await StatsSyncRecord.leaseConnection();
   await connection.execute(`
@@ -1491,6 +1491,7 @@ async function recordSkippedRuns(): Promise<void> {
     )
     AND wr.conclusion IS NOT NULL AND ${jobsKnown("wr.id", "wr.head_sha")}
     AND CASE WHEN wj.id IS NULL THEN wr.conclusion ELSE wj.conclusion END IN ('skipped', 'cancelled')
+    AND NOT (wj.conclusion IS 'cancelled' AND wr.created_at >= '${FIRST_PARITY_STATS_RUN_AT}')
     AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha)
     AND NOT EXISTS (SELECT 1 FROM api_compare_stats acs WHERE acs.merge_commit_sha = wr.head_sha)
   `);
@@ -1511,7 +1512,6 @@ async function readFirst(dir: string, paths: string[]): Promise<string | null> {
  * Download each merged commit's `parity-outputs-<sha>` artifact, once, and
  * store what it is still missing: its package summary (RFC 0222) and, from
  * trails#11883 on, its compare stats (RFC 0423). Nothing is recomputed.
- *
  * A commit with no artifact is recorded in `sync_log` and never retried,
  * unless its full job succeeded and should have uploaded the compare stats:
  * that commit is reported and retried, after every commit not tried yet. An
@@ -1535,7 +1535,6 @@ export async function syncParityOutputs(
         (SELECT recorded_at FROM run_coverage WHERE merge_commit_sha = wr.head_sha AND scope = 'unread') AS tried_at
       FROM workflow_runs wr
       WHERE wr.repository = '${REPO}' AND wr.event = 'push' AND wr.workflow_name = 'CI' AND wr.conclusion IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM run_coverage rc WHERE rc.merge_commit_sha = wr.head_sha AND rc.scope = 'not-run')
       GROUP BY wr.head_sha, wr.pr_number
     ) c
     WHERE needs_stats AND ${jobsKnown("c.run_id", "c.merge_commit_sha")} OR needs_summary AND needs_stats IS NOT TRUE

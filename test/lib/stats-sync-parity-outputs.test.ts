@@ -199,8 +199,15 @@ describe("syncParityOutputs", () => {
     expect(downloads()).toEqual(["3", "2", "1", "3", "2"]);
   }, 60_000);
 
-  it("stores a failed full job's file as a full run", async () => {
+  it("still retries the summary of a commit whose stats are settled", async () => {
     await commit(1, { run: "failure", job: "failure" });
+    artifact(1, { [SUMMARY_PATH]: "{" });
+    expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
+    artifact(1, { [SUMMARY_PATH]: summary() });
+    expect(await syncParityOutputs("latest")).toEqual({ summaries: 1, stats: 0 });
+  }, 60_000);
+  it.each(["failure", "cancelled"])("stores the file of a full job that ended in %s as a full run", async (job) => {
+    await commit(1, { run: job, job });
     artifact(1, { [PARITY_STATS_PATH]: JSON.stringify(statsFile(sha(1))) });
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 1 });
     expect(await select("SELECT matched, scope FROM api_compare_stats")).toEqual([{ matched: 9, scope: "full" }]);
@@ -219,7 +226,7 @@ describe("syncParityOutputs", () => {
     expect(await select("SELECT scope FROM run_coverage")).toEqual([{ scope }]);
   }, 60_000);
 
-  it("records why a commit's full job did not run, and asks for no artifact it cannot have", async () => {
+  it("records why a commit's full job did not run, and asks for its artifact once", async () => {
     await commit(1, { job: "skipped", at: OLD });
     await commit(2, { run: "cancelled", job: null });
     await commit(3, { run: "cancelled", job: "cancelled" });
@@ -229,17 +236,15 @@ describe("syncParityOutputs", () => {
     const checked = (id: number) =>
       execute(`INSERT INTO checked_merge_commits (pr_number, merge_commit_sha, checked_at) VALUES (${id}, '${sha(id)}', '${OLD}')`);
     await checked(2);
-    // Neither 5 nor 6 is settled, or asked for, while its job list is not known.
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
     expect(await select("SELECT pr_number FROM run_coverage WHERE pr_number > 4")).toEqual([]);
-    await checked(5);
-    await checked(6);
+    for (const id of [5, 6]) await checked(id);
     for (let i = 0; i < 2; i++) expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
-    expect(downloads()).toEqual(["4", "5"]);
+    expect(downloads()).toEqual(["4", "3", "2", "1", "6", "5"]);
     expect(await select("SELECT pr_number, scope, reason FROM run_coverage ORDER BY pr_number")).toEqual([
       { pr_number: 1, scope: "not-run", reason: "job skipped" },
       { pr_number: 2, scope: "not-run", reason: "run cancelled" },
-      { pr_number: 3, scope: "not-run", reason: "job cancelled" },
+      { pr_number: 3, scope: "not-run", reason: "job cancelled, with no parity-outputs artifact" },
       { pr_number: 4, scope: "not-run", reason: "job failure, with no parity-outputs artifact" },
       { pr_number: 5, scope: "not-run", reason: `the run has no "${JOB}" job` },
       { pr_number: 6, scope: "not-run", reason: "run cancelled" },
