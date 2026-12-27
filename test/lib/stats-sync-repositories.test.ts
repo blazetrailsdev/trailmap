@@ -6,7 +6,7 @@ import { StatsSyncRecord } from "../../app/models/stats-sync/stats-sync-record.t
 import { STATS_SYNC_MIGRATIONS_PATH, statsSyncDatabaseConfig } from "../../config/database.ts";
 import { layoutOf } from "../../lib/stats-sync/repository-layout.ts";
 import {
-  inTurn, LATEST_BATCH, RateLimitExhaustedError, StatsSyncError, SyncDeadlineExceededError, syncLatest, syncWorkflowRuns,
+  inTurn, LATEST_BATCH, RateLimitExhaustedError, StatsSyncError, SyncDeadlineExceededError, syncLatest, syncParityOutputs, syncWorkflowRuns,
 } from "../../lib/stats-sync/sync.ts";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
@@ -194,11 +194,37 @@ describe("syncLatest over two repositories", () => {
     expect(read("sync.log")).toContain(`not synced this run: ${second}\n`);
   }, 60_000);
 
+  it("ends the whole run when GitHub refuses a call for its rate, and fails it", async () => {
+    const [first, second] = inTurn([TRAILS, OTHER]) as [string, string];
+    vi.spyOn(PullRequest, "findBySql").mockRejectedValueOnce(new Error("gh: You have exceeded a secondary rate limit"));
+    const error = (await syncLatest({ repositories: [TRAILS, OTHER] }).catch((e: unknown) => e)) as StatsSyncError;
+    expect(error.failures.map((f) => f.repository)).toEqual([first]);
+    expect(read("calls")).toBe("");
+    expect(read("sync.log")).toContain(`not synced this run: ${second}\n`);
+  }, 60_000);
+
   it("gives each repository its own batch, whatever the other has waiting", async () => {
     const waiting = Array.from({ length: LATEST_BATCH + 1 }, (_, i) => `(${100 + i}, '${TRAILS}', 'ours${i}')`);
     await execute(`INSERT INTO pull_requests (number, repository, merge_commit_sha) VALUES ${waiting.join(", ")}, (1, '${OTHER}', 'theirs')`);
     await syncWorkflowRuns(OTHER, "latest");
     expect(read("calls").match(/head_sha=\w+/g)).toEqual(["head_sha=theirs"]);
+  }, 60_000);
+});
+
+describe("layoutOf", () => {
+  it("gives trails its own layout and any other repository the published one", () => {
+    expect(layoutOf(TRAILS)).toMatchObject({ firstSummaryPr: 9743, statsSince: "2026-12-26T13:39:36Z" });
+    expect(layoutOf(OTHER)).toMatchObject({ firstSummaryPr: 1, statsSince: null });
+  });
+
+  it("finds a summary uploaded without its parity/output prefix", async () => {
+    const [full, stripped] = layoutOf(OTHER).summaryPaths as [string, string];
+    serve(OTHER, "d".repeat(40), 400, 5);
+    write(`${OTHER}/artifact/${stripped}`, read(`${OTHER}/artifact/${full}`));
+    getFs().rmSync(join(dir, OTHER, "artifact", full));
+    await execute(`INSERT INTO pull_requests (number, repository, merge_commit_sha) VALUES (7, '${OTHER}', '${"d".repeat(40)}')`);
+    await syncWorkflowRuns(OTHER, "latest");
+    expect((await syncParityOutputs(OTHER, "latest")).summaries).toBe(1);
   }, 60_000);
 });
 
