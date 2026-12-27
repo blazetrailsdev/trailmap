@@ -1,6 +1,7 @@
 import type { MessageDelivery } from "@blazetrails/actionmailer";
 import type { MissingCompareData } from "../../lib/stats-sync/missing-compare-data.ts";
 import type { SummarylessArtifact } from "../../lib/stats-sync/sync.ts";
+import type { UnreadStats } from "../../lib/stats-sync/unread-stats.ts";
 import { ApplicationMailer } from "./application-mailer.ts";
 
 /** What a finished `StatsSyncJob` run reports. A failed run is `OpsMailer#jobFailed`'s. */
@@ -9,6 +10,18 @@ export class StatsSyncMailer extends ApplicationMailer {
   // actionmailer-smtp-settings-typed-and-railtie.
   declare static summarylessArtifacts: (report: { to: string; artifacts: SummarylessArtifact[] }) => MessageDelivery;
   declare static missingCompareData: (report: { to: string; packages: MissingCompareData[] }) => MessageDelivery;
+  declare static unreadStats: (report: { to: string; commits: UnreadStats[] }) => MessageDelivery;
+
+  /** Commits whose full job succeeded and whose compare stats the sync could not read. */
+  unreadStats(report: { to: string; commits: UnreadStats[] }): ReturnType<ApplicationMailer["mail"]> {
+    const lines = report.commits.map((c) => `PR #${c.prNumber} (${c.sha}): ${c.problem}`);
+    return this.mail({
+      to: report.to,
+      from: report.to,
+      subject: `[stats-sync] ${report.commits.length} ${report.commits.length === 1 ? "commit has" : "commits have"} no compare stats`,
+      body: `The sync reads a commit's compare stats from parity-stats.v1.json in its parity-outputs artifact. Later runs retry these commits, newer untried ones first, and do not mail them again for the same problem:\n\n${lines.join("\n")}\n`,
+    });
+  }
 
   /** The packages a finished sync left with "no data" tiles and no reason. */
   missingCompareData(report: { to: string; packages: MissingCompareData[] }): ReturnType<ApplicationMailer["mail"]> {

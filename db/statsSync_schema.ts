@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
-await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_27_000001 }, async (ctx) => {
+await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_27_000002 }, async (ctx) => {
   await ctx.createTable("api_call_args_stats", { force: "cascade" }, (t) => {
     t.string("merge_commit_sha");
     t.integer("pr_number");
@@ -333,6 +333,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_27_000001 }, async
     t.text("gates");
     t.string("reason");
     t.string("recorded_at");
+    t.string("mailed_reason");
     t.index(["merge_commit_sha", "scope"], { name: "index_run_coverage_on_merge_commit_sha_and_scope", unique: true });
   });
 

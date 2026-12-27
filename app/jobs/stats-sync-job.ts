@@ -146,6 +146,7 @@ export class StatsSyncJob extends ApplicationJob {
       throw retried ? new retried(message) : error;
     } finally {
       await this.reportSummarylessArtifacts(log, takeSummarylessArtifacts());
+      await this.reportUnreadStats(log);
     }
     getFs().appendFileSync(log, "[cron-wrapper] ok\n");
     await this.reportMissingCompareData(log);
@@ -168,6 +169,26 @@ export class StatsSyncJob extends ApplicationJob {
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
       getFs().appendFileSync(log, `[cron-wrapper] summary-less artifact email to ${to} could not be sent: ${cause}\n`);
+    }
+  }
+
+  /**
+   * Mail `EMAIL` the commits whose compare stats could not be read, so a format
+   * change or a broken upload in trails does not stop the series unseen. Each is
+   * marked mailed only after the send, so a mail that fails goes out next run.
+   */
+  private async reportUnreadStats(log: string): Promise<void> {
+    const to = env.EMAIL;
+    if (!to) return;
+    try {
+      const { markUnreadStatsMailed, unmailedUnreadStats } = await import("../../lib/stats-sync/unread-stats.ts");
+      const commits = await unmailedUnreadStats();
+      if (commits.length === 0) return;
+      await StatsSyncMailer.unreadStats({ to, commits }).deliverNow();
+      await markUnreadStatsMailed(commits);
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      getFs().appendFileSync(log, `[cron-wrapper] unread-stats report to ${to} failed: ${cause}\n`);
     }
   }
 
