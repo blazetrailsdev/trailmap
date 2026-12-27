@@ -42,7 +42,7 @@ export async function packagesMissingCompareData(): Promise<MissingCompareData[]
   const latest = await PackageMeta.order({ pr_number: "desc" }).first();
   if (latest == null) return [];
   const metas = await PackageMeta.where({ merge_commit_sha: latest.merge_commit_sha }).toArray();
-  const apiKeys = new Set((await ApiCompareStat.distinct().pluck("package")) as string[]);
-  const testKeys = new Set((await TestCompareStat.distinct().pluck("package")) as string[]);
+  const apiKeys = new Set((await ApiCompareStat.where({ scope: "full" }).distinct().pluck("package")) as string[]);
+  const testKeys = new Set((await TestCompareStat.where({ scope: "full" }).distinct().pluck("package")) as string[]);
   return missingCompareData(metas, apiKeys, testKeys);
 }

@@ -47,7 +47,7 @@ esac
 
 const TRAILS = "blazetrailsdev/trails";
 
-describe("syncPackageSummaries", () => {
+describe("syncParityOutputs", () => {
   it("lands a fixture artifact's rows and records an expired one in sync_log", async () => {
     const writable = env as Record<string, string | undefined>;
     const dir = getFs().mkdtempSync!(getPath().join(getOs().tmpdir!(), "stats-sync-summary-"));
@@ -58,7 +58,7 @@ describe("syncPackageSummaries", () => {
     writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
 
     try {
-      const { syncPackageSummaries, takeSummarylessArtifacts } = await import("../../lib/stats-sync/sync.ts");
+      const { syncParityOutputs, takeSummarylessArtifacts } = await import("../../lib/stats-sync/sync.ts");
       const { StatsSyncRecord } = await import("../../app/models/stats-sync/stats-sync-record.ts");
       await StatsSyncRecord.establishConnection(statsSyncDatabaseConfig());
       await Base.establishConnection(statsSyncDatabaseConfig());
@@ -72,7 +72,7 @@ describe("syncPackageSummaries", () => {
         VALUES (1, 'abc', 7, 'push', 'success', 'CI'), (2, 'def', 6, 'push', 'success', 'CI'),
         (3, 'old', 5, 'push', 'success', 'CI')`);
 
-      expect(await syncPackageSummaries("latest")).toBe(2);
+      expect(await syncParityOutputs("latest")).toEqual({ summaries: 2, stats: 0 });
       const q = async (sql: string) => (await adapter.selectAll(sql)).toArray();
 
       expect(
@@ -165,7 +165,7 @@ describe("syncPackageSummaries", () => {
       ]);
 
       getFs().writeFileSync(getPath().join(dir, "calls"), "");
-      expect(await syncPackageSummaries("latest")).toBe(0);
+      expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
       // An artifact recorded as gone is not asked for again.
       expect(getFs().readFileSync(getPath().join(dir, "calls"), "utf-8")).not.toContain("run download 2 ");
 
@@ -174,7 +174,7 @@ describe("syncPackageSummaries", () => {
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES (4, 'new', 9, 'push', 'success', 'CI'), (5, 'mid', 8, 'push', 'success', 'CI'),
         (6, 'bare', 4, 'push', 'success', 'CI')`);
-      expect(await syncPackageSummaries("latest")).toBe(2);
+      expect(await syncParityOutputs("latest")).toEqual({ summaries: 2, stats: 0 });
       expect(await q("SELECT COUNT(*) AS n FROM package_tag_sites")).toEqual([{ n: 0 }]);
       expect(await q("SELECT COUNT(*) AS n FROM package_skip_tests")).toEqual([{ n: 0 }]);
       expect(await q("SELECT merge_commit_sha, anchor FROM claude_md_sections")).toEqual([
@@ -202,7 +202,7 @@ describe("syncPackageSummaries", () => {
         .mockImplementationOnce(create as never)
         .mockRejectedValueOnce(new RateLimitExhaustedError(0));
       try {
-        await expect(syncPackageSummaries("latest")).rejects.toThrow(RateLimitExhaustedError);
+        await expect(syncParityOutputs("latest")).rejects.toThrow(RateLimitExhaustedError);
       } finally {
         record.mockRestore();
       }
@@ -264,7 +264,7 @@ describe("syncPackageSummaries", () => {
       // A scoped run's summary holds one package, so it settles its commit and stores nothing.
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES (9, 'scoped', 9999, 'push', 'success', 'CI')`);
-      expect(await syncPackageSummaries("latest")).toBe(0);
+      expect(await syncParityOutputs("latest")).toEqual({ summaries: 0, stats: 0 });
       expect(await q("SELECT COUNT(*) AS n FROM package_meta WHERE merge_commit_sha = 'scoped'")).toEqual([{ n: 0 }]);
       expect(await q("SELECT COUNT(*) AS n FROM sync_log WHERE missing_artifact = 'scoped'")).toEqual([{ n: 1 }]);
       expect(await q("SELECT DISTINCT merge_commit_sha FROM claude_md_sections")).toEqual([{ merge_commit_sha: "new" }]);
@@ -273,9 +273,9 @@ describe("syncPackageSummaries", () => {
       await adapter.execute(`INSERT INTO workflow_runs (id, head_sha, pr_number, event, conclusion, workflow_name)
         VALUES ${values.join(", ")}`);
       writable["STATS_SYNC_LOG"] = getPath().join(dir, "sync.log");
-      await syncPackageSummaries("latest");
+      await syncParityOutputs("latest");
       expect(getFs().readFileSync(writable["STATS_SYNC_LOG"], "utf-8")).toContain(
-        "[sync-stats] package summaries: filled the 50-row cap; any rows left wait for the next run\n",
+        "[sync-stats] parity outputs: filled the 50-row cap; any rows left wait for the next run\n",
       );
       delete writable["STATS_SYNC_LOG"];
       await StatsSyncRecord.removeConnection();

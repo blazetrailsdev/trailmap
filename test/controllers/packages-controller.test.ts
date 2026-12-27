@@ -73,6 +73,14 @@ beforeEach(async () => {
      VALUES ('sha2', 2, 'actiondispatch', 3, 4, 75), ('sha2', 2, 'actioncontroller', 5, 6, 83.3),
        ('sha1', 1, 'abstractcontroller', 1, 100, 1)`,
   );
+  // A scoped run's rows, on a full run's commit and on a newer one of its own, change nothing below.
+  await stats("INSERT INTO pull_requests (number, merge_commit_sha, merged_at) VALUES (3, 'sha3', '2026-11-03'), (0, 'sha0', '2020-01-01')");
+  for (const table of ["api_compare_stats", "test_compare_stats"])
+    await stats(
+      `INSERT INTO ${table} (merge_commit_sha, pr_number, package, matched, total, percent, scope)
+       VALUES ('sha2', 2, 'arel', 111, 999, 11.1, 'scoped'), ('sha3', 3, 'arel', 111, 999, 11.1, 'scoped'),
+         ('sha0', 0, 'arel', 111, 999, 11.1, 'changed'), ('sha3', 3, 'activerecord', 111, 999, 11.1, 'scoped')`,
+    );
   await stats(
     `UPDATE package_meta SET compare_keys = 'actiondispatch,actioncontroller,abstractcontroller' WHERE package = 'actionpack'`,
   );

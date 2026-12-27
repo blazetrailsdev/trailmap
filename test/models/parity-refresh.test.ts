@@ -109,6 +109,19 @@ describe.skipIf(!hasHubTestDatabase())("refreshProjectionIfStale", () => {
     }
   });
 
+  it("is not stale because of a scoped run's rows", async () => {
+    await refreshProjectionIfStale();
+    await seedApiCompare([
+      { pr: 14, mergedAt: "2026-05-05T08:00:00Z", package: "arel", matched: 111, total: 999, percent: 11.1, scope: "scoped" },
+    ]);
+    try {
+      expect(await projectionIsStale()).toBe(false);
+    } finally {
+      await stats("DELETE FROM api_compare_stats WHERE pr_number = 14");
+      await stats("DELETE FROM pull_requests WHERE number = 14");
+    }
+  });
+
   it("is stale again when a run measures a newer day", async () => {
     await refreshProjectionIfStale();
     expect(await projectionIsStale()).toBe(false);

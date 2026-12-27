@@ -50,6 +50,7 @@ describe("syncLatest", () => {
     const path = writable["PATH"];
     writable["PATH"] = `${dir}:${path}`;
     writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
+    writable["STATS_SYNC_LOG"] = getPath().join(dir, "sync.log");
 
     try {
       const { currentStage, syncLatest } = await import("../../lib/stats-sync/sync.ts");
@@ -89,6 +90,9 @@ describe("syncLatest", () => {
         expect((await adapter.selectAll(`SELECT COUNT(*) AS n FROM ${table}`)).toArray(), table).toEqual([{ n }]);
       expect((await adapter.selectAll("SELECT missing_artifact FROM sync_log WHERE missing_artifact IS NOT NULL")).toArray()).toEqual([]);
 
+      expect(getFs().readFileSync(writable["STATS_SYNC_LOG"]!, "utf-8")).toContain(
+        "[sync-stats] compare stats: 0 commit(s) read from the parity-outputs artifact, 0 from job logs\n",
+      );
       expect(currentStage()).toBe("Database Summary");
       const rows = (await adapter.selectAll("SELECT COUNT(*) AS n FROM sync_log")).toArray();
       expect(Number((rows[0] as { n: number }).n)).toBe(1);
@@ -100,6 +104,7 @@ describe("syncLatest", () => {
     } finally {
       writable["PATH"] = path;
       delete writable["STATS_SYNC_DB"];
+      delete writable["STATS_SYNC_LOG"];
       getFs().rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);

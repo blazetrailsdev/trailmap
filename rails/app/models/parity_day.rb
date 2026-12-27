@@ -20,7 +20,7 @@ class ParityDay < Hub
     rows = 0
     metrics = 0
     ParityMetric.all.each do |metric|
-      packages = metric.model.distinct.pluck(:package).select(&:present?)
+      packages = metric.model.full_runs.distinct.pluck(:package).select(&:present?)
       next if packages.empty?
       gaps = metric.present_gaps || []
       rolled = metric.model.daily_rollup(packages: packages, columns: metric.columns + gaps).to_a
@@ -57,7 +57,7 @@ class ParityDay < Hub
   end
 
   def self.newest_measured_day(model)
-    model.joins("INNER JOIN pull_requests p ON p.merge_commit_sha = #{model.table_name}.merge_commit_sha")
+    model.full_runs.joins("INNER JOIN pull_requests p ON p.merge_commit_sha = #{model.table_name}.merge_commit_sha")
          .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
          .pick(Arel.sql("MAX(substr(p.merged_at, 1, 10))"))
   end

@@ -35,6 +35,7 @@ class ParityTest < ActiveSupport::TestCase
     merged(1, "a", "2026-01-01T09:00:00Z")
     merged(2, "b", "2026-01-03T09:00:00Z")
     ApiCompareStat.create!(merge_commit_sha: "a", pr_number: 1, package: "ar", matched: 1, total: 2, percent: 50)
+    ApiCompareStat.create!(merge_commit_sha: "b", pr_number: 2, package: "ar", matched: 1, total: 2, percent: 50, scope: "scoped")
     assert_equal "2026-01-01", ParityDay.newest_measured_day(ApiCompareStat)
     assert_nil ParityDay.newest_measured_day(ApiCallsStat)
   end

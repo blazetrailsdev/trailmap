@@ -84,6 +84,8 @@ describe("packagesMissingCompareData", () => {
       ["complete", "no-tests"],
       ["complete", "no-api"],
     );
+    await ApiCompareStat.insertAll([{ merge_commit_sha: "new", pr_number: 2, package: "no-api", scope: "scoped" }]);
+    await TestCompareStat.insertAll([{ merge_commit_sha: "new", pr_number: 2, package: "no-tests", scope: "scoped" }]);
     expect(await packagesMissingCompareData()).toEqual([{ package: "no-api", missing: ["api"] }]);
   });
 

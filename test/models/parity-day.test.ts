@@ -49,6 +49,9 @@ const SEED = [
     percent: 90,
     missing: 2,
   },
+  // A scoped run's rows are never projected.
+  { pr: 12, mergedAt: "2026-05-03T12:00:00Z", package: "arel", matched: 111, total: 999, percent: 11.1, scope: "scoped" },
+  { pr: 12, mergedAt: "2026-05-03T12:00:00Z", package: "mail", matched: 111, total: 999, percent: 11.1, scope: "scoped" },
 ];
 
 /** One projected row, with the columns a case actually varies. */
