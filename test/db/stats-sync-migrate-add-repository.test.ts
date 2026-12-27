@@ -52,11 +52,18 @@ describe("AddRepositoryToStatsTables", () => {
       const insert = (scope = "") =>
         adapter.execute(`INSERT INTO api_calls_stats (merge_commit_sha, package${scope && ", scope"}) VALUES ('abc', 'all'${scope})`);
       await insert();
-      await context.migrate();
+      await context.migrate(20261227000001);
       await expect(context.rollback()).rejects.toThrow(/not reversible/);
       expect(await q("SELECT scope, coverage_hash FROM api_calls_stats")).toEqual([{ scope: "full", coverage_hash: null }]);
       await insert(", 'scoped'");
       await expect(insert()).rejects.toThrow(/UNIQUE/);
+
+      // AddMailedReasonToRunCoverage: an unread row from before it counts as not mailed.
+      await adapter.execute(`INSERT INTO run_coverage (merge_commit_sha, scope, reason) VALUES ('abc', 'unread', 'gone')`);
+      await context.migrate();
+      expect(await q("SELECT reason, mailed_reason FROM run_coverage")).toEqual([{ reason: "gone", mailed_reason: null }]);
+      await context.rollback();
+      expect(await q("SELECT * FROM run_coverage")).toEqual([expect.not.objectContaining({ mailed_reason: null })]);
     } finally {
       await Base.establishConnection();
       delete writable["STATS_SYNC_DB"];

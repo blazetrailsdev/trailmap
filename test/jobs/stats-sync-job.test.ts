@@ -3,22 +3,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const syncLatest = vi.hoisted(() => vi.fn());
 const takeSummarylessArtifacts = vi.hoisted(() => vi.fn());
-const takeUnreadStats = vi.hoisted(() => vi.fn());
 const SyncDeadlineExceededError = vi.hoisted(() => class SyncDeadlineExceededError extends Error {});
 vi.mock("../../lib/stats-sync/sync.ts", () => ({
   syncLatest,
   takeSummarylessArtifacts,
-  takeUnreadStats,
   SyncDeadlineExceededError,
   currentStage: () => "Syncing job logs",
 }));
 const packagesMissingCompareData = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/stats-sync/missing-compare-data.ts", () => ({ packagesMissingCompareData }));
 
+import { Base, MigrationContext } from "@blazetrails/activerecord";
 import { constantize } from "@blazetrails/activesupport";
+import { TestCase } from "@blazetrails/activesupport/test-case";
 import { env } from "@blazetrails/ruby-compat";
 import { LOG_TRIM_BYTES, RUN_DEADLINE_MINUTES, StatsSyncJob, trimLog } from "../../app/jobs/stats-sync-job.ts";
 import { ApplicationMailer } from "../../app/mailers/application-mailer.ts";
+import { RunCoverage } from "../../app/models/stats-sync/run-coverage.ts";
+import { StatsSyncRecord } from "../../app/models/stats-sync/stats-sync-record.ts";
+import { STATS_SYNC_MIGRATIONS_PATH, statsSyncDatabaseConfig } from "../../config/database.ts";
+import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
+
+// Migrates its own stats-sync database, as test/lib/stats-sync.test.ts does.
+withoutTransactionalTests(TestCase);
+withoutFixtures(TestCase);
 
 describe("StatsSyncJob", () => {
   let dir: string;
@@ -38,7 +46,6 @@ describe("StatsSyncJob", () => {
     writable["STATS_SYNC_DB"] = getPath().join(dir, "stats.db");
     syncLatest.mockReset();
     takeSummarylessArtifacts.mockReset().mockReturnValue([]);
-    takeUnreadStats.mockReset().mockReturnValue([]);
     packagesMissingCompareData.mockReset().mockResolvedValue([]);
   });
 
@@ -91,37 +98,74 @@ describe("StatsSyncJob", () => {
     expect(ApplicationMailer.deliveries).toHaveLength(0);
   });
 
-  it("mails EMAIL the commits a run left with no compare stats, and nothing when a later run hands none over", async () => {
-    writable["EMAIL"] = "ops@example.com";
-    ApplicationMailer.deliveryMethod = "test";
-    ApplicationMailer.deliveries.length = 0;
-    takeUnreadStats.mockReturnValueOnce([
-      { sha: "abc", prNumber: 11883, problem: "parity-stats.v1.json: unknown version 2" },
-    ]);
-    await new StatsSyncJob().perform();
-    expect(ApplicationMailer.deliveries).toHaveLength(1);
-    const mail = ApplicationMailer.deliveries[0]!;
-    expect(String(mail.subject())).toBe("[stats-sync] 1 commit has no compare stats");
-    expect(String(mail.body())).toContain("PR #11883 (abc): parity-stats.v1.json: unknown version 2");
-    await new StatsSyncJob().perform();
-    expect(takeUnreadStats).toHaveBeenCalledTimes(2);
-    expect(ApplicationMailer.deliveries).toHaveLength(1);
-  });
+  describe("with commits left unread", () => {
+    const gone = "the full job succeeded, but there is no parity-outputs artifact";
+    const leaveUnread = (reason: string) =>
+      syncLatest.mockImplementation(async () => {
+        await RunCoverage.upsertAll(
+          [{ merge_commit_sha: "abc", pr_number: 11883, scope: "unread", reason, recorded_at: new Date().toISOString() }],
+          { uniqueBy: ["merge_commit_sha", "scope"] },
+        );
+      });
+    const bodies = () => ApplicationMailer.deliveries.map((mail) => String(mail.body()));
 
-  it("notes an unread-stats mail it could not send, without failing the run", async () => {
-    writable["EMAIL"] = "ops@example.com";
-    const addDeliveryMethod = ApplicationMailer.addDeliveryMethod as (name: string, klass: unknown) => void;
-    addDeliveryMethod.call(ApplicationMailer, "refused", class {
-      deliverBang(): never {
-        throw new Error("connection refused");
-      }
+    beforeEach(async () => {
+      writable["EMAIL"] = "ops@example.com";
+      ApplicationMailer.deliveryMethod = "test";
+      ApplicationMailer.deliveries.length = 0;
+      await StatsSyncRecord.establishConnection(statsSyncDatabaseConfig());
+      await Base.establishConnection(statsSyncDatabaseConfig());
+      await new MigrationContext([getPath().resolve(STATS_SYNC_MIGRATIONS_PATH)]).migrate().finally(() => Base.establishConnection());
     });
-    ApplicationMailer.deliveryMethod = "refused";
-    takeUnreadStats.mockReturnValue([{ sha: "abc", prNumber: 11883, problem: "gone" }]);
-    await new StatsSyncJob().perform();
-    ApplicationMailer.deliveryMethod = "test";
-    expect(read()).toContain("[cron-wrapper] unread-stats email to ops@example.com could not be sent: connection refused\n");
-    expect(read()).toContain("[cron-wrapper] ok\n");
+
+    afterEach(async () => {
+      ApplicationMailer.deliveryMethod = "test";
+      await StatsSyncRecord.removeConnection();
+    });
+
+    it("mails EMAIL an unread commit once for each problem", async () => {
+      leaveUnread(gone);
+      await new StatsSyncJob().perform();
+      expect(String(ApplicationMailer.deliveries[0]!.subject())).toBe("[stats-sync] 1 commit has no compare stats");
+      expect(bodies()).toEqual([expect.stringContaining(`PR #11883 (abc): ${gone}`)]);
+      await new StatsSyncJob().perform();
+      expect(bodies()).toHaveLength(1);
+      leaveUnread("parity-stats.v1.json: the file is not JSON");
+      await new StatsSyncJob().perform();
+      expect(bodies()).toHaveLength(2);
+      expect(bodies()[1]).toContain("PR #11883 (abc): parity-stats.v1.json: the file is not JSON");
+    });
+
+    it("mails nothing when a run leaves no commit unread", async () => {
+      await new StatsSyncJob().perform();
+      expect(bodies()).toEqual([]);
+      expect(read()).not.toContain("unread-stats");
+    });
+
+    it("notes a mail it could not send without failing the run, and the next run sends it", async () => {
+      const addDeliveryMethod = ApplicationMailer.addDeliveryMethod as (name: string, klass: unknown) => void;
+      addDeliveryMethod.call(ApplicationMailer, "refused", class {
+        deliverBang(): never {
+          throw new Error("connection refused");
+        }
+      });
+      ApplicationMailer.deliveryMethod = "refused";
+      leaveUnread(gone);
+      await new StatsSyncJob().perform();
+      expect(read()).toContain("[cron-wrapper] unread-stats report to ops@example.com failed: connection refused\n[cron-wrapper] ok\n");
+      ApplicationMailer.deliveryMethod = "test";
+      await new StatsSyncJob().perform();
+      expect(bodies()).toEqual([expect.stringContaining(`PR #11883 (abc): ${gone}`)]);
+    });
+
+    it("mails a commit found unread while EMAIL was unset once it is set", async () => {
+      delete writable["EMAIL"];
+      leaveUnread(gone);
+      await new StatsSyncJob().perform();
+      writable["EMAIL"] = "ops@example.com";
+      await new StatsSyncJob().perform();
+      expect(bodies()).toHaveLength(1);
+    });
   });
 
   it("logs a failed missing-data check without failing a good run", async () => {

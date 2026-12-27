@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StatsSyncRecord } from "../../app/models/stats-sync/stats-sync-record.ts";
 import { STATS_SYNC_MIGRATIONS_PATH, statsSyncDatabaseConfig } from "../../config/database.ts";
 import { FIRST_PARITY_STATS_RUN_AT, PARITY_STATS_PATH, parseParityStats } from "../../lib/stats-sync/parity-stats.ts";
-import { printLatest, syncCompareStats, syncParityOutputs, takeUnreadStats } from "../../lib/stats-sync/sync.ts";
+import { printLatest, syncCompareStats, syncParityOutputs } from "../../lib/stats-sync/sync.ts";
+import { markUnreadStatsMailed, unmailedUnreadStats } from "../../lib/stats-sync/unread-stats.ts";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { withoutFixtures, withoutTransactionalTests } from "../support/transactional-tests.ts";
 
@@ -176,18 +177,19 @@ describe("syncParityOutputs", () => {
       "1: the full job succeeded, but there is no parity-outputs artifact",
     ];
     expect(reports()).toEqual(problems);
-    const handedOver = () => takeUnreadStats().map((c) => `${c.prNumber}: ${c.problem}`);
-    expect(handedOver()).toEqual(problems);
+    const unmailed = async () => (await unmailedUnreadStats()).map((c) => `${c.prNumber}: ${c.problem}`);
+    expect(await unmailed()).toEqual(problems);
+    await markUnreadStatsMailed(await unmailedUnreadStats());
     expect(await syncCompareStats("latest")).toBe(0);
     expect(await select("SELECT id FROM api_compare_stats")).toEqual([]);
     expect(await select("SELECT id FROM sync_log")).toEqual([]);
     artifact(1, { [PARITY_STATS_PATH]: JSON.stringify(statsFile(sha(1))), [SUMMARY_PATH]: summary() });
     expect(await syncParityOutputs("latest")).toEqual({ summaries: 1, stats: 1 });
     expect(reports()).toEqual(problems.slice(0, 1));
-    expect(handedOver()).toEqual([]);
+    expect(await unmailed()).toEqual([]);
     artifact(2, { [PARITY_STATS_PATH]: "{" });
     await syncParityOutputs("latest");
-    expect(handedOver()).toEqual(["2: parity-stats.v1.json: the file is not JSON"]);
+    expect(await unmailed()).toEqual(["2: parity-stats.v1.json: the file is not JSON"]);
     expect(await select("SELECT pr_number, scope FROM run_coverage ORDER BY 1")).toEqual([{ pr_number: 1, scope: "full" }, { pr_number: 2, scope: "unread" }]);
   }, 60_000);
 
