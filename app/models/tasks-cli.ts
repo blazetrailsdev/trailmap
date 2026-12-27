@@ -13,6 +13,16 @@ import { tasksContentDir } from "../../config/tasks-content.ts";
 import { withCheckoutLock } from "./checkout-lock.ts";
 
 export const TASKS_CLI_TIMEOUT_SECONDS: Record<string, number> = { ingest: 120, export: 300, new: 300 };
+/**
+ * How long a sync waits on an `index.lock` that some other git left or holds.
+ * Agents run git in the same checkout without the checkout lock, and theirs
+ * last well under a second. Two verbs waiting it out still end inside
+ * `solidQueue.shutdownTimeout` (config/environments/production.ts).
+ */
+export const INDEX_LOCK_WAIT_SECONDS = 30;
+const INDEX_LOCK_POLL_MS = 250;
+/** git's error for a held `index.lock`; `rebase --autostash` on a dirty tree says only the second. */
+const MET_INDEX_LOCK = /index\.lock|Cannot autostash/;
 /** `timeout(1)`'s exit when it signalled the command, and when it had to KILL it. */
 const TIMED_OUT_EXITS = new Set([124, 137]);
 /** `pushMain`'s warning (tasks `src/export.ts`): committed but not pushed, and the CLI still exits 0. */
@@ -67,16 +77,54 @@ export async function tasksPushUnreachable(dir: string): Promise<string | null> 
   return status.isSuccess() ? null : `git push --dry-run origin failed: ${String(err).trim() || `exit ${status.exitstatus()}`}`;
 }
 
-export async function runTasksCli(args: string[]): Promise<TasksCliRun> {
+/**
+ * Run one CLI verb. `ingest` and `export` write the checkout's own index, so
+ * they start only once no `index.lock` is held, and answer a failed run when
+ * it outlasts the wait; `new` commits in a scratch worktree and does not wait.
+ *
+ * An `ingest` that met the lock after it started runs again. An `export` does
+ * not: it has already rewritten the story files, so a second run would find
+ * nothing to change, commit nothing and exit 0, hiding the failure.
+ */
+export async function runTasksCli(args: string[], indexLockWaitSeconds = INDEX_LOCK_WAIT_SECONDS): Promise<TasksCliRun> {
   const dir = tasksContentDir();
   if (dir === null) throw new Error("TASKS_DIR names no tasks checkout");
   const limit = String(TASKS_CLI_TIMEOUT_SECONDS[args[0]!] ?? 300);
-  return withCheckoutLock(dir, async () => {
+  const verb = args[0]!;
+  const runOnce = async (): Promise<TasksCliRun> => {
     const [stdout, stderr, status] = await Open3.capture3(
       { TASKS_DIR: dir }, "timeout", "-k", "10", limit, tasksCliPath(dir), ...args, { chdir: dir },
     );
-    return { verb: args[0]!, exitCode: status.exitstatus(), stdout: String(stdout), stderr: String(stderr) };
+    return { verb, exitCode: status.exitstatus(), stdout: String(stdout), stderr: String(stderr) };
+  };
+  return withCheckoutLock(dir, async () => {
+    if (verb !== "ingest" && verb !== "export") return runOnce();
+    const lock = await indexLockPath(dir);
+    const deadline = Date.now() + indexLockWaitSeconds * 1000;
+    for (;;) {
+      if (!(await isReleasedBy(lock, deadline))) {
+        return { verb, exitCode: 1, stdout: "", stderr: `error: ${lock} was still held after ${indexLockWaitSeconds}s` };
+      }
+      const run = await runOnce();
+      const metLock = isTasksCliFailure(run) && MET_INDEX_LOCK.test(run.stderr);
+      if (verb !== "ingest" || !metLock || Date.now() >= deadline) return run;
+    }
   });
+}
+
+async function indexLockPath(dir: string): Promise<string> {
+  const [out, err, status] = await Open3.capture3("git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-path", "index.lock");
+  if (!status.isSuccess()) throw new Error(`${dir} is not a git checkout: ${String(err).trim()}`);
+  return String(out).trim();
+}
+
+/** Wait for `lock` to go, until `deadline`; false when it is still there then. */
+async function isReleasedBy(lock: string, deadline: number): Promise<boolean> {
+  while (await getFs().exists(lock)) {
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, INDEX_LOCK_POLL_MS));
+  }
+  return true;
 }
 
 /** The run died rather than answered: a signal, or the timeout. */

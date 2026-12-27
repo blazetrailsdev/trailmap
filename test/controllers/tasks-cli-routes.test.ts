@@ -13,11 +13,13 @@ import { Story } from "../../app/models/story.ts";
 import { StoriesController } from "../../app/controllers/stories-controller.ts";
 import { TasksSyncsController } from "../../app/controllers/tasks-syncs-controller.ts";
 import { TasksSyncJob } from "../../app/jobs/tasks-sync-job.ts";
+import { runTasksCli } from "../../app/models/tasks-cli.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
 const FAKE_CLI = `#!/bin/sh
 printf '%s\\n' "$@" > "$TASKS_DIR/argv"
 echo "$1" >> "$TASKS_DIR/verbs"
+[ "$1" = "$(cat "$TASKS_DIR/meets-lock" 2>/dev/null)" ] && { rm "$TASKS_DIR/meets-lock"; echo "fatal: Unable to create '$TASKS_DIR/.git/index.lock': File exists." >&2; exit 1; }
 [ "$1" = ingest ] && [ -f "$TASKS_DIR/stale-ingest" ] && { echo "warning: could not sync main before ingest: offline" >&2; exit 0; }
 [ "$1" = ingest ] && [ -f "$TASKS_DIR/fail-ingest" ] && { echo "error: ingest broke" >&2; exit 1; }
 [ "$1" = export ] && [ -f "$TASKS_DIR/fail-export" ] && { echo "error: export broke" >&2; exit 1; }
@@ -210,5 +212,35 @@ describe("TasksSyncJob", () => {
     setEnv("TRAILMAP_TASKS_SYNC", "1");
     await getFs().writeFile!(`${checkout}/fail-export`, "");
     await expect(new TasksSyncJob().perform("sync")).rejects.toThrow("tasks export exited 1: export broke");
+  });
+
+  it("waits for a held index.lock to be released, then syncs", async () => {
+    setEnv("TRAILMAP_TASKS_SYNC", "1");
+    const lock = `${checkout}/.git/index.lock`;
+    await getFs().writeFile!(lock, "");
+    const sync = new TasksSyncJob().perform("sync");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(await verbs()).toEqual([]);
+    await getFs().rm!(lock);
+    await sync;
+    expect(await verbs()).toEqual(["ingest", "export"]);
+  });
+
+  it("fails without running the CLI when index.lock is never released", async () => {
+    await getFs().writeFile!(`${checkout}/.git/index.lock`, "");
+    const run = await runTasksCli(["export"], 0.5);
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toMatch(/\.git\/index\.lock was still held after 0\.5s$/);
+    expect(await verbs()).toEqual([]);
+  });
+
+  it("runs an ingest again when it met index.lock midway, but not an export", async () => {
+    setEnv("TRAILMAP_TASKS_SYNC", "1");
+    await getFs().writeFile!(`${checkout}/meets-lock`, "ingest");
+    await new TasksSyncJob().perform("sync");
+    expect(await verbs()).toEqual(["ingest", "ingest", "export"]);
+    await getFs().writeFile!(`${checkout}/meets-lock`, "export");
+    await expect(new TasksSyncJob().perform("sync")).rejects.toThrow("index.lock");
+    expect(await verbs()).toEqual(["ingest", "ingest", "export", "ingest", "export"]);
   });
 });

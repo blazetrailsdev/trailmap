@@ -853,6 +853,10 @@ apps, wait on each other through it, for up to 300s. It needs `flock` and
 Each CLI run is bounded by `timeout(1)`: 2 minutes for `ingest`, 5 minutes for
 `export` and `new`.
 
+Agents run git in the checkout without that lock, so `ingest` and `export` also
+wait up to 30s for `.git/index.lock` to go, and fail, naming the file, when it
+does not. A lock that no running git holds is a crashed one's: remove it by hand.
+
 ## Verifying the pieces
 
 ```sh
@@ -989,6 +993,31 @@ NODE_VERSION` in the `Dockerfile`, `.node-version` and CI all say the same
 The `worker` process (`bin/jobs`) runs config/queue.yml and the recurring
 schedule in config/recurring.yml. Its queue is a SQLite database in
 `/app/storage`, created by the release task's `db:prepare`.
+
+**A deploy lets a running tasks sync finish.** Two timeouts allow for it:
+
+- `solidQueue.shutdownTimeout` is 120 s (`config/environments/production.ts`,
+  and the same in `rails/config/environments/production.rb`). A worker told to
+  stop waits this long for its jobs, then releases what is left for the next
+  worker to run again. The longest sync up to 2026-12-27 took 35 s, and each of
+  its two verbs may wait 30 s more for a held `index.lock`.
+- dokku's `stop-timeout-seconds` is 150 s, 30 s for the released jobs and the
+  process rows to be written after that. It is a setting of the app on the
+  host, not of this repo, and its default is 30 s:
+
+```sh
+dokku ps:set trailmap stop-timeout-seconds 150
+dokku ps:report trailmap --ps-computed-stop-timeout-seconds
+```
+
+Set dokku's **before** deploying a longer `shutdownTimeout`, and keep it the larger.
+The other way round dokku kills the worker while it still waits, and the job is
+not released: it stays claimed until a supervisor prunes the dead process, which
+fails it instead of running it again. Until `bin-jobs-exits-after-its-supervisor-shuts-down`
+(RFC 0351) lands in trails, `bin/jobs` stays up after its supervisor has finished,
+so expect a stopped worker to take the whole 150 s; `ps:stop` and `ps:restart` wait for it.
+`StatsSyncJob` runs for minutes, so a deploy still cuts it off, 120 s after the
+stop instead of 5 s, and the next worker runs it again.
 
 **Before anything below, compare `stats.db` with the schema.** The migration
 adopts any file with a `sync_log` table as it stands and repairs nothing, so a

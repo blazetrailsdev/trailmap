@@ -60,6 +60,7 @@ Rails.application.configure do
   # Solid Queue, as ../../config/environments/production.ts has it.
   config.active_job.queue_adapter = :solid_queue
   config.solid_queue.connects_to = { database: { writing: :queue } }
+  config.solid_queue.shutdown_timeout = 120.seconds
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
