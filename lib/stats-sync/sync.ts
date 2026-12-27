@@ -1749,8 +1749,8 @@ export async function printLatest(label: string, table: string, extra: string): 
     GROUP BY merge_commit_sha ORDER BY pr_number DESC LIMIT 2`)).toArray() as { merge_commit_sha: string; pr_number: number; coverage_hash: string | null }[];
   if (!latest) return;
   const rowsOf = async (sha: string) =>
-    (await connection.selectAll(`SELECT package, matched, total, percent, ${extra} AS extra FROM ${table}
-      WHERE merge_commit_sha = '${sha}' AND scope = 'full' ORDER BY package`)).toArray() as { package: string; matched: number; total: number; percent: number; extra: number }[];
+    (await connection.execQuery(`SELECT package, matched, total, percent, ${extra} AS extra FROM ${table}
+      WHERE merge_commit_sha = ? AND scope = 'full' ORDER BY package`, "SQL", [sha])).toArray() as { package: string; matched: number; total: number; percent: number; extra: number }[];
 
   console.log(`\n  Latest ${label}:`);
   let before = new Map<string, number>();
