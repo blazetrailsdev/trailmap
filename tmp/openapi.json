@@ -104,10 +104,14 @@
               "$ref": "#/components/schemas/ParityPoint"
             },
             "type": "array"
+          },
+          "repository": {
+            "type": "string"
           }
         },
         "required": [
           "metric",
+          "repository",
           "package",
           "points"
         ],

@@ -85,4 +85,17 @@ class ParityTest < ActiveSupport::TestCase
                  ParityDay.where(repository: "blazetrailsdev/sidekiq").order(:package).pluck(:package, :matched)
     assert_equal [ "blazetrailsdev/sidekiq" ], ParityJson.series(ParityDay.for_chart("api", [ "sidekiq" ]).to_a, "api", [ "sidekiq" ]).pluck(:repository)
   end
+
+  test "ParityDay.series_name keeps trails' names and a package named after its repository, and prefixes any other" do
+    assert_equal "all", ParityDay.series_name("blazetrailsdev/trails", "all")
+    assert_equal "sidekiq", ParityDay.series_name("blazetrailsdev/sidekiq", "sidekiq")
+    assert_equal "sidekiq/all", ParityDay.series_name("blazetrailsdev/sidekiq", "all")
+  end
+
+  test "PackageMeta.latest is each repository's newest commit's packages, however the PR numbers compare" do
+    [ [ "o/a", 8, "gone" ], [ "o/a", 9, "one" ], [ "o/a", 9, "two" ], [ "o/b", 1, "old" ], [ "o/b", 2, "three" ] ].each do |repository, pr, package|
+      PackageMeta.create!(repository: repository, merge_commit_sha: "#{repository}#{pr}", pr_number: pr, package: package)
+    end
+    assert_equal [ %w[o/a one], %w[o/b three], %w[o/a two] ], PackageMeta.latest.order(:package).pluck(:repository, :package)
+  end
 end
