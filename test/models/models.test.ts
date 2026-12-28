@@ -179,3 +179,17 @@ describe("Rfc's serialized array columns", () => {
     ).toBeNull();
   });
 });
+
+describe("Rfc.awaitingPromotion", () => {
+  it("returns draft RFCs and active ones with draft stories, undated last", async () => {
+    await Rfc.create({ id: "0020-parked", status: "backlog", title: "Parked" });
+    await Story.create({ id: "parked-draft", rfc_id: "0020-parked", status: "draft" });
+    await Rfc.create({ id: "0021-started", status: "active", title: "Started", created_on: new Date().toISOString() });
+    await Story.create({ id: "started-draft", rfc_id: "0021-started", status: "draft" });
+
+    expect(await Rfc.awaitingPromotion()).toEqual([
+      { id: "0021-started", title: "Started", rfcDraft: false, draftStories: 1, heldStories: 0, openDays: 0 },
+      { id: "0002-draft", title: "Draft", rfcDraft: true, draftStories: 0, heldStories: 0, openDays: null },
+    ]);
+  });
+});

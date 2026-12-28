@@ -421,4 +421,17 @@ class ModelMethodsTest < ActiveSupport::TestCase
     %w[activesupport railties actionpack].each { |pkg| assert_equal open.(Story.touching_package(pkg)), by_package[pkg] }
     assert_equal open.(Story.unattributed), unattributed
   end
+
+  # ── Rfc ──
+
+  test "Rfc.awaiting_promotion is draft RFCs and active ones with draft stories, undated last" do
+    rfc!("0002-draft", status: "draft", title: "Draft")
+    rfc!("0020-parked", status: "backlog", title: "Parked")
+    story!("parked-draft", rfc_id: "0020-parked", status: "draft")
+    rfc!("0021-started", title: "Started", created_on: Time.now.utc.iso8601)
+    story!("started-draft", rfc_id: "0021-started", status: "draft")
+
+    assert_equal [ [ "0021-started", false, 1, 0 ], [ "0002-draft", true, 0, nil ] ],
+                 Rfc.awaiting_promotion.map { |r| [ r.id, r.rfc_draft, r.draft_stories, r.open_days ] }
+  end
 end

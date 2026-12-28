@@ -96,7 +96,7 @@
             <% if rfc.rfc_draft %><span class="flag" title="nothing under a draft RFC can be picked: Mark ready">RFC is draft</span><% end %>
             <% if rfc.draft_stories.positive? %><span class="flag" title="a draft story cannot be picked: Mark drafts ready">stories are draft</span><% end %>
           </span>
-          <div class="row-meta"><code><%= rfc.id %></code> &middot; <%= rfc.draft_stories %> draft <%= rfc.draft_stories == 1 ? "story" : "stories" %><% unless rfc.open_days.nil? %> &middot; open <%= rfc.open_days %>d<% end %></div>
+          <div class="row-meta"><code><%= rfc.id %></code> &middot; <%= rfc.draft_stories %> draft <%= rfc.draft_stories == 1 ? "story" : "stories" %><% if rfc.held_stories.positive? %> &middot; <%= rfc.held_stories %> ready, held by the RFC<% end %><% unless rfc.open_days.nil? %> &middot; open <%= rfc.open_days %>d<% end %></div>
         </span>
       </div>
     <% end %>

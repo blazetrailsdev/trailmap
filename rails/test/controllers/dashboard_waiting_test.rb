@@ -12,6 +12,7 @@ class DashboardWaitingTest < ActionDispatch::IntegrationTest
   test "lists both gates, oldest first, and says which one is closed" do
     rfc!("0300-both", status: "draft", title: "Both", created_on: 30.days.ago.utc.iso8601)
     story!("both-one", rfc_id: "0300-both", status: "draft")
+    story!("both-ready", rfc_id: "0300-both", status: "ready")
     rfc!("0301-started", title: "Started", created_on: 20.days.ago.utc.iso8601)
     story!("started-ready", rfc_id: "0301-started", status: "ready")
     story!("started-one", rfc_id: "0301-started", status: "draft")
@@ -19,7 +20,7 @@ class DashboardWaitingTest < ActionDispatch::IntegrationTest
     rfc!("0302-empty", status: "draft", title: "Empty")
 
     assert_equal [
-      "Both RFC is draft stories are draft 0300-both · 1 draft story · open 30d",
+      "Both RFC is draft stories are draft 0300-both · 1 draft story · 1 ready, held by the RFC · open 30d",
       "Started stories are draft 0301-started · 2 draft stories · open 20d",
       "Empty RFC is draft 0302-empty · 0 draft stories"
     ], entries

@@ -137,6 +137,7 @@ describe("the RFCs waiting for promotion", () => {
     await (await Rfc.find("0002-draft")).update({ created_on: daysAgo(10) });
     await Rfc.create({ id: "0300-both", status: "draft", title: "Both", created_on: daysAgo(30) });
     await Story.create({ id: "both-one", rfc_id: "0300-both", status: "draft" });
+    await Story.create({ id: "both-ready", rfc_id: "0300-both", status: "ready" });
     await Rfc.create({ id: "0301-started", status: "active", title: "Started", created_on: daysAgo(20) });
     await Story.create({ id: "started-ready", rfc_id: "0301-started", status: "ready" });
     await Story.create({ id: "started-one", rfc_id: "0301-started", status: "draft" });
@@ -144,7 +145,7 @@ describe("the RFCs waiting for promotion", () => {
 
     // The active `trailmap` fixture has no draft story, so it is not waiting.
     expect(entries(await index())).toEqual([
-      ["0300-both", "Both RFC is draft stories are draft 0300-both · 1 draft story · open 30d"],
+      ["0300-both", "Both RFC is draft stories are draft 0300-both · 1 draft story · 1 ready, held by the RFC · open 30d"],
       ["0301-started", "Started stories are draft 0301-started · 2 draft stories · open 20d"],
       ["0002-draft", "Draft RFC is draft 0002-draft · 0 draft stories · open 10d"],
     ]);

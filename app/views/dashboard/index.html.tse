@@ -96,7 +96,7 @@
             <% if (rfc.rfcDraft) { %><span class="flag" title="nothing under a draft RFC can be picked: Mark ready">RFC is draft</span><% } %>
             <% if (rfc.draftStories > 0) { %><span class="flag" title="a draft story cannot be picked: Mark drafts ready">stories are draft</span><% } %>
           </span>
-          <div class="row-meta"><code><%= rfc.id %></code> &middot; <%= rfc.draftStories %> draft <%= rfc.draftStories === 1 ? "story" : "stories" %><% if (rfc.openDays !== null) { %> &middot; open <%= rfc.openDays %>d<% } %></div>
+          <div class="row-meta"><code><%= rfc.id %></code> &middot; <%= rfc.draftStories %> draft <%= rfc.draftStories === 1 ? "story" : "stories" %><% if (rfc.heldStories > 0) { %> &middot; <%= rfc.heldStories %> ready, held by the RFC<% } %><% if (rfc.openDays !== null) { %> &middot; open <%= rfc.openDays %>d<% } %></div>
         </span>
       </div>
     <% } %>

@@ -37,6 +37,8 @@ export interface AwaitingPromotion {
   rfcDraft: boolean;
   /** Its `draft` stories, none of which can be picked either. */
   draftStories: number;
+  /** Its `ready` stories, held only by a `draft` RFC; 0 under an active one. */
+  heldStories: number;
   /** Days since the RFC was written, or null when it is undated. */
   openDays: number | null;
 }
@@ -96,14 +98,16 @@ export class Rfc extends ApplicationRecord {
    * Every RFC waiting on a person, oldest first, undated last: a `draft` one,
    * or an `active` one with `draft` stories. The other statuses are left out
    * on purpose: a `backlog` RFC's drafts are intended, and `postponed` is how
-   * an RFC is parked. One count and one `pluck`, never a `Story` record.
+   * an RFC is parked. Two counts and one `pluck`, never a `Story` record.
    */
   static async awaitingPromotion(): Promise<AwaitingPromotion[]> {
-    const [rows, counted] = await Promise.all([
+    const [rows, draftCounts, readyCounts] = await Promise.all([
       Rfc.where({ status: ["draft", "active"] }).pluck("id", "title", "status", "created_on"),
       Story.where({ status: "draft" }).group("rfc_id").count(),
+      Story.where({ status: "ready" }).group("rfc_id").count(),
     ]);
-    const drafts = counted as Map<string, number>;
+    const drafts = draftCounts as Map<string, number>;
+    const ready = readyCounts as Map<string, number>;
     const waiting: { createdOn: string; entry: AwaitingPromotion }[] = [];
     for (const row of rows) {
       if (!Array.isArray(row)) throw new TypeError(`pluck returned a non-row: ${String(row)}`);
@@ -115,7 +119,14 @@ export class Rfc extends ApplicationRecord {
       if (!rfcDraft && draftStories === 0) continue;
       waiting.push({
         createdOn,
-        entry: { id: rfcId, title: title ? String(title) : rfcId, rfcDraft, draftStories, openDays: daysSince(createdOn) },
+        entry: {
+          id: rfcId,
+          title: title ? String(title) : rfcId,
+          rfcDraft,
+          draftStories,
+          heldStories: rfcDraft ? (ready.get(rfcId) ?? 0) : 0,
+          openDays: daysSince(createdOn),
+        },
       });
     }
     const key = (w: (typeof waiting)[number]): string => `${w.createdOn || "~"} ${w.entry.id}`;
