@@ -334,4 +334,26 @@ describe("a Back to a cached snapshot", () => {
     expect(reused.dataset.busy).toBeUndefined();
     expect(reused.textContent).toBe("\u27f3");
   });
+
+  it("locks the model selects until ringo has said what they are set to", async () => {
+    const selects = () => ["slAgentModel", "slReviewer"].map((id) => document.getElementById(id) as HTMLSelectElement);
+    readModels = null;
+    models = { next_reviewer: "codex", spawn_model: "opus", supported_agents: ["codex"], supported_models: ["opus", "sonnet"] };
+    await settle(30_000);
+    expect(selects().map((select) => select.disabled)).toEqual([false, false]);
+    const snapshot = document.body.cloneNode(true) as HTMLElement;
+
+    endAll();
+    // Past the kept answer's interval, with ringo not answering.
+    await settle(31_000);
+    readModels = async () => new Response("ringo did not answer", { status: 502 });
+    document.body.replaceChildren(...snapshot.childNodes);
+    await import("../../app/assets/javascripts/dashboard.js?turbo=5");
+    await settle();
+    expect(selects().map((select) => select.disabled)).toEqual([true, true]);
+
+    readModels = null;
+    await settle(30_000);
+    expect(selects().map((select) => [select.value, select.disabled])).toEqual([["opus", false], ["codex", false]]);
+  });
 });

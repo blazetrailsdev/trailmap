@@ -809,6 +809,9 @@ async function saveModel(select) {
   if (outcome.alert) window.alert(outcome.alert);
 }
 
+// A snapshot Turbo's Back restores has them enabled, before this run knows any
+// setting; the first answer, kept or read, enables them.
+for (const id of ["slAgentModel", "slReviewer"]) byId(id).disabled = true;
 poll("reviewer-config", REVIEWERS_POLL_MS, (cfg) => renderModels(cfg), undefined, (started) =>
   modelsWriting ? "wait" : started < modelsWrittenAt && "reread");
 poll("broadcast-targets", REVIEWERS_POLL_MS, (counts) => {
