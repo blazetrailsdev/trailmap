@@ -1,3 +1,4 @@
+import { SolidQueue } from "@blazetrails/solid-queue";
 import { Trails } from "@blazetrails/trailties";
 import { env, setEnv } from "@blazetrails/ruby-compat";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -5,12 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const sentry = vi.hoisted(() => ({
   init: vi.fn(),
   captureException: vi.fn(),
+  flush: vi.fn(),
   levels: [] as string[],
 }));
 
 vi.mock("@sentry/node", () => ({
   init: sentry.init,
   captureException: sentry.captureException,
+  flush: sentry.flush,
   withScope: (callback: (scope: unknown) => void) =>
     callback({
       setLevel: (level: string) => sentry.levels.push(level),
@@ -40,6 +43,21 @@ describe("error-reporting initializer", () => {
     sentry.init.mockReset();
     sentry.captureException.mockReset();
     sentry.levels.length = 0;
+  });
+
+  it("flushes Sentry when a worker exits, and only with SENTRY_DSN", async () => {
+    const onWorkerExit = vi.spyOn(SolidQueue, "onWorkerExit").mockImplementation(() => {});
+    try {
+      await runInitializer(undefined);
+      expect(onWorkerExit).not.toHaveBeenCalled();
+      const subscribers = await runInitializer("http://key@bugsink.web:8000/1");
+      for (const subscriber of subscribers) Trails.error.unsubscribe(subscriber as never);
+      expect(onWorkerExit).toHaveBeenCalledTimes(1);
+      onWorkerExit.mock.calls[0]![0]();
+      expect(sentry.flush).toHaveBeenCalledWith(2000);
+    } finally {
+      onWorkerExit.mockRestore();
+    }
   });
 
   it("sends nothing without SENTRY_DSN", async () => {

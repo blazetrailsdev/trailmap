@@ -9,11 +9,12 @@ import { OpsMailer } from "../mailers/ops-mailer.ts";
  * worker resolves the payload's `job_class`. Rails autoloads both, and so does
  * the trails autoloader.
  *
- * A job that fails for good mails `EMAIL`. `after_discard` is the one hook
+ * A job that fails for good mails `EMAIL`, unless its class sets
+ * `isFailureMailed` to false. `after_discard` is the one hook
  * Active Job runs for both ways that happens: `retry_on` running out of
  * attempts, and an exception nothing rescued (`Execution#perform_now`). A
  * failure that will be retried does not reach it, so each failed job is
- * mailed once.
+ * mailed at most once.
  */
 export class ApplicationJob extends Base {
   /** Whether a job that fails for good mails `EMAIL`; a subclass turns it off. */

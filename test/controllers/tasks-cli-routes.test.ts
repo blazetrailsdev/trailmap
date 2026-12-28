@@ -234,7 +234,9 @@ describe("TasksSyncJob", () => {
         pool.post({ perform: () => job.performNow() } as never).catch(reject);
       });
       expect(subscriber.report).toHaveBeenCalledTimes(1);
-      expect(subscriber.report.mock.calls[0]![0].message).toBe("tasks ingest exited 1: ingest broke");
+      const [error, options] = subscriber.report.mock.calls[0]!;
+      expect(error.message).toBe("tasks ingest exited 1: ingest broke");
+      expect(options).toMatchObject({ handled: false, source: "application.solid_queue" });
       expect(ApplicationMailer.deliveries).toHaveLength(0);
     } finally {
       Trails.error.unsubscribe(subscriber as never);

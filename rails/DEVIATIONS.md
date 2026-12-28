@@ -315,6 +315,10 @@ operations moving host, not task-domain logic: no page or read verb depends on
 them, and running them from both apps would only run the same CLI twice
 against the same checkout. As with `StatsSyncJob`, one side owns them.
 
+So `ApplicationJob.isFailureMailed` is trails-only too: `TasksSyncJob` is the
+one job that turns it off, and its failures go to Bugsink alone. Rails'
+`ApplicationJob` mails every job that fails for good.
+
 `GET /stories/:id/body` and the cross-process checkout lock are in both apps.
 `RfcStatus.with_checkout_lock` takes the same `flock(2)` that
 `app/models/checkout-lock.ts` takes, so a Rails page's RFC move and a trails

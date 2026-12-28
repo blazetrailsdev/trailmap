@@ -794,7 +794,9 @@ CLI (`$TASKS_DIR/bin/tasks`) against the mounted checkout:
 
 - `TasksSyncJob` runs `ingest` then `export` at the top of each hour
   (`config/recurring.yml`). A failed run is a Bugsink event in the `trailmap`
-  project (see "Error reporting"), not mail to `EMAIL`.
+  project (see "Error reporting"), not mail to `EMAIL`. Bugsink groups repeats
+  into one issue and alerts only when an issue is new, regresses or is unmuted,
+  and only to the project's members or its messaging service.
 - `POST /tasks-sync` queues an `ingest`. Requests that arrive while one is
   queued collapse into it.
 - `POST /stories` runs `new`.
