@@ -20,10 +20,23 @@ const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(re
 // What the next screen polls answer, oldest first; the last one repeats.
 const screens: unknown[] = [];
 
+const MODELS = {
+  next_reviewer: "codex", reviewer_model: "opus", spawn_model: "opus",
+  supported_agents: ["claude", "codex"], supported_models: ["opus", "sonnet"],
+};
+let modelsRefusal = "";
+
 function answer(url: string, init?: RequestInit): Response {
   if (url.endsWith("/screen")) {
     const body = screens.length > 1 ? screens.shift() : screens[0];
     return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
+  if (url.endsWith("/reviewer-config")) return new Response(JSON.stringify(MODELS), { status: 200 });
+  if (url.endsWith("/control/reviewer/config") && modelsRefusal) return new Response(modelsRefusal, { status: 400 });
+  if (init?.method === "POST" && url.endsWith("/control/reviewer/config")) {
+    const body = JSON.parse(String(init.body));
+    posts.push({ url, body });
+    return new Response(JSON.stringify(Object.assign(MODELS, body)), { status: 200 });
   }
   if (init?.method === "POST") {
     posts.push({ url, body: init.body ? JSON.parse(String(init.body)) : null });
@@ -112,6 +125,41 @@ describe("the dashboard palette", () => {
     byId("fleetSearchBtn").click();
     expect(palette().open).toBe(true);
     palette().close();
+  });
+});
+
+describe("the Loop box's models", () => {
+  const select = (id: string): HTMLSelectElement => byId(id) as HTMLSelectElement;
+  const pick = (id: string, value: string): void => {
+    select(id).value = value;
+    select(id).dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  it("shows what ringo is set to, and writes only the setting that was picked", async () => {
+    await vi.waitFor(() => expect(select("slReviewer").disabled).toBe(false));
+    expect([select("slAgentModel").value, select("slReviewer").value]).toEqual(["opus", "codex"]);
+
+    const before = posts.length;
+    pick("slReviewer", "claude:sonnet");
+    await vi.waitFor(() => expect(select("slReviewer").disabled).toBe(false));
+    pick("slAgentModel", "sonnet");
+    await vi.waitFor(() => expect(select("slAgentModel").disabled).toBe(false));
+    expect(posts.slice(before)).toEqual([
+      { url: "/fleet/control/reviewer/config", body: { next_reviewer: "claude", reviewer_model: "sonnet" } },
+      { url: "/fleet/control/reviewer/config", body: { spawn_model: "sonnet" } },
+    ]);
+    expect([select("slAgentModel").value, select("slReviewer").value]).toEqual(["sonnet", "claude:sonnet"]);
+  });
+
+  it("says a refusal, and goes back to what ringo last answered", async () => {
+    const alert = vi.fn();
+    vi.stubGlobal("alert", alert);
+    modelsRefusal = "unsupported model";
+    pick("slAgentModel", "opus");
+    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith("Spawn loop not changed: unsupported model"));
+    modelsRefusal = "";
+    expect(select("slAgentModel").value).toBe("sonnet");
+    expect(select("slAgentModel").disabled).toBe(false);
   });
 });
 

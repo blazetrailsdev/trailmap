@@ -27,7 +27,9 @@ import {
   codexUsage,
   controlOutcome,
   controlRequest,
+  cpuPill,
   drainStatus,
+  loopModelsView,
   mainCIByRepo,
   mainCITitle,
   pokeButton,
@@ -754,10 +756,47 @@ function poll(name, everyMs, onAnswer, onFailure = () => {}) {
 
 // The reviewer list answers to a control's `refresh` by the same name.
 polls.reviewers = pollReviewers;
-poll("reviewer-config", REVIEWERS_POLL_MS, (cfg) => {
+/** When a model select last wrote the config: a poll older than it is stale. */
+let modelsWrittenAt = 0;
+
+/** `written` is a select's own write, drawn even while that select has focus. */
+function renderModels(cfg, written = false) {
   nextReviewer = cfg.next_reviewer || nextReviewer;
-  // Drawn into the model picker when the spawn dialog opens.
+  // Drawn into the spawn dialog's model picker when it opens, too.
   spawnConfig = cfg;
+  const view = loopModelsView(cfg);
+  if (!view) return;
+  for (const [id, shown] of [["slAgentModel", view.agentModel], ["slReviewer", view.reviewer]]) {
+    const select = byId(id);
+    // An open list is the viewer's, not the poll's.
+    if (!written && document.activeElement === select) continue;
+    select.innerHTML = shown.html;
+    select.value = shown.value;
+    select.disabled = false;
+  }
+}
+
+async function saveModel(select) {
+  const request = controlRequest("loop-models", { [select.id === "slReviewer" ? "reviewer" : "agentModel"]: select.value });
+  if (!request) return;
+  const selects = [byId("slAgentModel"), byId("slReviewer")];
+  // One write at a time, so the last pick is the one ringo ends on.
+  for (const each of selects) each.disabled = true;
+  const outcome = controlOutcome(request, await send(request), "");
+  for (const each of selects) each.disabled = false;
+  if (outcome.state) {
+    modelsWrittenAt = performance.now();
+    memory.answers.set("reviewer-config", { body: outcome.state, started: modelsWrittenAt, at: Date.now() });
+  }
+  // A refusal puts back what ringo last said it is set to.
+  renderModels(outcome.state || spawnConfig, true);
+  // Disabling the select took its focus.
+  if (document.activeElement === document.body) select.focus();
+  if (outcome.alert) window.alert(outcome.alert);
+}
+
+poll("reviewer-config", REVIEWERS_POLL_MS, (cfg, started) => {
+  if (started >= modelsWrittenAt) renderModels(cfg);
 });
 poll("broadcast-targets", REVIEWERS_POLL_MS, (counts) => {
   audiences = counts;
@@ -809,6 +848,21 @@ for (const feed of STATUS_FEEDS) {
   // relay sits between, and a pill must not stay green on an answer it lost.
   poll(feed.name, 60_000, answers[feed.name], () => paintFeed(feed, { state: "unknown", lastError: "trailmap could not read it from ringo" }));
 }
+
+/** The host CPU pill, shown only while ringo has a reading to give. */
+function paintCPU(s) {
+  const shown = cpuPill(s);
+  const pill = byId("cpuPill");
+  pill.style.display = shown ? "" : "none";
+  if (shown) {
+    byId("cpuDot").className = "connected " + shown.state;
+    byId("cpuLabel").textContent = shown.label;
+    pill.classList.toggle("ok", shown.ok);
+    pill.title = shown.title;
+  }
+  syncStatusSummary();
+}
+poll("cpu", 60_000, paintCPU, () => paintCPU(null));
 
 /*
  * The Status box's summary, from the pills as drawn. Every painter of a pill
@@ -1416,6 +1470,7 @@ byId("slControls").innerHTML = spawnLoopControls();
 // Until ringo has said whether the loop runs, a click cannot know which way to toggle.
 byId("slToggle").disabled = true;
 byId("spawnLoopPanel").addEventListener("change", async (event) => {
+  if (event.target.id === "slAgentModel" || event.target.id === "slReviewer") return saveModel(event.target);
   const request = controlRequest("loop-settings", {
     liveCap: byId("slLiveCap").value, queueCap: byId("slQueueCap").value,
     interval: byId("slStagger").value, bundle: byId("slBundle").checked,

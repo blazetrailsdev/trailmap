@@ -23,12 +23,15 @@ let pageHtml = "";
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
 let feedDown = false;
+let cpu: unknown = {};
 
 function answer(url: string): Response {
   asked.push(url);
   if (url === "/fleet/control/github-status") return json({ state: "incident", title: "Incident with Actions" });
   if (url === "/fleet/control/claude-status") return json({ state: "operational" });
   if (url.startsWith("/fleet/read/github-status") && feedDown) return new Response("ringo did not answer", { status: 502 });
+  if (url.startsWith("/fleet/read/cpu") && cpu) return json(cpu);
+  if (url.startsWith("/fleet/read/cpu")) return new Response("ringo did not answer", { status: 502 });
   if (url.startsWith("/fleet/read/usage")) return json({ queue: [] });
   if (url.startsWith("/fleet/read/asks")) return json({ pending: [] });
   if (url.startsWith("/fleet/read/broadcast-targets")) return json({ all: 1 });
@@ -74,7 +77,7 @@ beforeAll(async () => {
   );
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   await import("../../app/assets/javascripts/dashboard.js");
-  await vi.waitFor(() => expect(memory.answers.size).toBe(9));
+  await vi.waitFor(() => expect(memory.answers.size).toBe(10));
   await vi.waitFor(() => expect(memory.reviewersAt).toBeGreaterThan(0));
   // Turbo's progress bar asked for one when Turbo loaded; only the page's own count.
   frames.length = 0;
@@ -198,6 +201,25 @@ describe("the Status box's summary line", () => {
     await settle();
     expect(document.querySelector("#feedPill-github-status .label")!.textContent).toBe("Incident with Actions");
     expect(summary()).toBe("3 need attention: githubstatus.com, status.openai.com, ringo");
+  });
+});
+
+describe("the host CPU pill", () => {
+  const pill = () => document.getElementById("cpuPill")!;
+  const summary = (): string => document.getElementById("statusSummary")!.textContent ?? "";
+
+  it("is hidden until ringo has a reading, shown while it has one, and hidden again when the read fails", async () => {
+    expect(pill().style.display).toBe("none");
+    cpu = { hot: true, busyPct: 97.4, load1: 61, load5: 52.8, load15: 40, cores: 24, hotSince: new Date().toISOString() };
+    await settle(60_000);
+    expect(pill().style.display).toBe("");
+    expect(pill().textContent).toBe("CPU 97% · load 53/24");
+    expect(summary()).toContain("host CPU");
+
+    cpu = null;
+    await settle(60_000);
+    expect(pill().style.display).toBe("none");
+    expect(summary()).not.toContain("host CPU");
   });
 });
 

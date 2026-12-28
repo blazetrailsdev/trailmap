@@ -22,7 +22,8 @@ module Fleet
     "external-on-trusted" => "api/external-on-trusted",
     "claude-status" => "claude-status",
     "github-status" => "github-status",
-    "codex-status" => "codex-status"
+    "codex-status" => "codex-status",
+    "cpu" => "cpu"
   }.freeze
 
   # The reads that take `?repo=` alone.
@@ -50,7 +51,7 @@ module Fleet
   CONTROLS = %w[
     merge-pr spawnloop/dismiss spawnloop/dismiss-failed spawnloop/config spawnloop/skip
     spawnloop/spawn-now ci-fixer/spawn reviewer/assign worker/spawn broadcast drain drain-one
-    poke-stalled cancel-cleanup ask/answer reviewer/drain-codex reviewer/drain-claude pause refresh-usage
+    poke-stalled cancel-cleanup ask/answer reviewer/drain-codex reviewer/drain-claude reviewer/config pause refresh-usage
     spawnloop/rfc-batch-spawn spawnloop/rfc-refine spawnloop/story-spawn spawnloop/dashboard-spawn
     external-review/start api/pr-trust external-review/forward
     claude-status github-status codex-status agent/setup

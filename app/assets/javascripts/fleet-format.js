@@ -477,6 +477,15 @@ export function controlRequest(action, data, page = {}) {
         state: true,
       };
     }
+    // The Loop box's two model selects. ringo leaves out-of-body fields as
+    // they are and answers with the whole config. A reviewer is `agent`, or
+    // `agent:model` for one that takes a model.
+    case "loop-models": {
+      if (data.agentModel) return { path: "/reviewer/config", body: { spawn_model: data.agentModel }, state: true };
+      const [agent, model] = String(data.reviewer || "").split(":");
+      if (!agent) return null;
+      return { path: "/reviewer/config", body: { next_reviewer: agent, ...(model ? { reviewer_model: model } : {}) }, state: true };
+    }
     case "loop-skip":
       return { path: "/spawnloop/skip", body: null, state: true };
     case "loop-now":
@@ -854,6 +863,36 @@ export function spawnLoopView(s, now = Date.now()) {
         '</span><span class="bl-title"><a href="/story/' + encodeURIComponent(story.id) +
         '" title="' + esc(story.id) + '">' + esc(story.title || story.id) + "</a></span></div>")
       .join(""),
+  };
+}
+
+/** A select's `value` and the `<option>`s for `[value, label, disabled]` rows; a value ringo did not list is still offered. */
+function selectView(rows, chosen) {
+  const all = rows.some(([value]) => value === chosen) ? rows : [[chosen, chosen], ...rows];
+  const html = all
+    .map(([value, label, disabled]) => '<option value="' + esc(value) + '"' + (disabled ? " disabled" : "") + ">" + esc(label) + "</option>")
+    .join("");
+  return { value: chosen, html };
+}
+
+/**
+ * The Loop box's two model selects for ringo's `/reviewer/config` answer, or
+ * null for an answer that names neither setting. Only a claude reviewer takes
+ * a model, so claude is offered once per model and the others once each;
+ * gemini cannot sign in on the box, so it is listed but not offered, as on
+ * ringo's own page.
+ */
+export function loopModelsView(cfg) {
+  if (!cfg || !cfg.spawn_model || !cfg.next_reviewer) return null;
+  const models = cfg.supported_models || [];
+  const reviewers = (cfg.supported_agents || []).flatMap((agent) => {
+    if (agent === "claude") return models.map((model) => ["claude:" + model, "claude (" + model + ")"]);
+    return agent === "gemini" ? [[agent, "gemini (auth blocked)", true]] : [[agent, agent]];
+  });
+  const reviewer = cfg.next_reviewer === "claude" && cfg.reviewer_model ? "claude:" + cfg.reviewer_model : cfg.next_reviewer;
+  return {
+    agentModel: selectView(models.map((model) => [model, model]), cfg.spawn_model),
+    reviewer: selectView(reviewers, reviewer),
   };
 }
 
@@ -1580,6 +1619,26 @@ export function statusFeedPill(feed, s, now = Date.now()) {
     return { state: "stale", ok: false, label: s.title || feed.site, href: link, title: feed.site + " incident — open the title for details" };
   }
   return { state: "off", ok: false, label: feed.site, href: null, title: feed.site + ": " + (s.lastError || "status unknown") };
+}
+
+/**
+ * The host CPU pill for ringo's `/cpu`, or null for an answer with no reading.
+ * ringo decides when the host is hot (a five-minute busy average, with
+ * hysteresis). Until it has watched for five minutes it reports 0% busy,
+ * which is no reading, so only the load is shown.
+ */
+export function cpuPill(s, now = Date.now()) {
+  if (!s || !s.cores) return null;
+  const loads = [s.load1, s.load5, s.load15].map((n) => (n || 0).toFixed(1)).join(" / ");
+  const load = "load " + Math.round(s.load5 || 0) + "/" + s.cores;
+  return {
+    state: s.hot ? "stale" : "on",
+    ok: !s.hot,
+    label: s.busyPct ? "CPU " + Math.round(s.busyPct) + "% · " + load : "CPU " + load,
+    title:
+      (s.busyPct ? "host CPU " + s.busyPct.toFixed(1) + "% busy over 5 min" + (s.hot ? ", hot since " + timeAgo(s.hotSince, now) : "") + "\n" : "") +
+      "load " + loads + " (1, 5, 15 min) on " + s.cores + " cores",
+  };
 }
 
 /**

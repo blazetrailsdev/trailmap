@@ -59,17 +59,19 @@ class FleetControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "reviewers and the named reads relay ringo's answer" do
-    answers = { "/reviewer/list" => [ 200, "[]" ], "/reviewer/drain-status?agent=codex" => [ 200, "{}" ] }
+    answers = { "/reviewer/list" => [ 200, "[]" ], "/reviewer/drain-status?agent=codex" => [ 200, "{}" ], "/cpu" => [ 200, "{}" ] }
     asked = []
     with_ringo(answers, asked: asked) do
       get "/fleet/reviewers"
       assert_response :success
       get "/fleet/read/drain-status", params: { agent: "codex" }
       assert_response :success
+      get "/fleet/read/cpu"
+      assert_response :success
       get "/fleet/read/nope"
       assert_response :not_found
     end
-    assert_equal [ "/reviewer/list", "/reviewer/drain-status?agent=codex" ], asked
+    assert_equal answers.keys, asked
   end
 
   test "a trust grant or held-review read forwards repo, and refuses one without it" do
@@ -112,11 +114,16 @@ class FleetControllerTest < ActionDispatch::IntegrationTest
         post "/fleet/control/spawnloop/dashboard-spawn", params: "x=1", headers: { "CONTENT_TYPE" => "application/x-www-form-urlencoded" }
         assert_response :success
         assert_equal "ok", response.body
+        post "/fleet/control/reviewer/config", params: '{"spawn_model":"opus"}', headers: { "CONTENT_TYPE" => "application/json" }
+        assert_response :success
         post "/fleet/control/rm-rf"
         assert_response :not_found
       end
     end
-    assert_equal [ [ "#{StandInRingo::BASE}/spawnloop/dashboard-spawn", "x=1" ] ], posted
+    assert_equal [
+      [ "#{StandInRingo::BASE}/spawnloop/dashboard-spawn", "x=1" ],
+      [ "#{StandInRingo::BASE}/reviewer/config", '{"spawn_model":"opus"}' ]
+    ], posted
   end
 
   test "control forwards agent/setup with the agent's name, and refuses one without a bare name" do
