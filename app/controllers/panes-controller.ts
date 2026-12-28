@@ -6,7 +6,7 @@ import { Setting } from "../models/setting.ts";
  * `/panes/<n>` — one agent's tmux pane, live in the browser, with a box that
  * types one line into it (`FleetController#message`).
  *
- * Like `/dashboard`, the controller reads nothing: the screen is Go-owned
+ * The controller reads nothing out of `tasks.db`: the screen is Go-owned
  * process state. It renders the shell and tells the script where to poll,
  * which is `FleetController#screen` on this origin, never ringo itself.
  */

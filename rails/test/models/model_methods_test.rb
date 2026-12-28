@@ -430,8 +430,12 @@ class ModelMethodsTest < ActiveSupport::TestCase
     story!("parked-draft", rfc_id: "0020-parked", status: "draft")
     rfc!("0021-started", title: "Started", created_on: Time.now.utc.iso8601)
     story!("started-draft", rfc_id: "0021-started", status: "draft")
+    # Two ready stories under the draft RFC; the second also waits on a dep.
+    story!("held-by-rfc", rfc_id: "0002-draft", status: "ready")
+    story!("held-by-dep", rfc_id: "0002-draft", status: "ready")
+    StoryDep.create!(story_id: "held-by-dep", depends_on_id: "held-by-rfc")
 
-    assert_equal [ [ "0021-started", false, 1, 0 ], [ "0002-draft", true, 0, nil ] ],
-                 Rfc.awaiting_promotion.map { |r| [ r.id, r.rfc_draft, r.draft_stories, r.open_days ] }
+    assert_equal [ [ "0021-started", false, 1, 0, 0 ], [ "0002-draft", true, 0, 1, nil ] ],
+                 Rfc.awaiting_promotion.map { |r| [ r.id, r.rfc_draft, r.draft_stories, r.held_stories, r.open_days ] }
   end
 end

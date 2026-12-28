@@ -37,7 +37,7 @@ export interface AwaitingPromotion {
   rfcDraft: boolean;
   /** Its `draft` stories, none of which can be picked either. */
   draftStories: number;
-  /** Its `ready` stories, held only by a `draft` RFC; 0 under an active one. */
+  /** Its `ready` stories that wait on no dep, so only a `draft` RFC holds them; 0 under an active one. */
   heldStories: number;
   /** Days since the RFC was written, or null when it is undated. */
   openDays: number | null;
@@ -98,16 +98,20 @@ export class Rfc extends ApplicationRecord {
    * Every RFC waiting on a person, oldest first, undated last: a `draft` one,
    * or an `active` one with `draft` stories. The other statuses are left out
    * on purpose: a `backlog` RFC's drafts are intended, and `postponed` is how
-   * an RFC is parked. Two counts and one `pluck`, never a `Story` record.
+   * an RFC is parked. A count, plucks and `Story.depHeldIds`, never a `Story`
+   * record.
    */
   static async awaitingPromotion(): Promise<AwaitingPromotion[]> {
-    const [rows, draftCounts, readyCounts] = await Promise.all([
+    const [rows, draftCounts] = await Promise.all([
       Rfc.where({ status: ["draft", "active"] }).pluck("id", "title", "status", "created_on"),
       Story.where({ status: "draft" }).group("rfc_id").count(),
-      Story.where({ status: "ready" }).group("rfc_id").count(),
     ]);
     const drafts = draftCounts as Map<string, number>;
-    const ready = readyCounts as Map<string, number>;
+    const draftIds = rows.filter((row) => Array.isArray(row) && row[2] === "draft").map((row) => String((row as unknown[])[0]));
+    const ready = (await Story.where({ status: "ready", rfc_id: draftIds }).pluck("id", "rfc_id")).map((row) => (row as unknown[]).map(String));
+    const depHeld = await Story.depHeldIds(ready.map(([id]) => id!));
+    const held = new Map<string, number>();
+    for (const [id, rfcId] of ready) if (!depHeld.has(id!)) held.set(rfcId!, (held.get(rfcId!) ?? 0) + 1);
     const waiting: { createdOn: string; entry: AwaitingPromotion }[] = [];
     for (const row of rows) {
       if (!Array.isArray(row)) throw new TypeError(`pluck returned a non-row: ${String(row)}`);
@@ -124,7 +128,7 @@ export class Rfc extends ApplicationRecord {
           title: title ? String(title) : rfcId,
           rfcDraft,
           draftStories,
-          heldStories: rfcDraft ? (ready.get(rfcId) ?? 0) : 0,
+          heldStories: held.get(rfcId) ?? 0,
           openDays: daysSince(createdOn),
         },
       });

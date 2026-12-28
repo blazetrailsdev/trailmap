@@ -6,7 +6,7 @@ import { controllerTestCase } from "../support/controller-test-case.ts";
 /**
  * `/panes/<n>`, the live view of one tmux pane.
  *
- * Like the fleet page it reads nothing itself: the screen arrives by polling
+ * The controller reads nothing itself: the screen arrives by polling
  * `FleetController#screen`. So what there is to assert is the shell — the
  * elements the script fills, and that it is pointed at trailmap's relay.
  */
