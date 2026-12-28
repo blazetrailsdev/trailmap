@@ -1,6 +1,7 @@
 import { ApplicationRecord } from "./application-record.ts";
 import { Event } from "./event.ts";
 import { Rfc } from "./rfc.ts";
+import { snapshot } from "./snapshot.ts";
 import { closeRfcIfComplete } from "./rfc-close.ts";
 import { StoryDep } from "./story-dep.ts";
 import { StoryPackage } from "./story-package.ts";
@@ -12,6 +13,7 @@ import {
   bestBundle,
   claimableIn,
   comparePriority,
+  depHeldIn,
   emptyBundleReasonIn,
   isDepHeld,
   listFilteredIn,
@@ -196,12 +198,13 @@ export class Story extends ApplicationRecord {
   /**
    * Which of `ids` (every story, when omitted) wait on an unfinished dep —
    * `shownStoryStatus`'s `depHeld`, for a page that has no ranking index in
-   * hand. Four queries whatever the count: the edges, then the statuses they
-   * point at.
+   * hand: from the snapshot for every story, else four queries whatever the
+   * count, the edges and then the statuses they point at.
    */
   static async depHeldIds(ids?: readonly string[]): Promise<Set<string>> {
-    if (ids !== undefined && ids.length === 0) return new Set();
-    const scope = ids === undefined ? {} : { story_id: [...ids] };
+    if (ids === undefined) return depHeldIn(await Story.rankingOutline());
+    if (ids.length === 0) return new Set();
+    const scope = { story_id: [...ids] };
     const [deps, rfcDeps] = await Promise.all([
       StoryDep.where(scope).pluck("story_id", "depends_on_id"),
       StoryRfcDep.where(scope).pluck("story_id", "rfc_id"),
@@ -243,24 +246,11 @@ export class Story extends ApplicationRecord {
   }
 
   /**
-   * The same snapshot over four plucked columns instead of records: enough to
-   * rank the queue and count a page's tabs (`claimableIn`, which reads nothing
-   * else of a story), at a hundredth of the cost of building every `Story`.
-   * A caller that then needs whole records loads the ones it shows.
+   * The snapshot typed as what ranking the queue and counting a page's tabs
+   * read. A caller that then needs whole records loads the ones it shows.
    */
   static async rankingOutline(): Promise<RankingIndex<RankedStory>> {
-    const rows = await Story.pluck("id", "rfc_id", "status", "priority");
-    const stories: RankedStory[] = [];
-    for (const row of rows) {
-      const [id, rfcId, status, priority] = pluckedRow(row);
-      stories.push({
-        id: String(id),
-        rfc_id: String(rfcId),
-        status: String(status),
-        priority: typeof priority === "number" ? priority : null,
-      });
-    }
-    return rankingIndexOver(stories);
+    return Story.rankingRows();
   }
 
   /**
@@ -292,24 +282,11 @@ export class Story extends ApplicationRecord {
 
   /**
    * The outline plus `est_loc` and `cluster`, as plain rows: what the ranking
-   * functions read, and nothing else. A row is NOT a record, and its type
-   * says so; `recordsFor` turns the rows a page serves into records.
+   * functions read. A row is NOT a record, and its type says so; `recordsFor`
+   * turns the rows a page serves into records.
    */
   static async bundleOutline(): Promise<RankingIndex<BundledStory>> {
-    const rows = await Story.pluck("id", "rfc_id", "status", "priority", "est_loc", "cluster");
-    const stories: BundledStory[] = [];
-    for (const row of rows) {
-      const [id, rfcId, status, priority, estLoc, cluster] = pluckedRow(row);
-      stories.push({
-        id: String(id),
-        rfc_id: String(rfcId),
-        status: status === null ? null : String(status),
-        priority: typeof priority === "number" ? priority : null,
-        est_loc: typeof estLoc === "number" ? estLoc : null,
-        cluster: cluster === null ? null : String(cluster),
-      });
-    }
-    return rankingIndexOver(stories);
+    return Story.rankingRows();
   }
 
   /**
@@ -328,8 +305,15 @@ export class Story extends ApplicationRecord {
    * The whole snapshot as plucked ROWS — every published column, as plain
    * objects — for `/stories.json` and `/index.json`. A row is NOT a record,
    * and its type says so: every reader on that path reads columns only.
+   *
+   * Kept until `tasks.db` changes (`snapshot`): building it is 0.7 s over
+   * 20,000 stories, and every read verb and list page starts from it.
    */
   static async rankingRows(): Promise<RankingIndex<SerializedStory>> {
+    return snapshot(Event, "ranking rows", () => Story.loadRankingRows());
+  }
+
+  private static async loadRankingRows(): Promise<RankingIndex<SerializedStory>> {
     const rows = await Story.pluck(...SERIALIZED_COLUMNS);
     const text = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
     const integer = (value: unknown): number | null => (typeof value === "number" ? value : null);
@@ -364,7 +348,8 @@ export class Story extends ApplicationRecord {
    * conflating the two would hand agents unclaimable stories.
    */
   static async claimable(opts: ScopedOpts & { rfc?: string } = {}): Promise<Story[]> {
-    return claimableIn(await indexFor(opts), opts);
+    if (opts.index) return claimableIn(opts.index, opts);
+    return Story.recordsFor(claimableIn(await Story.rankingOutline(), opts));
   }
 
   /** Pack the highest-value bundle of claimable stories within `maxLoc`. */
@@ -395,10 +380,14 @@ export class Story extends ApplicationRecord {
     return storiesTouchingIn(await indexFor(opts), query, opts);
   }
 
-  /** The stories `packageAttribution` attributes to package `name` (RFC 0222). */
-  static async touchingPackage(name: string): Promise<Story[]> {
+  /**
+   * The stories `packageAttribution` attributes to package `name` (RFC 0222),
+   * as the snapshot's rows: a package has thousands, and its pages print an id
+   * and a title of each.
+   */
+  static async touchingPackage(name: string): Promise<SerializedStory[]> {
     const [index, rfcPackages] = await attributionInputs();
-    return Story.recordsFor(storiesTouchingPackageIn(index, rfcPackages, name));
+    return storiesTouchingPackageIn(index, rfcPackages, name);
   }
 
   /** The stories `packageAttribution` attributes to no package. */
@@ -756,9 +745,9 @@ async function indexFor(opts: ScopedOpts): Promise<RankingIndex> {
 
 /** The plucked ranking outline, and each RFC's `packages`, for package attribution. */
 async function attributionInputs(): Promise<
-  [RankingIndex<RankedStory>, Map<string, string[]>]
+  [RankingIndex<SerializedStory>, Map<string, string[]>]
 > {
-  const [index, rfcs] = await Promise.all([Story.rankingOutline(), Rfc.all().toArray()]);
+  const [index, rfcs] = await Promise.all([Story.rankingRows(), Rfc.all().toArray()]);
   return [index, new Map(rfcs.map((r) => [r.id, r.packages ?? []]))];
 }
 

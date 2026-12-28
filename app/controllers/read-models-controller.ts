@@ -30,10 +30,10 @@ export class ReadModelsController extends ApiController {
    * queue without changing its membership.
    */
   async index(): Promise<void> {
-    const snapshot = await Story.rankingRows();
-    const rfcs = await Rfc.order({ id: "asc" }).toArray();
-    await this.render({
-      json: { rfcs: serializeRfcs(rfcs), stories: serializeStories(snapshot.stories, snapshot) },
+    await this._renderKept("index.json", async () => {
+      const rows = await Story.rankingRows();
+      const rfcs = await Rfc.order({ id: "asc" }).toArray();
+      return { rfcs: serializeRfcs(rfcs), stories: serializeStories(rows.stories, rows) };
     });
   }
 
@@ -57,11 +57,11 @@ export class ReadModelsController extends ApiController {
    * below are one list in one order; the test compares against the records.
    */
   async events(): Promise<void> {
-    const rows = (await Event.order({ at: "asc", id: "asc" }).pluck(...EVENT_COLUMNS)) as Array<
-      Array<string | null>
-    >;
-    await this.render({
-      json: {
+    await this._renderKept("events.json", async () => {
+      const rows = (await Event.order({ at: "asc", id: "asc" }).pluck(...EVENT_COLUMNS)) as Array<
+        Array<string | null>
+      >;
+      return {
         events: rows.map(([at, verb, story, rfc, pr, actor, detail]) => ({
           at: String(at),
           verb,
@@ -71,7 +71,7 @@ export class ReadModelsController extends ApiController {
           actor: actor ?? null,
           detail: detail ?? null,
         })),
-      },
+      };
     });
   }
 }

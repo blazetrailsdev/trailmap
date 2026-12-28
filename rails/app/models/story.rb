@@ -112,7 +112,8 @@ class Story < ApplicationRecord
     # The ready queue: `ready`, under an ACTIVE RFC, every dep resolved,
     # ordered by effective priority.
     def claimable(rfc: nil, index: nil)
-      Ranking.claimable_in(index || ranking_index, rfc: rfc)
+      return Ranking.claimable_in(index, rfc: rfc) if index
+      records_for(Ranking.claimable_in(ranking_outline, rfc: rfc))
     end
 
     def next_bundle(max_loc:, cluster: nil, rfc: nil, index: nil)

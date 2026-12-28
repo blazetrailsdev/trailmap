@@ -6,6 +6,7 @@ import { TestCompareStat } from "../models/test-compare-stat.ts";
 import { CompareRun } from "../models/compare-run.ts";
 import { ApiComparePrivatesStat } from "../models/api-compare-privates-stat.ts";
 import { Event } from "../models/event.ts";
+import { snapshot } from "../models/snapshot.ts";
 import { Story } from "../models/story.ts";
 import { TRAILS_REPOSITORY } from "../models/stats.ts";
 import { Rfc } from "../models/rfc.ts";
@@ -17,7 +18,8 @@ import { PackageSkipTest } from "../models/package-skip-test.ts";
 import { PackageFileStat } from "../models/package-file-stat.ts";
 import { ClaudeMdSection } from "../models/claude-md-section.ts";
 import { effectiveStoryStatus } from "../models/concerns/effective-status.ts";
-import { OPEN_STORY_STATUSES } from "../models/concerns/ranking.ts";
+import { claimableIn, OPEN_STORY_STATUSES, type RankedStory } from "../models/concerns/ranking.ts";
+import type { SerializedStory } from "../serializers/story-json.ts";
 import { RecordNotFound, type Relation } from "@blazetrails/activerecord";
 import { lineChart } from "../../lib/package-chart.ts";
 import { packageParityConfig } from "../../lib/package-parity-config.ts";
@@ -139,15 +141,47 @@ const GATES: { key: string; label: string; coverage?: string; model?: typeof Com
   { key: "predicates", label: "Predicates", mark: "predicates" },
 ];
 
+/** One formatter for every tooltip: `toLocaleString` builds one per call, which was 2 s over a page's 14,000. */
+const COUNT = new Intl.NumberFormat("en-US");
+
 /** The gates drawn on the percent chart, with their slots. */
 const CHARTED: Record<string, number> = { api: 1, tests: 2, privates: 3 };
+
+/** One full run's figures for one compare key, as a gate's history reads them. */
+interface GateRun {
+  pr: number;
+  matched: number;
+  total: number;
+  percent: number;
+  /** `assertion_count_mismatch`; 0 where the table has none. */
+  mismatched: number;
+}
+
+/**
+ * Every full run of `keys`, oldest PR first. Plucked: a package has a row per
+ * merged PR per gate, and building 9,000 records was most of its page.
+ */
+async function gateRuns(model: typeof CompareRun, repository: string, keys: string[]): Promise<GateRun[]> {
+  const rows = (await model
+    .fullRuns()
+    .where({ repository, package: keys })
+    .order("pr_number")
+    .pluck("pr_number", "matched", "total", "percent", ...model.presentColumns(["assertion_count_mismatch"]))) as (number | null)[][];
+  return rows.map(([pr, matched, total, percent, mismatched]) => ({
+    pr: pr!,
+    matched: matched!,
+    total: total!,
+    percent: percent!,
+    mismatched: mismatched ?? 0,
+  }));
+}
 
 /** The statuses the overview counts, and the work page's group order. */
 const COUNTED_STATUSES = ["ready", "in-progress", "blocked", "done"];
 const WORK_ORDER = ["ready", "in-progress", "blocked", "draft"];
 
 /** Each story's effective status (`shared/_status-badge`'s rule), by id. */
-async function effectiveStatuses(stories: Story[]): Promise<Map<string, string>> {
+async function effectiveStatuses(stories: RankedStory[]): Promise<Map<string, string>> {
   const rfcStatus = new Map<string, string>();
   for (const rfc of await Rfc.where({ id: [...new Set(stories.map((s) => s.rfc_id))] }).toArray()) {
     rfcStatus.set(rfc.id, rfc.status);
@@ -252,6 +286,24 @@ async function firstMerged(model: Relation<CompareRun> | Relation<PackageMeta>):
 }
 
 /**
+ * What `/packages` reads of every compare row. Kept until the stats database
+ * changes: finding each key's first merge joins every row to its PR.
+ */
+function packageFigures(): Promise<{
+  api: Map<string, Ratio & { pr: number }>;
+  tests: Map<string, Ratio & { pr: number }>;
+  measured: [string, string][];
+  listed: Map<string, string>;
+}> {
+  return snapshot(PackageMeta, "package figures", async () => ({
+    api: await latestRatios(ApiCompareStat),
+    tests: await latestRatios(TestCompareStat),
+    measured: [...(await firstMerged(ApiCompareStat.fullRuns())), ...(await firstMerged(TestCompareStat.fullRuns()))],
+    listed: await firstMerged(PackageMeta.all()),
+  }));
+}
+
+/**
  * One ratio for a package whose rows sit under several compare keys
  * (`actionpack`): matched and total summed, the percent recomputed. A single
  * row keeps CI's own percent.
@@ -289,10 +341,7 @@ export class PackagesController extends ApplicationController {
     const packageData = await hasPackageData();
     if (packageData) {
       const metas = pageMetas(await PackageMeta.latest().order("package").toArray());
-      const api = await latestRatios(ApiCompareStat);
-      const tests = await latestRatios(TestCompareStat);
-      const measured = [...(await firstMerged(ApiCompareStat.fullRuns())), ...(await firstMerged(TestCompareStat.fullRuns()))];
-      const listed = await firstMerged(PackageMeta.all());
+      const { api, tests, measured, listed } = await packageFigures();
       for (const meta of metas) {
         const name = String(meta.package);
         const keys = meta.compareKeys().map((key) => repoKey(meta.repository, key));
@@ -363,23 +412,28 @@ export class PackagesController extends ApplicationController {
     const meta = await latestMeta(name);
     const { repository, merge_commit_sha: sha } = meta;
     const gates: Gate[] = [];
+    const runs = new Map<typeof CompareRun, GateRun[]>();
     for (const gate of GATES) {
       let history: (Ratio & { pr: number })[];
       if (gate.mark) {
-        history = (await PackageMarkStat.where({ repository, package: name, mark: gate.mark }).order("pr_number").toArray())
-          .filter((row) => row.total != null)
-          .map((row) => {
-            const matched = row.matched ?? 0;
-            return { pr: row.pr_number, matched, total: row.total!, percent: row.total! > 0 ? Math.round((matched * 1000) / row.total!) / 10 : 0 };
-          });
+        const rows = (await PackageMarkStat.where({ repository, package: name, mark: gate.mark })
+          .order("pr_number")
+          .pluck("pr_number", "matched", "total")) as [number, number | null, number | null][];
+        history = rows.flatMap(([pr, matched, total]) =>
+          total === null
+            ? []
+            : [{ pr, matched: matched ?? 0, total, percent: total > 0 ? Math.round(((matched ?? 0) * 1000) / total) / 10 : 0 }],
+        );
       } else {
-        const rows = await gate.model!.fullRuns().where({ repository, package: meta.compareKeys() }).order("pr_number").toArray();
+        // Two gates read `test_compare_stats`, so a table is read once.
+        const rows = runs.get(gate.model!) ?? (await gateRuns(gate.model!, repository, meta.compareKeys()));
+        runs.set(gate.model!, rows);
         const byPr = new Map<number, Ratio[]>();
         for (const row of rows) {
-          const matched = gate.assertions ? row.matched - ((row as TestCompareStat).assertion_count_mismatch ?? 0) : row.matched;
+          const matched = gate.assertions ? row.matched - row.mismatched : row.matched;
           const total = gate.assertions ? row.matched : row.total;
           const percent = gate.assertions ? (total > 0 ? Math.round((matched * 1000) / total) / 10 : 0) : row.percent;
-          byPr.set(row.pr_number, [...(byPr.get(row.pr_number) ?? []), { matched, total, percent }]);
+          byPr.set(row.pr, [...(byPr.get(row.pr) ?? []), { matched, total, percent }]);
         }
         history = [...byPr].map(([pr, group]) => ({ pr, ...sumRatios(group)! }));
       }
@@ -390,7 +444,7 @@ export class PackagesController extends ApplicationController {
     );
     const byKey = new Map(gates.map((gate) => [gate.key, gate]));
     const title = (label: string, p: Ratio & { pr: number }): string =>
-      `${label} · #${p.pr} · ${p.percent.toFixed(1)}% (${p.matched.toLocaleString("en-US")} / ${p.total.toLocaleString("en-US")})`;
+      `${label} · #${p.pr} · ${p.percent.toFixed(1)}% (${COUNT.format(p.matched)} / ${COUNT.format(p.total)})`;
 
     const percentChart = lineChart(
       Object.entries(CHARTED).map(([key, slot]) => {
@@ -409,7 +463,7 @@ export class PackagesController extends ApplicationController {
             { label: "matched", slot: CHARTED[key], points: gate.history.map((p) => ({ pr: p.pr, value: p.matched, title: title(gate.label, p) })) },
           ],
           false,
-          (v) => v.toLocaleString("en-US"),
+          (v) => COUNT.format(v),
         );
         return { label: gate.label, chart };
       })
@@ -425,7 +479,7 @@ export class PackagesController extends ApplicationController {
       ...new Set(stories.filter((story) => OPEN_STORY_STATUSES.includes(statuses.get(story.id)!)).map((story) => story.rfc_id)),
     ].sort();
     const ids = new Set(stories.map((story) => story.id));
-    const ready = (await Story.claimable()).filter((story) => ids.has(story.id)).slice(0, 5);
+    const ready = claimableIn(await Story.rankingRows()).filter((story) => ids.has(story.id)).slice(0, 5);
     const hotspots = await PackageFileStat.where({ merge_commit_sha: sha, package: name })
       .where("methods_missing > 0")
       .order({ methods_missing: "desc" }, "rails_file")
@@ -467,11 +521,11 @@ export class PackagesController extends ApplicationController {
     await latestMeta(name);
     const stories = await Story.touchingPackage(name);
     const statuses = await effectiveStatuses(stories);
-    const rank = (story: Story): number => {
+    const rank = (story: RankedStory): number => {
       const i = WORK_ORDER.indexOf(statuses.get(story.id)!);
       return i === -1 ? WORK_ORDER.length : i;
     };
-    const groups = new Map<string, { open: Story[]; done: Story[] }>();
+    const groups = new Map<string, { open: SerializedStory[]; done: SerializedStory[] }>();
     for (const story of [...stories].sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
       const group = groups.get(story.rfc_id) ?? { open: [], done: [] };
       (["done", "closed"].includes(statuses.get(story.id)!) ? group.done : group.open).push(story);

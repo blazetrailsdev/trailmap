@@ -60,7 +60,7 @@ describe("AddRepositoryToStatsTables", () => {
 
       // AddMailedReasonToRunCoverage: an unread row from before it counts as not mailed.
       await adapter.execute(`INSERT INTO run_coverage (merge_commit_sha, scope, reason) VALUES ('abc', 'unread', 'gone')`);
-      await context.migrate();
+      await context.migrate(20261227000002);
       expect(await q("SELECT reason, mailed_reason FROM run_coverage")).toEqual([{ reason: "gone", mailed_reason: null }]);
       await context.rollback();
       expect(await q("SELECT * FROM run_coverage")).toEqual([expect.not.objectContaining({ mailed_reason: null })]);

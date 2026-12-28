@@ -324,6 +324,16 @@ one job that turns it off, and its failures go to Bugsink alone. Rails'
 `app/models/checkout-lock.ts` takes, so a Rails page's RFC move and a trails
 CLI run wait on each other.
 
+## The whole-table snapshot is kept in trails only
+
+`app/models/snapshot.ts` keeps what a page builds from a whole table (the
+ranking rows, `/index.json`, `/events.json`, `/packages`' figures) until SQLite
+says its file changed. Building the ranking rows costs trails about 0.7 s of CPU
+over 20,000 stories, nearly all of it `pluck` casting each value, and one web
+process answers every page. This app reads the tables on every request: same
+answers, and nothing to invalidate. `scripts/bench-story-reads.ts` times the
+trails side; when `pluck` is fast there, the snapshot can go.
+
 ## Only trails flushes Sentry when a worker exits
 
 `config/initializers/error-reporting.ts` registers a `SolidQueue.onWorkerExit`

@@ -24,8 +24,9 @@ export class RepoProjectsController extends RepoController {
 
   async index(): Promise<void> {
     const stories = await storiesForRepo(this.repo.name);
-    const rfcIds = new Set(stories.map((story) => story.rfc_id));
-    const rfcs = (await Rfc.all().toArray()).filter((rfc) => rfcIds.has(rfc.id));
+    const mine = new Map<string, number>();
+    for (const story of stories) mine.set(story.rfc_id, (mine.get(story.rfc_id) ?? 0) + 1);
+    const rfcs = (await Rfc.all().toArray()).filter((rfc) => mine.has(rfc.id));
 
     // One pluck for every RFC's statuses, rather than loading each RFC's
     // stories — the same reason `/rfcs` plucks two columns.
@@ -43,7 +44,7 @@ export class RepoProjectsController extends RepoController {
               priority: rfc.priority,
               counts: rfcStoryCounts(own.map(([status]) => status)),
               bar: storyStatusCounts(own.map(([status]) => status), rfc.status, own.map(([, id]) => held.has(id))),
-              mine: stories.filter((story) => story.rfc_id === rfc.id).length,
+              mine: mine.get(rfc.id)!,
             };
           })
           .sort(
@@ -71,17 +72,14 @@ export class RepoProjectsController extends RepoController {
   }
 }
 
-/** Every story's status, grouped by RFC — two columns, not 11,000 records. */
+/** Every story's status, grouped by RFC, from the ranking snapshot. */
 async function storyStatusesByRfc(): Promise<Map<string, [string, string][]>> {
-  const rows = await Story.pluck("rfc_id", "status", "id");
   const byRfc = new Map<string, [string, string][]>();
-  for (const row of rows) {
-    if (!Array.isArray(row)) continue;
-    const [rfcId, status, id] = row;
-    const entry: [string, string] = [String(status), String(id)];
-    const bucket = byRfc.get(String(rfcId));
+  for (const { id, rfc_id: rfcId, status } of (await Story.rankingOutline()).stories) {
+    const entry: [string, string] = [String(status), id];
+    const bucket = byRfc.get(rfcId);
     if (bucket) bucket.push(entry);
-    else byRfc.set(String(rfcId), [entry]);
+    else byRfc.set(rfcId, [entry]);
   }
   return byRfc;
 }
