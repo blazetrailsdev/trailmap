@@ -70,7 +70,7 @@
     <label class="field" title="The model a loop worker or a default spawn runs">Agent model
       <select id="slAgentModel" class="ctl" disabled></select>
     </label>
-    <label class="field" title="The agent and model that review the next PR. PRs already assigned keep theirs.">Reviewer
+    <label class="field" title="The agent and model for the next reviewer spawned. An assigned PR keeps its agent until it is respawned or drained.">Reviewer
       <select id="slReviewer" class="ctl" disabled></select>
     </label>
   </div>
