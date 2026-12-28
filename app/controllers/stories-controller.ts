@@ -41,7 +41,7 @@ export class StoriesController extends ApiController {
     if (Object.values(filters).every((filter) => !filter)) {
       await this._renderKept("stories.json", async () => {
         const index = await Story.rankingRows();
-        return serializeStories(listFilteredIn(index), index);
+        await this._renderStories(listFilteredIn(index), index);
       });
       return;
     }

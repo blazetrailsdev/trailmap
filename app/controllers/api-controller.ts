@@ -35,19 +35,21 @@ export class ApiController extends ApplicationController {
   }
 
   /**
-   * Answer `build()` as JSON, and keep the body it rendered until `tasks.db`
-   * changes. For an answer that is a whole table: encoding one costs as much
-   * as reading it. What is kept is the text the first render produced, which
-   * `render({ json })` sends unchanged when it is given a string.
+   * Run `render`, which answers as JSON, and keep the body it rendered until
+   * `tasks.db` changes. For an answer that is a whole table: encoding one costs
+   * as much as reading it. What is kept is the text the first render produced.
+   *
+   * The action makes the `render({ json })` call itself, and the kept text goes
+   * out as a `body`, so that the OpenAPI generator reads one answer, typed.
    */
-  protected async _renderKept(name: string, build: () => Promise<unknown>): Promise<void> {
+  protected async _renderKept(name: string, render: () => Promise<void>): Promise<void> {
     let rendered = false;
     const body = await snapshot(Event, name, async () => {
       rendered = true;
-      await this.render({ json: await build() });
+      await render();
       return String(this.response.body);
     });
-    if (!rendered) await this.render({ json: body });
+    if (!rendered) await this.render({ body, contentType: "application/json" });
   }
 
   private async _renderServerError(error: Error): Promise<void> {

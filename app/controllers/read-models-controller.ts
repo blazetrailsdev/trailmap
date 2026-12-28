@@ -33,7 +33,9 @@ export class ReadModelsController extends ApiController {
     await this._renderKept("index.json", async () => {
       const rows = await Story.rankingRows();
       const rfcs = await Rfc.order({ id: "asc" }).toArray();
-      return { rfcs: serializeRfcs(rfcs), stories: serializeStories(rows.stories, rows) };
+      await this.render({
+        json: { rfcs: serializeRfcs(rfcs), stories: serializeStories(rows.stories, rows) },
+      });
     });
   }
 
@@ -61,17 +63,19 @@ export class ReadModelsController extends ApiController {
       const rows = (await Event.order({ at: "asc", id: "asc" }).pluck(...EVENT_COLUMNS)) as Array<
         Array<string | null>
       >;
-      return {
-        events: rows.map(([at, verb, story, rfc, pr, actor, detail]) => ({
-          at: String(at),
-          verb,
-          story: story ?? null,
-          rfc: rfc ?? null,
-          pr: pr ?? null,
-          actor: actor ?? null,
-          detail: detail ?? null,
-        })),
-      };
+      await this.render({
+        json: {
+          events: rows.map(([at, verb, story, rfc, pr, actor, detail]) => ({
+            at: String(at),
+            verb,
+            story: story ?? null,
+            rfc: rfc ?? null,
+            pr: pr ?? null,
+            actor: actor ?? null,
+            detail: detail ?? null,
+          })),
+        },
+      });
     });
   }
 }

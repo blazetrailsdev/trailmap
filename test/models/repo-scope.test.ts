@@ -336,6 +336,17 @@ describe("eventsForRepo", () => {
     expect(await eventsForRepo(await storiesForRepo("trails"), 365 * 20, 1)).toHaveLength(1);
   });
 
+  it("reads past a first batch that holds only other repositories' events", async () => {
+    // A batch is 1,000 rows at the smallest, and these are newer than every fixture's.
+    const at = new Date().toISOString();
+    const others = Array.from({ length: 1_001 }, () => ({ at, verb: "claim", story_id: "shipped-in-trailmap" }));
+    await Event.insertAll(others);
+
+    const events = await eventsForRepo(await storiesForRepo("trails"), 365 * 20, 2);
+
+    expect(events.map((event) => event.story_id)).toEqual(["newer-in-trails", "shipped-in-trails"]);
+  });
+
   it("leaves another repository's events out", async () => {
     const events = await eventsForRepo(await storiesForRepo("trailmap"), 30, 100);
 
