@@ -1,4 +1,4 @@
-<% await documentTitle("Parity over time", "per-package results from every merged trails PR"); %>
+<% await documentTitle("Parity over time", "per-package results from every merged PR"); %>
 <!-- ringo's chart engine, as files rather than inline: trailmap's pages carry
      no inline JavaScript, and these two are GENERATED from the pinned ringo
      snapshot by scripts/vendor-ringo.sh, linked into app/assets, and built
@@ -11,7 +11,7 @@
   <h1 class="page-title">Parity over time</h1>
   <div class="page-subhead">
     <span class="muted">
-      Per-package comparison results from every merged trails PR, rolled up to
+      Per-package comparison results from every merged PR, rolled up to
       the last run of each day.
     </span>
   </div>

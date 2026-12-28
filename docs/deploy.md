@@ -359,7 +359,8 @@ package, because the no-stats answer is `{"error": …}`, which satisfies a loos
 
 `/packages/:name` shows the package's `packages/<pkg>/parity.config.ts`, read
 from a local trails checkout (`lib/package-parity-config.ts`). `TRAILS_DIR`
-names it. Unset, it is `trails/` beside the tasks checkout, which is
+names it (a package of another repository links its file on GitHub instead).
+Unset, it is `trails/` beside the tasks checkout, which is
 `/home/dean/github/blazetrailsdev/trails` on the box, inside the parent-directory
 mount from "First-time setup". So production needs no new mount and no variable.
 
@@ -1131,6 +1132,11 @@ is pointed at the job's file too (ringo only reads it; the crontab writes
 ```sh
 dokku config:set btwhooks STATS_DB=/home/dean/github/blazetrailsdev/stats-job.db
 ```
+
+Before `STATS_SYNC_REPOS` names a second repository, the deployed ringo must
+include its commit a4d8104, which makes the parity, velocity and session-cost
+queries read one repository's rows. An older ringo would mix the repositories'
+`all` totals, and `gate:parity` would fail although trailmap was right.
 
 Deleting `stats.db` becomes safe once three things hold: ringo's
 `dokku config:show btwhooks` names `stats-job.db`, the crontab entry is gone,

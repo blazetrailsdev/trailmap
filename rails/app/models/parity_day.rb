@@ -15,12 +15,34 @@ class ParityDay < Hub
     maximum(:day)&.iso8601
   end
 
+  # The name each `[repository, package]` is charted under. trails' packages, its
+  # synthetic `all` totals included, keep their own, and so does a package named
+  # after its repository (`sidekiq`). Any other is `<repo>/<package>`, so another
+  # repository's `all` is a line of its own and never part of trails'. Where two
+  # repositories would share a name, each but trails is `<owner>/<repo>/<package>`.
+  def self.series_names(packages)
+    short = packages.uniq.to_h do |repository, package|
+      repo = repository.split("/").last
+      [ [ repository, package ], repository == Stats::TRAILS_REPOSITORY || package == repo ? package : "#{repo}/#{package}" ]
+    end
+    claims = short.values.tally
+    short.to_h do |(repository, package), name|
+      shared = repository != Stats::TRAILS_REPOSITORY && claims[name] > 1
+      [ [ repository, package ], shared ? "#{repository}/#{package}" : name ]
+    end
+  end
+
   # Rebuild the projection, replacing each metric's rows in one transaction.
   def self.refresh_from_stats
     rows = 0
     metrics = 0
+    # Every metric's, before any is written: a package has one name on all of them.
+    measured = ParityMetric.all.map(&:model).uniq.index_with do |model|
+      model.full_runs.distinct.pluck(:repository, :package).select { |_, package| package.present? }
+    end
+    names = series_names(measured.values.flatten(1))
     ParityMetric.all.each do |metric|
-      packages = metric.model.full_runs.distinct.pluck(:package).select(&:present?)
+      packages = measured[metric.model].map(&:last).uniq
       next if packages.empty?
       gaps = metric.present_gaps || []
       rolled = metric.model.daily_rollup(packages: packages, columns: metric.columns + gaps).to_a
@@ -30,7 +52,7 @@ class ParityDay < Hub
       records = rolled.map do |r|
         attrs = r.attributes
         metric.measure(attrs).merge(
-          metric: metric.key, package: attrs["package"], day: attrs["day"], pr_number: attrs["pr_number"].to_i,
+          metric: metric.key, repository: attrs["repository"], package: names[[ attrs["repository"], attrs["package"] ]], day: attrs["day"], pr_number: attrs["pr_number"].to_i,
           gaps: gaps.any? ? gaps.to_h { |g| [ g, attrs[g].to_i ] } : nil, created_at: now, updated_at: now
         )
       end
@@ -44,22 +66,23 @@ class ParityDay < Hub
     { metrics: metrics, rows: rows }
   end
 
-  # Whether the projection is behind, per metric, against the newest day each
-  # comparison table actually measured.
+  # Whether the projection is behind, per metric and repository, against the
+  # newest day each comparison table actually measured.
   def self.stale?
     return true if none?
     ParityMetric.all.any? do |metric|
-      measured = newest_measured_day(metric.model)
-      next false if measured.nil?
-      projected = where(metric: metric.key).maximum(:day)
-      projected.nil? || measured > projected.iso8601
+      projected = where(metric: metric.key).group(:repository).maximum(:day)
+      newest_measured_days(metric.model).any? do |repository, day|
+        projected[repository].nil? || day > projected[repository].iso8601
+      end
     end
   end
 
-  def self.newest_measured_day(model)
+  # `{ repository => "YYYY-MM-DD" }`.
+  def self.newest_measured_days(model)
     model.full_runs.joins("INNER JOIN pull_requests p ON p.merge_commit_sha = #{model.table_name}.merge_commit_sha")
          .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
-         .pick(Arel.sql("MAX(substr(p.merged_at, 1, 10))"))
+         .group("#{model.table_name}.repository").maximum(Arel.sql("substr(p.merged_at, 1, 10)"))
   end
 
   # Refresh if stale and nobody else is. The lock and the refresh share one

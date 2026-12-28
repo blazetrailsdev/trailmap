@@ -70,6 +70,22 @@ describe("CompareRun.dailyRollup", () => {
     expect(rows.filter((row) => row.package === "i18n").map((row) => Number(row.percent))).toEqual([50]);
   });
 
+  it("keeps two repositories' rows for one package and day apart", async () => {
+    const adapter = await ApiCompareStat.connectionPool().leaseConnection();
+    await adapter.execute("INSERT INTO pull_requests (repository, number, merge_commit_sha, merged_at) VALUES ('o/other', 1, 'other1', '2026-05-01T23:00:00Z')");
+    await adapter.execute(
+      "INSERT INTO api_compare_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent) VALUES ('o/other', 'other1', 1, 'arel', 1, 9, 11.1)",
+    );
+    try {
+      const rows = await ApiCompareStat.dailyRollup({ packages: ["arel"], columns: COLUMNS }).toArray();
+      const first = rows.filter((row) => (row as never as { day: string }).day === "2026-05-01");
+      expect(first.map((row) => [row.repository, row.pr_number]).sort()).toEqual([["blazetrailsdev/trails", 11], ["o/other", 1]]);
+    } finally {
+      await adapter.execute("DELETE FROM api_compare_stats WHERE repository = 'o/other'");
+      await adapter.execute("DELETE FROM pull_requests WHERE repository = 'o/other'");
+    }
+  });
+
   it("bounds the window by day, inclusively", async () => {
     const rows = await ApiCompareStat.dailyRollup({
       packages: ["arel"],

@@ -87,14 +87,14 @@ class PureHelpersTest < ActiveSupport::TestCase
   end
 
   test "ParityJson.series groups by package in the caller's order, gaps only when present" do
-    row = Struct.new(:day, :pr_number, :percent, :matched, :total, :gaps, :package)
+    row = Struct.new(:day, :pr_number, :percent, :matched, :total, :gaps, :package, :repository)
     rows = [
-      row.new(Date.new(2026, 1, 1), 5, 50.0, 1, 2, nil, "b"),
-      row.new(Date.new(2026, 1, 1), 5, 25.5, 1, 4, [ "x" ], "a")
+      row.new(Date.new(2026, 1, 1), 5, 50.0, 1, 2, nil, "b", "o/b"),
+      row.new(Date.new(2026, 1, 1), 5, 25.5, 1, 4, [ "x" ], "a", "o/a")
     ]
     assert_equal [
-      { metric: "api", package: "a", points: [ { date: "2026-01-01", pr: 5, percent: 25.5, matched: 1, total: 4, gaps: [ "x" ] } ] },
-      { metric: "api", package: "b", points: [ { date: "2026-01-01", pr: 5, percent: 50, matched: 1, total: 2 } ] }
+      { metric: "api", package: "a", repository: "o/a", points: [ { date: "2026-01-01", pr: 5, percent: 25.5, matched: 1, total: 4, gaps: [ "x" ] } ] },
+      { metric: "api", package: "b", repository: "o/b", points: [ { date: "2026-01-01", pr: 5, percent: 50, matched: 1, total: 2 } ] }
     ], ParityJson.series(rows, "api", %w[a c b])
   end
 end

@@ -4,6 +4,10 @@
 class Stats < ApplicationRecord
   self.abstract_class = true
 
+  # The repository the framework's own packages are in; a row names another
+  # when it is another's.
+  TRAILS_REPOSITORY = "blazetrailsdev/trails"
+
   connects_to database: { writing: :stats, reading: :stats }
 
   # Whether STATS_DB names a database to read. The test environment always has

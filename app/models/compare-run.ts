@@ -2,7 +2,7 @@ import { Stats } from "./stats.ts";
 import type { Relation } from "@blazetrails/activerecord";
 
 /**
- * One package's result from one comparison run on one merged trails PR.
+ * One package's result from one comparison run on one merged PR.
  *
  * Five tables in the stats database have this shape — `api:compare`,
  * `api:compare --privates`, `test:compare` and the two advisory call checks —
@@ -41,6 +41,8 @@ export class CompareRun extends Stats {
 
   // The stats-sync cron owns this schema, so trails-tsc has none to read.
   // Story: trails-tsc-type-models-on-unowned-schema.
+  /** `owner/repo`: the repository `pr_number` is of. */
+  declare repository: string;
   /** The merge commit this run measured; the join key to `pull_requests`. */
   declare merge_commit_sha: string;
   declare pr_number: number;
@@ -77,13 +79,14 @@ export class CompareRun extends Stats {
 
   /**
    * Where each package stood at the end of each day: the numbers from the last
-   * PR merged that day, oldest day first.
+   * PR merged that day, oldest day first. Two repositories' rows never share a
+   * line: each row keeps its `repository`.
    *
    * ringo spells this as a `GROUP BY day, package` with a single `MAX(merged_at)`
    * and the rest of the columns bare, leaning on SQLite's documented
    * bare-column rule to get the row that produced the max. That is correct on
    * SQLite and only on SQLite. This uses a window function instead —
-   * `ROW_NUMBER() OVER (PARTITION BY day, package ORDER BY merged_at DESC)` —
+   * `ROW_NUMBER() OVER (PARTITION BY day, repository, package ORDER BY merged_at DESC)` —
    * which says the same thing in standard SQL, so the rollup keeps working if
    * this database is ever not SQLite, and says what it means besides.
    *
@@ -118,9 +121,9 @@ export class CompareRun extends Stats {
     const selected = this.presentColumns([...new Set(columns)]);
     const inner = [
       `SELECT substr(p.merged_at, 1, 10) AS day,`,
-      `       s.package, s.pr_number`,
+      `       s.repository, s.package, s.pr_number`,
       ...selected.map((column) => `     , s.${column}`),
-      `     , ROW_NUMBER() OVER (PARTITION BY substr(p.merged_at, 1, 10), s.package`,
+      `     , ROW_NUMBER() OVER (PARTITION BY substr(p.merged_at, 1, 10), s.repository, s.package`,
       `                          ORDER BY p.merged_at DESC, s.pr_number DESC) AS rn`,
       `  FROM pull_requests p`,
       `  JOIN ${table} s ON s.merge_commit_sha = p.merge_commit_sha`,
@@ -128,7 +131,7 @@ export class CompareRun extends Stats {
     ].join("\n");
 
     let rollup = this.from(`(\n${inner}\n) ${table}`, table)
-      .select("day", "package", "pr_number", ...selected)
+      .select("day", "repository", "package", "pr_number", ...selected)
       .where({ rn: 1, package: packages })
       .order({ day: "asc" });
     if (since) rollup = rollup.where("day >= ?", since);

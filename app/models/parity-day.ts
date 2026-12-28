@@ -8,6 +8,7 @@ import {
   numeratorColumn,
   type ParityMetricDefinition,
 } from "./parity-metric.ts";
+import { TRAILS_REPOSITORY } from "./stats.ts";
 import type { Relation } from "@blazetrails/activerecord";
 
 /** How many rows go into one `upsertAll` statement. */
@@ -64,7 +65,7 @@ export class ParityDay extends Hub {
    * Rebuild the projection from the stats database.
    *
    * Reads through `CompareRun.dailyRollup` — the window-function Relation that
-   * already produces one row per (package, day) — and replaces that metric's
+   * already produces one row per (repository, package, day) — and replaces that metric's
    * rows with what it produced, inside ONE TRANSACTION per metric.
    *
    * Replace rather than upsert-only, and that is the difference between this
@@ -86,11 +87,18 @@ export class ParityDay extends Hub {
     let rows = 0;
     let metrics = 0;
 
+    // Every metric's, before any is written: a package has one name on all of them.
+    const measured = new Map<ParityMetricDefinition["model"], [string, string][]>();
+    for (const { model } of PARITY_METRICS) {
+      if (measured.has(model)) continue;
+      const pairs = (await model.fullRuns().distinct().pluck("repository", "package")) as [string, string | null][];
+      measured.set(model, pairs.filter((pair): pair is [string, string] => Boolean(pair[1])));
+    }
+    const names = seriesNames([...measured.values()].flat());
+
     for (const metric of PARITY_METRICS) {
       const model = metric.model;
-      const packages = (await model.fullRuns().distinct().pluck("package")).filter(
-        (name): name is string => typeof name === "string" && name.length > 0,
-      );
+      const packages = [...new Set(measured.get(model)!.map(([, name]) => name))];
       if (packages.length === 0) continue;
 
       const gaps = gapsFor(metric) ?? [];
@@ -104,7 +112,8 @@ export class ParityDay extends Hub {
         const { matched, total, percent } = measureRow(record, metric);
         return {
           metric: metric.key,
-          package: String(record.package),
+          repository: String(record.repository),
+          package: names.get(`${record.repository} ${record.package}`)!,
           day: String(record.day),
           pr_number: Number(record.pr_number ?? 0),
           matched,
@@ -123,7 +132,8 @@ export class ParityDay extends Hub {
         // today, but one statement carrying every row is a parameter count
         // nobody should rely on staying under the limit.
         for (let i = 0; i < records.length; i += BATCH) {
-          await ParityDay.insertAll(records.slice(i, i + BATCH));
+          // The bang, so two rows claiming one line are an error and not a lost row.
+          await ParityDay.insertAllBang(records.slice(i, i + BATCH));
         }
       });
       metrics += 1;
@@ -132,6 +142,34 @@ export class ParityDay extends Hub {
 
     return { metrics, rows };
   }
+}
+
+/**
+ * The name each `[repository, package]` is charted under, by `"<repository> <package>"`.
+ *
+ * trails' packages, its synthetic `all` totals included, keep their own, and so
+ * does a package named after its repository (`sidekiq`). Any other is
+ * `<repo>/<package>`, so another repository's `all` is a line of its own and
+ * never part of trails'. Where two repositories would share a name, each but
+ * trails is `<owner>/<repo>/<package>` instead.
+ */
+export function seriesNames(packages: [string, string][]): Map<string, string> {
+  const short = (repository: string, name: string): string => {
+    const repo = repository.slice(repository.indexOf("/") + 1);
+    return repository === TRAILS_REPOSITORY || name === repo ? name : `${repo}/${name}`;
+  };
+  const claims = new Map<string, Set<string>>();
+  for (const [repository, name] of packages) {
+    const key = short(repository, name);
+    claims.set(key, (claims.get(key) ?? new Set()).add(repository));
+  }
+  return new Map(
+    packages.map(([repository, name]) => {
+      const key = short(repository, name);
+      const shared = repository !== TRAILS_REPOSITORY && claims.get(key)!.size > 1;
+      return [`${repository} ${name}`, shared ? `${repository}/${name}` : key];
+    }),
+  );
 }
 
 /**

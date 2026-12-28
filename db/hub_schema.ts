@@ -13,7 +13,7 @@
 import { Schema } from "@blazetrails/activerecord";
 import type { PostgreSQLAdapter } from "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 
-await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_12_13_000010 }, async (ctx) => {
+await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_12_28_000011 }, async (ctx) => {
   // These are extensions that must be enabled in order to support this database
   await ctx.enableExtension("pg_catalog.plpgsql");
 
@@ -39,6 +39,7 @@ await Schema.get(8).define<PostgreSQLAdapter>({ version: 2026_12_13_000010 }, as
     t.jsonb("gaps");
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
+    t.string("repository", { default: "blazetrailsdev/trails", null: false });
     t.index(["metric", "day"], { name: "index_parity_days_on_metric_and_day" });
     t.index(["metric", "package", "day"], { name: "index_parity_days_on_metric_and_package_and_day", unique: true });
     t.checkConstraint("matched <= total", { name: "parity_days_matched_within_total" });

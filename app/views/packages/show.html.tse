@@ -5,7 +5,7 @@
   <div class="pkg-facts">
     <% if (meta.rails_counterpart !== null) { %><span class="tag">port of <code><%= meta.rails_counterpart %></code></span><% } else { %><span class="tag">trails-only</span><% } %>
     <% if (meta.claude_md !== null) { %><a class="tag" href="<%= blob %>/<%= meta.claude_md %>"><code>CLAUDE.md</code></a><% } %>
-    <span class="muted">as of <a href="https://github.com/blazetrailsdev/trails/pull/<%= meta.pr_number %>">#<%= meta.pr_number %></a> <code><%= sha.slice(0, 7) %></code></span>
+    <span class="muted">as of <a href="https://github.com/<%= meta.repository %>/pull/<%= meta.pr_number %>"><%= meta.repository.split("/")[1] %>#<%= meta.pr_number %></a> <code><%= sha.slice(0, 7) %></code></span>
   </div>
 </div>
 
@@ -34,7 +34,7 @@
 
 <% if (percentChart.series.length > 0) { %>
   <div class="card pkg-chart-card">
-    <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged trails PR</span></div>
+    <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged <%= meta.repository.split("/")[1] %> PR</span></div>
     <div class="pkg-legend">
       <% for (const s of percentChart.series) { %><span><i class="key" style="background: var(--s<%= s.slot %>)"></i><%= s.label %></span><% } %>
     </div>
@@ -56,7 +56,9 @@
 <% } %>
 
 <h2 class="section-title">Parity config</h2>
-<% if (parity === null) { %>
+<% if (!inTrails) { %>
+  <div class="empty"><a href="<%= blob %>/parity.config.ts"><code>parity.config.ts</code></a> in <%= meta.repository %>.</div>
+<% } else if (parity === null) { %>
   <div class="empty">No <code>packages/<%= name %>/parity.config.ts</code> in the local trails checkout.</div>
 <% } else if ("error" in parity) { %>
   <div class="empty">Couldn't read <code><%= parity.path %></code>: <%= parity.error %></div>

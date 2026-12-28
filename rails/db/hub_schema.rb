@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_13_000010) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_28_000011) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -36,6 +36,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_13_000010) do
     t.jsonb "gaps"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "repository", default: "blazetrailsdev/trails", null: false
     t.index ["metric", "day"], name: "index_parity_days_on_metric_and_day"
     t.index ["metric", "package", "day"], name: "index_parity_days_on_metric_and_package_and_day", unique: true
     t.check_constraint "matched <= total", name: "parity_days_matched_within_total"

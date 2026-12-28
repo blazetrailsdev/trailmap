@@ -195,7 +195,9 @@ mkdir -p "$cards"
     sed -E -e "s|'/spawnloop/parity\?metrics='|'/graphs/parity/data?metrics='|" \
       -e "s|^window\.addEventListener\('resize', |life.listen(window, 'resize', |" \
       -e "s|resizeTimer = setTimeout\(|resizeTimer = life.later(|" \
-      -e "s|^  fetch\(url\)|  life.fetch(url)|"
+      -e "s|^  fetch\(url\)|  life.fetch(url)|" \
+      -e "s|(rows\.push\(.*)pkg: s\.package,|\1pkg: s.package, repo: s.repository,|" \
+      -e "s|https://github\.com/blazetrailsdev/trails/pull/' \+|https://github.com/' + esc(r.repo) + '/pull/' +|"
   echo '}'; } > "$out/parity-draw.js"
 
 for f in parity.css parity-draw.js; do
@@ -210,6 +212,12 @@ grep -q '/graphs/parity/data' "$out/parity-draw.js" ||
 for hook in "life.listen(window, 'resize'" 'resizeTimer = life.later(' '  life.fetch(url)'; do
   grep -qF "$hook" "$out/parity-draw.js" ||
     { echo "parity-draw.js has no '$hook' — ringo's resize listener or fetch changed shape" >&2; exit 1; }
+done
+# ringo charts trails alone, so its table links every PR there; trailmap's series
+# name their repository.
+for link in 'repo: s.repository' "https://github.com/' + esc(r.repo) + '/pull/' +"; do
+  grep -qF "$link" "$out/parity-draw.js" ||
+    { echo "parity-draw.js has no '$link' — ringo's PR link changed shape" >&2; exit 1; }
 done
 grep -q '/spawnloop/' "$out/parity-draw.js" &&
   { echo "parity-draw.js still points at a /spawnloop path" >&2; exit 1; }
