@@ -37,8 +37,10 @@
  * Compared: the offered metric list, each metric's gap columns, the package
  * list, the refusals, and every series point — date, PR, percent, matched,
  * total and each gap count. A difference in any of them is a difference in
- * what the page would draw. ringo charts trails alone, so another repository's
- * packages, which only trailmap offers, are left out of the package list.
+ * what the page would draw. ringo charts trails alone (it filters by repository
+ * since a4d8104; the older copy in vendor/ringo does not, and only ever reads the
+ * fixture's trails rows), so another repository's packages, which only trailmap
+ * offers, are left out of the package list.
  */
 
 import { argv, Dir, env, exit, getChildProcessAsync, getFs, getPath, setEnv } from "@blazetrails/ruby-compat";
@@ -235,9 +237,14 @@ function list(value: string[] | null | undefined): string[] {
 }
 
 /** Which of `names` trailmap charts from a repository other than trails. */
-async function otherRepositories(names: string[], metrics: string): Promise<Set<string>> {
-  const { series } = await fetchJson(trailmapBase, "/graphs/parity/data", { metrics, packages: names.join(","), days: "all" });
-  return new Set((series ?? []).filter((s) => s.repository !== TRAILS_REPOSITORY).map((s) => s.package));
+async function otherRepositories(names: string[], metrics: string, atOnce: number): Promise<Set<string>> {
+  const others = new Set<string>();
+  for (let i = 0; i < names.length; i += atOnce) {
+    const packages = names.slice(i, i + atOnce).join(",");
+    const { series } = await fetchJson(trailmapBase, "/graphs/parity/data", { metrics, packages, days: "all" });
+    for (const s of series ?? []) if (s.repository !== TRAILS_REPOSITORY) others.add(s.package);
+  }
+  return others;
 }
 
 const fromFixture = fixture ? await fixtureAnswers() : null;
@@ -267,7 +274,7 @@ for (const [at, query] of CASES.entries()) {
 
   check(`[${name}] metrics_selected`, mine.metrics_selected, theirs.metrics_selected);
   const extra = (mine.packages ?? []).filter((pkg) => !theirs.packages?.includes(pkg));
-  const others = extra.length > 0 && !fixture ? await otherRepositories(extra.slice(0, 8), query.metrics) : new Set<string>();
+  const others = extra.length > 0 && !fixture ? await otherRepositories(extra, query.metrics, mine.max_packages!) : new Set<string>();
   check(`[${name}] packages`, mine.packages?.filter((pkg) => !others.has(pkg)), theirs.packages);
   check(`[${name}] unknown_packages`, list(mine.unknown_packages), list(theirs.unknown_packages));
   check(`[${name}] max_packages`, mine.max_packages, theirs.max_packages);

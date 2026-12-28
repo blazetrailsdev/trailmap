@@ -67,6 +67,21 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, response.body.scan("since 2025-01-01").size
   end
 
+  test "lists a name two repositories share once, as the package whose page it links to" do
+    [ [ "blazetrailsdev/sidekiq", 900, "arel", 1, 1000 ], [ "o/b", 5, "shared", 4, 88 ], [ "o/a", 1, "shared", 3, 77 ] ].each do |repository, pr, package, matched, total|
+      row = { repository: repository, merge_commit_sha: "#{repository}#{pr}", pr_number: pr, package: package }
+      PackageMeta.create!(**row)
+      ApiCompareStat.create!(**row, matched: matched, total: total, percent: matched * 100.0 / total)
+    end
+    assert_equal %w[actionpack activerecord arel ruby-compat shared], listed
+    assert_includes response.body, "9 / 10"
+    assert_not_includes response.body, "1 / 1,000"
+    assert_includes response.body, "3 / 77"
+    assert_not_includes response.body, "4 / 88"
+    get "/packages/shared"
+    assert_includes response.body, "a#1</a>"
+  end
+
   test "sorts by each metric, unmeasured packages last in either direction" do
     assert_equal %w[ruby-compat arel actionpack activerecord], listed(view: "table", sort: "combined")
     assert_equal %w[actionpack arel ruby-compat activerecord], listed(view: "table", sort: "combined", dir: "asc")

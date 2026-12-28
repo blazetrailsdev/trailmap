@@ -130,6 +130,23 @@ describe("PackagesController", () => {
     expect(body.split("since 2025-01-01")).toHaveLength(2);
   });
 
+  it("lists a name two repositories share once, as the package whose page it links to", async () => {
+    await stats(
+      `INSERT INTO package_meta (repository, merge_commit_sha, pr_number, package) VALUES
+         ('blazetrailsdev/sidekiq', 'side1', 900, 'arel'), ('o/b', 'b1', 5, 'shared'), ('o/a', 'a1', 1, 'shared')`,
+    );
+    await stats(
+      `INSERT INTO api_compare_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent) VALUES
+         ('blazetrailsdev/sidekiq', 'side1', 900, 'arel', 1, 1000, 0.1), ('o/a', 'a1', 1, 'shared', 3, 77, 3.9), ('o/b', 'b1', 5, 'shared', 4, 88, 4.5)`,
+    );
+    const body = await index();
+    expect(listed(body)).toEqual(["actionpack", "activerecord", "arel", "ruby-compat", "shared"]);
+    expect(body).toContain("9 / 10");
+    expect(body).not.toContain("1 / 1,000");
+    expect(body).toContain("3 / 77");
+    expect(body).not.toContain("4 / 88");
+  });
+
   it("sorts by each metric, unmeasured packages last in either direction", async () => {
     // combined: arel 12/14, actionpack 10/14, ruby-compat 7/8; activerecord none
     expect(listed(await index({ view: "table", sort: "combined" }))).toEqual(["ruby-compat", "arel", "actionpack", "activerecord"]);

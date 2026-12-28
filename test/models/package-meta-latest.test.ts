@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { PackageMeta } from "../../app/models/package-meta.ts";
 import { Stats } from "../../app/models/stats.ts";
-import { seriesName } from "../../app/models/parity-day.ts";
+import { seriesNames } from "../../app/models/parity-day.ts";
 import { createScratchStatsDatabase } from "./stats-schema.ts";
 
 describe("PackageMeta.latest", () => {
@@ -19,10 +19,18 @@ describe("PackageMeta.latest", () => {
   });
 });
 
-describe("seriesName", () => {
+describe("seriesNames", () => {
+  const TRAILS = "blazetrailsdev/trails";
+  const SIDEKIQ = "blazetrailsdev/sidekiq";
+
   it("keeps trails' names and a package named after its repository, and prefixes any other", () => {
-    expect(seriesName("blazetrailsdev/trails", "all")).toBe("all");
-    expect(seriesName("blazetrailsdev/sidekiq", "sidekiq")).toBe("sidekiq");
-    expect(seriesName("blazetrailsdev/sidekiq", "all")).toBe("sidekiq/all");
+    expect([...seriesNames([[TRAILS, "all"], [SIDEKIQ, "sidekiq"], [SIDEKIQ, "all"], [SIDEKIQ, "all"]]).values()]).toEqual(["all", "sidekiq", "sidekiq/all"]);
+  });
+
+  it("gives every repository but trails its full name where two would share one, in any order", () => {
+    const packages: [string, string][] = [[SIDEKIQ, "sidekiq"], [TRAILS, "sidekiq"], ["a/x", "all"], ["b/x", "all"]];
+    const names = seriesNames(packages);
+    expect([...names.values()]).toEqual(["blazetrailsdev/sidekiq/sidekiq", "sidekiq", "a/x/all", "b/x/all"]);
+    expect(new Map([...seriesNames([...packages].reverse())].reverse())).toEqual(names);
   });
 });

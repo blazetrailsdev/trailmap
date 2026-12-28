@@ -15,21 +15,34 @@ class ParityDay < Hub
     maximum(:day)&.iso8601
   end
 
-  # The name one repository's package is charted under. trails' packages, its
+  # The name each `[repository, package]` is charted under. trails' packages, its
   # synthetic `all` totals included, keep their own, and so does a package named
   # after its repository (`sidekiq`). Any other is `<repo>/<package>`, so another
-  # repository's `all` is a line of its own and never part of trails'.
-  def self.series_name(repository, package)
-    repo = repository.split("/").last
-    repository == Stats::TRAILS_REPOSITORY || package == repo ? package : "#{repo}/#{package}"
+  # repository's `all` is a line of its own and never part of trails'. Where two
+  # repositories would share a name, each but trails is `<owner>/<repo>/<package>`.
+  def self.series_names(packages)
+    short = packages.uniq.to_h do |repository, package|
+      repo = repository.split("/").last
+      [ [ repository, package ], repository == Stats::TRAILS_REPOSITORY || package == repo ? package : "#{repo}/#{package}" ]
+    end
+    claims = short.values.tally
+    short.to_h do |(repository, package), name|
+      shared = repository != Stats::TRAILS_REPOSITORY && claims[name] > 1
+      [ [ repository, package ], shared ? "#{repository}/#{package}" : name ]
+    end
   end
 
   # Rebuild the projection, replacing each metric's rows in one transaction.
   def self.refresh_from_stats
     rows = 0
     metrics = 0
+    # Every metric's, before any is written: a package has one name on all of them.
+    measured = ParityMetric.all.map(&:model).uniq.index_with do |model|
+      model.full_runs.distinct.pluck(:repository, :package).select { |_, package| package.present? }
+    end
+    names = series_names(measured.values.flatten(1))
     ParityMetric.all.each do |metric|
-      packages = metric.model.full_runs.distinct.pluck(:package).select(&:present?)
+      packages = measured[metric.model].map(&:last).uniq
       next if packages.empty?
       gaps = metric.present_gaps || []
       rolled = metric.model.daily_rollup(packages: packages, columns: metric.columns + gaps).to_a
@@ -39,7 +52,7 @@ class ParityDay < Hub
       records = rolled.map do |r|
         attrs = r.attributes
         metric.measure(attrs).merge(
-          metric: metric.key, repository: attrs["repository"], package: series_name(attrs["repository"], attrs["package"]), day: attrs["day"], pr_number: attrs["pr_number"].to_i,
+          metric: metric.key, repository: attrs["repository"], package: names[[ attrs["repository"], attrs["package"] ]], day: attrs["day"], pr_number: attrs["pr_number"].to_i,
           gaps: gaps.any? ? gaps.to_h { |g| [ g, attrs[g].to_i ] } : nil, created_at: now, updated_at: now
         )
       end

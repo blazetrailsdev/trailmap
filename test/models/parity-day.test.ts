@@ -24,6 +24,7 @@ import {
   truncateHub,
 } from "../support/hub-schema.ts";
 import { ParityDay } from "../../app/models/parity-day.ts";
+import { projectionIsStale } from "../../app/models/parity-refresh.ts";
 import { Stats, TRAILS_REPOSITORY } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase, seedApiCompare } from "./stats-schema.ts";
 
@@ -174,6 +175,26 @@ describe.skipIf(!hasHubTestDatabase())("ParityDay", () => {
       } finally {
         for (const table of ["api_compare_stats", "pull_requests"]) await adapter.execute(`DELETE FROM ${table} WHERE repository = 'blazetrailsdev/sidekiq'`);
         await adapter.execute("DELETE FROM api_calls_stats");
+      }
+    });
+
+    it("loses none of them to a name trails also has, and is then fresh", async () => {
+      const adapter = await Stats.connectionPool().leaseConnection();
+      await adapter.execute("INSERT INTO pull_requests (repository, number, merge_commit_sha, merged_at) VALUES ('blazetrailsdev/sidekiq', 1, 'side1', '2026-05-03T23:00:00Z')");
+      await adapter.execute(
+        `INSERT INTO api_compare_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent)
+         VALUES ('blazetrailsdev/sidekiq', 'side1', 1, 'sidekiq', 45, 50, 90), ('blazetrailsdev/trails', 'sha12', 12, 'sidekiq', 2, 9, 22.2)`,
+      );
+      try {
+        await ParityDay.refreshFromStats();
+        expect(await ParityDay.where({ day: "2026-05-03" }).where("package LIKE '%sidekiq'").order("package").pluck("repository", "package", "matched")).toEqual([
+          ["blazetrailsdev/sidekiq", "blazetrailsdev/sidekiq/sidekiq", 45],
+          [TRAILS_REPOSITORY, "sidekiq", 2],
+        ]);
+        expect(await projectionIsStale()).toBe(false);
+      } finally {
+        await adapter.execute("DELETE FROM api_compare_stats WHERE package = 'sidekiq'");
+        await adapter.execute("DELETE FROM pull_requests WHERE repository = 'blazetrailsdev/sidekiq'");
       }
     });
   });

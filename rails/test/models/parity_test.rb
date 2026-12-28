@@ -86,10 +86,29 @@ class ParityTest < ActiveSupport::TestCase
     assert_equal [ "blazetrailsdev/sidekiq" ], ParityJson.series(ParityDay.for_chart("api", [ "sidekiq" ]).to_a, "api", [ "sidekiq" ]).pluck(:repository)
   end
 
-  test "ParityDay.series_name keeps trails' names and a package named after its repository, and prefixes any other" do
-    assert_equal "all", ParityDay.series_name("blazetrailsdev/trails", "all")
-    assert_equal "sidekiq", ParityDay.series_name("blazetrailsdev/sidekiq", "sidekiq")
-    assert_equal "sidekiq/all", ParityDay.series_name("blazetrailsdev/sidekiq", "all")
+  test "ParityDay.series_names keeps trails' names and a package named after its repository, and prefixes any other" do
+    sidekiq = "blazetrailsdev/sidekiq"
+    names = ParityDay.series_names([ [ Stats::TRAILS_REPOSITORY, "all" ], [ sidekiq, "sidekiq" ], [ sidekiq, "all" ], [ sidekiq, "all" ] ])
+    assert_equal %w[all sidekiq sidekiq/all], names.values
+  end
+
+  test "ParityDay.series_names gives every repository but trails its full name where two would share one, in any order" do
+    packages = [ %w[blazetrailsdev/sidekiq sidekiq], [ Stats::TRAILS_REPOSITORY, "sidekiq" ], %w[a/x all], %w[b/x all] ]
+    names = ParityDay.series_names(packages)
+    assert_equal %w[blazetrailsdev/sidekiq/sidekiq sidekiq a/x/all b/x/all], names.values
+    assert_equal names, ParityDay.series_names(packages.reverse)
+  end
+
+  test "a name two repositories share loses neither's rows, and the projection is then fresh" do
+    require_hub!
+    merged(1, "a", "2026-01-02T09:00:00Z")
+    PullRequest.create!(repository: "blazetrailsdev/sidekiq", number: 1, merge_commit_sha: "side1", merged_at: "2026-01-02T10:00:00Z")
+    ApiCompareStat.create!(merge_commit_sha: "a", pr_number: 1, package: "sidekiq", matched: 2, total: 9, percent: 22.2)
+    ApiCompareStat.create!(repository: "blazetrailsdev/sidekiq", merge_commit_sha: "side1", pr_number: 1, package: "sidekiq", matched: 45, total: 50, percent: 90)
+    ParityDay.refresh_if_stale
+    assert_equal [ [ "blazetrailsdev/sidekiq", "blazetrailsdev/sidekiq/sidekiq", 45 ], [ Stats::TRAILS_REPOSITORY, "sidekiq", 2 ] ],
+                 ParityDay.order(:package).pluck(:repository, :package, :matched)
+    assert_not ParityDay.stale?
   end
 
   test "PackageMeta.latest is each repository's newest commit's packages, however the PR numbers compare" do

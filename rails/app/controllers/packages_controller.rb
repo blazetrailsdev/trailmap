@@ -55,7 +55,7 @@ class PackagesController < ApplicationController
     by_package, @unattributed = Story.open_counts_by_package
     @package_data = package_data?
     if @package_data
-      metas = PackageMeta.latest.order(:package, :repository)
+      metas = page_metas(PackageMeta.latest.order(:package))
       api = latest_ratios(ApiCompareStat)
       tests = latest_ratios(TestCompareStat)
       measured = first_merged(ApiCompareStat.full_runs).to_a + first_merged(TestCompareStat.full_runs).to_a
@@ -298,14 +298,19 @@ class PackagesController < ApplicationController
       "https://github.com/#{meta.repository}/blob/#{meta.merge_commit_sha}"
     end
 
-    # The latest `package_meta` row naming `name`, or a 404. A package its
-    # repository has since dropped keeps its page. Were two repositories to list
-    # one name, trails' package would have the page.
-    def latest_meta(name)
-      find = lambda do |metas|
-        found = metas.where(package: name).order(pr_number: :desc).to_a
-        found.find { |meta| meta.repository == Stats::TRAILS_REPOSITORY } || found.first
+    # One row per package name: the one `/packages/<name>` is about. Were two
+    # repositories to list one name, it is trails' package, else the first
+    # repository's by name; the index lists no other, as it would have no page.
+    def page_metas(metas)
+      metas.group_by(&:package).values.map do |rows|
+        rows.each_with_index.min_by { |meta, i| [ meta.repository == Stats::TRAILS_REPOSITORY ? "" : meta.repository, i ] }.first
       end
+    end
+
+    # The latest `package_meta` row naming `name`, or a 404. A package its
+    # repository has since dropped keeps its page.
+    def latest_meta(name)
+      find = ->(metas) { page_metas(metas.where(package: name).order(pr_number: :desc)).first }
       meta = find.(PackageMeta.latest) || find.(PackageMeta.all) if package_data?
       meta or raise ActiveRecord::RecordNotFound, "No package #{name}"
     end

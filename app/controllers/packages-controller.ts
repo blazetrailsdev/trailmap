@@ -193,15 +193,24 @@ function markLatest(
 }
 
 /**
- * The latest `package_meta` row naming `name`, or a 404. A package its
- * repository has since dropped keeps its page. Were two repositories to list
- * one name, trails' package would have the page.
+ * One row per package name: the one `/packages/<name>` is about. Were two
+ * repositories to list one name, it is trails' package, else the first
+ * repository's by name; the index lists no other, as it would have no page.
  */
+function pageMetas(metas: PackageMeta[]): PackageMeta[] {
+  const rank = ({ repository }: PackageMeta): string => (repository === TRAILS_REPOSITORY ? "" : repository);
+  const byName = new Map<string, PackageMeta>();
+  for (const meta of metas) {
+    const held = byName.get(meta.package!);
+    if (held === undefined || rank(meta) < rank(held)) byName.set(meta.package!, meta);
+  }
+  return [...byName.values()];
+}
+
+/** The latest `package_meta` row naming `name`, or a 404. A package its repository has since dropped keeps its page. */
 async function latestMeta(name: string): Promise<PackageMeta> {
-  const find = async (metas: Relation<PackageMeta>): Promise<PackageMeta | undefined> => {
-    const found = await metas.where({ package: name }).order({ pr_number: "desc" }).toArray();
-    return found.find((meta) => meta.repository === TRAILS_REPOSITORY) ?? found[0];
-  };
+  const find = async (metas: Relation<PackageMeta>): Promise<PackageMeta | undefined> =>
+    pageMetas(await metas.where({ package: name }).order({ pr_number: "desc" }).toArray())[0];
   const meta = (await hasPackageData()) ? ((await find(PackageMeta.latest())) ?? (await find(PackageMeta.all()))) : undefined;
   if (meta === undefined) throw new RecordNotFound(`No package ${name}`);
   return meta;
@@ -279,7 +288,7 @@ export class PackagesController extends ApplicationController {
     const { byPackage, unattributed } = await Story.openCountsByPackage();
     const packageData = await hasPackageData();
     if (packageData) {
-      const metas = await PackageMeta.latest().order("package", "repository").toArray();
+      const metas = pageMetas(await PackageMeta.latest().order("package").toArray());
       const api = await latestRatios(ApiCompareStat);
       const tests = await latestRatios(TestCompareStat);
       const measured = [...(await firstMerged(ApiCompareStat.fullRuns())), ...(await firstMerged(TestCompareStat.fullRuns()))];
