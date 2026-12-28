@@ -3,6 +3,10 @@
 class PackageMeta < Stats
   self.table_name = "package_meta"
 
+  # The packages of each repository's newest synced commit: PR numbers compare
+  # within one repository only.
+  scope :latest, -> { where("(repository, pr_number) IN (SELECT repository, MAX(pr_number) FROM package_meta GROUP BY repository)") }
+
   # The api:compare and test:compare keys this package's rows are written
   # under (`actionpack` -> actiondispatch, ...); NULL keys it by `package`.
   def compare_keys

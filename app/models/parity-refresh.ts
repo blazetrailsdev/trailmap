@@ -45,8 +45,8 @@ const REFRESH_LOCK = 0x7a11_0001;
  * day, every page load believes it is stale, and every page load runs the full
  * eight-run rollup this exists to avoid.
  *
- * Per metric rather than globally for the same reason: one run lagging behind
- * the others is invisible to a single max.
+ * Per metric and per repository rather than globally for the same reason: one
+ * lagging behind the others is invisible to a single max.
  *
  * An EMPTY projection is stale by definition — the first page load after the
  * migration, which is what fills the table.
@@ -55,34 +55,35 @@ export async function projectionIsStale(): Promise<boolean> {
   if ((await ParityDay.count()) === 0) return true;
 
   for (const metric of PARITY_METRICS) {
-    const measured = await newestMeasuredDay(metric.model);
-    if (measured === null) continue;
-
-    const projected = await ParityDay.where({ metric: metric.key }).maximum("day");
-    if (projected == null) return true;
-    if (measured > isoDay(projected)) return true;
+    const projected = (await ParityDay.where({ metric: metric.key }).group("repository").maximum("day")) as Map<string, unknown>;
+    for (const { repository, day } of await newestMeasuredDays(metric.model)) {
+      const held = projected.get(repository);
+      if (held == null || day > isoDay(held)) return true;
+    }
   }
   return false;
 }
 
 /**
- * The newest day one comparison table has a row for, as `YYYY-MM-DD`.
+ * The newest day one comparison table has a row for, as `YYYY-MM-DD`, per repository.
  *
  * Joined through `pull_requests` because the comparison tables carry no date
  * of their own — the same join `CompareRun.dailyRollup` makes, and on the same
  * indexed column.
  */
-async function newestMeasuredDay(model: (typeof PARITY_METRICS)[number]["model"]): Promise<string | null> {
-  const [row] = (await model
+async function newestMeasuredDays(
+  model: (typeof PARITY_METRICS)[number]["model"],
+): Promise<{ repository: string; day: string }[]> {
+  return (await model
     .fullRuns()
     .joins(
       "INNER JOIN pull_requests p ON p.merge_commit_sha = " +
         `${model.tableName}.merge_commit_sha`,
     )
     .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
-    .select("MAX(substr(p.merged_at, 1, 10)) AS day")
-    .toArray()) as unknown as { day: string | null }[];
-  return row?.day ?? null;
+    .group(`${model.tableName}.repository`)
+    .select(`${model.tableName}.repository`, "MAX(substr(p.merged_at, 1, 10)) AS day")
+    .toArray()) as unknown as { repository: string; day: string }[];
 }
 
 /**

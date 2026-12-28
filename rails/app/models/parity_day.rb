@@ -15,6 +15,15 @@ class ParityDay < Hub
     maximum(:day)&.iso8601
   end
 
+  # The name one repository's package is charted under. trails' packages, its
+  # synthetic `all` totals included, keep their own, and so does a package named
+  # after its repository (`sidekiq`). Any other is `<repo>/<package>`, so another
+  # repository's `all` is a line of its own and never part of trails'.
+  def self.series_name(repository, package)
+    repo = repository.split("/").last
+    repository == Stats::TRAILS_REPOSITORY || package == repo ? package : "#{repo}/#{package}"
+  end
+
   # Rebuild the projection, replacing each metric's rows in one transaction.
   def self.refresh_from_stats
     rows = 0
@@ -30,7 +39,7 @@ class ParityDay < Hub
       records = rolled.map do |r|
         attrs = r.attributes
         metric.measure(attrs).merge(
-          metric: metric.key, package: attrs["package"], day: attrs["day"], pr_number: attrs["pr_number"].to_i,
+          metric: metric.key, repository: attrs["repository"], package: series_name(attrs["repository"], attrs["package"]), day: attrs["day"], pr_number: attrs["pr_number"].to_i,
           gaps: gaps.any? ? gaps.to_h { |g| [ g, attrs[g].to_i ] } : nil, created_at: now, updated_at: now
         )
       end
@@ -44,22 +53,23 @@ class ParityDay < Hub
     { metrics: metrics, rows: rows }
   end
 
-  # Whether the projection is behind, per metric, against the newest day each
-  # comparison table actually measured.
+  # Whether the projection is behind, per metric and repository, against the
+  # newest day each comparison table actually measured.
   def self.stale?
     return true if none?
     ParityMetric.all.any? do |metric|
-      measured = newest_measured_day(metric.model)
-      next false if measured.nil?
-      projected = where(metric: metric.key).maximum(:day)
-      projected.nil? || measured > projected.iso8601
+      projected = where(metric: metric.key).group(:repository).maximum(:day)
+      newest_measured_days(metric.model).any? do |repository, day|
+        projected[repository].nil? || day > projected[repository].iso8601
+      end
     end
   end
 
-  def self.newest_measured_day(model)
+  # `{ repository => "YYYY-MM-DD" }`.
+  def self.newest_measured_days(model)
     model.full_runs.joins("INNER JOIN pull_requests p ON p.merge_commit_sha = #{model.table_name}.merge_commit_sha")
          .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
-         .pick(Arel.sql("MAX(substr(p.merged_at, 1, 10))"))
+         .group("#{model.table_name}.repository").maximum(Arel.sql("substr(p.merged_at, 1, 10)"))
   end
 
   # Refresh if stale and nobody else is. The lock and the refresh share one

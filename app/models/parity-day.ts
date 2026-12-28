@@ -8,6 +8,7 @@ import {
   numeratorColumn,
   type ParityMetricDefinition,
 } from "./parity-metric.ts";
+import { TRAILS_REPOSITORY } from "./stats.ts";
 import type { Relation } from "@blazetrails/activerecord";
 
 /** How many rows go into one `upsertAll` statement. */
@@ -64,7 +65,7 @@ export class ParityDay extends Hub {
    * Rebuild the projection from the stats database.
    *
    * Reads through `CompareRun.dailyRollup` — the window-function Relation that
-   * already produces one row per (package, day) — and replaces that metric's
+   * already produces one row per (repository, package, day) — and replaces that metric's
    * rows with what it produced, inside ONE TRANSACTION per metric.
    *
    * Replace rather than upsert-only, and that is the difference between this
@@ -104,7 +105,8 @@ export class ParityDay extends Hub {
         const { matched, total, percent } = measureRow(record, metric);
         return {
           metric: metric.key,
-          package: String(record.package),
+          repository: String(record.repository),
+          package: seriesName(String(record.repository), String(record.package)),
           day: String(record.day),
           pr_number: Number(record.pr_number ?? 0),
           matched,
@@ -132,6 +134,17 @@ export class ParityDay extends Hub {
 
     return { metrics, rows };
   }
+}
+
+/**
+ * The name one repository's package is charted under. trails' packages, its
+ * synthetic `all` totals included, keep their own, and so does a package named
+ * after its repository (`sidekiq`). Any other is `<repo>/<package>`, so another
+ * repository's `all` is a line of its own and never part of trails'.
+ */
+export function seriesName(repository: string, name: string): string {
+  const repo = repository.slice(repository.indexOf("/") + 1);
+  return repository === TRAILS_REPOSITORY || name === repo ? name : `${repo}/${name}`;
 }
 
 /**

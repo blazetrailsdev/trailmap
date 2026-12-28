@@ -359,7 +359,8 @@ package, because the no-stats answer is `{"error": …}`, which satisfies a loos
 
 `/packages/:name` shows the package's `packages/<pkg>/parity.config.ts`, read
 from a local trails checkout (`lib/package-parity-config.ts`). `TRAILS_DIR`
-names it. Unset, it is `trails/` beside the tasks checkout, which is
+names it (a package of another repository links its file on GitHub instead).
+Unset, it is `trails/` beside the tasks checkout, which is
 `/home/dean/github/blazetrailsdev/trails` on the box, inside the parent-directory
 mount from "First-time setup". So production needs no new mount and no variable.
 

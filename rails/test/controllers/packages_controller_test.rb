@@ -53,6 +53,20 @@ class PackagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 4, listed(kind: "bogus").size
   end
 
+  test "lists the packages of every repository's newest commit, each with its own repository's numbers" do
+    repository = "blazetrailsdev/sidekiq"
+    PackageMeta.create!(repository: repository, merge_commit_sha: "side1", pr_number: 1, package: "sidekiq", rails_counterpart: "sidekiq")
+    PackageMeta.create!(repository: repository, merge_commit_sha: "side0", pr_number: 0, package: "retired")
+    PullRequest.create!(repository: repository, number: 1, merge_commit_sha: "side1", merged_at: "2025-01-01")
+    ApiCompareStat.create!(repository: repository, merge_commit_sha: "side1", pr_number: 1, package: "sidekiq", matched: 45, total: 50, percent: 90)
+    ApiCompareStat.create!(repository: repository, merge_commit_sha: "side1", pr_number: 900, package: "arel", matched: 1, total: 1000, percent: 0.1)
+    assert_equal %w[actionpack activerecord arel ruby-compat sidekiq], listed
+    assert_includes response.body, "45 / 50"
+    assert_includes response.body, "9 / 10"
+    assert_not_includes response.body, "1 / 1,000"
+    assert_equal 1, response.body.scan("since 2025-01-01").size
+  end
+
   test "sorts by each metric, unmeasured packages last in either direction" do
     assert_equal %w[ruby-compat arel actionpack activerecord], listed(view: "table", sort: "combined")
     assert_equal %w[actionpack arel ruby-compat activerecord], listed(view: "table", sort: "combined", dir: "asc")

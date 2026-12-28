@@ -650,7 +650,7 @@ function renderTable(host) {
   var rows = [];
   (data.series || []).forEach(function (s) {
     s.points.forEach(function (p) {
-      rows.push({ date: p.date, pkg: s.package, metric: s.metric, p: p });
+      rows.push({ date: p.date, pkg: s.package, repo: s.repository, metric: s.metric, p: p });
     });
   });
   rows.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
@@ -664,7 +664,7 @@ function renderTable(host) {
         gaps.map(function (g) {
           return '<td class="num">' + (has.indexOf(g) < 0 ? '<span class="muted">—</span>' : fmtNum((r.p.gaps || {})[g] || 0)) + '</td>';
         }).join('') +
-        '<td class="num"><a href="https://github.com/blazetrailsdev/trails/pull/' + r.p.pr + '" target="_blank">#' + r.p.pr + '</a></td></tr>';
+        '<td class="num"><a href="https://github.com/' + esc(r.repo) + '/pull/' + r.p.pr + '" target="_blank">#' + r.p.pr + '</a></td></tr>';
     }).join('') + '</tbody></table></div>';
 }
 

@@ -37,11 +37,12 @@
  * Compared: the offered metric list, each metric's gap columns, the package
  * list, the refusals, and every series point — date, PR, percent, matched,
  * total and each gap count. A difference in any of them is a difference in
- * what the page would draw.
+ * what the page would draw. ringo charts trails alone, so another repository's
+ * packages, which only trailmap offers, are left out of the package list.
  */
 
 import { argv, Dir, env, exit, getChildProcessAsync, getFs, getPath, setEnv } from "@blazetrails/ruby-compat";
-import { Stats } from "../app/models/stats.ts";
+import { Stats, TRAILS_REPOSITORY } from "../app/models/stats.ts";
 import { ParityDay } from "../app/models/parity-day.ts";
 import { ApplicationController } from "../app/controllers/application-controller.ts";
 import { ParityGraphsController } from "../app/controllers/parity-graphs-controller.ts";
@@ -75,7 +76,7 @@ interface Payload {
   packages?: string[];
   unknown_packages?: string[] | null;
   max_packages?: number;
-  series?: { metric: string; package: string; points: Record<string, unknown>[] }[];
+  series?: { metric: string; package: string; repository?: string; points: Record<string, unknown>[] }[];
   error?: string;
 }
 
@@ -233,6 +234,12 @@ function list(value: string[] | null | undefined): string[] {
   return value ?? [];
 }
 
+/** Which of `names` trailmap charts from a repository other than trails. */
+async function otherRepositories(names: string[], metrics: string): Promise<Set<string>> {
+  const { series } = await fetchJson(trailmapBase, "/graphs/parity/data", { metrics, packages: names.join(","), days: "all" });
+  return new Set((series ?? []).filter((s) => s.repository !== TRAILS_REPOSITORY).map((s) => s.package));
+}
+
 const fromFixture = fixture ? await fixtureAnswers() : null;
 if (fromFixture !== null && selfTest) {
   const point = fromFixture.mine.flatMap((p) => p.series ?? []).flatMap((series) => series.points)[0];
@@ -259,7 +266,9 @@ for (const [at, query] of CASES.entries()) {
   }
 
   check(`[${name}] metrics_selected`, mine.metrics_selected, theirs.metrics_selected);
-  check(`[${name}] packages`, mine.packages, theirs.packages);
+  const extra = (mine.packages ?? []).filter((pkg) => !theirs.packages?.includes(pkg));
+  const others = extra.length > 0 && !fixture ? await otherRepositories(extra.slice(0, 8), query.metrics) : new Set<string>();
+  check(`[${name}] packages`, mine.packages?.filter((pkg) => !others.has(pkg)), theirs.packages);
   check(`[${name}] unknown_packages`, list(mine.unknown_packages), list(theirs.unknown_packages));
   check(`[${name}] max_packages`, mine.max_packages, theirs.max_packages);
 

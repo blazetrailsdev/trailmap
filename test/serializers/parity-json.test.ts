@@ -92,6 +92,16 @@ describe("serializeParitySeries", () => {
     });
   });
 
+  it("names the repository each series' PR numbers are of", () => {
+    const point = { day: "2026-10-10", pr_number: 1, matched: 1, total: 2, percent: 50 };
+    const series = serializeParitySeries(
+      [projected({ ...point, package: "arel", repository: "blazetrailsdev/trails" }), projected({ ...point, package: "sidekiq", repository: "blazetrailsdev/sidekiq" })],
+      "api",
+      ["sidekiq", "arel"],
+    );
+    expect(series.map((s) => [s.package, s.repository])).toEqual([["sidekiq", "blazetrailsdev/sidekiq"], ["arel", "blazetrailsdev/trails"]]);
+  });
+
   it("carries the gap counts a row stored, and omits the key when it stored none", () => {
     const [withGaps] = serializeParitySeries(
       [

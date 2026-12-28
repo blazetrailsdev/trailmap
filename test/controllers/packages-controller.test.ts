@@ -111,6 +111,25 @@ describe("PackagesController", () => {
     expect(listed(await index({ kind: "bogus" }))).toHaveLength(4);
   });
 
+  it("lists the packages of every repository's newest commit, each with its own repository's numbers", async () => {
+    // Sidekiq's PR numbers are lower than trails' for `sidekiq`, and higher for a key both measure.
+    await stats(
+      `INSERT INTO package_meta (repository, merge_commit_sha, pr_number, package, rails_counterpart)
+       VALUES ('blazetrailsdev/sidekiq', 'side1', 1, 'sidekiq', 'sidekiq'), ('blazetrailsdev/sidekiq', 'side0', 0, 'retired', NULL)`,
+    );
+    await stats("INSERT INTO pull_requests (repository, number, merge_commit_sha, merged_at) VALUES ('blazetrailsdev/sidekiq', 1, 'side1', '2025-01-01')");
+    await stats(
+      `INSERT INTO api_compare_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent)
+       VALUES ('blazetrailsdev/sidekiq', 'side1', 1, 'sidekiq', 45, 50, 90), ('blazetrailsdev/sidekiq', 'side1', 900, 'arel', 1, 1000, 0.1)`,
+    );
+    const body = await index();
+    expect(listed(body)).toEqual(["actionpack", "activerecord", "arel", "ruby-compat", "sidekiq"]);
+    expect(body).toContain("45 / 50");
+    expect(body).toContain("9 / 10");
+    expect(body).not.toContain("1 / 1,000");
+    expect(body.split("since 2025-01-01")).toHaveLength(2);
+  });
+
   it("sorts by each metric, unmeasured packages last in either direction", async () => {
     // combined: arel 12/14, actionpack 10/14, ruby-compat 7/8; activerecord none
     expect(listed(await index({ view: "table", sort: "combined" }))).toEqual(["ruby-compat", "arel", "actionpack", "activerecord"]);

@@ -13,6 +13,8 @@ export interface ParityPoint {
 /** One line: one package's standing under one metric. */
 export interface ParitySeries {
   metric: string;
+  /** `owner/repo`, which the points' PR numbers are of. ringo's answer has no such field. */
+  repository: string;
   package: string;
   points: ParityPoint[];
 }
@@ -45,7 +47,7 @@ export function serializeParitySeries(
   metricKey: string,
   packages: string[],
 ): ParitySeries[] {
-  const byPackage = new Map<string, ParityPoint[]>();
+  const byPackage = new Map<string, { repository: string; points: ParityPoint[] }>();
 
   for (const row of rows) {
     const point: ParityPoint = {
@@ -59,14 +61,14 @@ export function serializeParitySeries(
     // ringo's JSON does for the derived metrics.
     if (row.gaps != null && Object.keys(row.gaps).length > 0) point.gaps = row.gaps;
 
-    const points = byPackage.get(row.package);
-    if (points) points.push(point);
-    else byPackage.set(row.package, [point]);
+    const series = byPackage.get(row.package);
+    if (series) series.points.push(point);
+    else byPackage.set(row.package, { repository: row.repository, points: [point] });
   }
 
   return packages
     .filter((pkg) => byPackage.has(pkg))
-    .map((pkg) => ({ metric: metricKey, package: pkg, points: byPackage.get(pkg)! }));
+    .map((pkg) => ({ metric: metricKey, package: pkg, ...byPackage.get(pkg)! }));
 }
 
 /**

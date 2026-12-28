@@ -1,6 +1,7 @@
 import { compareKeys } from "./concerns/compare-keys.ts";
 import { gateNote } from "./concerns/gate-coverage.ts";
 import { Stats } from "./stats.ts";
+import type { Relation } from "@blazetrails/activerecord";
 
 /**
  * `package_meta`, written by the stats sync from each merged commit's
@@ -15,6 +16,8 @@ export class PackageMeta extends Stats {
 
   // The stats-sync cron owns this schema, so trails-tsc has none to read.
   // Story: trails-tsc-type-models-on-unowned-schema.
+  /** `owner/repo`: the repository `pr_number` and `merge_commit_sha` are of. */
+  declare repository: string;
   declare merge_commit_sha: string;
   declare pr_number: number;
   declare package: string;
@@ -33,6 +36,13 @@ export class PackageMeta extends Stats {
 
   /** What a page shows for a gate with no figure, or null when `coverage` has no reason. */
   declare gateNote: typeof gateNote;
+
+  /** The packages of each repository's newest synced commit: PR numbers compare within one repository only. */
+  static latest(): Relation<PackageMeta> {
+    return PackageMeta.where(
+      "(repository, pr_number) IN (SELECT repository, MAX(pr_number) FROM package_meta GROUP BY repository)",
+    ) as Relation<PackageMeta>;
+  }
 
   static {
     this.prototype.compareKeys = compareKeys;

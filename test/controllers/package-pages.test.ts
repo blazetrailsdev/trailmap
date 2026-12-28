@@ -276,6 +276,71 @@ export default {
   });
 });
 
+describe("a package of another repository", () => {
+  const SIDEKIQ = "'blazetrailsdev/sidekiq'";
+
+  beforeEach(async () => {
+    for (const sql of [
+      `INSERT INTO package_meta (repository, merge_commit_sha, pr_number, package, rails_counterpart, claude_md) VALUES
+         (${SIDEKIQ}, 'side1', 1, 'sidekiq', 'sidekiq', 'CLAUDE.md'), (${SIDEKIQ}, 'side1', 1, 'arel', NULL, NULL),
+         (${SIDEKIQ}, 'side0', 0, 'retired', NULL, NULL)`,
+      `INSERT INTO api_compare_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent) VALUES
+         (${SIDEKIQ}, 'side0', 0, 'sidekiq', 40, 50, 80.0), (${SIDEKIQ}, 'side1', 1, 'sidekiq', 45, 50, 90.0), (${SIDEKIQ}, 'side1', 900, 'arel', 1, 1000, 0.1),
+         ('blazetrailsdev/trails', 'sha2', 2, 'sidekiq', 1, 1000, 0.1)`,
+      `INSERT INTO package_mark_stats (repository, merge_commit_sha, pr_number, package, mark, value, matched, total) VALUES
+         (${SIDEKIQ}, 'side1', 1, 'sidekiq', 'params', NULL, 31, 32), (${SIDEKIQ}, 'side1', 900, 'arel', 'params', NULL, 1, 1000),
+         ('blazetrailsdev/trails', 'sha2', 2, 'sidekiq', 'params', NULL, 1, 1000)`,
+      `INSERT INTO package_tag_stats (repository, merge_commit_sha, pr_number, package, tag, receipt, count) VALUES
+         (${SIDEKIQ}, 'side1', 1, 'sidekiq', '@noRailsEquivalent', 'PERMANENT', 1)`,
+      `INSERT INTO package_tag_sites (repository, merge_commit_sha, pr_number, package, tag, receipt, file, line) VALUES
+         (${SIDEKIQ}, 'side1', 1, 'sidekiq', '@noRailsEquivalent', 'PERMANENT', 'lib/a.ts', 12)`,
+      `INSERT INTO package_skip_tests (repository, merge_commit_sha, pr_number, package, file, test_name, cited_anchor) VALUES
+         (${SIDEKIQ}, 'side1', 1, 'sidekiq', 'test/csv.test.ts', 'can be resumed', 'async')`,
+      `INSERT INTO claude_md_sections (repository, merge_commit_sha, pr_number, file, heading, anchor, lede) VALUES
+         (${SIDEKIQ}, 'side1', 1, 'CLAUDE.md', 'Async', 'async', 'Every promise is owned')`,
+      `INSERT INTO package_file_stats (repository, merge_commit_sha, pr_number, package, rails_file, ts_file, methods_matched, methods_missing, tests_matched, tests_total) VALUES
+         (${SIDEKIQ}, 'side1', 1, 'sidekiq', 'sidekiq/job.rb', 'sidekiq/job.ts', 5, 4, 0, 0)`,
+    ])
+      await stats(sql);
+  });
+
+  it("shows its own gates and links its own repository's PR, files and parity config", async () => {
+    const body = await page("show", { name: "sidekiq" });
+    expect(body).toContain('as of <a href="https://github.com/blazetrailsdev/sidekiq/pull/1">sidekiq#1</a>');
+    expect(body).toContain('href="https://github.com/blazetrailsdev/sidekiq/blob/side1/CLAUDE.md"');
+    expect(body).toContain('<a href="https://github.com/blazetrailsdev/sidekiq/blob/side1/parity.config.ts"><code>parity.config.ts</code></a> in blazetrailsdev/sidekiq.');
+    expect(body).toContain("by merged sidekiq PR");
+    expect(body).toContain("45 / 50");
+    expect(body).toContain("31 / 32");
+    expect(body).toContain("<code>sidekiq/job.rb</code>");
+    expect(body).not.toContain("1 / 1,000");
+    expect(body).not.toContain("github.com/blazetrailsdev/trails/");
+  });
+
+  it("shows its receipts, marks, skips and sections, linked to its own repository", async () => {
+    const body = await page("deviations", { name: "sidekiq" });
+    expect(body).toContain('at <a href="https://github.com/blazetrailsdev/sidekiq/commit/side1">');
+    expect(body).toContain('href="https://github.com/blazetrailsdev/sidekiq/blob/side1/lib/a.ts#L12"');
+    expect(body).toContain('href="https://github.com/blazetrailsdev/sidekiq/blob/side1/CLAUDE.md#async">Async</a>');
+    expect(body).toContain("<code>params</code></td><td><strong>31 / 32</strong>");
+    expect(body).toContain("can be resumed");
+    expect(body).not.toContain("github.com/blazetrailsdev/trails/");
+  });
+
+  it("changes nothing on a trails package's pages, even one of the same name", async () => {
+    const show = await page("show", { name: "arel" });
+    expect(show).toContain('as of <a href="https://github.com/blazetrailsdev/trails/pull/2">trails#2</a>');
+    expect(show).toContain("50 / 100");
+    expect(show).toContain("9 / 10");
+    expect(show).not.toContain("1 / 1,000");
+    expect(await page("deviations", { name: "arel" })).toContain("<code>params</code></td><td><strong>9 / 10</strong>");
+  });
+
+  it("keeps the page of a package its repository has dropped", async () => {
+    expect(await page("show", { name: "retired" })).toContain("sidekiq#0</a>");
+  });
+});
+
 describe("PackagesController#work", () => {
   it("groups stories by RFC, ready first, done collapsed", async () => {
     const body = await page("work", { name: "arel" });

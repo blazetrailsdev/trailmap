@@ -140,6 +140,21 @@ describe.skipIf(!hasHubTestDatabase())("refreshProjectionIfStale", () => {
     }
   });
 
+  it("is stale for a repository it has not projected, though trails has a newer day", async () => {
+    await refreshProjectionIfStale();
+    await stats("INSERT INTO pull_requests (repository, number, merge_commit_sha, merged_at) VALUES ('blazetrailsdev/sidekiq', 1, 'side1', '2026-05-02T09:00:00Z')");
+    await stats(
+      "INSERT INTO api_compare_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent) VALUES ('blazetrailsdev/sidekiq', 'side1', 1, 'sidekiq', 1, 2, 50)",
+    );
+    try {
+      expect(await refreshProjectionIfStale()).toEqual({ ran: true, rows: SEEDED_ROWS + 1 });
+      expect(await projectionIsStale()).toBe(false);
+    } finally {
+      await stats("DELETE FROM api_compare_stats WHERE repository = 'blazetrailsdev/sidekiq'");
+      await stats("DELETE FROM pull_requests WHERE repository = 'blazetrailsdev/sidekiq'");
+    }
+  });
+
   it("is stale when the newest day a run measured is missing from the projection", async () => {
     await refreshProjectionIfStale();
     expect(await projectionIsStale()).toBe(false);

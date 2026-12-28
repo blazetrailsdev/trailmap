@@ -254,4 +254,63 @@ class PackagePagesTest < ActionDispatch::IntegrationTest
     get "/packages"
     assert_includes response.body, '<span class="muted">no data</span>'
   end
+
+  def sidekiq!
+    [ [ "sidekiq", "sidekiq", "CLAUDE.md" ], [ "arel", nil, nil ] ].each do |package, counterpart, claude_md|
+      PackageMeta.create!(repository: "blazetrailsdev/sidekiq", merge_commit_sha: "side1", pr_number: 1, package: package,
+                          rails_counterpart: counterpart, claude_md: claude_md)
+    end
+    PackageMeta.create!(repository: "blazetrailsdev/sidekiq", merge_commit_sha: "side0", pr_number: 0, package: "retired")
+    ApiCompareStat.create!(repository: "blazetrailsdev/sidekiq", merge_commit_sha: "side0", pr_number: 0, package: "sidekiq", matched: 40, total: 50, percent: 80)
+    [ [ "blazetrailsdev/sidekiq", "side1", 1, "sidekiq", 45, 50 ], [ "blazetrailsdev/sidekiq", "side1", 900, "arel", 1, 1000 ],
+      [ "blazetrailsdev/trails", "sha2", 2, "sidekiq", 1, 1000 ] ].each do |repository, sha, pr, package, matched, total|
+      row = { repository: repository, merge_commit_sha: sha, pr_number: pr, package: package, matched: matched, total: total }
+      ApiCompareStat.create!(**row, percent: 90)
+      PackageMarkStat.create!(**row, mark: "params")
+    end
+    key = { repository: "blazetrailsdev/sidekiq", merge_commit_sha: "side1", pr_number: 1, package: "sidekiq" }
+    PackageTagStat.create!(**key, tag: "@noRailsEquivalent", receipt: "PERMANENT", count: 1)
+    PackageTagSite.create!(**key, tag: "@noRailsEquivalent", receipt: "PERMANENT", file: "lib/a.ts", line: 12)
+    PackageSkipTest.create!(**key, file: "test/csv.test.ts", test_name: "can be resumed", cited_anchor: "async")
+    ClaudeMdSection.create!(**key.except(:package), file: "CLAUDE.md", heading: "Async", anchor: "async", lede: "Every promise is owned")
+    PackageFileStat.create!(**key, rails_file: "sidekiq/job.rb", ts_file: "sidekiq/job.ts", methods_matched: 5, methods_missing: 4, tests_matched: 0, tests_total: 0)
+  end
+
+  test "a package of another repository shows its own gates and links its own repository" do
+    sidekiq!
+    body = page("/packages/sidekiq")
+    assert_includes body, 'as of <a href="https://github.com/blazetrailsdev/sidekiq/pull/1">sidekiq#1</a>'
+    assert_includes body, 'href="https://github.com/blazetrailsdev/sidekiq/blob/side1/CLAUDE.md"'
+    assert_includes body, '<a href="https://github.com/blazetrailsdev/sidekiq/blob/side1/parity.config.ts"><code>parity.config.ts</code></a> in blazetrailsdev/sidekiq.'
+    assert_includes body, "by merged sidekiq PR"
+    assert_includes body, "45 / 50"
+    assert_includes body, "<code>sidekiq/job.rb</code>"
+    assert_not_includes body, "1 / 1,000"
+    assert_not_includes body, "github.com/blazetrailsdev/trails/"
+  end
+
+  test "a package of another repository shows its receipts, marks, skips and sections" do
+    sidekiq!
+    body = page("/packages/sidekiq/deviations")
+    assert_includes body, 'at <a href="https://github.com/blazetrailsdev/sidekiq/commit/side1">'
+    assert_includes body, 'href="https://github.com/blazetrailsdev/sidekiq/blob/side1/lib/a.ts#L12"'
+    assert_includes body, 'href="https://github.com/blazetrailsdev/sidekiq/blob/side1/CLAUDE.md#async">Async</a>'
+    assert_includes body, "<code>params</code></td><td><strong>45 / 50</strong>"
+    assert_includes body, "can be resumed"
+    assert_not_includes body, "github.com/blazetrailsdev/trails/"
+  end
+
+  test "another repository changes nothing on a trails package's pages, even one of the same name" do
+    sidekiq!
+    body = page("/packages/arel")
+    assert_includes body, 'as of <a href="https://github.com/blazetrailsdev/trails/pull/2">trails#2</a>'
+    assert_includes body, "50 / 100"
+    assert_not_includes body, "1 / 1,000"
+    assert_includes page("/packages/arel/deviations"), "<code>params</code></td><td><strong>9 / 10</strong>"
+  end
+
+  test "keeps the page of a package its repository has dropped" do
+    sidekiq!
+    assert_includes page("/packages/retired"), "sidekiq#0</a>"
+  end
 end

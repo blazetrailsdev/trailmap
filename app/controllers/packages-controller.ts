@@ -7,6 +7,7 @@ import { CompareRun } from "../models/compare-run.ts";
 import { ApiComparePrivatesStat } from "../models/api-compare-privates-stat.ts";
 import { Event } from "../models/event.ts";
 import { Story } from "../models/story.ts";
+import { TRAILS_REPOSITORY } from "../models/stats.ts";
 import { Rfc } from "../models/rfc.ts";
 import { StoryPath } from "../models/story-path.ts";
 import { PackageTagStat } from "../models/package-tag-stat.ts";
@@ -88,8 +89,10 @@ export function combinedRatio(api: Ratio | null, tests: Ratio | null): Ratio | n
   return sumRatios([api, tests].filter((r) => r !== null));
 }
 
-/** Where a synced commit's file is read on GitHub. */
-const TRAILS_BLOB = "https://github.com/blazetrailsdev/trails/blob";
+/** Where a synced commit's files are read on GitHub. */
+function blobUrl(meta: PackageMeta): string {
+  return `https://github.com/${meta.repository}/blob/${meta.merge_commit_sha}`;
+}
 
 /** The retired catch-all bucket, attributed per story by `touchingPackage`. */
 const CATCH_ALL_BUCKET = "0023-surfaced-deviations";
@@ -189,16 +192,27 @@ function markLatest(
   return `${row.matched ?? 0} / ${row.total}`;
 }
 
-/** The latest `package_meta` row naming `name`, or a 404. */
+/**
+ * The latest `package_meta` row naming `name`, or a 404. A package its
+ * repository has since dropped keeps its page. Were two repositories to list
+ * one name, trails' package would have the page.
+ */
 async function latestMeta(name: string): Promise<PackageMeta> {
-  const meta = (await hasPackageData())
-    ? await PackageMeta.where({ package: name }).order({ pr_number: "desc" }).first()
-    : null;
-  if (meta == null) throw new RecordNotFound(`No package ${name}`);
+  const find = async (metas: Relation<PackageMeta>): Promise<PackageMeta | undefined> => {
+    const found = await metas.where({ package: name }).order({ pr_number: "desc" }).toArray();
+    return found.find((meta) => meta.repository === TRAILS_REPOSITORY) ?? found[0];
+  };
+  const meta = (await hasPackageData()) ? ((await find(PackageMeta.latest())) ?? (await find(PackageMeta.all()))) : undefined;
+  if (meta === undefined) throw new RecordNotFound(`No package ${name}`);
   return meta;
 }
 
-/** Each compare key's result on the latest merge commit that measured it, with that commit's PR. */
+/** A package or compare key as one repository's: the key of the maps below. */
+function repoKey(repository: string, name: string): string {
+  return `${repository} ${name}`;
+}
+
+/** Each compare key's (`repoKey`) result on the latest merge commit that measured it, with that commit's PR. */
 async function latestRatios(
   model: typeof CompareRun,
 ): Promise<Map<string, Ratio & { pr: number }>> {
@@ -211,21 +225,21 @@ async function latestRatios(
     .toArray();
   return new Map(
     rows.map((row) => [
-      row.package,
+      repoKey(row.repository, row.package),
       { matched: row.matched, total: row.total, percent: row.percent, pr: row.pr_number },
     ]),
   );
 }
 
-/** Each key's first merge date in `model`'s table, as `YYYY-MM-DD`. */
+/** Each key's (`repoKey`) first merge date in `model`'s table, as `YYYY-MM-DD`. */
 async function firstMerged(model: Relation<CompareRun> | Relation<PackageMeta>): Promise<Map<string, string>> {
   const table = model.tableName!;
   const firsts = (await model
     .joins(`JOIN pull_requests p ON p.merge_commit_sha = ${table}.merge_commit_sha`)
     .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
-    .group(`${table}.package`)
-    .minimum("p.merged_at")) as Map<string, string>;
-  return new Map([...firsts].map(([key, at]) => [key, String(at).slice(0, 10)]));
+    .group(`${table}.repository`, `${table}.package`)
+    .minimum("p.merged_at")) as Map<[string, string], string>;
+  return new Map([...firsts].map(([[repository, name], at]) => [repoKey(repository, name), String(at).slice(0, 10)]));
 }
 
 /**
@@ -253,11 +267,11 @@ function ratioFor(ratios: Map<string, Ratio & { pr: number }>, keys: string[]): 
 }
 
 /**
- * `/packages` — every trails package (RFC 0222), as cards by name or as a
- * table sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails
- * counterparts or trails-only. The package list is the latest `package_meta`
- * commit's, not the compare tables', so a package no comparison measures is
- * still listed and says "no data".
+ * `/packages` — every synced repository's packages (RFC 0222), as cards by name
+ * or as a table sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails
+ * counterparts or trails-only. The package list is each repository's latest
+ * `package_meta` commit's, not the compare tables', so a package no comparison
+ * measures is still listed and says "no data".
  */
 export class PackagesController extends ApplicationController {
   async index(): Promise<void> {
@@ -265,19 +279,14 @@ export class PackagesController extends ApplicationController {
     const { byPackage, unattributed } = await Story.openCountsByPackage();
     const packageData = await hasPackageData();
     if (packageData) {
-      const latest = await PackageMeta.order({ pr_number: "desc" }).first();
-      const metas = latest
-        ? await PackageMeta.where({ merge_commit_sha: latest.merge_commit_sha })
-            .order("package")
-            .toArray()
-        : [];
+      const metas = await PackageMeta.latest().order("package", "repository").toArray();
       const api = await latestRatios(ApiCompareStat);
       const tests = await latestRatios(TestCompareStat);
       const measured = [...(await firstMerged(ApiCompareStat.fullRuns())), ...(await firstMerged(TestCompareStat.fullRuns()))];
       const listed = await firstMerged(PackageMeta.all());
       for (const meta of metas) {
         const name = String(meta.package);
-        const keys = meta.compareKeys();
+        const keys = meta.compareKeys().map((key) => repoKey(meta.repository, key));
         const firsts = measured.filter(([key]) => keys.includes(key)).map(([, at]) => at).sort();
         const apiRatio = ratioFor(api, keys);
         const testsRatio = ratioFor(tests, keys);
@@ -290,7 +299,7 @@ export class PackagesController extends ApplicationController {
           testsNote: meta.gateNote("tests"),
           combined: combinedRatio(apiRatio, testsRatio),
           openStories: byPackage.get(name) ?? 0,
-          created: firsts[0] ?? listed.get(name) ?? null,
+          created: firsts[0] ?? listed.get(repoKey(meta.repository, name)) ?? null,
         });
       }
     }
@@ -343,19 +352,19 @@ export class PackagesController extends ApplicationController {
   async show(): Promise<void> {
     const name = String(this.params.get("name") ?? "");
     const meta = await latestMeta(name);
-    const sha = meta.merge_commit_sha;
+    const { repository, merge_commit_sha: sha } = meta;
     const gates: Gate[] = [];
     for (const gate of GATES) {
       let history: (Ratio & { pr: number })[];
       if (gate.mark) {
-        history = (await PackageMarkStat.where({ package: name, mark: gate.mark }).order("pr_number").toArray())
+        history = (await PackageMarkStat.where({ repository, package: name, mark: gate.mark }).order("pr_number").toArray())
           .filter((row) => row.total != null)
           .map((row) => {
             const matched = row.matched ?? 0;
             return { pr: row.pr_number, matched, total: row.total!, percent: row.total! > 0 ? Math.round((matched * 1000) / row.total!) / 10 : 0 };
           });
       } else {
-        const rows = await gate.model!.fullRuns().where({ package: meta.compareKeys() }).order("pr_number").toArray();
+        const rows = await gate.model!.fullRuns().where({ repository, package: meta.compareKeys() }).order("pr_number").toArray();
         const byPr = new Map<number, Ratio[]>();
         for (const row of rows) {
           const matched = gate.assertions ? row.matched - ((row as TestCompareStat).assertion_count_mismatch ?? 0) : row.matched;
@@ -419,7 +428,7 @@ export class PackagesController extends ApplicationController {
         name,
         meta,
         sha,
-        blob: `${TRAILS_BLOB}/${sha}`,
+        blob: blobUrl(meta),
         measured,
         unmeasured: gates
           .filter((gate) => gate.latest === null)
@@ -429,7 +438,8 @@ export class PackagesController extends ApplicationController {
           }),
         percentChart,
         surfaceCharts,
-        parity: await packageParityConfig(name),
+        inTrails: repository === TRAILS_REPOSITORY,
+        parity: repository === TRAILS_REPOSITORY ? await packageParityConfig(name) : null,
         counts,
         rfcs,
         ready,
@@ -496,7 +506,7 @@ export class PackagesController extends ApplicationController {
     }
 
     const history = new Map<string, PackageMarkStat[]>();
-    for (const row of await PackageMarkStat.where({ package: name }).order("pr_number").toArray()) {
+    for (const row of await PackageMarkStat.where({ repository: meta.repository, package: name }).order("pr_number").toArray()) {
       history.set(row.mark, [...(history.get(row.mark) ?? []), row]);
     }
     const marks: MarkRow[] = [...history].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([mark, rows]) => {
@@ -538,8 +548,9 @@ export class PackagesController extends ApplicationController {
     await this.render({
       locals: {
         name,
+        repository: meta.repository,
         sha,
-        blob: `${TRAILS_BLOB}/${sha}`,
+        blob: blobUrl(meta),
         tags,
         sitesByTag,
         marks,

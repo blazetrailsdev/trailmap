@@ -1,5 +1,8 @@
 import { ApplicationRecord } from "./application-record.ts";
 
+/** The repository the framework's own packages are in; a stats row names another when it is another's. */
+export const TRAILS_REPOSITORY = "blazetrailsdev/trails";
+
 /**
  * The base class of everything that lives in the trails stats database — the
  * per-package comparison results the nightly stats-sync cron parses out of

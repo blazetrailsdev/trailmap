@@ -24,6 +24,7 @@ import {
   truncateHub,
 } from "../support/hub-schema.ts";
 import { ParityDay } from "../../app/models/parity-day.ts";
+import { Stats, TRAILS_REPOSITORY } from "../../app/models/stats.ts";
 import { createScratchStatsDatabase, seedApiCompare } from "./stats-schema.ts";
 
 /** The seeded stats rows: two PRs merged on the 1st, one on the 3rd. */
@@ -143,6 +144,37 @@ describe.skipIf(!hasHubTestDatabase())("ParityDay", () => {
       await ParityDay.refreshFromStats();
 
       expect(await ParityDay.where({ metric: "test" }).count()).toBe(1);
+    });
+  });
+
+  describe("another repository's rows", () => {
+    it("are series of their own, and leave trails' lines and its `all` totals as they were", async () => {
+      const adapter = await Stats.connectionPool().leaseConnection();
+      const calls = "INSERT INTO api_calls_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent)";
+      await adapter.execute(`${calls} VALUES ('blazetrailsdev/trails', 'sha12', 12, 'all', 70, 100, 70)`);
+      await ParityDay.refreshFromStats();
+      const trails = () => ParityDay.where({ repository: TRAILS_REPOSITORY }).order("metric", "package", "day").pluck("metric", "package", "day", "pr_number", "matched", "total");
+      const before = await trails();
+      expect(before).toHaveLength(4);
+
+      await adapter.execute("INSERT INTO pull_requests (repository, number, merge_commit_sha, merged_at) VALUES ('blazetrailsdev/sidekiq', 1, 'side1', '2026-05-03T23:00:00Z')");
+      await adapter.execute(
+        `INSERT INTO api_compare_stats (repository, merge_commit_sha, pr_number, package, matched, total, percent)
+         VALUES ('blazetrailsdev/sidekiq', 'side1', 1, 'sidekiq', 45, 50, 90), ('blazetrailsdev/sidekiq', 'side1', 1, 'arel', 1, 9, 11.1)`,
+      );
+      await adapter.execute(`${calls} VALUES ('blazetrailsdev/sidekiq', 'side1', 1, 'all', 3, 4, 75)`);
+      try {
+        await ParityDay.refreshFromStats();
+        expect(await trails()).toEqual(before);
+        expect(await ParityDay.where({ repository: "blazetrailsdev/sidekiq" }).order("package").pluck("metric", "package", "matched")).toEqual([
+          ["api", "sidekiq", 45],
+          ["calls", "sidekiq/all", 3],
+          ["api", "sidekiq/arel", 1],
+        ]);
+      } finally {
+        for (const table of ["api_compare_stats", "pull_requests"]) await adapter.execute(`DELETE FROM ${table} WHERE repository = 'blazetrailsdev/sidekiq'`);
+        await adapter.execute("DELETE FROM api_calls_stats");
+      }
     });
   });
 

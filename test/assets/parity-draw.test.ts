@@ -26,6 +26,28 @@ describe("drawParity", () => {
     expect(life.later).toHaveBeenCalledWith(expect.any(Function), 150);
   });
 
+  it("links each table row to the PR in its series' own repository", async () => {
+    document.body.innerHTML = await cards();
+    const point = { date: "2026-12-27", pr: 3, percent: 94.8, matched: 996, total: 1051 };
+    const series = [["sidekiq", "blazetrailsdev/sidekiq"], ["arel", "blazetrailsdev/trails"]].map(([name, repository]) => ({ metric: "api", package: name, repository, points: [point] }));
+    const answer = { metrics: [{ key: "api", label: "api:compare", gaps: null }], packages: ["arel", "sidekiq"], gaps_by_metric: { api: null }, max_packages: 8, series };
+    vi.spyOn(window, "fetch").mockImplementation(async () => new Response(JSON.stringify(answer)));
+    const { pageLife } = await import("../../app/assets/javascripts/page-life.js");
+    const { drawParity } = await import("../../vendor/ringo/parity-draw.js");
+    const life = pageLife();
+    drawParity(life);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The page opens with its default packages, of which this answer has `arel`.
+    document.querySelector<HTMLElement>('[data-pkg="sidekiq"]')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    document.getElementById("tableToggle")!.click();
+    expect([...document.querySelectorAll('a[href*="/pull/"]')].map((a) => a.getAttribute("href")).sort()).toEqual([
+      "https://github.com/blazetrailsdev/sidekiq/pull/3",
+      "https://github.com/blazetrailsdev/trails/pull/3",
+    ]);
+    life.end();
+  });
+
   it("paints nothing when the page is left while its data is in flight", async () => {
     document.body.innerHTML = await cards();
     let answer: (response: Response) => void = () => {};

@@ -1,6 +1,6 @@
-# `/packages` — every trails package (RFC 0222), as cards by name or as a table
-# sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails counterparts or
-# trails-only. The list is the latest `package_meta` commit's, so a
+# `/packages` — every synced repository's packages (RFC 0222), as cards by name or
+# as a table sorted by `?sort=` in `?dir=`, filtered by `?kind=` to Rails
+# counterparts or trails-only. The list is each repository's latest `package_meta` commit's, so a
 # package no comparison measures is still listed and says "no data".
 class PackagesController < ApplicationController
   Row = Struct.new(:name, :rails_counterpart, :api, :tests, :api_note, :tests_note, :combined, :open_stories, :created, keyword_init: true)
@@ -46,7 +46,6 @@ class PackagesController < ApplicationController
     { key: "trails", label: "trails-only" }
   ].freeze
 
-  TRAILS_BLOB = "https://github.com/blazetrailsdev/trails/blob"
   # The retired catch-all bucket, attributed per story by Story.touching_package.
   CATCH_ALL_BUCKET = "0023-surfaced-deviations"
 
@@ -56,14 +55,13 @@ class PackagesController < ApplicationController
     by_package, @unattributed = Story.open_counts_by_package
     @package_data = package_data?
     if @package_data
-      latest = PackageMeta.order(pr_number: :desc).first
-      metas = latest ? PackageMeta.where(merge_commit_sha: latest.merge_commit_sha).order(:package) : []
+      metas = PackageMeta.latest.order(:package, :repository)
       api = latest_ratios(ApiCompareStat)
       tests = latest_ratios(TestCompareStat)
       measured = first_merged(ApiCompareStat.full_runs).to_a + first_merged(TestCompareStat.full_runs).to_a
       listed = first_merged(PackageMeta)
       rows = metas.map do |meta|
-        keys = meta.compare_keys
+        keys = meta.compare_keys.map { |key| [ meta.repository, key ] }
         api_ratio = ratio_for(api, keys)
         tests_ratio = ratio_for(tests, keys)
         Row.new(name: meta.package, rails_counterpart: meta.rails_counterpart,
@@ -71,7 +69,7 @@ class PackagesController < ApplicationController
                 api_note: meta.gate_note("api"), tests_note: meta.gate_note("tests"),
                 combined: combined_ratio(api_ratio, tests_ratio),
                 open_stories: by_package[meta.package],
-                created: measured.select { |key, _| keys.include?(key) }.map(&:last).min || listed[meta.package])
+                created: measured.select { |key, _| keys.include?(key) }.map(&:last).min || listed[[ meta.repository, meta.package ]])
       end
     end
     @total = rows.size
@@ -93,16 +91,16 @@ class PackagesController < ApplicationController
     @name = params[:name].to_s
     @meta = latest_meta(@name)
     @sha = @meta.merge_commit_sha
-    @blob = "#{TRAILS_BLOB}/#{@sha}"
+    @blob = blob_url(@meta)
     gates = GATES.map do |gate|
       history =
         if gate[:mark]
-          PackageMarkStat.where(package: @name, mark: gate[:mark]).where.not(total: nil).order(:pr_number).map do |row|
+          PackageMarkStat.where(repository: @meta.repository, package: @name, mark: gate[:mark]).where.not(total: nil).order(:pr_number).map do |row|
             matched = row.matched || 0
             { pr: row.pr_number, matched: matched, total: row.total, percent: row.total.positive? ? (matched * 1000.0 / row.total).round / 10.0 : 0 }
           end
         else
-          gate[:model].full_runs.where(package: @meta.compare_keys).order(:pr_number).group_by(&:pr_number).map do |pr, rows|
+          gate[:model].full_runs.where(repository: @meta.repository, package: @meta.compare_keys).order(:pr_number).group_by(&:pr_number).map do |pr, rows|
             ratios = rows.map do |row|
               next { matched: row.matched, total: row.total, percent: row.percent } unless gate[:assertions]
               matched = row.matched - (row.assertion_count_mismatch || 0)
@@ -178,13 +176,14 @@ class PackagesController < ApplicationController
     @name = params[:name].to_s
     meta = latest_meta(@name)
     @sha = meta.merge_commit_sha
-    @blob = "#{TRAILS_BLOB}/#{@sha}"
+    @repository = meta.repository
+    @blob = blob_url(meta)
     key = { merge_commit_sha: @sha, package: @name }
     @tags = PackageTagStat.where(key).order(:tag, :receipt).to_a
     sites = PackageTagSite.where(key).order(:file, :line).to_a
     @sites_by_tag = sites.group_by { |site| "#{site.tag} #{site.receipt}" }
 
-    @marks = PackageMarkStat.where(package: @name).order(:pr_number).group_by(&:mark).sort.map do |mark, rows|
+    @marks = PackageMarkStat.where(repository: @repository, package: @name).order(:pr_number).group_by(&:mark).sort.map do |mark, rows|
       last = rows.last
       MarkRow.new(mark: mark, latest: mark_latest(last, meta.gate_note(mark)),
                   points: sparkline(rows.map { |r| r.value || r.matched || 0 }))
@@ -263,12 +262,13 @@ class PackagesController < ApplicationController
       sum_ratios([ api, tests ].compact)
     end
 
-    # Each key's first merge date in `model`'s table, as `YYYY-MM-DD`.
+    # Each `[repository, key]`'s first merge date in `model`'s table, as
+    # `YYYY-MM-DD`.
     def first_merged(model)
       table = model.table_name
       model.joins("JOIN pull_requests p ON p.merge_commit_sha = #{table}.merge_commit_sha")
            .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
-           .group("#{table}.package").minimum("p.merged_at")
+           .group("#{table}.repository", "#{table}.package").minimum("p.merged_at")
            .transform_values { |at| at.to_s[0, 10] }
     end
 
@@ -293,9 +293,20 @@ class PackagesController < ApplicationController
       "#{row.matched || 0} / #{row.total}"
     end
 
-    # The latest `package_meta` row naming `name`, or a 404.
+    # Where a synced commit's files are read on GitHub.
+    def blob_url(meta)
+      "https://github.com/#{meta.repository}/blob/#{meta.merge_commit_sha}"
+    end
+
+    # The latest `package_meta` row naming `name`, or a 404. A package its
+    # repository has since dropped keeps its page. Were two repositories to list
+    # one name, trails' package would have the page.
     def latest_meta(name)
-      meta = PackageMeta.where(package: name).order(pr_number: :desc).first if package_data?
+      find = lambda do |metas|
+        found = metas.where(package: name).order(pr_number: :desc).to_a
+        found.find { |meta| meta.repository == Stats::TRAILS_REPOSITORY } || found.first
+      end
+      meta = find.(PackageMeta.latest) || find.(PackageMeta.all) if package_data?
       meta or raise ActiveRecord::RecordNotFound, "No package #{name}"
     end
 
@@ -307,7 +318,6 @@ class PackagesController < ApplicationController
       values.each_with_index.map { |v, i| "#{(i * step).round},#{(16 - (v - min) * 16.0 / span).round}" }.join(" ")
     end
 
-    # Each package's matched, total and percent on the latest merge commit that measured it.
     # One ratio for a package whose rows sit under several compare keys
     # (`actionpack`): matched and total summed, the percent recomputed. A
     # single row keeps CI's own percent.
@@ -327,10 +337,12 @@ class PackagesController < ApplicationController
       sum_ratios(found.select { |r| r[:pr] == pr }.map { |r| r.except(:pr) })
     end
 
+    # Each `[repository, key]`'s result on the latest merge commit that measured
+    # it, with that commit's PR.
     def latest_ratios(model)
       table = model.table_name
       model.full_runs
            .where("(repository, package, pr_number) IN (SELECT repository, package, MAX(pr_number) FROM #{table} WHERE scope = 'full' GROUP BY repository, package)")
-           .to_h { |row| [ row.package, row.slice(:matched, :total, :percent).symbolize_keys.merge(pr: row.pr_number) ] }
+           .to_h { |row| [ [ row.repository, row.package ], row.slice(:matched, :total, :percent).symbolize_keys.merge(pr: row.pr_number) ] }
     end
 end

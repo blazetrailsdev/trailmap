@@ -5,7 +5,7 @@
   <div class="pkg-facts">
     <% if @meta.rails_counterpart %><span class="tag">port of <code><%= @meta.rails_counterpart %></code></span><% else %><span class="tag">trails-only</span><% end %>
     <% if @meta.claude_md %><a class="tag" href="<%= @blob %>/<%= @meta.claude_md %>"><code>CLAUDE.md</code></a><% end %>
-    <span class="muted">as of <a href="https://github.com/blazetrailsdev/trails/pull/<%= @meta.pr_number %>">#<%= @meta.pr_number %></a> <code><%= @sha[0, 7] %></code></span>
+    <span class="muted">as of <a href="https://github.com/<%= @meta.repository %>/pull/<%= @meta.pr_number %>"><%= @meta.repository.split("/").last %>#<%= @meta.pr_number %></a> <code><%= @sha[0, 7] %></code></span>
   </div>
 </div>
 
@@ -34,7 +34,7 @@
 
 <% if @percent_chart.series.any? %>
   <div class="card pkg-chart-card">
-    <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged trails PR</span></div>
+    <div class="card-head"><span class="card-title">Parity over time</span><span class="muted">by merged <%= @meta.repository.split("/").last %> PR</span></div>
     <div class="pkg-legend">
       <% @percent_chart.series.each do |s| %><span><i class="key" style="background: var(--s<%= s.slot %>)"></i><%= s.label %></span><% end %>
     </div>
@@ -56,7 +56,11 @@
 <% end %>
 
 <h2 class="section-title">Parity config</h2>
-<div class="empty"><code>parity.config.ts</code> is TypeScript; the Rails app does not read it.</div>
+<% if @meta.repository == Stats::TRAILS_REPOSITORY %>
+  <div class="empty"><code>parity.config.ts</code> is TypeScript; the Rails app does not read it.</div>
+<% else %>
+  <div class="empty"><a href="<%= @blob %>/parity.config.ts"><code>parity.config.ts</code></a> in <%= @meta.repository %>.</div>
+<% end %>
 
 <div class="pkg-columns">
   <div>

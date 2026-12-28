@@ -270,7 +270,7 @@ class EndpointsTest < ActionDispatch::IntegrationTest
     assert_equal({ "api" => %w[misplaced missing] }, body["gaps_by_metric"])
     assert_equal [ "ar" ], body["packages"]
     assert_equal [ "zz" ], body["unknown_packages"]
-    assert_equal [ { "metric" => "api", "package" => "ar", "points" => [
+    assert_equal [ { "metric" => "api", "package" => "ar", "repository" => "blazetrailsdev/trails", "points" => [
       { "date" => "2026-01-01", "pr" => 1, "percent" => 50, "matched" => 1, "total" => 2, "gaps" => { "misplaced" => 1, "missing" => 0 } }
     ] } ], body["series"]
   end
