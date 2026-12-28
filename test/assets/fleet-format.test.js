@@ -26,6 +26,8 @@ import {
   agentPill,
   controlOutcome,
   controlRequest,
+  cpuPill,
+  loopModelsView,
   REV_EMOJI,
   WORK_EMOJI,
   activeFixers,
@@ -1429,6 +1431,54 @@ describe("a provider status pill", () => {
 
   it("is red with ringo's error when the feed could not be read", () => {
     expect(statusFeedPill(claude, { state: "unknown", lastError: "timeout" }, now)).toMatchObject({ state: "off", ok: false, title: "status.claude.com: timeout" });
+  });
+});
+
+describe("the host CPU pill", () => {
+  const now = Date.parse("2026-10-15T12:00:00Z");
+  const reading = { hot: false, busyPct: 41.6, load1: 9.04, load5: 12.4, load15: 11, cores: 24 };
+
+  it("is healthy below ringo's hot mark, and asks for attention at it", () => {
+    expect(cpuPill(reading, now)).toEqual({
+      hidden: false, state: "on", ok: true, label: "CPU 42% · load 12/24",
+      title: "host CPU 41.6% busy over 5 min\nload 9.0 / 12.4 / 11.0 (1, 5, 15 min) on 24 cores",
+    });
+    const hot = cpuPill({ ...reading, hot: true, hotSince: "2026-10-15T11:58:00Z" }, now);
+    expect(hot).toMatchObject({ state: "stale", ok: false });
+    expect(hot.title).toContain("hot since 2m ago");
+  });
+
+  it("shows only the load before ringo has a full window, and nothing without a reading", () => {
+    expect(cpuPill({ ...reading, busyPct: 0 }, now).label).toBe("CPU load 12/24");
+    expect(cpuPill({}, now)).toEqual({ hidden: true });
+  });
+});
+
+describe("the Loop box's model selects", () => {
+  const cfg = {
+    next_reviewer: "claude", reviewer_model: "sonnet", spawn_model: "opus",
+    supported_agents: ["copilot", "claude", "codex", "gemini"], supported_models: ["opus", "sonnet"],
+  };
+
+  it("offers claude once per model, and every other reviewer once", () => {
+    const view = loopModelsView(cfg);
+    expect(view.agentModel).toEqual({ value: "opus", html: '<option value="opus">opus</option><option value="sonnet">sonnet</option>' });
+    expect(view.reviewer.value).toBe("claude:sonnet");
+    expect(view.reviewer.html).toBe(
+      '<option value="copilot">copilot</option><option value="claude:opus">claude (opus)</option>' +
+        '<option value="claude:sonnet">claude (sonnet)</option><option value="codex">codex</option>' +
+        '<option value="gemini" disabled>gemini (auth blocked)</option>',
+    );
+  });
+
+  it("shows a setting ringo did not list rather than another one", () => {
+    expect(loopModelsView({ ...cfg, spawn_model: "new" }).agentModel).toMatchObject({ value: "new", html: expect.stringContaining('<option value="new">new</option>') });
+    expect(loopModelsView({})).toEqual({ agentModel: { value: "", html: "" }, reviewer: { value: "", html: "" } });
+  });
+
+  it("writes one setting, and no reviewer model for an agent that takes none", () => {
+    expect(controlRequest("loop-models", { agentModel: "haiku" })).toEqual({ path: "/reviewer/config", body: { spawn_model: "haiku" }, state: true });
+    expect(controlRequest("loop-models", { reviewer: "codex" }).body).toEqual({ next_reviewer: "codex" });
   });
 });
 

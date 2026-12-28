@@ -50,6 +50,7 @@ const FLEET_CONTROL_VERBS: Readonly<Record<string, string>> = {
   "poke-stalled": "Poked the stalled agents",
   "cancel-cleanup": "Cancelled a cleanup",
   "ask/answer": "Answered an agent's question",
+  "reviewer/config": "Changed the loop's models",
   "reviewer/drain-codex": "Drained the Codex reviewers",
   "reviewer/drain-claude": "Drained the Claude reviewers",
   pause: "Toggled the spawn loop's pause",

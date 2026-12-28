@@ -90,6 +90,7 @@ describe("FLEET_CONTROLS", () => {
       "release/start",
       "release/tag",
       "reviewer/assign",
+      "reviewer/config",
       "reviewer/drain-claude",
       "reviewer/drain-codex",
       "spawnloop/config",

@@ -27,7 +27,9 @@ import {
   codexUsage,
   controlOutcome,
   controlRequest,
+  cpuPill,
   drainStatus,
+  loopModelsView,
   mainCIByRepo,
   mainCITitle,
   pokeButton,
@@ -727,17 +729,23 @@ if (!memory.storiesAt) {
 /** By name, so a control that changed what one reports can re-run it. */
 const polls = {};
 
-function poll(name, everyMs, onAnswer, onFailure = () => {}) {
+/**
+ * `superseded(started)` says a write has overtaken the read that began at
+ * `started`: its answer is neither drawn nor kept, and once the write is over
+ * (`"reread"`) ringo is asked again.
+ */
+function poll(name, everyMs, onAnswer, onFailure = () => {}, superseded = () => false) {
   let inFlight = false;
   polls[name] = async () => {
     if (inFlight) return;
     inFlight = true;
+    const started = performance.now();
     try {
       const signal = AbortSignal.timeout(everyMs);
-      const started = performance.now();
       const response = await life.fetch(readPath + "/" + name, { credentials: "same-origin", signal });
       if (response.ok) {
         const body = await response.json();
+        if (superseded(started)) return;
         memory.answers.set(name, { body, started, at: Date.now() });
         onAnswer(body, started);
       } else onFailure();
@@ -745,6 +753,7 @@ function poll(name, everyMs, onAnswer, onFailure = () => {}) {
       onFailure();
     } finally {
       inFlight = false;
+      if (superseded(started) === "reread") polls[name]();
     }
   };
   const kept = memory.answers.get(name);
@@ -754,11 +763,57 @@ function poll(name, everyMs, onAnswer, onFailure = () => {}) {
 
 // The reviewer list answers to a control's `refresh` by the same name.
 polls.reviewers = pollReviewers;
-poll("reviewer-config", REVIEWERS_POLL_MS, (cfg) => {
+/** Whether a model select's write is out, and when the last one ended. */
+let modelsWriting = false;
+let modelsWrittenAt = 0;
+/** What each model select was last drawn from, by id. */
+const modelsDrawn = {};
+
+/** Draws the selects ringo's answer changed; `force` also undoes a pick that did not land. */
+function renderModels(cfg, force = false) {
   nextReviewer = cfg.next_reviewer || nextReviewer;
-  // Drawn into the model picker when the spawn dialog opens.
+  // Drawn into the spawn dialog's model picker when it opens, too.
   spawnConfig = cfg;
-});
+  const view = loopModelsView(cfg);
+  for (const [id, shown] of [["slAgentModel", view.agentModel], ["slReviewer", view.reviewer]]) {
+    const select = byId(id);
+    // Redrawing closes an open list, so an unchanged answer leaves it alone.
+    const drawn = JSON.stringify(shown);
+    if (!force && modelsDrawn[id] === drawn) continue;
+    modelsDrawn[id] = drawn;
+    select.innerHTML = shown.html;
+    select.value = shown.value;
+    // Until ringo has said what it is set to, there is nothing to change.
+    select.disabled = !shown.value;
+  }
+}
+
+async function saveModel(select) {
+  const request = controlRequest("loop-models", { [select.id === "slReviewer" ? "reviewer" : "agentModel"]: select.value });
+  const selects = [byId("slAgentModel"), byId("slReviewer")];
+  // One write at a time, so the last pick is the one ringo ends on.
+  modelsWriting = true;
+  for (const each of selects) each.disabled = true;
+  // The kept answer is from before this write, so a revisit must not draw it.
+  memory.answers.delete("reviewer-config");
+  const outcome = controlOutcome(request, await send(request), "");
+  modelsWriting = false;
+  modelsWrittenAt = performance.now();
+  if (outcome.state) memory.answers.set("reviewer-config", { body: outcome.state, started: modelsWrittenAt, at: Date.now() });
+  // With no answer the last known setting stands in until the re-read: ringo
+  // may have applied all of the write, or part of it.
+  renderModels(outcome.state || spawnConfig, true);
+  if (!outcome.state) polls["reviewer-config"]();
+  // Disabling the select took its focus.
+  if (document.activeElement === document.body) select.focus();
+  if (outcome.alert) window.alert(outcome.alert);
+}
+
+// A snapshot Turbo's Back restores has them enabled, before this run knows any
+// setting; the first answer, kept or read, enables them.
+for (const id of ["slAgentModel", "slReviewer"]) byId(id).disabled = true;
+poll("reviewer-config", REVIEWERS_POLL_MS, (cfg) => renderModels(cfg), undefined, (started) =>
+  modelsWriting ? "wait" : started < modelsWrittenAt && "reread");
 poll("broadcast-targets", REVIEWERS_POLL_MS, (counts) => {
   audiences = counts;
   const shown = broadcastButtons(audiences);
@@ -809,6 +864,21 @@ for (const feed of STATUS_FEEDS) {
   // relay sits between, and a pill must not stay green on an answer it lost.
   poll(feed.name, 60_000, answers[feed.name], () => paintFeed(feed, { state: "unknown", lastError: "trailmap could not read it from ringo" }));
 }
+
+/** The host CPU pill, shown only while ringo has a reading to give. */
+function paintCPU(s) {
+  const shown = cpuPill(s);
+  const pill = byId("cpuPill");
+  pill.style.display = shown.hidden ? "none" : "";
+  if (!shown.hidden) {
+    byId("cpuDot").className = "connected " + shown.state;
+    byId("cpuLabel").textContent = shown.label;
+    pill.classList.toggle("ok", shown.ok);
+    pill.title = shown.title;
+  }
+  syncStatusSummary();
+}
+poll("cpu", 60_000, paintCPU, () => paintCPU({}));
 
 /*
  * The Status box's summary, from the pills as drawn. Every painter of a pill
@@ -1416,6 +1486,7 @@ byId("slControls").innerHTML = spawnLoopControls();
 // Until ringo has said whether the loop runs, a click cannot know which way to toggle.
 byId("slToggle").disabled = true;
 byId("spawnLoopPanel").addEventListener("change", async (event) => {
+  if (event.target.id === "slAgentModel" || event.target.id === "slReviewer") return saveModel(event.target);
   const request = controlRequest("loop-settings", {
     liveCap: byId("slLiveCap").value, queueCap: byId("slQueueCap").value,
     interval: byId("slStagger").value, bundle: byId("slBundle").checked,

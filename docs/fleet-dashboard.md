@@ -82,6 +82,15 @@ reviewer drain runs. The relay is the reviewer list's, timeout and all.
 
 - Not ported: ringo's pause button and its usage-scraper pill.
 - The queue is `queue` in the usage answer, drawn under each PR row.
+- The Status box's CPU pill is `cpu`, once a minute: the five-minute busy
+  average and the load of the host ringo runs on. ringo's own page shows it only
+  when the host is hot; here it shows whenever ringo answers, sorts to the front
+  and turns yellow when hot, and is hidden when the read fails.
+- The Loop box's Agent model and Reviewer selects are `reviewer-config`, and
+  write through the `reviewer/config` control. The reviewer is for the next one
+  spawned, which can be an assigned PR's: ringo pins a PR's agent, until a respawn
+  or a drain moves it, but not its model, so a claude reviewer whose pane is gone
+  comes back on the model set here. A live pane is left as it is.
 - "Agents waiting on you" renders text a MODEL wrote, so every string in
   `askCards` goes through `esc`. It repaints only when the questions change,
   so the poll does not erase an answer half typed.

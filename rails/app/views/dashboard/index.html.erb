@@ -24,6 +24,7 @@
   <div class="status-group">
     <span class="pill" id="eventsPill" data-pending title="Dashboard event stream"><span class="connected off" id="eventsDot"></span><span class="label">events</span></span>
     <span class="pill" id="tmuxPill" data-pending title="tmux socket to agent panes"><span class="connected off" id="tmuxDot"></span><span class="label">tmux</span></span>
+    <span class="pill" id="cpuPill" data-name="host CPU" style="display:none"><span class="connected off" id="cpuDot"></span><span class="label" id="cpuLabel">CPU</span></span>
     <span id="mainCIPills"></span>
     <button type="button" class="pill" id="watchPill" data-refresh="refresh-usage" data-reads="usage" title="claude.ai usage scraper (local browser watch)" style="display:none"><span class="connected off" id="watchDot"></span><span class="label">usage scraper</span><span class="action" aria-hidden="true">&#10227;</span></button>
     <span id="statusFeedPills"></span>
@@ -62,6 +63,15 @@
     </label>
     <label class="field" title="Bundle mode: each tick spawns ONE worker for the whole next-bundle (a PR closing several stories). Off: one worker per single story.">Bundle
       <input id="slBundle" class="switch" type="checkbox" role="switch">
+    </label>
+  </div>
+  <!-- Filled from ringo's answer, which names the models it takes. -->
+  <div class="loop-row loop-models">
+    <label class="field" title="The model a loop worker or a default spawn runs">Agent model
+      <select id="slAgentModel" class="ctl" disabled></select>
+    </label>
+    <label class="field" title="The agent and model for the next reviewer spawned. An assigned PR keeps its agent until it is respawned or drained.">Reviewer
+      <select id="slReviewer" class="ctl" disabled></select>
     </label>
   </div>
   <div class="loop-line">

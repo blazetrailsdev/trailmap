@@ -107,6 +107,8 @@ export const FLEET_READS: Readonly<Record<string, string>> = {
   "claude-status": "claude-status",
   "github-status": "github-status",
   "codex-status": "codex-status",
+  // Its CPU pill: the load of the host ringo and the agents run on.
+  cpu: "cpu",
 };
 
 /** The reads that take `?repo=` alone, checked by `repoQuery`. */
@@ -224,6 +226,8 @@ export const FLEET_CONTROLS: readonly string[] = [
   "ask/answer",
   "reviewer/drain-codex",
   "reviewer/drain-claude",
+  // The Loop box's models: the loop's own, and the next reviewer's.
+  "reviewer/config",
   "pause",
   "refresh-usage",
   // The Status box: re-read a provider's status page now, and set up or re-arm

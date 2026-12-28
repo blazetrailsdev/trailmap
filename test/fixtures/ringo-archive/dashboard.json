@@ -18,7 +18,11 @@
     { "owner": "blazetrailsdev", "repo": "trailmap", "pr": 9003, "agent": "codex", "pane_id": "%23" },
     { "owner": "blazetrailsdev", "repo": "trailmap", "pr": 9004, "agent": "copilot", "pane_id": "%24" }
   ],
-  "/reviewer/config": { "next_reviewer": "codex" },
+  "/reviewer/config": {
+    "next_reviewer": "claude", "reviewer_model": "sonnet", "spawn_model": "opus",
+    "supported_agents": ["copilot", "claude", "codex", "gemini"], "supported_models": ["opus", "sonnet", "haiku", "fable"]
+  },
+  "/cpu": { "hot": true, "busyPct": 97.4, "load1": 61.2, "load5": 52.8, "load15": 40.1, "cores": 24, "hotSince": "2026-12-15T11:40:00Z" },
   "/broadcast/targets": { "all": 4, "ci-red": 1 },
   "/claude-status": { "state": "operational", "fetchedAt": "2026-12-15T12:00:00Z" },
   "/github-status": { "state": "incident", "title": "Incident with Actions", "fetchedAt": "2026-12-15T12:00:00Z" },

@@ -726,7 +726,7 @@ details.card.fold > :not(summary) { margin-inline: 16px; margin-bottom: 12px; }
 .loop-row .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink); text-align: left; white-space: nowrap; min-width: 0; }
 .loop-row .field .field-note { font-size: 12px; font-weight: 400; }
 .loop-row .field:has(.switch) { align-items: flex-start; }
-.loop-row .ctl.num { width: 100%; }
+.loop-row .ctl.num, .loop-row select.ctl { width: 100%; }
 .switch { appearance: none; width: 40px; height: 24px; margin: 0 0 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); position: relative; cursor: pointer; transition: background .12s; }
 .switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); transition: left .12s; }
 .switch:checked { background: var(--accent); border-color: var(--accent); }
@@ -737,6 +737,7 @@ details.card.fold > :not(summary) { margin-inline: 16px; margin-bottom: 12px; }
 .bundle-fold { margin-top: 6px; }
 .bundle-fold > summary { cursor: pointer; }
 @media (max-width: 700px) { .loop-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.loop-row.loop-models { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
 .usage-bar.stale { opacity: 0.7; }
 .usage-bar.stale .bar-fill { background: var(--muted); }
 .bar-fill { height: 100%; border-radius: 6px; }
