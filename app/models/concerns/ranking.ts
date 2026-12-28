@@ -30,8 +30,8 @@ export interface RankedStory {
 }
 
 /**
- * What `next-bundle`'s packing reads besides the order: the six columns
- * `bundleOutline` plucks. A `Story` satisfies it, and so does a plucked row,
+ * What `next-bundle`'s packing reads besides the order: a budget
+ * and a cluster. A `Story` satisfies it, and so does a plucked row,
  * which is why the packing is typed over this and not over `Story`.
  */
 export interface BundledStory extends RankedStory {

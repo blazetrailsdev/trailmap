@@ -399,8 +399,8 @@ export class Story extends ApplicationRecord {
   /**
    * Open-story counts per package, and the open stories attributed to none,
    * by the same `packageAttribution` as `touchingPackage` but in ONE pass, for
-   * a page that lists every package: `touchingPackage` per package re-plucks
-   * the outline each time (6s over 46 packages on the live database).
+   * a page that lists every package: `touchingPackage` per package attributes
+   * every story again each time.
    */
   static async openCountsByPackage(): Promise<{
     byPackage: Map<string, number>;

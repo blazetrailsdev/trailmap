@@ -76,6 +76,11 @@ export async function projectionIsStale(): Promise<boolean> {
  * Asked of `pull_requests` because the comparison tables carry no date of their
  * own. A probe per PR and not a join from the comparison rows: there are sixteen
  * of those to a PR, and joining each one took 400 ms a table.
+ *
+ * The repository is compared too, or a PR that shares another repository's
+ * merge sha would have a measured day no refresh can project. Its unary `+`
+ * keeps SQLite on the sha's index: a bare column makes it search the index that
+ * leads with `repository`, which reads that repository's every row for each PR.
  */
 async function newestMeasuredDays(
   model: (typeof PARITY_METRICS)[number]["model"],
@@ -83,7 +88,8 @@ async function newestMeasuredDays(
   return (await PullRequest.where("merged_at IS NOT NULL AND merged_at != ''")
     .where(
       `EXISTS (SELECT 1 FROM ${model.tableName} s ` +
-        "WHERE s.merge_commit_sha = pull_requests.merge_commit_sha AND s.scope = 'full')",
+        "WHERE s.merge_commit_sha = pull_requests.merge_commit_sha " +
+        "AND +s.repository = pull_requests.repository AND s.scope = 'full')",
     )
     .group("repository")
     .select("repository", "MAX(substr(merged_at, 1, 10)) AS day")

@@ -80,7 +80,7 @@ module RepoScope
     mine = stories.to_set(&:id)
     since = (Time.now.utc - window_days.days).iso8601(3)
     out = []
-    Event.where("at >= ?", since).order(at: :desc).pluck(:at, :verb, :story_id, :pr, :actor).each do |at, verb, story_id, pr, actor|
+    Event.where("at >= ?", since).order(at: :desc, id: :desc).pluck(:at, :verb, :story_id, :pr, :actor).each do |at, verb, story_id, pr, actor|
       next unless story_id && mine.include?(story_id)
       out << ScopedEvent.new(at: at, verb: verb, story_id: story_id, pr: pr, actor: actor)
       break if out.size == limit

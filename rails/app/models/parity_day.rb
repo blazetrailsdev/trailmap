@@ -80,10 +80,12 @@ class ParityDay < Hub
   end
 
   # `{ repository => "YYYY-MM-DD" }`. A probe per PR, not a join from the
-  # comparison rows: there are sixteen of those to a PR.
+  # comparison rows: there are sixteen of those to a PR. The unary `+` keeps
+  # SQLite on the sha's index, not the far slower one that leads with `repository`.
   def self.newest_measured_days(model)
     PullRequest.where("merged_at IS NOT NULL AND merged_at != ''")
-               .where("EXISTS (SELECT 1 FROM #{model.table_name} s WHERE s.merge_commit_sha = pull_requests.merge_commit_sha AND s.scope = 'full')")
+               .where("EXISTS (SELECT 1 FROM #{model.table_name} s WHERE s.merge_commit_sha = pull_requests.merge_commit_sha " \
+                      "AND +s.repository = pull_requests.repository AND s.scope = 'full')")
                .group(:repository).maximum(Arel.sql("substr(merged_at, 1, 10)"))
   end
 

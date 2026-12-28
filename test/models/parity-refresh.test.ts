@@ -155,6 +155,16 @@ describe.skipIf(!hasHubTestDatabase())("refreshProjectionIfStale", () => {
     }
   });
 
+  it("is not stale because of an unmeasured PR that shares another repository's merge sha", async () => {
+    await refreshProjectionIfStale();
+    await stats("INSERT INTO pull_requests (repository, number, merge_commit_sha, merged_at) VALUES ('blazetrailsdev/fork', 1, 'sha12', '2026-05-09T09:00:00Z')");
+    try {
+      expect(await projectionIsStale()).toBe(false);
+    } finally {
+      await stats("DELETE FROM pull_requests WHERE repository = 'blazetrailsdev/fork'");
+    }
+  });
+
   it("is stale when the newest day a run measured is missing from the projection", async () => {
     await refreshProjectionIfStale();
     expect(await projectionIsStale()).toBe(false);

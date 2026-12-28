@@ -62,4 +62,10 @@ class RepoScopeTest < ActiveSupport::TestCase
     assert_equal %w[claim], RepoScope.events_for(stories, 7, 1).map(&:verb)
     assert_equal [], RepoScope.events_for([], 7, 10)
   end
+
+  test "events_for puts the newest id first among events of one instant" do
+    at = Time.now.utc.iso8601(3)
+    %w[claim done].each { |verb| Event.create!(at: at, verb: verb, story_id: "t1") }
+    assert_equal %w[done], RepoScope.events_for(RepoScope.stories_for("trails"), 7, 1).map(&:verb)
+  end
 end
