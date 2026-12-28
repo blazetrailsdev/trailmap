@@ -10,9 +10,9 @@ interface Slot {
 const slots = new Map<string, Slot>();
 
 /**
- * The version of the SQLite file behind `log`'s connection, or null inside a
- * transaction: a rollback takes its rows back and leaves `total_changes()`
- * where it was, so what a transaction reads must never be kept.
+ * The version of the SQLite file behind `log`'s connection, and whether a
+ * transaction is open on it: a rollback takes its rows back and leaves
+ * `total_changes()` where it was, so what a transaction reads is never kept.
  *
  * `data_version` moves when ANOTHER connection commits (the CLI, the ingest,
  * the stats sync), `total_changes()` when this one writes. Both start again on
@@ -23,14 +23,13 @@ const slots = new Map<string, Slot>();
  * and `tasks.db` has a pool of one, so a request awaiting another's build would
  * hold the connection that build needs.
  */
-async function versionOf(log: typeof Base): Promise<{ connection: object; version: string } | null> {
+async function versionOf(log: typeof Base): Promise<{ connection: object; version: string; inTransaction: boolean }> {
   return log.withConnection(async (connection) => {
-    if (connection.isTransactionOpen()) return null;
     const [row] = await connection.selectRows(
       `SELECT total_changes(), (SELECT data_version FROM pragma_data_version), (SELECT MAX(id) FROM ${log.quotedTableName()})`,
       "Snapshot Version",
     );
-    return { connection, version: JSON.stringify(row) };
+    return { connection, version: JSON.stringify(row), inTransaction: connection.isTransactionOpen() };
   });
 }
 
@@ -45,13 +44,13 @@ async function versionOf(log: typeof Base): Promise<{ connection: object; versio
  * records.
  */
 export async function snapshot<T>(log: typeof Base, name: string, build: () => Promise<T>): Promise<T> {
-  const now = await versionOf(log);
-  if (now === null) return build();
+  const { connection, version, inTransaction } = await versionOf(log);
+  if (inTransaction) return build();
   const held = slots.get(name);
-  if (held !== undefined && held.connection === now.connection && held.version === now.version) {
+  if (held !== undefined && held.connection === connection && held.version === version) {
     return held.value as Promise<T>;
   }
-  const slot: Slot = { ...now, value: build() };
+  const slot: Slot = { connection, version, value: build() };
   slots.set(name, slot);
   slot.value.catch(() => {
     if (slots.get(name) === slot) slots.delete(name);

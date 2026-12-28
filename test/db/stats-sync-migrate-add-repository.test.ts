@@ -64,6 +64,21 @@ describe("AddRepositoryToStatsTables", () => {
       expect(await q("SELECT reason, mailed_reason FROM run_coverage")).toEqual([{ reason: "gone", mailed_reason: null }]);
       await context.rollback();
       expect(await q("SELECT * FROM run_coverage")).toEqual([expect.not.objectContaining({ mailed_reason: null })]);
+
+      // IndexStatsReads: a package's history, and a commit's PR, are read from an index, and it reverses.
+      const plan = async (sql: string) => (await q(`EXPLAIN QUERY PLAN ${sql}`)).map((row) => row["detail"]).join("; ");
+      const history = "SELECT matched FROM test_compare_stats WHERE scope = 'full' AND repository = 'r' AND package = 'p' ORDER BY pr_number";
+      const marks = "SELECT total FROM package_mark_stats WHERE repository = 'r' AND package = 'p' AND mark = 'm' ORDER BY pr_number";
+      const merged = "SELECT merged_at FROM pull_requests WHERE merge_commit_sha = 'abc'";
+      const newest = "SELECT MAX(pr_number) FROM package_meta WHERE repository = 'r'";
+      await context.migrate();
+      expect(await plan(history)).toContain("idx_test_compare_stats_by_package");
+      expect(await plan(history)).not.toContain("TEMP B-TREE");
+      expect(await plan(marks)).toContain("idx_package_mark_stats_by_package");
+      expect(await plan(merged)).toContain("COVERING INDEX idx_pull_requests_by_merge");
+      expect(await plan(newest)).toContain("idx_package_meta_by_pr");
+      await context.rollback();
+      expect(await plan(history)).not.toContain("by_package");
     } finally {
       await Base.establishConnection();
       delete writable["STATS_SYNC_DB"];
