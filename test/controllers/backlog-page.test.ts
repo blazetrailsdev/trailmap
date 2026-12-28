@@ -177,7 +177,7 @@ describe("StoryPagesController#index", () => {
     expect((await index("icebox")).body).toContain("No stories under draft or postponed RFCs.");
   });
 
-  // The page ranks from four plucked columns and loads records only for the
+  // The page ranks from plucked rows and loads records only for the
   // rows it draws. Loading every story was two and a half seconds a request.
   it("builds a record for each row it shows and for no other story", async () => {
     const built = vi.spyOn(Story, "_loadFromSql");

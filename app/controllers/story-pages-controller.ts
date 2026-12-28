@@ -103,8 +103,8 @@ export class StoryPagesController extends ApplicationController {
    *
    * The queue is `claimableIn`, the function behind `Story.claimable()`, NOT a
    * second ranking written for this page. It runs here over
-   * `Story.rankingOutline()`, the same snapshot with four plucked columns for
-   * each story in place of the record, which is all it reads; the records are
+   * `Story.rankingOutline()`, the same snapshot with a plucked row for
+   * each story in place of the record; the records are
    * loaded only for the tab being shown. It is the port `pnpm gate` proves
    * byte-identical to the CLI, and a
    * page that ordered the queue its own way would be advertising a pick order

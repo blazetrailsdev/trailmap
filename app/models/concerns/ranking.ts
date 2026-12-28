@@ -19,7 +19,7 @@ import type { Story } from "../story.ts";
 
 /**
  * What the ranking reads of a story, and all it reads. A `Story` satisfies it;
- * so do four plucked columns, which is how a page that only needs the queue's
+ * so do plucked rows, which is how a page that only needs the queue's
  * ORDER ranks eleven thousand stories without building eleven thousand records.
  */
 export interface RankedStory {
