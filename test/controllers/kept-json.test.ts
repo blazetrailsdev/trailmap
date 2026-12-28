@@ -4,8 +4,10 @@
  * the same answer, and must go as soon as `tasks.db` changes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Notifications } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { ReadModelsController } from "../../app/controllers/read-models-controller.ts";
+import { ProbesController } from "../../app/controllers/probes-controller.ts";
 import { StoriesController } from "../../app/controllers/stories-controller.ts";
 import { Event } from "../../app/models/event.ts";
 import { Rfc } from "../../app/models/rfc.ts";
@@ -17,7 +19,7 @@ import { withoutFixtures, withoutTransactionalTests } from "../support/transacti
 withoutTransactionalTests(TestCase);
 withoutFixtures(TestCase);
 
-type Api = typeof ReadModelsController | typeof StoriesController;
+type Api = typeof ReadModelsController | typeof StoriesController | typeof ProbesController;
 
 async function get(controller: Api, action: string, params: Record<string, string> = {}) {
   const tc = await controllerTestCase(controller, { Host: "127.0.0.1" });
@@ -73,5 +75,25 @@ describe("a kept JSON body", () => {
     const { body } = await get(StoriesController, "index", { status: "blocked" });
 
     expect(JSON.parse(body).map((story: { id: string }) => story.id)).not.toContain("kept-story");
+  });
+});
+
+describe("GET /up/deep", () => {
+  it("reads every table the queue is ranked from again, though the rows are kept", async () => {
+    await get(StoriesController, "ready");
+    await get(ProbesController, "deep");
+    const sql: string[] = [];
+    const subscription = Notifications.subscribe("sql.active_record", (event) => {
+      sql.push(String(event.payload["sql"]));
+    });
+    try {
+      expect((await get(ProbesController, "deep")).status).toBe(200);
+    } finally {
+      Notifications.unsubscribe(subscription);
+    }
+
+    for (const table of ["stories", "rfcs", "story_deps", "story_rfc_deps", "story_paths", "story_packages"]) {
+      expect(sql.filter((statement) => statement.includes(`FROM "${table}"`)), table).not.toEqual([]);
+    }
   });
 });

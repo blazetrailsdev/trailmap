@@ -713,6 +713,12 @@ stories, 275 in the queue), warm, with the same rows answered:
 
 `pnpm gate` is byte-identical over the same snapshot.
 
+`GET /stories/ready` and `next-bundle` now start from rows kept until `tasks.db`
+changes (`app/models/snapshot.ts`). `deep` does not: it reads every table again
+on each call (`Story.readyQueue({ fresh: true })`), so a table that cannot be
+read turns it red. Measured on 2026-12-28 on a copy of the live database (20,798
+stories) with the box at a load of 85, that is 0.8–1.4s, inside the 5s bound.
+
 `/up` is UNGUARDED, so a 200 from it proves only that the listener is up. The
 thing that has broken twice is `_requireLoopback` refusing a request that
 arrived carrying proxy provenance, and only a guarded endpoint can show that —

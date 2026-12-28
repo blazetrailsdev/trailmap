@@ -254,12 +254,16 @@ export class Story extends ApplicationRecord {
   }
 
   /**
-   * `GET /stories/ready` (and `/up/deep`, which times it): ranked over plucked
-   * columns, with records loaded for the rows it answers with and no others.
+   * `GET /stories/ready`: ranked over plucked columns, with records loaded for
+   * the rows it answers with and no others. `fresh` reads every table again,
+   * whatever is kept: `/up/deep` asks whether they can be read at all.
    */
-  static async readyQueue(opts: { rfc?: string } = {}): Promise<{ stories: Story[]; index: RankingIndex<BundledStory> }> {
-    const index = await Story.bundleOutline();
-    return { stories: await Story.recordsFor(claimableIn(index, opts)), index };
+  static async readyQueue({ rfc, fresh = false }: { rfc?: string; fresh?: boolean } = {}): Promise<{
+    stories: Story[];
+    index: RankingIndex<BundledStory>;
+  }> {
+    const index = fresh ? await Story.loadRankingRows() : await Story.bundleOutline();
+    return { stories: await Story.recordsFor(claimableIn(index, { rfc })), index };
   }
 
   /**
