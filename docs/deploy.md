@@ -793,7 +793,8 @@ RFC 0393 moves three things ringo does into trailmap. Each runs the tasks
 CLI (`$TASKS_DIR/bin/tasks`) against the mounted checkout:
 
 - `TasksSyncJob` runs `ingest` then `export` at the top of each hour
-  (`config/recurring.yml`).
+  (`config/recurring.yml`). A failed run is a Bugsink event in the `trailmap`
+  project (see "Error reporting"), not mail to `EMAIL`.
 - `POST /tasks-sync` queues an `ingest`. Requests that arrive while one is
   queued collapse into it.
 - `POST /stories` runs `new`.

@@ -9,9 +9,9 @@ export type TasksSyncMode = "sync" | "ingest";
  * The CLI's `ingest`, then `export` for the hourly run, against TASKS_DIR —
  * the schedule ringo ran (btwhooks `webhook/tasksingest.go:45-147`). As
  * there, `export` runs even when `ingest` failed; the job raises after both,
- * so a failed run is logged and mailed. A commit the CLI could not push
- * counts as a failure. Inert unless `TRAILMAP_TASKS_SYNC=1`. The concurrency
- * limit keeps one run at a time; the checkout lock keeps it off
+ * so a failed run is logged and reported to Bugsink. A commit the CLI could
+ * not push counts as a failure. Inert unless `TRAILMAP_TASKS_SYNC=1`. The
+ * concurrency limit keeps one run at a time; the checkout lock keeps it off
  * `rfc-status`'s commits.
  */
 export class TasksSyncJob extends ApplicationJob {
@@ -31,6 +31,12 @@ export class TasksSyncJob extends ApplicationJob {
     }
     if (failures.length) throw new Error(failures.join("\n"));
   }
+
+  /**
+   * Not mailed: the queue's executor reports the raised error to `Trails.error`,
+   * which sends it to Bugsink (config/initializers/error-reporting.ts).
+   */
+  override async mailFailure(): Promise<void> {}
 
   /** A TasksSyncJob enqueued and not yet picked up, which a new ingest request collapses into. */
   static async isQueued(): Promise<boolean> {
