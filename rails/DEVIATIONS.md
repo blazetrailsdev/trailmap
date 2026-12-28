@@ -323,3 +323,13 @@ one job that turns it off, and its failures go to Bugsink alone. Rails'
 `RfcStatus.with_checkout_lock` takes the same `flock(2)` that
 `app/models/checkout-lock.ts` takes, so a Rails page's RFC move and a trails
 CLI run wait on each other.
+
+## Only trails flushes Sentry when a worker exits
+
+`config/initializers/error-reporting.ts` registers a `SolidQueue.onWorkerExit`
+hook that flushes Sentry; `config/initializers/sentry.rb` needs none.
+sentry-ruby 7.3.0 closes its client, which sends what is pending, from
+`at_exit` (`lib/sentry-ruby.rb:296`), and a solid_queue 1.1.3 worker that stops
+on SIGTERM runs it. The trails worker ends in `process.exit`, which drops an
+event still being sent. solid_queue 1.7.2 forks end in `exit!(0)`, which skips
+`at_exit`, so bumping the gem to it brings the hook to Rails too.
