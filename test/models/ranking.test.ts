@@ -100,7 +100,7 @@ describe("Story.rankingOutline", () => {
 
     expect(claimableIn(outline).map((s) => s.id)).toEqual(["p1", "p2", "none-one"]);
     expect(claimableIn(outline).map((s) => s.id)).toEqual(claimableIn(index).map((s) => s.id));
-    expect(outline.stories).toEqual(
+    expect(outline.stories).toMatchObject(
       index.stories.map((s) => ({
         id: s.id,
         rfc_id: s.rfc_id,

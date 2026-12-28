@@ -2,9 +2,11 @@ import type { SafeBuffer } from "@blazetrails/activesupport";
 import { ApplicationController } from "./application-controller.ts";
 import { Event } from "../models/event.ts";
 import { Rfc } from "../models/rfc.ts";
+import { snapshot } from "../models/snapshot.ts";
 import { Story } from "../models/story.ts";
 import { Refinement } from "../models/refinement.ts";
 import { collectRfcMarks, type MarkEvent, type RefineReport } from "../models/concerns/rfc-marks.ts";
+import { depHeldIn } from "../models/concerns/ranking.ts";
 import { readDocument, splitFirstSection } from "../models/concerns/document.ts";
 import { rfcReadyDrafts, rfcStatusMoves, rfcStatusSet, type RfcStatusMove } from "../models/rfc-status.ts";
 import { VerbExit } from "../models/verb-exit.ts";
@@ -23,6 +25,50 @@ import { renderMarkdown, unreadableReport } from "../helpers/markdown-helper.ts"
 import { FileNotFoundError } from "@blazetrails/activestorage";
 import { sliceOf, pagerFor, requestedPage, type Pager } from "../models/concerns/pager.ts";
 import { rfcListRow, rfcStoryRow, type RfcRow, type RfcStoryRow } from "../helpers/rfc-pages-helper.ts";
+
+/**
+ * What `/rfcs` counts and draws of every story and its events, by RFC id: the
+ * stories' statuses, whether each waits on a dep, and the bar's ticks.
+ */
+async function storyFigures(): Promise<{
+  byRfc: Map<string, (string | null)[]>;
+  heldByRfc: Map<string, boolean[]>;
+  marks: ReturnType<typeof collectRfcMarks>;
+}> {
+  const index = await Story.rankingOutline();
+  const held = depHeldIn(index);
+  const byRfc = new Map<string, (string | null)[]>();
+  const heldByRfc = new Map<string, boolean[]>();
+  const storyRfc = new Map<string, string>();
+  for (const { id, rfc_id: rfcId, status } of index.stories) {
+    storyRfc.set(id, rfcId);
+    const bucket = byRfc.get(rfcId);
+    if (bucket) bucket.push(status);
+    else byRfc.set(rfcId, [status]);
+    const heldBucket = heldByRfc.get(rfcId);
+    if (heldBucket) heldBucket.push(held.has(id));
+    else heldByRfc.set(rfcId, [held.has(id)]);
+  }
+
+  // The two verbs the ticks are reconstructed from, oldest first.
+  const history = await Event.where({ verb: ["new", "spawn"] })
+    .order({ at: "asc", id: "asc" })
+    .pluck("at", "verb", "story_id", "rfc_id", "detail");
+  const events = history.filter(Array.isArray).map(
+    ([at, verb, storyId, rfcId, detail]): MarkEvent => ({
+      at: String(at),
+      verb: String(verb),
+      storyId: storyId == null ? null : String(storyId),
+      rfcId: rfcId == null ? null : String(rfcId),
+      detail: detail == null ? null : String(detail),
+    }),
+  );
+  // Records, not `pluck`: a record's `created_at` is typed as a time.
+  const reports = (await Refinement.select("rfc_id", "created_at", "stories").toArray()).map(
+    (row): RefineReport => ({ rfcId: row.rfc_id, at: row.created_at.utc().iso8601(), stories: row.stories }),
+  );
+  return { byRfc, heldByRfc, marks: collectRfcMarks(new Set(index.rfcStatus.keys()), storyRfc, events, reports) };
+}
 
 /**
  * The status tabs, in ringo's order (`STATUS_ORDER`, webhook/rfcs.go). Active
@@ -123,36 +169,8 @@ export class RfcPagesController extends ApplicationController {
       await this.redirectTo(this.rfcsPath(typeof status === "string" && status ? { status } : {}));
       return;
     }
-    // Two columns, not the records: every figure on this page is a count of
-    // statuses, and building 11,000 `Story` objects to read one field from
-    // each was the whole second this page took.
-    const [rfcs, statuses, history, refineRows] = await Promise.all([
-      Rfc.all().toArray(),
-      Story.pluck("rfc_id", "status", "id"),
-      // The two verbs the ticks are reconstructed from, oldest first.
-      Event.where({ verb: ["new", "spawn"] })
-        .order({ at: "asc", id: "asc" })
-        .pluck("at", "verb", "story_id", "rfc_id", "detail"),
-      // Records, not `pluck`: a record's `created_at` is typed as a time.
-      Refinement.select("rfc_id", "created_at", "stories").toArray(),
-    ]);
-
-    const byRfc = new Map<string, (string | null)[]>();
-    const heldByRfc = new Map<string, boolean[]>();
-    const storyRfc = new Map<string, string>();
-    const held = await Story.depHeldIds();
-    for (const row of statuses) {
-      if (!Array.isArray(row)) continue;
-      const [rfcId, status, id] = row;
-      storyRfc.set(String(id), String(rfcId));
-      const bucket = byRfc.get(String(rfcId));
-      const value = status == null ? null : String(status);
-      if (bucket) bucket.push(value);
-      else byRfc.set(String(rfcId), [value]);
-      const heldBucket = heldByRfc.get(String(rfcId)) ?? [];
-      heldBucket.push(held.has(String(id)));
-      heldByRfc.set(String(rfcId), heldBucket);
-    }
+    const rfcs = await Rfc.all().toArray();
+    const { byRfc, heldByRfc, marks } = await snapshot(Event, "rfcs figures", storyFigures);
 
     const tabCounts = new Map<string, number>();
     const storyCounts = new Map<string, RfcStoryCounts>();
@@ -163,19 +181,6 @@ export class RfcPagesController extends ApplicationController {
 
     // Over every RFC, not the tab's: the scale must not move when the tab does.
     const barScale = storyBarScale(rfcs.map((rfc) => byRfc.get(rfc.id)?.length ?? 0));
-    const events = history.filter(Array.isArray).map(
-      ([at, verb, storyId, rfcId, detail]): MarkEvent => ({
-        at: String(at),
-        verb: String(verb),
-        storyId: storyId == null ? null : String(storyId),
-        rfcId: rfcId == null ? null : String(rfcId),
-        detail: detail == null ? null : String(detail),
-      }),
-    );
-    const reports = refineRows.map(
-      (row): RefineReport => ({ rfcId: row.rfc_id, at: row.created_at.utc().iso8601(), stories: row.stories }),
-    );
-    const marks = collectRfcMarks(new Set(rfcs.map((rfc) => rfc.id)), storyRfc, events, reports);
 
     const requested = String(this.params.get("status") ?? "");
     const filter = RFC_STATUS_TABS.includes(requested) ? requested : "active";

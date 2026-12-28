@@ -3,7 +3,7 @@ import { Story } from "../../app/models/story.ts";
 import { Rfc } from "../../app/models/rfc.ts";
 import { StoryPackage } from "../../app/models/story-package.ts";
 import { StoryPath } from "../../app/models/story-path.ts";
-import { OPEN_STORY_STATUSES } from "../../app/models/concerns/ranking.ts";
+import { OPEN_STORY_STATUSES, type RankedStory } from "../../app/models/concerns/ranking.ts";
 import { effectiveStoryStatus } from "../../app/models/concerns/effective-status.ts";
 
 async function story(id: string, rfcId: string, paths: string[] = [], packages: string[] = []) {
@@ -12,7 +12,7 @@ async function story(id: string, rfcId: string, paths: string[] = [], packages: 
   for (const pkg of packages) await StoryPackage.create({ story_id: id, package: pkg });
 }
 
-const ids = (stories: Story[]) => stories.map((s) => s.id).sort();
+const ids = (stories: { id: string }[]) => stories.map((s) => s.id).sort();
 
 beforeEach(async () => {
   await Rfc.create({ id: "0001-wide", status: "active", packages: ["activerecord", "actionpack"] });
@@ -64,7 +64,7 @@ describe("Story.openCountsByPackage", () => {
 
   it("agrees with the open subset of touchingPackage and unattributed", async () => {
     const rfcStatus = new Map((await Rfc.all().toArray()).map((r) => [r.id, r.status]));
-    const open = (stories: Story[]) =>
+    const open = (stories: RankedStory[]) =>
       stories.filter((s) => {
         const status = effectiveStoryStatus(rfcStatus.get(s.rfc_id), s.status);
         return status != null && OPEN_STORY_STATUSES.includes(status);

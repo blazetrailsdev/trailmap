@@ -13,10 +13,8 @@ import { Stats } from "./stats.ts";
  *
  * The comparison tables are joined on `merge_commit_sha`, not on
  * `pr_number`, even though both columns exist and `pr_number` is the obvious
- * one. Each comparison table's only index is `UNIQUE (merge_commit_sha,
- * package)` and there is NO index on `pr_number`, so joining on the sha is the
- * one direction that can use an index. We do not own this schema and cannot
- * add one.
+ * one: the sha leads each comparison table's unique index, and
+ * `idx_pull_requests_by_merge` here, so either side can be probed by it.
  *
  * @trails-typegen no-schema
  */

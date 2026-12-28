@@ -1,6 +1,7 @@
 /**
  * The five rows of trails' `attribute-reads-allocate-a-block-on-every-cache-hit`
- * table, measured on trailmap's `Story` over the live tasks database:
+ * table, measured on trailmap's `Story` over the live tasks database, and the
+ * uncached read `app/models/snapshot.ts` exists to avoid repeating:
  *
  *   TASKS_DATABASE=~/github/blazetrailsdev/tasks/.git/tasks.db pnpm tsx scripts/bench-story-reads.ts
  *
@@ -42,5 +43,6 @@ await time(`sort ${stories.length.toLocaleString("en-US")} records by \`(priorit
 );
 const index = await Story.rankingIndex();
 await time("serialize all (about 20 reads a record)", () => serializeStories(stories, index));
+await time("the ready queue, plucked, nothing kept", () => Story.readyQueue({ fresh: true }));
 void sink;
 exit(0);

@@ -33,13 +33,20 @@ const DEFAULT_MAX_LOC = 250;
 export class StoriesController extends ApiController {
   /** `tasks list [--status S] [--rfc R] [--cluster C]` */
   async index(): Promise<void> {
-    const index = await Story.rankingRows();
-    const rows = listFilteredIn(index, {
+    const filters = {
       rfc: presentParam(this.params, "rfc"),
       status: presentParam(this.params, "status"),
       cluster: presentParam(this.params, "cluster"),
-    });
-    await this._renderStories(rows, index);
+    };
+    if (Object.values(filters).every((filter) => !filter)) {
+      await this._renderKept("stories.json", async () => {
+        const index = await Story.rankingRows();
+        await this._renderStories(listFilteredIn(index), index);
+      });
+      return;
+    }
+    const index = await Story.rankingRows();
+    await this._renderStories(listFilteredIn(index, filters), index);
   }
 
   /** `tasks ready [--rfc R]` — the ready queue, in ready-queue order. */

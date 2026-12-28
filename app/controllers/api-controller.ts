@@ -3,6 +3,8 @@ import { include } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { ApplicationController } from "./application-controller.ts";
 import { LoopbackOnly } from "./concerns/loopback-only.ts";
+import { Event } from "../models/event.ts";
+import { snapshot } from "../models/snapshot.ts";
 
 /**
  * The loopback JSON API's base: `/stories/*`, the mutation verbs, the two
@@ -30,6 +32,24 @@ export class ApiController extends ApplicationController {
     // The CLI posts JSON with no session, so it has no token to send.
     this.skipForgeryProtection();
     this.rescueFrom(Error, { with: "_renderServerError" });
+  }
+
+  /**
+   * Run `render`, which answers as JSON, and keep the body it rendered until
+   * `tasks.db` changes. For an answer that is a whole table: encoding one costs
+   * as much as reading it. What is kept is the text the first render produced.
+   *
+   * The action makes the `render({ json })` call itself, and the kept text goes
+   * out as a `body`, so that the OpenAPI generator reads one answer, typed.
+   */
+  protected async _renderKept(name: string, render: () => Promise<void>): Promise<void> {
+    let rendered = false;
+    const body = await snapshot(Event, name, async () => {
+      rendered = true;
+      await render();
+      return String(this.response.body);
+    });
+    if (!rendered) await this.render({ body, contentType: "application/json" });
   }
 
   private async _renderServerError(error: Error): Promise<void> {

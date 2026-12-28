@@ -91,8 +91,8 @@ export class CompareRun extends Stats {
    * this database is ever not SQLite, and says what it means besides.
    *
    * Joined on `merge_commit_sha`, NOT `pr_number`: see app/models/pull-request.ts
-   * — the sha is the leading column of each table's only index and `pr_number`
-   * has none.
+   * — the sha leads each table's unique index, and no index leads with
+   * `pr_number`.
    *
    * The subquery is a raw string because that is what `from` takes: Rails
    * applies an alias of its own only to a Relation (`query_methods.rb:1783`),

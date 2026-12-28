@@ -19,7 +19,7 @@ import type { Story } from "../story.ts";
 
 /**
  * What the ranking reads of a story, and all it reads. A `Story` satisfies it;
- * so do four plucked columns, which is how a page that only needs the queue's
+ * so do plucked rows, which is how a page that only needs the queue's
  * ORDER ranks eleven thousand stories without building eleven thousand records.
  */
 export interface RankedStory {
@@ -30,8 +30,8 @@ export interface RankedStory {
 }
 
 /**
- * What `next-bundle`'s packing reads besides the order: the six columns
- * `bundleOutline` plucks. A `Story` satisfies it, and so does a plucked row,
+ * What `next-bundle`'s packing reads besides the order: an estimate
+ * and a cluster. A `Story` satisfies it, and so does a plucked row,
  * which is why the packing is typed over this and not over `Story`.
  */
 export interface BundledStory extends RankedStory {

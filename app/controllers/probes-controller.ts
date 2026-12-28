@@ -124,8 +124,9 @@ export class ProbesController extends ApiController {
     const probes = ProbesController;
     if (probes.inFlight === null) {
       const run = (async () => {
-        // The path `GET /stories/ready` serves, so `deep` times what it answers.
-        return (await Story.readyQueue()).stories.length;
+        // What `GET /stories/ready` serves, but never from the kept rows: a
+        // table that cannot be read must turn this red on the next call.
+        return (await Story.readyQueue({ fresh: true })).stories.length;
       })();
       const clear = () => {
         if (probes.inFlight === run) probes.inFlight = null;

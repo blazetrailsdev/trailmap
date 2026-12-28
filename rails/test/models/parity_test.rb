@@ -40,6 +40,10 @@ class ParityTest < ActiveSupport::TestCase
     ApiCompareStat.create!(repository: "o/other", merge_commit_sha: "c", pr_number: 1, package: "ar", matched: 1, total: 2, percent: 50)
     assert_equal({ "blazetrailsdev/trails" => "2026-01-01", "o/other" => "2025-01-01" }, ParityDay.newest_measured_days(ApiCompareStat))
     assert_empty ParityDay.newest_measured_days(ApiCallsStat)
+
+    # A PR with no compare rows measured nothing, whoever else has its merge sha.
+    PullRequest.create!(repository: "o/fork", number: 1, merge_commit_sha: "a", merged_at: "2026-02-01T09:00:00Z")
+    assert_equal %w[blazetrailsdev/trails o/other], ParityDay.newest_measured_days(ApiCompareStat).keys.sort
   end
 
   test "ParityDay refreshes from stats, then answers for_chart and latest_day" do

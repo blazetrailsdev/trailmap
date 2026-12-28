@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Relation } from "@blazetrails/activerecord";
 import { Notifications } from "@blazetrails/activesupport";
 import { Event } from "../../app/models/event.ts";
 import { Rfc } from "../../app/models/rfc.ts";
@@ -334,6 +335,52 @@ describe("eventsForRepo", () => {
 
   it("stops at the limit", async () => {
     expect(await eventsForRepo(await storiesForRepo("trails"), 365 * 20, 1)).toHaveLength(1);
+  });
+
+  it("reads past a first batch that holds only other repositories' events", async () => {
+    // A batch is 1,000 rows at the smallest, and these are newer than every fixture's.
+    const at = new Date().toISOString();
+    const others = Array.from({ length: 1_001 }, () => ({ at, verb: "claim", story_id: "shipped-in-trailmap" }));
+    await Event.insertAll(others);
+
+    const events = await eventsForRepo(await storiesForRepo("trails"), 365 * 20, 2);
+
+    expect(events.map((event) => event.story_id)).toEqual(["newer-in-trails", "shipped-in-trails"]);
+  });
+
+  it("lists no event twice when one is added between two batches", async () => {
+    const scope = await storiesForRepo("trails");
+    const at = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1_000).toISOString();
+    // The last row of the first batch of 1,000 is the scope's own.
+    await Event.insertAll([
+      ...Array.from({ length: 999 }, () => ({ at: at(60), verb: "claim", story_id: "shipped-in-trailmap" })),
+      { at: at(120), verb: "claim", story_id: "newer-in-trails" },
+    ]);
+    const pluck = Relation.prototype.pluck;
+    let batches = 0;
+    const spy = vi.spyOn(Relation.prototype, "pluck").mockImplementation(async function (this: typeof Relation.prototype, ...columns) {
+      const rows = await pluck.apply(this, columns);
+      if (++batches === 1) await Event.create({ at: at(0), verb: "claim", story_id: "shipped-in-trailmap" });
+      return rows;
+    });
+
+    try {
+      const events = await eventsForRepo(scope, 365 * 20, 100);
+
+      expect(batches).toBe(2);
+      expect(events.map((event) => event.story_id)).toEqual(["newer-in-trails", "newer-in-trails", "shipped-in-trails"]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("puts the newest id first among events of one instant", async () => {
+    const at = new Date().toISOString();
+    for (const verb of ["claim", "done"]) await Event.create({ at, verb, story_id: "newer-in-trails" });
+
+    const events = await eventsForRepo(await storiesForRepo("trails"), 30, 1);
+
+    expect(events.map((event) => event.verb)).toEqual(["done"]);
   });
 
   it("leaves another repository's events out", async () => {

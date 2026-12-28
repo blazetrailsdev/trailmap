@@ -252,24 +252,31 @@ export async function eventsForRepo(
   // `events.at` is a string column holding an ISO instant, so this is a string
   // comparison — sound for ISO-8601 in UTC, and how `read_models#events`
   // reads it too.
-  const rows = await Event.where("at >= ?", since)
-    .order("at DESC")
-    .pluck("at", "verb", "story_id", "pr", "actor");
+  let recent = Event.where("at >= ?", since).order("at DESC", "id DESC");
   const out: ScopedEvent[] = [];
-  for (const row of rows) {
-    if (!Array.isArray(row)) throw new TypeError(`pluck returned a non-row: ${String(row)}`);
-    const [at, verb, storyId, pr, actor] = row;
-    if (storyId == null || !mine.has(String(storyId))) continue;
-    out.push({
-      at: String(at),
-      verb: String(verb),
-      story_id: String(storyId),
-      pr: pr == null ? null : String(pr),
-      actor: actor == null ? null : String(actor),
-    });
-    if (out.length === limit) break;
+  // A batch at a time, as `limit` is often met by the newest few hundred. Each
+  // starts after the last row of the one before, as Rails' `in_batches` does:
+  // an offset would repeat a row when an event is added between two batches.
+  const batch = Math.min(Math.max(limit * 10, 1_000), 50_000);
+  for (;;) {
+    const rows = await recent.limit(batch).pluck("at", "verb", "story_id", "pr", "actor", "id");
+    for (const row of rows) {
+      if (!Array.isArray(row)) throw new TypeError(`pluck returned a non-row: ${String(row)}`);
+      const [at, verb, storyId, pr, actor] = row;
+      if (storyId == null || !mine.has(String(storyId))) continue;
+      out.push({
+        at: String(at),
+        verb: String(verb),
+        story_id: String(storyId),
+        pr: pr == null ? null : String(pr),
+        actor: actor == null ? null : String(actor),
+      });
+      if (out.length === limit) return out;
+    }
+    if (rows.length < batch) return out;
+    const [at, , , , , id] = rows.at(-1) as unknown[];
+    recent = recent.where("at <= ? AND (at < ? OR id < ?)", at, at, id);
   }
-  return out;
 }
 
 /**

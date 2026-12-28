@@ -70,19 +70,23 @@ class ParityDay < Hub
   # newest day each comparison table actually measured.
   def self.stale?
     return true if none?
+    measured = Hash.new { |days, model| days[model] = newest_measured_days(model) }
     ParityMetric.all.any? do |metric|
       projected = where(metric: metric.key).group(:repository).maximum(:day)
-      newest_measured_days(metric.model).any? do |repository, day|
+      measured[metric.model].any? do |repository, day|
         projected[repository].nil? || day > projected[repository].iso8601
       end
     end
   end
 
-  # `{ repository => "YYYY-MM-DD" }`.
+  # `{ repository => "YYYY-MM-DD" }`. A probe per PR, not a join from the
+  # comparison rows: there are sixteen of those to a PR. The unary `+` keeps
+  # SQLite on the sha's index, not the far slower one that leads with `repository`.
   def self.newest_measured_days(model)
-    model.full_runs.joins("INNER JOIN pull_requests p ON p.merge_commit_sha = #{model.table_name}.merge_commit_sha")
-         .where("p.merged_at IS NOT NULL AND p.merged_at != ''")
-         .group("#{model.table_name}.repository").maximum(Arel.sql("substr(p.merged_at, 1, 10)"))
+    PullRequest.where("merged_at IS NOT NULL AND merged_at != ''")
+               .where("EXISTS (SELECT 1 FROM #{model.table_name} s WHERE s.merge_commit_sha = pull_requests.merge_commit_sha " \
+                      "AND +s.repository = pull_requests.repository AND s.scope = 'full')")
+               .group(:repository).maximum(Arel.sql("substr(merged_at, 1, 10)"))
   end
 
   # Refresh if stale and nobody else is. The lock and the refresh share one
