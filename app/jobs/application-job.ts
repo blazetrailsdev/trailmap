@@ -16,8 +16,13 @@ import { OpsMailer } from "../mailers/ops-mailer.ts";
  * mailed once.
  */
 export class ApplicationJob extends Base {
+  /** Whether a job that fails for good mails `EMAIL`; a subclass turns it off. */
+  static isFailureMailed = true;
+
   static {
-    this.afterDiscard(async (job, exception) => (job as ApplicationJob).mailFailure(exception));
+    this.afterDiscard(async (job, exception) => {
+      if ((job.constructor as typeof ApplicationJob).isFailureMailed) await (job as ApplicationJob).mailFailure(exception);
+    });
   }
 
   /**

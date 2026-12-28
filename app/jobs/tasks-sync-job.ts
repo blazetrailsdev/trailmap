@@ -15,6 +15,12 @@ export type TasksSyncMode = "sync" | "ingest";
  * `rfc-status`'s commits.
  */
 export class TasksSyncJob extends ApplicationJob {
+  /**
+   * The queue's executor reports the raised error to `Trails.error`, which
+   * sends it to Bugsink (config/initializers/error-reporting.ts).
+   */
+  static override isFailureMailed = false;
+
   static {
     this.limitsConcurrency({ key: "tasks_sync", to: 1, duration: Duration.hours(1) });
   }
@@ -31,12 +37,6 @@ export class TasksSyncJob extends ApplicationJob {
     }
     if (failures.length) throw new Error(failures.join("\n"));
   }
-
-  /**
-   * Not mailed: the queue's executor reports the raised error to `Trails.error`,
-   * which sends it to Bugsink (config/initializers/error-reporting.ts).
-   */
-  override async mailFailure(): Promise<void> {}
 
   /** A TasksSyncJob enqueued and not yet picked up, which a new ingest request collapses into. */
   static async isQueued(): Promise<boolean> {
