@@ -695,6 +695,7 @@ ul { margin: 0 0 10px 20px; }
 }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .card-title { font-weight: 600; }
+.wrap > .waiting-rfcs { margin-bottom: 16px; }
 .field-note, .field-status { color: var(--muted); font-size: 12px; }
 details.card.fold { padding: 0 0 4px; }
 details.card.fold > summary.card-head {

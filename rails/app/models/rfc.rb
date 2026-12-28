@@ -8,6 +8,9 @@ class Rfc < ApplicationRecord
 
   STATUSES = %w[draft active closed postponed superseded backlog].freeze
 
+  # An RFC the spawn loop skips until a person promotes it, or its stories.
+  AwaitingPromotion = Data.define(:id, :title, :rfc_draft, :draft_stories, :open_days)
+
   has_many :stories
 
   serialize :packages, coder: JsonArray
@@ -36,6 +39,20 @@ class Rfc < ApplicationRecord
     [ "updated_at" ]
   end
   private_class_method :timestamp_attributes_for_update
+
+  # Every RFC waiting on a person, oldest first, undated last: a `draft` one,
+  # or an `active` one with `draft` stories. A `backlog` RFC's drafts are
+  # intended, and `postponed` is how an RFC is parked, so neither is here.
+  def self.awaiting_promotion
+    drafts = Story.where(status: "draft").group(:rfc_id).count
+    where(status: %w[draft active]).pluck(:id, :title, :status, :created_on)
+      .select { |id, _, status, _| status == "draft" || drafts.key?(id) }
+      .sort_by { |id, _, _, created_on| [ created_on.presence || "~", id ] }
+      .map do |id, title, status, created_on|
+        AwaitingPromotion.new(id: id, title: title.presence || id, rfc_draft: status == "draft",
+                              draft_stories: drafts.fetch(id, 0), open_days: Elapsed.days_since(created_on))
+      end
+  end
 
   # `tasks rfc-priority <rfc> <n|clear>` (tasks/src/verbs.ts `setRfcPriority`):
   # the priority every story without its own inherits in the ready queue.

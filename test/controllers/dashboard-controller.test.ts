@@ -3,20 +3,21 @@ import { setX } from "../support/config-x.ts";
 import { ActionController } from "@blazetrails/actionpack";
 import { setEnv } from "@blazetrails/ruby-compat";
 import { DashboardController } from "../../app/controllers/dashboard-controller.ts";
+import { Rfc } from "../../app/models/rfc.ts";
+import { Story } from "../../app/models/story.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
 /**
  * `/dashboard`, the fleet dashboard ported from ringo's `/`.
  *
- * The page reads nothing out of `tasks.db` — every row arrives over ringo's
- * SSE stream — so what there is to assert is the shell: that it is a template
+ * The fleet's rows arrive over ringo's SSE stream, so most of what there is to assert is the shell: that it is a template
  * rendered through the layout, that its two configured pieces (the repo list
  * and the SSE endpoint) come from the environment, and that it declares the
  * sections the live envelope fills in.
  */
-async function index(): Promise<string> {
+async function index(params: Record<string, string> = {}): Promise<string> {
   const tc = await controllerTestCase(DashboardController);
-  await tc.get("index");
+  await tc.get("index", { params });
   return tc.response.body;
 }
 
@@ -118,5 +119,61 @@ describe("DashboardController", () => {
 
     // Logical name only; scripts/smoke-boot.sh guards the digested link.
     expect(body).toMatch(/<script src="\/vite-test\/assets\/dashboard-[\w-]+\.js" type="module"><\/script>/);
+  });
+});
+
+describe("the RFCs waiting for promotion", () => {
+  /** Each entry: its RFC id, and its text with the markup collapsed. */
+  function entries(body: string): [string, string][] {
+    const section = body.split('id="waitingRfcs"')[1]?.split('id="queueSection"')[0] ?? "";
+    return [...section.matchAll(/href="\/rfc\/([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [
+      m[1]!,
+      m[2]!.replace(/<[^>]+>/g, " ").replace(/&middot;/g, "·").replace(/\s+/g, " ").trim(),
+    ]);
+  }
+  const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+
+  it("lists both gates, oldest first, and says which one is closed", async () => {
+    await (await Rfc.find("0002-draft")).update({ created_on: daysAgo(10) });
+    await Rfc.create({ id: "0300-both", status: "draft", title: "Both", created_on: daysAgo(30) });
+    await Story.create({ id: "both-one", rfc_id: "0300-both", status: "draft" });
+    await Rfc.create({ id: "0301-started", status: "active", title: "Started", created_on: daysAgo(20) });
+    await Story.create({ id: "started-ready", rfc_id: "0301-started", status: "ready" });
+    await Story.create({ id: "started-one", rfc_id: "0301-started", status: "draft" });
+    await Story.create({ id: "started-two", rfc_id: "0301-started", status: "draft" });
+
+    // The active `trailmap` fixture has no draft story, so it is not waiting.
+    expect(entries(await index())).toEqual([
+      ["0300-both", "Both RFC is draft stories are draft 0300-both · 1 draft story · open 30d"],
+      ["0301-started", "Started stories are draft 0301-started · 2 draft stories · open 20d"],
+      ["0002-draft", "Draft RFC is draft 0002-draft · 0 draft stories · open 10d"],
+    ]);
+  });
+
+  it("leaves out every other status, and is absent when nothing waits", async () => {
+    await (await Rfc.find("0002-draft")).update({ status: "postponed" });
+    for (const status of ["backlog", "postponed", "closed", "superseded"]) {
+      await Rfc.create({ id: `0400-${status}`, status, title: status });
+      await Story.create({ id: `${status}-draft`, rfc_id: `0400-${status}`, status: "draft" });
+    }
+
+    const body = await index();
+
+    expect(body).not.toContain("waitingRfcs");
+    expect(body).not.toContain("Waiting for promotion");
+  });
+
+  it("caps the list at five and links to the rest, undated last", async () => {
+    for (let i = 1; i <= 6; i++) {
+      await Rfc.create({ id: `050${i}-idea`, status: "draft", title: `Idea ${i}`, created_on: daysAgo(i) });
+    }
+
+    const capped = await index();
+    expect(entries(capped).map(([id]) => id)).toEqual(["0506-idea", "0505-idea", "0504-idea", "0503-idea", "0502-idea"]);
+    expect(capped).toContain('<a href="/dashboard?waiting=all#waitingRfcs">Show all 7</a>');
+
+    const all = await index({ waiting: "all" });
+    expect(entries(all).map(([id]) => id).slice(5)).toEqual(["0501-idea", "0002-draft"]);
+    expect(all).not.toContain("Show all");
   });
 });

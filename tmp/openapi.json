@@ -823,6 +823,16 @@
     "/dashboard": {
       "get": {
         "operationId": "dashboard#index",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "waiting",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "default"

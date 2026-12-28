@@ -1,7 +1,8 @@
 import { ApplicationRecord } from "./application-record.ts";
+import { daysSince } from "./concerns/elapsed.ts";
 import { closedRfcErrors } from "./concerns/semantic-validation.ts";
 import { Event } from "./event.ts";
-import { nowIso } from "./story.ts";
+import { Story, nowIso } from "./story.ts";
 import { VerbExit } from "./verb-exit.ts";
 
 /**
@@ -27,6 +28,18 @@ export const JsonArray = {
 
 export const RFC_STATUSES = ["draft", "active", "closed", "postponed", "superseded", "backlog"] as const;
 export type RfcStatus = (typeof RFC_STATUSES)[number];
+
+/** An RFC the spawn loop skips until a person promotes it, or its stories. */
+export interface AwaitingPromotion {
+  id: string;
+  title: string;
+  /** The RFC itself is `draft`: nothing under it can be picked. */
+  rfcDraft: boolean;
+  /** Its `draft` stories, none of which can be picked either. */
+  draftStories: number;
+  /** Days since the RFC was written, or null when it is undated. */
+  openDays: number | null;
+}
 
 export class Rfc extends ApplicationRecord {
   // A custom attribute type's cast type is invisible to trails-tsc, which types
@@ -77,6 +90,36 @@ export class Rfc extends ApplicationRecord {
 
   static override timestampAttributesForUpdate(): string[] {
     return ["updated_at"];
+  }
+
+  /**
+   * Every RFC waiting on a person, oldest first, undated last: a `draft` one,
+   * or an `active` one with `draft` stories. The other statuses are left out
+   * on purpose: a `backlog` RFC's drafts are intended, and `postponed` is how
+   * an RFC is parked. One count and one `pluck`, never a `Story` record.
+   */
+  static async awaitingPromotion(): Promise<AwaitingPromotion[]> {
+    const [rows, counted] = await Promise.all([
+      Rfc.where({ status: ["draft", "active"] }).pluck("id", "title", "status", "created_on"),
+      Story.where({ status: "draft" }).group("rfc_id").count(),
+    ]);
+    const drafts = counted as Map<string, number>;
+    const waiting: { createdOn: string; entry: AwaitingPromotion }[] = [];
+    for (const row of rows) {
+      if (!Array.isArray(row)) throw new TypeError(`pluck returned a non-row: ${String(row)}`);
+      const [id, title, status, created] = row;
+      const rfcId = String(id);
+      const createdOn = created ? String(created) : "";
+      const rfcDraft = status === "draft";
+      const draftStories = drafts.get(rfcId) ?? 0;
+      if (!rfcDraft && draftStories === 0) continue;
+      waiting.push({
+        createdOn,
+        entry: { id: rfcId, title: title ? String(title) : rfcId, rfcDraft, draftStories, openDays: daysSince(createdOn) },
+      });
+    }
+    const key = (w: (typeof waiting)[number]): string => `${w.createdOn || "~"} ${w.entry.id}`;
+    return waiting.sort((a, b) => (key(a) < key(b) ? -1 : 1)).map((w) => w.entry);
   }
 
   /**

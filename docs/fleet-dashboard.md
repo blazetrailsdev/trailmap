@@ -4,8 +4,10 @@
 trailmap: a controller, a `.tse` view and one script, instead of a 2,442-line
 constant HTML string with a single `%s` in it.
 
-No Go state moved. Every row on the page is process state ringo owns — tmux
+No Go state moved. Every fleet row on the page is process state ringo owns — tmux
 panes, the spawn loop, webhook ingest — and RFC 0136's non-goals keep it there.
+The one exception is "Waiting for promotion", which the server renders from
+`tasks.db` on load: the RFCs the loop skips until a person promotes them.
 `Tracker.ServeEvents` (`dashboard.go:2383`) is untouched, and it is still what
 fills the page in.
 

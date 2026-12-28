@@ -1,8 +1,15 @@
-# `/dashboard` — the fleet dashboard, ported from ringo's `/`. Reads nothing
-# from tasks.db: every row is Go-owned process state, streamed through the
-# fleet relay.
+# `/dashboard` — the fleet dashboard, ported from ringo's `/`. The fleet's
+# rows are Go-owned process state, streamed through the fleet relay. The one
+# thing read from tasks.db is the RFCs waiting for promotion; `?waiting=all`
+# lists every one.
 class DashboardController < ApplicationController
+  # The RFCs waiting for promotion shown before the link to the rest.
+  WAITING_SHOWN = 5
+
   def index
+    waiting = Rfc.awaiting_promotion
+    @waiting = params[:waiting] == "all" ? waiting : waiting.first(WAITING_SHOWN)
+    @waiting_total = waiting.size
     @repos = Repository.spawn_choices
     @missing_checkout = @repos.empty? ? Repository.missing_checkout : nil
     @socket_path = Fleet::SOCKET_PATH

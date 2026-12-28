@@ -85,6 +85,27 @@
 </details>
 </div>
 
+<% if @waiting_total.positive? %>
+  <div class="box waiting-rfcs" id="waitingRfcs">
+    <div class="box-header"><span class="card-title">Waiting for promotion <span class="Counter"><%= @waiting_total %></span></span></div>
+    <% @waiting.each do |rfc| %>
+      <div class="item-row">
+        <span class="row-main">
+          <span class="titleline">
+            <a class="row-title" href="<%= rfc_path(rfc.id) %>"><%= rfc.title %></a>
+            <% if rfc.rfc_draft %><span class="flag" title="nothing under a draft RFC can be picked: Mark ready">RFC is draft</span><% end %>
+            <% if rfc.draft_stories.positive? %><span class="flag" title="a draft story cannot be picked: Mark drafts ready">stories are draft</span><% end %>
+          </span>
+          <div class="row-meta"><code><%= rfc.id %></code> &middot; <%= rfc.draft_stories %> draft <%= rfc.draft_stories == 1 ? "story" : "stories" %><% unless rfc.open_days.nil? %> &middot; open <%= rfc.open_days %>d<% end %></div>
+        </span>
+      </div>
+    <% end %>
+    <% if @waiting.size < @waiting_total %>
+      <div class="item-row"><a href="<%= dashboard_path(waiting: "all", anchor: "waitingRfcs") %>">Show all <%= @waiting_total %></a></div>
+    <% end %>
+  </div>
+<% end %>
+
 <div id="queueSection" class="card" style="display:none" data-turbo-prefetch="false"></div>
 
 <!-- The list's toolbar, as GitHub's pull request list has one: the
