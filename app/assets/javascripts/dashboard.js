@@ -765,20 +765,19 @@ function renderModels(cfg, written = false) {
   // Drawn into the spawn dialog's model picker when it opens, too.
   spawnConfig = cfg;
   const view = loopModelsView(cfg);
-  if (!view) return;
   for (const [id, shown] of [["slAgentModel", view.agentModel], ["slReviewer", view.reviewer]]) {
     const select = byId(id);
     // An open list is the viewer's, not the poll's.
     if (!written && document.activeElement === select) continue;
     select.innerHTML = shown.html;
     select.value = shown.value;
-    select.disabled = false;
+    // Until ringo has said what it is set to, there is nothing to change.
+    select.disabled = !shown.value;
   }
 }
 
 async function saveModel(select) {
   const request = controlRequest("loop-models", { [select.id === "slReviewer" ? "reviewer" : "agentModel"]: select.value });
-  if (!request) return;
   const selects = [byId("slAgentModel"), byId("slReviewer")];
   // One write at a time, so the last pick is the one ringo ends on.
   for (const each of selects) each.disabled = true;
@@ -853,8 +852,8 @@ for (const feed of STATUS_FEEDS) {
 function paintCPU(s) {
   const shown = cpuPill(s);
   const pill = byId("cpuPill");
-  pill.style.display = shown ? "" : "none";
-  if (shown) {
+  pill.style.display = shown.hidden ? "none" : "";
+  if (!shown.hidden) {
     byId("cpuDot").className = "connected " + shown.state;
     byId("cpuLabel").textContent = shown.label;
     pill.classList.toggle("ok", shown.ok);
@@ -862,7 +861,7 @@ function paintCPU(s) {
   }
   syncStatusSummary();
 }
-poll("cpu", 60_000, paintCPU, () => paintCPU(null));
+poll("cpu", 60_000, paintCPU, () => paintCPU({}));
 
 /*
  * The Status box's summary, from the pills as drawn. Every painter of a pill

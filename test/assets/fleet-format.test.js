@@ -1440,7 +1440,7 @@ describe("the host CPU pill", () => {
 
   it("is healthy below ringo's hot mark, and asks for attention at it", () => {
     expect(cpuPill(reading, now)).toEqual({
-      state: "on", ok: true, label: "CPU 42% · load 12/24",
+      hidden: false, state: "on", ok: true, label: "CPU 42% · load 12/24",
       title: "host CPU 41.6% busy over 5 min\nload 9.0 / 12.4 / 11.0 (1, 5, 15 min) on 24 cores",
     });
     const hot = cpuPill({ ...reading, hot: true, hotSince: "2026-10-15T11:58:00Z" }, now);
@@ -1450,8 +1450,7 @@ describe("the host CPU pill", () => {
 
   it("shows only the load before ringo has a full window, and nothing without a reading", () => {
     expect(cpuPill({ ...reading, busyPct: 0 }, now).label).toBe("CPU load 12/24");
-    expect(cpuPill({}, now)).toBeNull();
-    expect(cpuPill(null, now)).toBeNull();
+    expect(cpuPill({}, now)).toEqual({ hidden: true });
   });
 });
 
@@ -1474,13 +1473,12 @@ describe("the Loop box's model selects", () => {
 
   it("shows a setting ringo did not list rather than another one", () => {
     expect(loopModelsView({ ...cfg, spawn_model: "new" }).agentModel).toMatchObject({ value: "new", html: expect.stringContaining('<option value="new">new</option>') });
-    expect(loopModelsView({})).toBeNull();
+    expect(loopModelsView({})).toEqual({ agentModel: { value: "", html: "" }, reviewer: { value: "", html: "" } });
   });
 
   it("writes one setting, and no reviewer model for an agent that takes none", () => {
     expect(controlRequest("loop-models", { agentModel: "haiku" })).toEqual({ path: "/reviewer/config", body: { spawn_model: "haiku" }, state: true });
     expect(controlRequest("loop-models", { reviewer: "codex" }).body).toEqual({ next_reviewer: "codex" });
-    expect(controlRequest("loop-models", { reviewer: "" })).toBeNull();
   });
 });
 

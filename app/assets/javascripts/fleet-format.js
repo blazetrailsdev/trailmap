@@ -483,7 +483,6 @@ export function controlRequest(action, data, page = {}) {
     case "loop-models": {
       if (data.agentModel) return { path: "/reviewer/config", body: { spawn_model: data.agentModel }, state: true };
       const [agent, model] = String(data.reviewer || "").split(":");
-      if (!agent) return null;
       return { path: "/reviewer/config", body: { next_reviewer: agent, ...(model ? { reviewer_model: model } : {}) }, state: true };
     }
     case "loop-skip":
@@ -868,22 +867,21 @@ export function spawnLoopView(s, now = Date.now()) {
 
 /** A select's `value` and the `<option>`s for `[value, label, disabled]` rows; a value ringo did not list is still offered. */
 function selectView(rows, chosen) {
-  const all = rows.some(([value]) => value === chosen) ? rows : [[chosen, chosen], ...rows];
+  const all = !chosen || rows.some(([value]) => value === chosen) ? rows : [[chosen, chosen], ...rows];
   const html = all
     .map(([value, label, disabled]) => '<option value="' + esc(value) + '"' + (disabled ? " disabled" : "") + ">" + esc(label) + "</option>")
     .join("");
-  return { value: chosen, html };
+  return { value: chosen || "", html };
 }
 
 /**
- * The Loop box's two model selects for ringo's `/reviewer/config` answer, or
- * null for an answer that names neither setting. Only a claude reviewer takes
+ * The Loop box's two model selects for ringo's `/reviewer/config` answer. A
+ * setting the answer does not name has an empty `value`. Only a claude reviewer takes
  * a model, so claude is offered once per model and the others once each;
  * gemini cannot sign in on the box, so it is listed but not offered, as on
  * ringo's own page.
  */
 export function loopModelsView(cfg) {
-  if (!cfg || !cfg.spawn_model || !cfg.next_reviewer) return null;
   const models = cfg.supported_models || [];
   const reviewers = (cfg.supported_agents || []).flatMap((agent) => {
     if (agent === "claude") return models.map((model) => ["claude:" + model, "claude (" + model + ")"]);
@@ -1622,16 +1620,17 @@ export function statusFeedPill(feed, s, now = Date.now()) {
 }
 
 /**
- * The host CPU pill for ringo's `/cpu`, or null for an answer with no reading.
+ * The host CPU pill for ringo's `/cpu`, `hidden` for an answer with no reading.
  * ringo decides when the host is hot (a five-minute busy average, with
  * hysteresis). Until it has watched for five minutes it reports 0% busy,
  * which is no reading, so only the load is shown.
  */
 export function cpuPill(s, now = Date.now()) {
-  if (!s || !s.cores) return null;
+  if (!s.cores) return { hidden: true };
   const loads = [s.load1, s.load5, s.load15].map((n) => (n || 0).toFixed(1)).join(" / ");
   const load = "load " + Math.round(s.load5 || 0) + "/" + s.cores;
   return {
+    hidden: false,
     state: s.hot ? "stale" : "on",
     ok: !s.hot,
     label: s.busyPct ? "CPU " + Math.round(s.busyPct) + "% · " + load : "CPU " + load,
