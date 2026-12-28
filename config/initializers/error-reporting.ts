@@ -1,6 +1,7 @@
 // Be sure to restart your server when you modify this file.
 
 import * as Sentry from "@sentry/node";
+import { SolidQueue } from "@blazetrails/solid-queue";
 import { Trails } from "@blazetrails/trailties";
 
 // Errors go to Bugsink, which speaks the Sentry protocol, when SENTRY_DSN is
@@ -32,4 +33,9 @@ if (dsn) {
       });
     },
   });
+
+  // Events are sent in the background, and a stopping worker ends in
+  // `process.exit`, which drops one still on its way. This hook is awaited
+  // after the last job finishes.
+  SolidQueue.onWorkerExit(() => Sentry.flush(2000));
 }

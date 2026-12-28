@@ -407,6 +407,14 @@ from the public URL to `bugsink.web:8000`: the app posts over the dokku
 must be attached to `fleet` (`dokku network:set bugsink attach-post-deploy
 fleet`) and allow that host name (`ALLOWED_HOSTS` includes `bugsink.web`).
 
+**Nobody is alerted until a recipient is set up.** As of 2026-12-27 the
+`trailmap` project has none, so an event is seen only by opening Bugsink. Add
+a messaging service (Slack, Discord, Telegram and others) on the project's
+alerts page, `https://bugsink.deanoftech.com/projects/<project-id>/alerts/`.
+Email alerts need a project member and an `EMAIL_HOST` on the `bugsink` app
+instead. An alert goes out when an issue is new, regresses or is unmuted;
+repeats are grouped into the issue and send none.
+
 ## Web push
 
 `/push-test` subscribes the visiting browser to web push and sends it a
@@ -793,7 +801,9 @@ RFC 0393 moves three things ringo does into trailmap. Each runs the tasks
 CLI (`$TASKS_DIR/bin/tasks`) against the mounted checkout:
 
 - `TasksSyncJob` runs `ingest` then `export` at the top of each hour
-  (`config/recurring.yml`).
+  (`config/recurring.yml`). A failed run is a Bugsink event in the `trailmap`
+  project (see "Error reporting"), not mail to `EMAIL`. That section also
+  says how to be alerted of one: today nobody is.
 - `POST /tasks-sync` queues an `ingest`. Requests that arrive while one is
   queued collapse into it.
 - `POST /stories` runs `new`.

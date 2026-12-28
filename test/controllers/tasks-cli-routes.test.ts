@@ -7,12 +7,15 @@
  * CLI's (tasks `src/authoring.ts`, `src/export.ts` `pushMain`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Dir, Open3, getFs, setEnv } from "@blazetrails/ruby-compat";
+import { Dir, Open3, env, getFs, setEnv } from "@blazetrails/ruby-compat";
+import { Trails } from "@blazetrails/trailties";
+import { Pool } from "@blazetrails/solid-queue/pool";
 import { setX } from "../support/config-x.ts";
 import { Story } from "../../app/models/story.ts";
 import { StoriesController } from "../../app/controllers/stories-controller.ts";
 import { TasksSyncsController } from "../../app/controllers/tasks-syncs-controller.ts";
 import { TasksSyncJob } from "../../app/jobs/tasks-sync-job.ts";
+import { ApplicationMailer } from "../../app/mailers/application-mailer.ts";
 import { runTasksCli } from "../../app/models/tasks-cli.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
 
@@ -212,6 +215,33 @@ describe("TasksSyncJob", () => {
     setEnv("TRAILMAP_TASKS_SYNC", "1");
     await getFs().writeFile!(`${checkout}/fail-export`, "");
     await expect(new TasksSyncJob().perform("sync")).rejects.toThrow("tasks export exited 1: export broke");
+  });
+
+  it("reports a failed run to Trails.error, as Bugsink's subscriber reads it, and mails nobody", async () => {
+    setEnv("TRAILMAP_TASKS_SYNC", "1");
+    const email = env.EMAIL;
+    setEnv("EMAIL", "ops@example.com");
+    ApplicationMailer.deliveryMethod = "test";
+    ApplicationMailer.deliveries.length = 0;
+    const subscriber = { report: vi.fn() };
+    Trails.error.subscribe(subscriber);
+    try {
+      await getFs().writeFile!(`${checkout}/fail-ingest`, "");
+      const job = new TasksSyncJob("sync") as unknown as { performNow(): Promise<unknown> };
+      // The pool the worker runs jobs on, which reports what one raises.
+      await new Promise<void>((resolve, reject) => {
+        const pool = Pool.build({ type: "thread", size: 1, onIdle: resolve });
+        pool.post({ perform: () => job.performNow() } as never).catch(reject);
+      });
+      expect(subscriber.report).toHaveBeenCalledTimes(1);
+      const [error, options] = subscriber.report.mock.calls[0]!;
+      expect(error.message).toBe("tasks ingest exited 1: ingest broke");
+      expect(options).toMatchObject({ handled: false, source: "application.solid_queue" });
+      expect(ApplicationMailer.deliveries).toHaveLength(0);
+    } finally {
+      Trails.error.unsubscribe(subscriber as never);
+      setEnv("EMAIL", email);
+    }
   });
 
   it("waits for a held index.lock to be released, then syncs", async () => {
