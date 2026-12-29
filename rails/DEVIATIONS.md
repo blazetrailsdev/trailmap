@@ -95,13 +95,12 @@ route would answer `application/json`.
   (trails#9650), so `/up` routes to `trails/health#show` as
   `trails_health_check`, where Rails routes `rails/health#show` as
   `rails_health_check`. Both answer 200 once the app has booted.
-- **Connections.** trails opens each database from an initializer with
-  `establishConnection`, because `connectsTo` resolves against
-  `Base.configurations`, which trails registers only for `trails db` commands
-  (`app/models/hub.ts`). Rails declares all three in `config/database.yml` and
-  uses `connects_to`. `database_tasks: false` keeps `db:migrate` off the live
-  tasks database and the stats database. The TypeScript app gets the same
-  effect by leaving those two out of its environment config.
+- **Connections.** Both apps declare `primary`, `hub` and `stats` in their
+  database configuration and connect `Hub` and `Stats` with `connects_to`.
+  Rails calls it in the class body. trails' `connectsTo` is async, because it
+  loads the adapter's module, so the models `await` it right after the class
+  body (`app/models/hub.ts`). trails decided to keep it async
+  (`connects-to-is-synchronous-and-callable-from-a-class-body`, closed).
 - **View directories and partial names.** trails spells a controller's view
   directory in kebab-case (`rfc-pages/`, trails#8670) and allows hyphens in
   partial names (`shared/_status-badge`). Rails requires a partial name to be a

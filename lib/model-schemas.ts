@@ -47,8 +47,8 @@ const MODELS = [Rfc, RfcSession, Story, StoryDep, StoryRfcDep, StoryPath, StoryP
  * (app/models/hub.ts).
  *
  * A separate list because `loadModelSchemas` reflects columns, and reflecting
- * these needs the hub connection, which `config/initializers/hub-database.ts`
- * establishes and a process without `HUB_DATABASE_URL` never has. Registration
+ * these needs a hub to connect to, which a process without `HUB_DATABASE_URL`
+ * does not have. Registration
  * is shared — that is process-global constant resolution, not a connection —
  * so `hasOne("settings")` resolves whether or not the database is reachable.
  */
@@ -71,8 +71,8 @@ const HUB_MODELS = [
  * (app/models/stats.ts).
  *
  * A separate list for the same reason `HUB_MODELS` is one: reflecting these
- * needs the stats connection, which `config/initializers/stats-database.ts`
- * establishes and a process without `STATS_DB` never has. Unlike the hub,
+ * needs a stats database to read, which a process without `STATS_DB` does not
+ * have. Unlike the hub,
  * that is a supported way to run — the parity page says the source is missing
  * and every other page is unaffected.
  */
@@ -114,9 +114,8 @@ export async function loadModelSchemas(): Promise<void> {
 /**
  * The same warm-up for the hub models, on the hub connection.
  *
- * Called by `config/initializers/hub-database.ts` right after it establishes
- * that connection — and only there, because without it these models have no
- * pool to reflect against.
+ * Called by `config/initializers/hub-database.ts` once it knows a hub is
+ * configured, because without one these models have nothing to reflect against.
  */
 export async function loadHubSchemas(): Promise<void> {
   await Promise.all(HUB_MODELS.map((model) => model.loadSchema()));

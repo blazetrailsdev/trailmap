@@ -12,17 +12,12 @@
  * `--force` refreshes a projection that is already up to date, which is what
  * you want after changing how a row is measured.
  */
+import "./lib/database-configurations.ts";
 import { argv, exit } from "@blazetrails/ruby-compat";
 import { Hub } from "../app/models/hub.ts";
-import { Stats } from "../app/models/stats.ts";
 import { loadHubSchemas, loadStatsSchemas } from "../lib/model-schemas.ts";
 import { ParityDay } from "../app/models/parity-day.ts";
-import {
-  hasHubDatabase,
-  hasStatsDatabase,
-  hubDatabaseConfig,
-  statsDatabaseConfig,
-} from "../config/database.ts";
+import { hasHubDatabase, hasStatsDatabase } from "../config/database.ts";
 import { projectionIsStale, refreshProjectionIfStale } from "../app/models/parity-refresh.ts";
 
 const force = argv.includes("--force");
@@ -36,9 +31,7 @@ if (!hasHubDatabase()) {
   exit(1);
 }
 
-await Hub.establishConnection(hubDatabaseConfig());
 await loadHubSchemas();
-await Stats.establishConnection(statsDatabaseConfig());
 await loadStatsSchemas();
 
 const before = await ParityDay.count();
@@ -59,4 +52,4 @@ if (force) {
 const after = await ParityDay.count();
 console.log(`parity_days: ${before} -> ${after} rows`);
 
-await Hub.connectionHandler.clearAllConnectionsBang();
+await Hub.connectionHandler.clearAllConnectionsBang("all");

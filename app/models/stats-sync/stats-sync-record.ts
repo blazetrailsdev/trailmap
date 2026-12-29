@@ -11,9 +11,8 @@ import { ApplicationRecord } from "../application-record.ts";
 export class StatsSyncRecord extends ApplicationRecord {
   static {
     this.abstractClass = true;
-    // TEMPORARY, as in app/models/hub.ts, tracked by the same trails story
-    // (`connects-to-in-a-model-body-races-configurations`): `connectsTo`
-    // would name this pool, as Rails' model would.
+    // `connectsTo`, as app/models/hub.ts has it, would name this pool. Only
+    // production has a `statsSync` entry to connect to (config/database.ts).
     this.connectionSpecificationName = "StatsSync::StatsSyncRecord";
   }
 }

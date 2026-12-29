@@ -174,9 +174,8 @@ export class Repository extends Hub {
    * The empty-hub case falls out of the merge rather than being a special
    * case: no rows, so every entry comes from the environment.
    *
-   * `checkoutsOrNone` swallows `ConnectionNotDefined` FOR THE TEST SUITE, the
-   * same way and for the same reason as `Setting.findByKey`, whose docblock
-   * carries the argument. A deployed process cannot be in that state: it
+   * `checkoutsOrNone` answers none when there is no hub to reach, FOR THE TEST
+   * SUITE, for the reason `Setting.findByKey` gives. A deployed process cannot be in that state: it
    * refuses to boot without `HUB_DATABASE_URL`.
    */
   static async spawnChoices(): Promise<FleetRepo[]> {

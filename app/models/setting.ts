@@ -1,6 +1,6 @@
 import { Hub } from "./hub.ts";
 import { env } from "@blazetrails/ruby-compat";
-import { ConnectionNotDefined } from "@blazetrails/activerecord";
+import { hasHubDatabase } from "../../config/database.ts";
 
 /** A setting's value and which source won. */
 export interface ResolvedSetting {
@@ -44,13 +44,12 @@ export class Setting extends Hub {
    * written blank by a settings form must not shadow a working env var with
    * nothing.
    *
-   * With no hub CONNECTION — a process that never ran
-   * `config/initializers/hub-database.ts`, which is most of the test suite and
-   * every `trails db` command — this reads the environment and nothing else.
+   * With no hub CONFIGURED — `HUB_DATABASE_URL` unset, as in a test run without
+   * Postgres — this reads the environment and nothing else.
    * That is what keeps the fleet surface working, and testable, on a process
    * that has only `RINGO_BASE`: moving a value into the table becomes a
    * per-box decision rather than a new hard dependency for a working page.
-   * `findByKey` says why the absent connection is caught rather than predicted.
+   * `findByKey` says why it asks the variable.
    *
    * Resolution is memoised briefly; see `resolve`.
    */
@@ -135,45 +134,22 @@ export class Setting extends Hub {
   }
 
   /**
-   * The row for `key`, or null — including when nothing is connected.
+   * The row for `key`, or null when no hub is configured.
    *
-   * THIS BRANCH EXISTS FOR THE TEST SUITE. Saying so plainly is the honest
-   * version: `config/initializers/hub-database.ts` refuses to boot without
-   * `HUB_DATABASE_URL` and then reflects the hub's columns, which needs a live
-   * connection — so a running server always has a pool and never reaches here.
-   * The processes that do are the suite, whose `test` environment connects
-   * no hub unless a hub test does (test/support/hub-schema.ts), and `trails db`.
+   * THAT BRANCH EXISTS FOR THE TEST SUITE: `config/initializers/hub-database.ts`
+   * refuses to serve without `HUB_DATABASE_URL`, so a running server always asks
+   * the database. The fleet and home pages do not need a hub, and requiring
+   * Postgres to test them would make them SKIP on a machine without it.
    *
-   * It is narrow enough to be safe. `ConnectionNotDefined` means ONE thing —
-   * no pool was ever established for `Hub`. A wrong URL, a down server or a
-   * bad password raise connection errors from the adapter instead, and those
-   * propagate from here like any other fault, so this cannot turn a
-   * misconfigured database into a quietly wrong page.
-   *
-   * Two narrower-looking tests were tried and are both WRONG:
-   *
-   * - `hasHubDatabase()`, i.e. asking whether `HUB_DATABASE_URL` is set. The
-   *   variable says what a process COULD connect to; what decides whether
-   *   there is a row to read is whether it DID. The suite runs with the
-   *   variable set and no pool established, and predicting from the variable
-   *   failed 44 tests across four controllers.
-   * - `Hub.isConnected()`. A pool answers false until one of its connections
-   *   is actually open, so a freshly booted process would fall back to the
-   *   environment on its first request and then stop doing so.
-   *
-   * The alternative is to establish a hub in those suites. It was not taken
-   * because the fleet and home pages genuinely do not need one, and requiring
-   * Postgres to test them would make them SKIP on a machine without it —
-   * trading a branch this comment can explain for coverage that silently
-   * disappears.
+   * It asks the variable, not the error. `Hub` always has a pool
+   * (app/models/hub.ts), so an unconfigured hub and a down one raise the same
+   * connection error, and rescuing it would turn a misconfigured database into
+   * a quietly wrong page. A wrong URL, a down server or a bad password
+   * propagate from here like any other fault.
    */
   private static async findByKey(key: string): Promise<Setting | null> {
-    try {
-      return (await Setting.findBy({ key })) ?? null;
-    } catch (error) {
-      if (error instanceof ConnectionNotDefined) return null;
-      throw error;
-    }
+    if (!hasHubDatabase()) return null;
+    return (await Setting.findBy({ key })) ?? null;
   }
 
   /**

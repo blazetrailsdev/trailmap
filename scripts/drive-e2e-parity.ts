@@ -5,14 +5,13 @@
  * today, inside the chart's default window, and keyed by a PR number no
  * merged trails PR has.
  */
+import "./lib/database-configurations.ts";
 import { env } from "@blazetrails/ruby-compat";
 import { Hub } from "../app/models/hub.ts";
 import { ParityDay } from "../app/models/parity-day.ts";
 import { loadHubSchemas } from "../lib/model-schemas.ts";
-import { hubDatabaseConfig } from "../config/database.ts";
 
 const pr = 900900;
-await Hub.establishConnection(hubDatabaseConfig());
 await loadHubSchemas();
 await ParityDay.where({ pr_number: pr }).deleteAll();
 if (env.E2E_PARITY !== "remove") {
@@ -29,4 +28,4 @@ if (env.E2E_PARITY !== "remove") {
     },
   ]);
 }
-await Hub.connectionHandler.clearAllConnectionsBang();
+await Hub.connectionHandler.clearAllConnectionsBang("all");

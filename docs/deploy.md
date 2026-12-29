@@ -289,15 +289,15 @@ repositories only. With SSO off, so is everyone.
 `/graphs/parity` charts the trails port's convergence out of the stats database
 `StatsSyncJob` fills (`stats-job.db`; ringo's `/crons` fills `stats.db`, which ringo
 still reads). trailmap only ever READS
-it: `statsDatabaseConfig()` in `config/database.ts` opens it `readonly: true`,
+it: `statsEntry()` in `config/database.ts` opens it `readonly: true`,
 which SQLite enforces at the driver.
 
 **`STATS_DB` is OPTIONAL**, and that is the one way it differs from
 `TASKS_DATABASE` and `HUB_DATABASE_URL`. Those two back every page, so
 `config/initializers/*.ts` refuse to boot without them. This one backs a single
 page, on a multi-gigabyte host file most deployments do not have, so
-`config/initializers/stats-database.ts` skips the connection and the page says
-the source is missing. Every other page is unaffected. A deployment with no
+nothing opens the connection (`hasStatsDatabase()`) and the page says the
+source is missing. Every other page is unaffected. A deployment with no
 stats database is supported, not broken.
 
 To serve the page, its directory must be in the container, and named:

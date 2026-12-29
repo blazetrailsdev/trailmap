@@ -1,3 +1,4 @@
+import { Base, type HashConfig } from "@blazetrails/activerecord";
 import { env } from "@blazetrails/ruby-compat";
 import { Hub } from "../../app/models/hub.ts";
 import { HUB_MIGRATIONS_PATH } from "../../config/database.ts";
@@ -34,34 +35,26 @@ import { Setting } from "../../app/models/setting.ts";
  * to truncate every table it finds. A separate variable is the only thing
  * between a test run and someone's rows.
  */
-export function hubTestUrl(): string | null {
-  const url = env.HUB_TEST_DATABASE_URL?.trim();
-  if (!url) return null;
-  // Outside a vitest worker (the gate scripts) there is no per-worker copy.
-  return env.VITEST_POOL_ID == null ? url : workerDatabaseUrl(url, Number(env.VITEST_POOL_ID));
+export function hasHubTestDatabase(): boolean {
+  return Boolean(env.HUB_TEST_DATABASE_URL?.trim());
 }
 
 /**
- * The worker's own copy of the hub test database, `<name>_<n>`: the database
- * `TestDatabases.createAndLoadSchema` (test/test-helper.ts) rebuilds for worker
- * `n` from `db/hub_schema.ts`, as Rails' `parallelize` does for every
- * configured database. Reading the shared one instead let a file that never
- * takes the lock below (the dashboard reads `Repository`) see another
- * worker's rows mid-turn.
- *
- * The naming rule is TestDatabases' (`${database}_${i}`, Rails 8.1's spelling), re-spelled here only
- * because `Hub` is not a `connectsTo` class yet; it goes with the workaround in
- * test/test-helper.ts. Story: hub-and-stats-connect-through-connects-to.
+ * How to connect to it. In a vitest worker that is the `hub` configuration,
+ * which `TestDatabases.createAndLoadSchema` (test/test-helper.ts) has renamed
+ * to the worker's own copy, `<name>_<n>`, rebuilt from `db/hub_schema.ts`. The
+ * gate scripts have no per-worker copy and use the database as named.
  */
-export function workerDatabaseUrl(url: string, worker: number): string {
-  const parsed = new URL(url);
-  parsed.pathname = `${parsed.pathname}_${worker}`;
-  return parsed.toString();
-}
-
-/** Whether the hub tests can run here. They skip, loudly, when they cannot. */
-export function hasHubTestDatabase(): boolean {
-  return hubTestUrl() !== null;
+export function hubTestConfig(): Record<string, unknown> {
+  if (env.VITEST_POOL_ID != null) {
+    const config = Base.configurations().configsFor({ envName: "test", name: "hub", includeHidden: true });
+    return { ...(config as HashConfig).configurationHash };
+  }
+  return {
+    adapter: "postgresql",
+    url: env.HUB_TEST_DATABASE_URL?.trim(),
+    migrationsPaths: HUB_MIGRATIONS_PATH,
+  };
 }
 
 /** The hub tables, in one list: what is truncated, and what must exist. */
@@ -82,7 +75,7 @@ const HUB_TABLES = [
 /**
  * One advisory lock, held for as long as a test FILE is using the hub.
  *
- * Each worker now has its own database (`workerDatabaseUrl`), so the lock is
+ * Each worker now has its own database (`hubTestConfig`), so the lock is
  * uncontended across workers; it stays as the guard for anything that still
  * reaches a shared one.
  *
@@ -116,8 +109,7 @@ const HUB_LOCK_WAIT_SECONDS = 180;
 export const HUB_SETUP_TIMEOUT = (HUB_LOCK_WAIT_SECONDS + 30) * 1000;
 
 export async function connectHubTestDatabase(): Promise<void> {
-  const url = hubTestUrl();
-  if (url === null) {
+  if (!hasHubTestDatabase()) {
     throw new Error(
       "HUB_TEST_DATABASE_URL is not set. Ask `hasHubTestDatabase()` first, or point " +
         "it at a THROWAWAY Postgres database — this truncates every table in it.",
@@ -126,9 +118,7 @@ export async function connectHubTestDatabase(): Promise<void> {
   // `pool: 1` is load-bearing, not tidiness: the advisory lock below is
   // SESSION-scoped, so taking it on one pooled connection and releasing it on
   // another would leak it and hang the next test file.
-  // `migrationsPaths` as `hubDatabaseConfig()` passes it, so the pool's
-  // `MigrationContext` lists `db/hub-migrate` here as it does when serving.
-  await Hub.establishConnection({ adapter: "postgresql", url, pool: 1, migrationsPaths: HUB_MIGRATIONS_PATH });
+  await Hub.establishConnection({ ...hubTestConfig(), pool: 1 });
 
   const present = new Set(await Hub.connectionPool().withConnection((c) => c.tables()));
   const missing = HUB_TABLES.filter((table) => !present.has(table));
@@ -154,7 +144,7 @@ export async function connectHubTestDatabase(): Promise<void> {
  * `connectHubTestDatabase` in `beforeAll` calls this in `afterAll`.
  */
 export async function releaseHubTestDatabase(): Promise<void> {
-  if (hubTestUrl() === null) return;
+  if (!hasHubTestDatabase()) return;
   await Hub.connectionPool().withConnection(async (connection) => {
     await connection.execute(`SELECT pg_advisory_unlock(${HUB_TEST_LOCK})`);
   });

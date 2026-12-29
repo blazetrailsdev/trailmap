@@ -13,6 +13,17 @@ export function withoutTransactionalTests(testCase: object): void {
 }
 
 /**
+ * Rails' `skip_transactional_tests_for_database :name`, on a test case class.
+ *
+ * A cast for the same kind of gap: test-help's `TestCase` types leave the
+ * method out. Story: test-help-types-skip-transactional-tests-for-database,
+ * which deletes this helper.
+ */
+export function withoutTransactionalTestsFor(testCase: object, databaseName: string): void {
+  (testCase as { skipTransactionalTestsForDatabase(name: string): void }).skipTransactionalTestsForDatabase(databaseName);
+}
+
+/**
  * A test case that loads no fixtures: Rails' `fixtures :all` is inherited, and
  * a case outside the fixture transaction would load them for real, deleting
  * every row of each fixture table. Both kinds of opt-out want this:
