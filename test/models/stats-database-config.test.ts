@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/activerecord";
-import { env } from "@blazetrails/ruby-compat";
+import { env, setEnv } from "@blazetrails/ruby-compat";
 import databases, { hasStatsDatabase } from "../../config/database.ts";
 import { Trailmap } from "../../config/application.ts";
 import { warmStatsSchemas } from "../../config/initializers/stats-database.ts";
 import { writeProtocol } from "../../config/write-protocol.ts";
+import { ApiCompareStat } from "../../app/models/api-compare-stat.ts";
 import { Stats } from "../../app/models/stats.ts";
+import { createScratchStatsDatabase } from "./stats-schema.ts";
 
 describe("the stats configuration", () => {
   it("agrees with hasStatsDatabase", () => {
@@ -51,5 +53,21 @@ describe("warmStatsSchemas", () => {
     // one, against a multi-gigabyte host file that most deployments do not
     // have. Demanding it would make trailmap undeployable to gain nothing.
     await expect(warmStatsSchemas()).resolves.toBeUndefined();
+  });
+
+  it("reflects the models' columns when STATS_DB names a database", async () => {
+    const was = env.STATS_DB;
+    await createScratchStatsDatabase();
+    ApiCompareStat.resetColumnInformation();
+    expect(ApiCompareStat.columnNames()).toEqual([]);
+
+    setEnv("STATS_DB", ":memory:");
+    try {
+      await warmStatsSchemas();
+      expect(ApiCompareStat.columnNames()).toContain("percent");
+    } finally {
+      setEnv("STATS_DB", was);
+      await Stats.connectsTo({ database: { writing: ":stats", reading: ":stats" } });
+    }
   });
 });
