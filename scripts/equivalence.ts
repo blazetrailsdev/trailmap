@@ -15,6 +15,7 @@
  *
  *     TASKS_DATABASE=<tasks checkout>/.git/tasks.db pnpm gate  # TASKS_CLI=./tasks
  */
+import "./lib/database-configurations.ts";
 import { Base } from "@blazetrails/activerecord";
 import { Dir, env, exit, getChildProcessAsync, getFs, getPath } from "@blazetrails/ruby-compat";
 import { primaryDatabaseConfig } from "../config/database.ts";

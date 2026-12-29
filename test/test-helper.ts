@@ -23,6 +23,14 @@ await import("@blazetrails/trailties/test-help");
 const { TestCase } = await import("@blazetrails/activesupport/test-case");
 TestCase.fixtures(":all");
 
+// Fixture transactions open every configured database. The suite builds no
+// `stats` file (test/models/stats-schema.ts connects a scratch one), and there
+// is no `hub` to open without HUB_TEST_DATABASE_URL.
+const { hasHubDatabase } = await import("../config/database.ts");
+const { withoutTransactionalTestsFor } = await import("./support/transactional-tests.ts");
+withoutTransactionalTestsFor(TestCase, "stats");
+if (!hasHubDatabase()) withoutTransactionalTestsFor(TestCase, "hub");
+
 // Rails' `parallelize_setup`: each worker gets its own copy of every test
 // database, `storage/test.sqlite3_<n>`, rebuilt from db/schema.ts.
 //
@@ -50,22 +58,6 @@ try {
   setEnv("SKIP_TEST_DATABASE_TRUNCATE", truncate);
 }
 setEnv(prepared, "1");
-
-// TEMPORARY, agreed in trailmap#171's review. Rails' `create_and_load_schema`
-// renames every configuration's database to `<db>_<n>` and reconnects, so a
-// `connects_to` class lands on its worker copy with no app code. Here `Hub`
-// does not go through the configurations: app/models/hub.ts establishes it by
-// hand from `HUB_DATABASE_URL`, so the rename never reaches it and it would
-// stay on the SHARED database. This points it at the copy
-// `createAndLoadSchema` just rebuilt, and goes when `Hub` uses `connectsTo`.
-// Story: hub-and-stats-connect-through-connects-to.
-const { hubTestUrl } = await import("./support/hub-schema.ts");
-const hubUrl = hubTestUrl();
-if (hubUrl !== null) {
-  const { Hub } = await import("../app/models/hub.ts");
-  const { hubDatabaseConfig } = await import("../config/database.ts");
-  await Hub.establishConnection({ ...hubDatabaseConfig(), url: hubUrl });
-}
 
 // The columns, warmed as config/environment.ts warms them for a served
 // process, which it skips here because `test` has no TASKS_DATABASE. After

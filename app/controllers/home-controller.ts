@@ -1,6 +1,6 @@
-import { ConnectionNotDefined } from "@blazetrails/activerecord";
 import { ApplicationController } from "./application-controller.ts";
 import { Owner } from "../models/owner.ts";
+import { hasHubDatabase } from "../../config/database.ts";
 
 export class HomeController extends ApplicationController {
   /**
@@ -8,14 +8,10 @@ export class HomeController extends ApplicationController {
    * hierarchy is reachable without knowing an organization's name — the one
    * thing `/:owner` cannot advertise about itself.
    *
-   * A process with no hub connection (the suite, mostly) gets an empty list
-   * rather than an error: this page reads a row it does not need, and it was
-   * answering `/` long before the hub existed.
-   *
-   * `ConnectionNotDefined` is specifically "no pool was established", never
-   * "the database is misconfigured" — a wrong URL or a down server raises a
-   * connection error and 500s from here. `Setting.findByKey` carries the full
-   * argument, including why `HUB_DATABASE_URL` is the wrong thing to test.
+   * A process with no hub configured (the suite without Postgres) gets an empty
+   * list rather than an error: this page reads a row it does not need, and it
+   * was answering `/` long before the hub existed. A wrong URL or a down server
+   * still raises and 500s from here; `Setting.findByKey` has the argument.
    */
   async index(): Promise<void> {
     await this.render({ locals: { owners: await ownersOrNone() } });
@@ -23,10 +19,5 @@ export class HomeController extends ApplicationController {
 }
 
 async function ownersOrNone(): Promise<Owner[]> {
-  try {
-    return await Owner.order("login").toArray();
-  } catch (error) {
-    if (error instanceof ConnectionNotDefined) return [];
-    throw error;
-  }
+  return hasHubDatabase() ? await Owner.order("login").toArray() : [];
 }

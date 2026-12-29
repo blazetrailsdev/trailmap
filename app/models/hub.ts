@@ -6,23 +6,13 @@ import { ApplicationRecord } from "./application-record.ts";
  * `RepositorySetting`, `Setting`).
  *
  * `hub` is PostgreSQL and the task domain is SQLite, so this is Rails'
- * connection-per-abstract-class pattern: `config/initializers/hub-database.ts`
- * calls `Hub.establishConnection(hubDatabaseConfig())`, which sets this class's
- * `_connectionSpecificationName` to "Hub", and every subclass resolves its pool
- * through that name instead of `ActiveRecord::Base`'s. `Story` and `Rfc` keep
- * the `tasks.db` connection the framework establishes from `config/database.ts`
- * on `Base` itself, untouched.
+ * connection-per-abstract-class pattern: `connectsTo` names the `hub` entry of
+ * config/database.ts, and every subclass resolves its pool through this class
+ * instead of `ActiveRecord::Base`. `Story` and `Rfc` keep the `tasks.db`
+ * connection the framework establishes from the `primary` entry.
  *
  * `abstractClass` is what makes that work AND what keeps the class tableless —
  * without it trails infers a `hubs` table and the subclasses inherit it.
- *
- * NOT `connectsTo({ database: { writing: "hub" } })`, which is how Rails would
- * normally spell this: `connectsTo` resolves its key against
- * `Base.configurations`, and the activerecord trailtie only registers those for
- * the `trails db` commands — the running application establishes both of its
- * connections by hand, from initializers. Switching to `connectsTo` means
- * registering the configurations at boot first; until then it raises
- * `AdapterNotSpecified` on the first query.
  *
  * Nothing joins across the two databases, and nothing can: a query that spans
  * them is two queries and a join in TypeScript. Where a page needs both — every
@@ -40,15 +30,9 @@ export class Hub extends ApplicationRecord {
     // reads `abstractClass === true` and `Owner.create()` raises "Owner is an
     // abstract class and cannot be instantiated". Assignment runs the setter.
     this.abstractClass = true;
-    // TEMPORARY, tracked by trails' story
-    // `connects-to-in-a-model-body-races-configurations`. Rails names this pool with
-    // `connects_to database: { writing: :hub }` (as rails/app/models/hub.rb
-    // does); here that raises "'{ test => hub }' is not a valid configuration"
-    // at class load, because trails assigns `Base.configurations` after an
-    // await in its `on_load` hook. Assigning the name `establishConnection`
-    // gives it anyway stands in until then: unnamed, a process that never
-    // connects the hub resolves `Hub` through `ActiveRecord::Base`'s pool, and
-    // every hub model silently queries the task database.
-    this.connectionSpecificationName = "Hub";
   }
 }
+
+// After the class body, not in it: `connectsTo` is async in trails, because it
+// loads the adapter's module (rails/DEVIATIONS.md, "Connections").
+await Hub.connectsTo({ database: { writing: ":hub" } });

@@ -11,7 +11,6 @@ import {
   connectHubTestDatabase,
   HUB_SETUP_TIMEOUT,
   hasHubTestDatabase,
-  hubTestUrl,
   releaseHubTestDatabase,
 } from "../support/hub-schema.ts";
 import { Hub } from "../../app/models/hub.ts";
@@ -393,7 +392,7 @@ describe.skipIf(!hasHubTestDatabase())("GET /up/ready against the hub", () => {
   });
 
   it("reports the hub head beside the task domain's", async () => {
-    setEnv("HUB_DATABASE_URL", hubTestUrl()!);
+    setEnv("HUB_DATABASE_URL", env.HUB_TEST_DATABASE_URL);
     try {
       const { status, body } = await getJson("ready");
 
@@ -410,7 +409,7 @@ describe.skipIf(!hasHubTestDatabase())("GET /up/ready against the hub", () => {
   // migrate here), so `rollback()` would revert the hub's migration against
   // SQLite. The row is what the check reads, and it is put back after.
   it("goes red on the hub head alone when its last migration did not run", async () => {
-    setEnv("HUB_DATABASE_URL", hubTestUrl()!);
+    setEnv("HUB_DATABASE_URL", env.HUB_TEST_DATABASE_URL);
     const head = (sql: string) => Hub.connectionPool().withConnection((c) => c.execute(sql));
     await head(`DELETE FROM schema_migrations WHERE version = '${HUB_HEAD}'`);
     try {
@@ -434,7 +433,7 @@ describe.skipIf(!hasHubTestDatabase())("GET /up/ready against the hub", () => {
   // Only the task domain is migrated ahead of a release (by the tasks CLI);
   // the hub is migrated by the release itself, so a hub ahead of it is red.
   it("goes red when the hub is ahead of the release", async () => {
-    setEnv("HUB_DATABASE_URL", hubTestUrl()!);
+    setEnv("HUB_DATABASE_URL", env.HUB_TEST_DATABASE_URL);
     const ahead = HUB_HEAD + 1;
     const head = (sql: string) => Hub.connectionPool().withConnection((c) => c.execute(sql));
     await head(`INSERT INTO schema_migrations (version) VALUES ('${ahead}')`);

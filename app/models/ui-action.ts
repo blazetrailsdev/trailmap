@@ -1,4 +1,4 @@
-import { ConnectionNotDefined } from "@blazetrails/activerecord";
+import { hasHubDatabase } from "../../config/database.ts";
 import type { Relation } from "@blazetrails/activerecord";
 import { Hub } from "./hub.ts";
 
@@ -102,16 +102,13 @@ export class UiAction extends Hub {
   }
 
   /**
-   * Write one row. A process with no hub connection (most of the suite)
+   * Write one row. A process with no hub configured (a suite run without Postgres)
    * records nothing, as `Setting.findByKey` reads nothing; any other fault
    * propagates to the caller, which decides whether a log failure may fail
    * the action.
    */
   static async record(input: UiActionInput): Promise<void> {
-    try {
-      await UiAction.create({ ...input, params: UiAction.keptParams(input.params) });
-    } catch (error) {
-      if (!(error instanceof ConnectionNotDefined)) throw error;
-    }
+    if (!hasHubDatabase()) return;
+    await UiAction.create({ ...input, params: UiAction.keptParams(input.params) });
   }
 }

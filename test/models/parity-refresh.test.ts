@@ -20,7 +20,7 @@ import {
   connectHubTestDatabase,
   HUB_SETUP_TIMEOUT,
   hasHubTestDatabase,
-  hubTestUrl,
+  hubTestConfig,
   releaseHubTestDatabase,
   truncateHub,
 } from "../support/hub-schema.ts";
@@ -179,8 +179,7 @@ describe.skipIf(!hasHubTestDatabase())("refreshProjectionIfStale", () => {
 
   it("declines rather than queues when a refresh is already running", async () => {
     await OtherSession.establishConnection({
-      adapter: "postgresql",
-      url: hubTestUrl() as string,
+      ...hubTestConfig(),
       pool: 1,
     });
     const other = await OtherSession.connectionPool().leaseConnection();

@@ -8,6 +8,7 @@
  * Each row is run five times and printed as its fastest-slowest range, the
  * shape that table records.
  */
+import "./lib/database-configurations.ts";
 import { exit } from "@blazetrails/ruby-compat";
 import "../config.ts";
 import { Story } from "../app/models/story.ts";

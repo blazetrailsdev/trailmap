@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getFs } from "@blazetrails/ruby-compat";
 import { isStale } from "./support/build-views.ts";
-import { workerDatabaseUrl } from "./support/hub-schema.ts";
-
-describe("workerDatabaseUrl", () => {
-  it("names the worker's own copy, keeping the credentials and query", () => {
-    expect(workerDatabaseUrl("postgres://u:p@10.0.0.1:5432/trailmap_hub_test?sslmode=disable", 3)).toBe(
-      "postgres://u:p@10.0.0.1:5432/trailmap_hub_test_3?sslmode=disable",
-    );
-  });
-});
 
 describe("isStale", () => {
   it("is stale when a template has no output or a newer mtime, and fresh otherwise", async () => {

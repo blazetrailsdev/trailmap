@@ -2,7 +2,7 @@ import { Trails } from "@blazetrails/trailties";
 import { describe, expect, it } from "vitest";
 import { env, setEnv } from "@blazetrails/ruby-compat";
 import { Trailmap } from "../../config/application.ts";
-import { connectToHubDatabase } from "../../config/initializers/hub-database.ts";
+import { checkHubDatabase } from "../../config/initializers/hub-database.ts";
 import { Hub } from "../../app/models/hub.ts";
 import { Owner } from "../../app/models/owner.ts";
 import { missingHubTables } from "../../lib/model-schemas.ts";
@@ -18,31 +18,31 @@ withoutFixtures(TestCase);
 const HUB_SCRATCH_DATABASE_TIMEOUT_MS = 30_000;
 
 /**
- * The hub initializer: importing it registers `connectToHubDatabase` as a `server` block, and these
+ * The hub initializer: importing it registers `checkHubDatabase` as a `server` block, and these
  * call that block directly; calling it more than once is safe.
  */
-describe("connectToHubDatabase", () => {
+describe("checkHubDatabase", () => {
   it("is registered as a server block", () => {
-    expect(Trailmap.registeredBlocksFor("server")).toContain(connectToHubDatabase);
+    expect(Trailmap.registeredBlocksFor("server")).toContain(checkHubDatabase);
   });
 
-  it("leaves the connection alone when HUB_DATABASE_URL names nothing under test", async () => {
+  it("lets a test process boot when HUB_DATABASE_URL names nothing", async () => {
     if (env.HUB_DATABASE_URL) {
       // The other branch is asserted below; with a URL present there is no
       // "unset" to observe without unsetting it for everything else.
       expect(env.HUB_DATABASE_URL).toBeTruthy();
       return;
     }
-    await connectToHubDatabase();
+    await checkHubDatabase();
 
     // Nothing was substituted: asking for the connection is what fails, so a
     // hub model cannot silently read an empty database.
     await expect(Owner.count()).rejects.toThrow();
   });
 
-  it("connects the hub models when it names one", async () => {
+  it("accepts a hub that has the schema, and leaves its models reflected", async () => {
     if (!env.HUB_DATABASE_URL) return;
-    await connectToHubDatabase();
+    await checkHubDatabase();
 
     expect(Hub.connectionPool().dbConfig.adapter).toBe("postgresql");
     // A query, not just a pool: schema reflection is what `loadHubSchemas`
@@ -63,7 +63,7 @@ describe("connectToHubDatabase", () => {
     setEnv("HUB_DATABASE_URL", undefined);
     Trails.env = "production";
     try {
-      await expect(connectToHubDatabase()).rejects.toThrow(/HUB_DATABASE_URL is not set/);
+      await expect(checkHubDatabase()).rejects.toThrow(/HUB_DATABASE_URL is not set/);
     } finally {
       setEnv("HUB_DATABASE_URL", url);
       Trails.env = trailsEnv;
@@ -96,7 +96,7 @@ describe("connectToHubDatabase", () => {
     { timeout: HUB_SCRATCH_DATABASE_TIMEOUT_MS },
     async () => {
       if (!env.HUB_DATABASE_URL) return;
-      await connectToHubDatabase();
+      await checkHubDatabase();
 
       expect(await missingHubTables()).toEqual([]);
 
@@ -113,11 +113,6 @@ describe("connectToHubDatabase", () => {
       const url = String(env.HUB_DATABASE_URL);
       const empty = url.replace(/\/[^/?]+(\?|$)/, `/${scratch}$1`);
       try {
-        // The ENVIRONMENT, not just the pool: `connectToHubDatabase` builds its
-        // config from `HUB_DATABASE_URL` every time it runs, so pointing only
-        // the pool at the scratch database left it reconnecting to the real hub
-        // and finding every table.
-        setEnv("HUB_DATABASE_URL", empty);
         await Hub.establishConnection({ adapter: "postgresql", url: empty, pool: 1 });
 
         // Every table a hub model names, sorted — `missingHubTables` derives the
@@ -134,15 +129,13 @@ describe("connectToHubDatabase", () => {
           "ui_actions",
         ]);
 
-        await expect(connectToHubDatabase()).rejects.toThrow(
+        await expect(checkHubDatabase()).rejects.toThrow(
           /database without the hub schema/,
         );
       } finally {
         // Back to the real hub, then drop the scratch — in that order, because
         // a database cannot be dropped from a connection that is using it.
-        setEnv("HUB_DATABASE_URL", url);
-        await Hub.removeConnection();
-        await connectToHubDatabase();
+        await Hub.connectsTo({ database: { writing: ":hub" } });
         await Hub.connectionPool().withConnection((connection) =>
           connection.execute(`DROP DATABASE IF EXISTS ${scratch}`),
         );

@@ -29,8 +29,7 @@
         The <code>parity_days</code> projection is empty, and this deployment has
         no <code>STATS_DB</code> to fill it from. Run <code>pnpm parity:sync</code>
         from a host that has the stats database, pointed at this hub. The chart
-        itself needs only the projection — see
-        <code>config/initializers/stats-database.ts</code>.
+        itself needs only the projection.
       <% } %>
     </div>
   </div>

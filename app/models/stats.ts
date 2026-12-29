@@ -11,13 +11,10 @@ export const TRAILS_REPOSITORY = "blazetrailsdev/trails";
  *
  * The third connection in this process, and the third adapter: the task domain
  * is better-sqlite3 on `ActiveRecord::Base` itself, the hub is PostgreSQL on
- * `Hub`, and this is `node-sqlite` on `Stats`. Same pattern as `Hub`
- * (app/models/hub.ts, which has the long version of why it is
- * `establishConnection` from an initializer rather than `connectsTo`) — a pool
- * is keyed by the connection specification name, and each of the three has its
- * own, so none of them disturbs the others.
+ * `Hub`, and this is `node-sqlite` on `Stats`. Same `connectsTo` pattern as
+ * `Hub` (app/models/hub.ts), on the `stats` entry of config/database.ts.
  *
- * READ-ONLY, and enforced at the driver: `statsDatabaseConfig()` passes
+ * READ-ONLY, and enforced at the driver: `statsEntry()` passes
  * `readonly: true`, so SQLite refuses a write on this connection. trailmap does
  * not own this schema — the cron does — and nothing here should ever write it.
  *
@@ -35,3 +32,6 @@ export class Stats extends ApplicationRecord {
     this.abstractClass = true;
   }
 }
+
+// After the class body, as in app/models/hub.ts.
+await Stats.connectsTo({ database: { writing: ":stats", reading: ":stats" } });

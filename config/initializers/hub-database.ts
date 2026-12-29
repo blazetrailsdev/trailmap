@@ -1,32 +1,26 @@
 import { Trails } from "@blazetrails/trailties";
-import { hasHubDatabase, hubDatabaseConfig } from "../database.ts";
-import { Hub } from "../../app/models/hub.ts";
+import { hasHubDatabase } from "../database.ts";
 import { loadHubSchemas, missingHubTables } from "../../lib/model-schemas.ts";
 
 /**
- * Connect the owner/repository hierarchy to the `hub` Postgres database.
+ * Refuse to serve without a usable `hub` database, and warm its models.
  *
- * Two connections, one process: this one is established on `Hub`
- * (app/models/hub.ts), and the framework establishes the task domain's on
- * `ActiveRecord::Base` itself. Neither disturbs the other — a pool is keyed by
- * the connection specification name, and `Hub` has its own.
+ * It opens no connection of its own: `Hub` (app/models/hub.ts) connects to the
+ * `hub` entry of config/database.ts.
  *
- * Schemas load here for the reason they do there: `enum` resolves its storage
- * type from the reflected column, reflection is lazy, and reaching a model for
- * the first time THROUGH AN ASSOCIATION never loads it. See `loadHubSchemas`.
+ * Schemas load here because `enum` resolves its storage type from the reflected
+ * column, reflection is lazy, and reaching a model for the first time THROUGH
+ * AN ASSOCIATION never loads it. See `loadHubSchemas`.
  *
- * Two halves, split the way a Rails app splits them. Importing this file only
- * registers the connection, and `establishConnection` opens no socket, so
- * anything that loads initializers without serving — `pnpm views` builds
- * templates this way (trails#9284) — needs no database. The I/O runs in a
- * `server` block (trails#9375), which `trails server` awaits before it binds,
- * so a misconfigured process still never serves. The named export is that
+ * A `server` block (trails#9375), which `trails server` awaits before it
+ * binds, so a misconfigured process never serves, and anything that loads
+ * initializers without serving needs no database. The named export is that
  * block, and the test calls it directly.
  *
  * An unset `HUB_DATABASE_URL` is a BOOT FAILURE outside `test`, as an unset
  * `TASKS_DATABASE` is: a process that comes up without it answers dokku's
- * `GET /up` green (the healthcheck touches no row) and then 500s with
- * `ConnectionNotDefined` on `/blazetrailsdev` and every page under it. That is
+ * `GET /up` green (the healthcheck touches no row) and then 500s on
+ * `/blazetrailsdev` and every page under it. That is
  * precisely what the deployed app did for eleven merged PRs. Failing here turns
  * a misconfigured deployment into a container that will not come up.
  *
@@ -44,16 +38,15 @@ import { loadHubSchemas, missingHubTables } from "../../lib/model-schemas.ts";
  * including when a database is replaced underneath a container that is
  * already running.
  */
-export async function connectToHubDatabase(): Promise<void> {
+export async function checkHubDatabase(): Promise<void> {
   if (!hasHubDatabase()) {
     if (Trails.env.isTest()) return;
     throw new Error(
-      "HUB_DATABASE_URL is not set, so the owner/repository pages would fail with " +
-        "ConnectionNotDefined on the first row they read. Point it at the hub " +
+      "HUB_DATABASE_URL is not set, so the owner/repository pages would fail " +
+        "on the first row they read. Point it at the hub " +
         "Postgres database (`dokku postgres:info trailmap-hub --dsn`); see docs/deploy.md.",
     );
   }
-  await Hub.establishConnection(hubDatabaseConfig());
   await loadHubSchemas();
 
   const missing = await missingHubTables();
@@ -67,10 +60,4 @@ export async function connectToHubDatabase(): Promise<void> {
   }
 }
 
-// Registration, for every path that loads initializers without serving
-// (`trails db`, the console, the suite): Rails' own initializer
-// `establish_connection` is only this. The server block establishes again
-// from the environment as it stands when the server starts, which is what
-// lets it be called alone (boot-probe, and tests that repoint the variable).
-if (hasHubDatabase()) await Hub.establishConnection(hubDatabaseConfig());
-Trails.application.server(connectToHubDatabase);
+Trails.application.server(checkHubDatabase);

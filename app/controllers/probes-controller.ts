@@ -243,7 +243,7 @@ export class ProbesController extends ApiController {
   /**
    * The same comparison for the hub: Postgres's `schema_migrations` against
    * the last file under `db/hub-migrate`. `Hub`'s pool carries that path
-   * (`hubDatabaseConfig()`), so its `MigrationContext` lists the hub's
+   * (`hubEntry()`, config/database.ts), so its `MigrationContext` lists the hub's
    * history and not the task domain's. The boot guard
    * (config/initializers/hub-database.ts) only sees a hub with NO schema;
    * this sees one a migration behind, or ahead.

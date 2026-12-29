@@ -46,6 +46,7 @@
  * markdown"). Pointing them at different data produces differences that are
  * real and are not about the port.
  */
+import "./lib/database-configurations.ts";
 import { Base } from "@blazetrails/activerecord";
 import { argv, Dir, env, exit, getFs } from "@blazetrails/ruby-compat";
 import { primaryDatabaseConfig } from "../config/database.ts";

@@ -54,6 +54,7 @@
  *
  *     TASKS_DATABASE=<tasks>/.git/tasks.db TASKS_CLI=<tasks> pnpm gate:lists
  */
+import "./lib/database-configurations.ts";
 import { Base } from "@blazetrails/activerecord";
 import { ActionController } from "@blazetrails/actionpack";
 import { argv, Dir, env, exit, getChildProcessAsync, getFs, getPath } from "@blazetrails/ruby-compat";

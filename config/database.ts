@@ -48,6 +48,7 @@ const databaseConfigurations = {
   development: {
     primary: tasksEntry("storage/development.sqlite3"),
     hub: hubEntry(),
+    stats: statsEntry(),
   },
   test: {
     primary: {
@@ -56,10 +57,12 @@ const databaseConfigurations = {
       timeout: 5000,
     },
     hub: { ...hubEntry(), databaseTasks: hasHubDatabase() },
+    stats: statsEntry(),
   },
   production: {
     primary: tasksEntry(),
     hub: hubEntry(),
+    stats: statsEntry(),
     queue: queueEntry("storage/production_queue.sqlite3"),
     statsSync: statsSyncDatabaseConfig(),
   },
@@ -78,9 +81,8 @@ export default databaseConfigurations;
  *
  * Unset is left as `undefined` rather than throwing. These entries are built
  * at IMPORT time for every environment at once, and `trails db:migrate`
- * (primary) must keep working on a machine that has no hub database — the
- * failure belongs where the hub connection is actually opened, which is
- * `hubDatabaseConfig()` below.
+ * (primary) must keep working on a machine that has no hub database. The
+ * refusal to SERVE without one is config/initializers/hub-database.ts's.
  */
 function hubEntry(): Record<string, unknown> {
   return {
@@ -113,7 +115,7 @@ function queueEntry(database: string): Record<string, unknown> {
 
 /**
  * What the stats sync writes (app/models/stats-sync). Unlike the read-only
- * `statsDatabaseConfig()`, trailmap owns this schema, so `trails db` migrates it
+ * `statsEntry()`, trailmap owns this schema, so `trails db` migrates it
  * from `db/stats-sync-migrate`. Unset falls back to a file under `storage/`
  * rather than throwing: the models connect as they load, and the suite and the
  * web process load them without ever running the job.
@@ -126,28 +128,6 @@ export function statsSyncDatabaseConfig(): Record<string, unknown> {
     pragmas: { journal_mode: "wal" },
     migrationsPaths: STATS_SYNC_MIGRATIONS_PATH,
   };
-}
-
-/**
- * The hub connection, as `app/models/hub.ts` opens it.
- *
- * Separate from the entries above for the same reason `statsDatabaseConfig()`
- * is: those are what `trails db` fans out over, and this is what the running
- * application connects with. They happen to name the same database.
- *
- * Throws rather than returning null when `HUB_DATABASE_URL` is unset, so a
- * caller that forgot `hasHubDatabase()` fails here instead of handing
- * `establishConnection` a config with no database in it and failing further in.
- */
-export function hubDatabaseConfig(): Record<string, unknown> {
-  const url = env.HUB_DATABASE_URL;
-  if (!url) {
-    throw new Error(
-      "HUB_DATABASE_URL is not set. Point it at the hub Postgres database " +
-        "(`dokku postgres:info trailmap-hub --dsn`); see docs/deploy.md.",
-    );
-  }
-  return { adapter: "postgresql", url, migrationsPaths: HUB_MIGRATIONS_PATH };
 }
 
 /** Whether `HUB_DATABASE_URL` names a database to connect to. */
@@ -213,17 +193,21 @@ export function tasksDatabasePath(): string | undefined {
  *
  * A THIRD connection, and the third adapter in this process: the task domain
  * is better-sqlite3 (`tasksEntry`), the hub is PostgreSQL
- * (`hubDatabaseConfig`), and this one is `node-sqlite` — Node's built-in
+ * (`hubEntry`), and this one is `node-sqlite` — Node's built-in
  * `node:sqlite`, which trails registers under that adapter name. Two drivers
  * for one engine in one process is deliberate: nothing about this connection
  * needs better-sqlite3's native build, and running the second driver in an
  * application is the only way anyone finds out whether it works outside
  * trails' own suite.
  *
- * Unlike the served `primary` and the `hub` entry, this is NOT one of
- * the environment keys above. `trails db` must never migrate or drop it: it is
- * filled by `StatsSyncJob` (`stats-job.db`, beside ringo's `stats.db`), its
- * schema is the stats-sync migrations', and trailmap only reads it.
+ * `databaseTasks: false`, as the served `primary` has: `trails db` must never
+ * migrate or drop it. It is filled by `StatsSyncJob` (`stats-job.db`, beside
+ * ringo's `stats.db`), its schema is the stats-sync migrations', and trailmap
+ * only reads it here.
+ *
+ * `STATS_DB` is optional. Without it the entry names a file nothing creates,
+ * as rails/config/database.yml's development `stats` does, so `Stats` still has
+ * a pool of its own; `hasStatsDatabase()` is what callers ask before a query.
  *
  * `readonly: true` reaches the driver's open flag, so a write is refused by
  * SQLite itself rather than by a convention someone can forget. It is a
@@ -239,20 +223,14 @@ export function tasksDatabasePath(): string | undefined {
  * `pool: 1` because this answers one page. The rollup query reads 60k rows per
  * comparison table and there is no reason for two of them to be in flight.
  */
-export function statsDatabaseConfig(): Record<string, unknown> {
-  const database = env.STATS_DB;
-  if (!database) {
-    throw new Error(
-      "STATS_DB is not set. Point it at the trails stats database " +
-        "(~/github/blazetrailsdev/stats-job.db, the one StatsSyncJob fills).",
-    );
-  }
+function statsEntry(): Record<string, unknown> {
   return {
     adapter: "node-sqlite",
-    database,
+    database: env.STATS_DB || "storage/stats.sqlite3",
     readonly: true,
     pool: 1,
     timeout: writeProtocol.busyTimeoutMs,
+    databaseTasks: false,
   };
 }
 

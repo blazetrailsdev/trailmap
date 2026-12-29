@@ -43,6 +43,7 @@
  * offers, are left out of the package list.
  */
 
+import "./lib/database-configurations.ts";
 import { argv, Dir, env, exit, getChildProcessAsync, getFs, getPath, setEnv } from "@blazetrails/ruby-compat";
 import { Stats, TRAILS_REPOSITORY } from "../app/models/stats.ts";
 import { ParityDay } from "../app/models/parity-day.ts";

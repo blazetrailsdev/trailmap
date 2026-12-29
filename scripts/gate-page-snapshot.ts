@@ -40,6 +40,7 @@
  * requires the replay to go red on each. Nothing is written to the fixture in
  * either mode.
  */
+import "./lib/database-configurations.ts";
 import { ActionController } from "@blazetrails/actionpack";
 import { Base, MigrationContext } from "@blazetrails/activerecord";
 import { argv, Dir, exit, getFs, getPath } from "@blazetrails/ruby-compat";
