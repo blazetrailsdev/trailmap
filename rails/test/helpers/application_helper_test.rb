@@ -1,6 +1,12 @@
 require "test_helper"
+require "minitest/mock"
 
 class ApplicationHelperTest < ActionView::TestCase
+  test "sign_in_enabled? follows the OIDC settings" do
+    assert_not sign_in_enabled?
+    Oidc.stub(:configured?, true) { assert sign_in_enabled? }
+  end
+
   test "nav_mark marks the exact page and the section a page is in" do
     assert_equal "page", nav_mark("/rfcs", "/rfcs")
     assert_equal "section", nav_mark("/rfcs", "/rfc/0234-no-void-promises")

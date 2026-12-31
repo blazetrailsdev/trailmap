@@ -6,7 +6,7 @@ require "oidc"
 #
 # The suite registers a client of its own, so the routes and the middleware
 # are there to test. It never calls the provider (OmniAuth's test mode).
-client = Oidc.client
+client = Oidc.client if Oidc.configured?
 client ||= { issuer: "https://auth.example.com", client_id: "trailmap", client_secret: "test", redirect_uri: "http://localhost/users/auth/authelia/callback" } if Rails.env.test?
 
 if client.nil? && Oidc::SETTINGS.any? { |name| Rails.configuration.x.oidc.public_send(name).present? }

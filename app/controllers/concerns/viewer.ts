@@ -1,6 +1,6 @@
 import type { ActionController } from "@blazetrails/actionpack";
 import { included } from "@blazetrails/activesupport";
-import { oidcClient } from "../../../config/oidc.ts";
+import { isOidcConfigured } from "../../../config/oidc.ts";
 import { Owner } from "../../models/owner.ts";
 import type { User } from "../../models/user.ts";
 
@@ -36,7 +36,7 @@ function remoteUser(host: Pick<ViewerHost, "request">): string {
  * is on the box can read both databases outright.
  */
 export async function viewerOf(host: ViewerHost): Promise<Owner | null> {
-  const login = oidcClient() === null ? remoteUser(host) : ((await host.currentUser())?.login ?? "");
+  const login = isOidcConfigured() ? ((await host.currentUser())?.login ?? "") : remoteUser(host);
   return login === "" ? null : Owner.findByLogin(login);
 }
 
@@ -55,7 +55,7 @@ export const Viewer = {
 
   async _endAnotherPersonsSession(this: SessionHost): Promise<void> {
     const remote = remoteUser(this);
-    if (oidcClient() === null || remote === "") return;
+    if (!isOidcConfigured() || remote === "") return;
     const user = await this.currentUser();
     if (user != null && user.login.toLowerCase() !== remote.toLowerCase()) await this.signOut("user");
   },

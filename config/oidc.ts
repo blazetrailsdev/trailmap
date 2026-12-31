@@ -18,12 +18,24 @@ export interface OidcClient {
   redirectUri: string;
 }
 
-/** The client, or null when any of its four settings is unset or blank. */
-export function oidcClient(): OidcClient | null {
+function settings(): OidcClient {
   const x = Trails.application!.config.x.oidc;
-  const [issuer, clientId, clientSecret, redirectUri] = [x.issuer, x.clientId, x.clientSecret, x.redirectUri].map(
-    (value) => (typeof value === "string" ? value.trim() : ""),
-  );
-  if (!issuer || !clientId || !clientSecret || !redirectUri) return null;
-  return { issuer, clientId, clientSecret, redirectUri };
+  const read = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+  return {
+    issuer: read(x.issuer),
+    clientId: read(x.clientId),
+    clientSecret: read(x.clientSecret),
+    redirectUri: read(x.redirectUri),
+  };
+}
+
+/** Whether all four settings are present, and so whether people can sign in. */
+export function isOidcConfigured(): boolean {
+  return Object.values(settings()).every((value) => value !== "");
+}
+
+/** The client. Raises when any of its settings is unset or blank: ask `isOidcConfigured` first. */
+export function oidcClient(): OidcClient {
+  if (!isOidcConfigured()) throw new Error("Sign-in is not configured: set all four OIDC_* settings (docs/deploy.md)");
+  return settings();
 }

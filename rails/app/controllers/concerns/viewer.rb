@@ -20,7 +20,7 @@ module Viewer
 
   def viewer
     return @viewer if defined?(@viewer)
-    login = Oidc.client ? current_user&.login.to_s : remote_user
+    login = Oidc.configured? ? current_user&.login.to_s : remote_user
     @viewer = login.empty? ? nil : Owner.find_by_login(login)
   end
 
@@ -32,7 +32,7 @@ module Viewer
   # without this, the next person to sign in to Authelia in that browser would
   # read trailmap as the last one.
   def end_another_persons_session
-    return if Oidc.client.nil? || remote_user.empty?
+    return if !Oidc.configured? || remote_user.empty?
     sign_out(:user) if current_user && !current_user.login.casecmp?(remote_user)
   end
 end

@@ -23,7 +23,7 @@ module ApplicationHelper
 
   # Whether people can sign in here, which is what puts it in the header.
   def sign_in_enabled?
-    Oidc.client.present?
+    Oidc.configured?
   end
 
   # The PR a preview app serves (TRAILMAP_PREVIEW), for the layout's banner;

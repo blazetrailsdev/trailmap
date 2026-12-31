@@ -8,9 +8,20 @@
 module Oidc
   SETTINGS = %i[issuer client_id client_secret redirect_uri].freeze
 
-  # The client's settings, or nil when any of the four is unset or blank.
+  def self.settings
+    SETTINGS.index_with { |name| Rails.configuration.x.oidc.public_send(name).to_s.strip }
+  end
+  private_class_method :settings
+
+  # Whether all four settings are present, and so whether people can sign in.
+  def self.configured?
+    settings.values.none?(&:empty?)
+  end
+
+  # The client. Raises when any of its settings is unset or blank: ask
+  # `configured?` first.
   def self.client
-    settings = SETTINGS.index_with { |name| Rails.configuration.x.oidc.public_send(name).to_s.strip }
-    settings unless settings.value?("")
+    raise "Sign-in is not configured: set all four OIDC_* settings (docs/deploy.md)" unless configured?
+    settings
   end
 end
