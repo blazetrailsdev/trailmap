@@ -1,14 +1,18 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Trails } from "@blazetrails/trailties";
 import "../../config/application.ts";
 import { deployLogName, deployLogsDir, deployScreen, readDeployLog, readDeployLogBytes, readsDeployLogLocally } from "../../app/models/deploy-log.ts";
 import { DeploysHelper } from "../../app/helpers/deploys-helper.ts";
+import * as ringoCore from "../../lib/ringo-core.ts";
 
 const mount = (dir: string | undefined) => {
   Trails.application!.config.x.deploys.logsDir = dir;
 };
 
-afterEach(() => mount(undefined));
+afterEach(() => {
+  vi.restoreAllMocks();
+  mount(undefined);
+});
 
 describe("DeployLog", () => {
   it("deployLogsDir trims the mount and its trailing slash, and is empty unset", () => {
@@ -50,8 +54,8 @@ describe("DeployLog", () => {
   });
 
   it("deployScreen answers an emulator failure as a problem, not a throw", async () => {
-    const failing = () => Promise.reject(new Error("ringo core pane exited 2: bad capture"));
-    expect(await deployScreen(new Uint8Array([0x61]), 100, 100, failing)).toEqual({
+    vi.spyOn(ringoCore, "renderPaneLog").mockRejectedValue(new Error("ringo core pane exited 2: bad capture"));
+    expect(await deployScreen(new Uint8Array([0x61]), 100, 100)).toEqual({
       problem: "log not rendered: ringo core pane exited 2: bad capture",
     });
   });
