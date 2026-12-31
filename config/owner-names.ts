@@ -39,6 +39,7 @@ export const RESERVED_OWNER_NAMES = [
   "stories",
   "story",
   "up",
+  "users",
 ] as const;
 
 /**

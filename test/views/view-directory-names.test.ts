@@ -72,8 +72,8 @@ const PAGE_CONTROLLERS = [
   PushTestsController,
 ];
 
-/** The two directories that back no controller: layouts and shared partials. */
-const NOT_A_CONTROLLER = ["layouts", "shared"];
+/** The directories that back no controller here: layouts, shared partials, and `Devise::SessionsController`'s page. */
+const NOT_A_CONTROLLER = ["layouts", "shared", "devise"];
 
 const VIEWS = "app/views";
 

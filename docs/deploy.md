@@ -108,12 +108,12 @@ connection answers `/up` green and 500s on the first page that reads a row.
 
 ## The hub database
 
-|         |                                                                |
-| ------- | -------------------------------------------------------------- |
-| Service | `dokku postgres:create trailmap-hub`, linked as `HUB_DATABASE` |
-| Schema  | `db/hub-migrate/*`, dumped to `db/hub_schema.ts`               |
-| Tables  | `owners`, `repositories`, `repository_settings`, `settings`    |
-| Backups | `dokku postgres:export trailmap-hub > hub.dump`                |
+|         |                                                                      |
+| ------- | -------------------------------------------------------------------- |
+| Service | `dokku postgres:create trailmap-hub`, linked as `HUB_DATABASE`       |
+| Schema  | `db/hub-migrate/*`, dumped to `db/hub_schema.ts`                     |
+| Tables  | `owners`, `repositories`, `repository_settings`, `settings`, `users` |
+| Backups | `dokku postgres:export trailmap-hub > hub.dump`                      |
 
 **Back it up.** Everything in the tasks database is reconstructible from the
 content tree in git (`tasks ingest`); nothing in the hub is. The repository
@@ -272,17 +272,55 @@ reason this is a deploy step and not a runbook entry.
 
 ## Who the viewer is
 
-`sso:protect` is also trailmap's only notion of a viewer. Authelia's proxy sets
-`Remote-User` on every request it lets through, and trailmap reads it as an
-`Owner` login (`app/controllers/concerns/viewer.ts`). That is what a `private`
-repository is enforced against: its tabs 404, and its row is left off the owner
-page, for anyone who is not its owner or a `repository_collaborators` row.
+The viewer is an `Owner`, found by the person's Authelia username
+(`app/controllers/concerns/viewer.ts`):
+
+- **With sign-in set up** ("Signing in" below), it is whoever is signed in to
+  trailmap through Devise. `Remote-User` alone makes nobody a viewer.
+- **Without it**, it is `Remote-User`, which Authelia's proxy sets on every
+  request `sso:protect` lets through. PR previews and the Rails app run this way.
+
+That is what a `private` repository is enforced against: its tabs 404, and its
+row is left off the owner page, for anyone who is not its owner or a
+`repository_collaborators` row.
 
 So before a repository is made private, the person who should still see it
 needs an `owners` row whose `login` is their Authelia username, and — unless
 that row owns the repository — a collaborator row. Loopback carries no
 `Remote-User` and is anonymous: the CLI, ringo and the smoke suite see public
-repositories only. With SSO off, so is everyone.
+repositories only. With SSO off and no sign-in, so is everyone.
+
+## Signing in
+
+Devise signs people in through Authelia's OpenID Connect provider
+(`config/initializers/devise.ts`). There is no password in trailmap: a `users`
+row is Authelia's subject and username, written on the first sign-in.
+`sso:protect` stays on in front of it, so the site is as closed as before.
+
+It is off until all four `OIDC_*` settings are present. To turn it on:
+
+```sh
+SECRET="$(openssl rand -hex 32)"
+CALLBACK=https://trailmap.deanoftech.com/users/auth/authelia/callback
+
+# The client, on the Authelia frontend service, which is named `production`.
+dokku sso:oidc:add-client production trailmap "$SECRET" "$CALLBACK"
+dokku sso:frontend:apply production
+
+# OIDC_ISSUER must equal the `issuer` in Authelia's
+# /.well-known/openid-configuration exactly: no trailing slash.
+dokku config:set trailmap OIDC_ISSUER=https://auth.deanoftech.com \
+  OIDC_CLIENT_ID=trailmap OIDC_CLIENT_SECRET="$SECRET" OIDC_REDIRECT_URI="$CALLBACK"
+```
+
+**From then on, everyone has to press "Sign in" once to see private
+repositories**, whatever Authelia already knows about them. Unsetting any of the
+four goes back to `Remote-User`.
+
+The session is trailmap's own cookie, so it can outlast the Authelia one.
+"Sign out" ends trailmap's session and leaves Authelia's. A request that Authelia
+lets through as someone else ends the session it finds. `/log` names the actor
+from `Remote-User` either way.
 
 ## The stats database
 

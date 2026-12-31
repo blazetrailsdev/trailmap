@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <%= render "shared/head" %>
+</head>
+<body>
+  <main class="sign-in">
+    <a class="sign-in-brand" href="<%= root_path %>"><%= image_tag "/mark.svg", size: 48, alt: "" %>trailmap</a>
+    <% if notice.present? %><p class="flash flash-notice" role="status"><%= notice %></p><% end %>
+    <% if alert.present? %><p class="flash flash-error" role="alert"><%= alert %></p><% end %>
+    <%= yield %>
+  </main>
+</body>
+</html>

@@ -1406,7 +1406,14 @@ body.audit-reading { overflow: hidden; }
 .rfc-actions form .ctl { margin-bottom: 4px; }
 .rfc-actions form:has(.ctl) { padding-top: 8px; border-top: 1px solid var(--line); }
 .rfc-actions .field-note { margin-top: 4px; }
+.flash-notice { border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 8px 12px; }
 .flash-error { border: 1px solid var(--red); color: var(--red); border-radius: 6px; padding: 8px 12px; }
+
+/* The sign-in page (layouts/devise): one centred column, no header bar. */
+.sign-in { width: 100%; max-width: 340px; margin: 12vh auto 0; padding: 0 16px; text-align: center; }
+.sign-in-brand { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fg); font-size: 16px; font-weight: 600; }
+.sign-in h1 { margin: 24px 0 8px; }
+.sign-in .btn { width: 100%; justify-content: center; }
 
 /* ringo's `sessionTimelineCSS`: the PR timeline on /sessions/:owner/:repo/:pr. */
 .tl-card { padding: 14px; }
@@ -1725,12 +1732,17 @@ body.audit-reading { overflow: hidden; }
 .header-search .item-row mark { background: var(--yellow-bg); color: inherit; font-weight: 600; }
 .header-search-all { display: block; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .header-search-all[hidden] { display: none; }
+/* Who is signed in, and the button that changes it; drawn only where sign-in is set up. */
+.nav-user { display: flex; align-items: center; gap: 8px; flex: none; }
+.nav-login { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
 @media (max-width: 900px) {
   .nav { flex-wrap: wrap; }
   .nav-search { order: 2; flex-basis: 100%; margin-bottom: 8px; }
 }
 @media (max-width: 640px) {
   .nav-links { order: 3; }
+  .nav-burger { order: 1; }
+  .nav-login { display: none; }
   .nav-search kbd { display: none; }
 }
 

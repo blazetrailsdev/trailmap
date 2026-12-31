@@ -1,23 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title><%= content_for(:title) || "trailmap" %></title>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
-  <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16">
-  <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <link rel="icon" href="/icon.png" type="image/png" sizes="512x512">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1117">
-  <%= csrf_meta_tags %>
-  <%= stylesheet_link_tag "application" %>
-  <%= javascript_importmap_tags %>
+  <%= render "shared/head" %>
   <%= yield :head %>
 </head>
 <body>
@@ -40,6 +24,16 @@
     <form class="nav-search" action="<%= search_path %>" method="get" role="search">
       <input type="search" name="q" placeholder="Search" aria-label="Search stories and RFCs" autocomplete="off"><kbd>/</kbd>
     </form>
+    <% if sign_in_enabled? %>
+      <div class="nav-user">
+        <% if (user = current_user) %>
+          <span class="nav-login" title="Signed in as <%= user.login %>"><%= user.login %></span>
+          <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "btn btn-sm" %>
+        <% else %>
+          <%= button_to "Sign in", user_authelia_omniauth_authorize_path, class: "btn btn-sm", form: { "data-turbo": "false" } %>
+        <% end %>
+      </div>
+    <% end %>
   </nav>
   <dialog id="headerSearch" class="palette header-search" data-action="<%= search_path %>" aria-label="Search">
     <form class="palette-input" action="<%= search_path %>" method="get" role="search">
@@ -56,6 +50,8 @@
 
   <main class="site-main<% if pr %> read-only-preview<% end %>">
     <div class="wrap">
+      <% if notice.present? %><p class="flash flash-notice" role="status"><%= notice %></p><% end %>
+      <% if alert.present? %><p class="flash flash-error" role="alert"><%= alert %></p><% end %>
       <%= yield %>
     </div>
   </main>

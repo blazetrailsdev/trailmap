@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { ApplicationHelper } from "../../app/helpers/application-helper.ts";
+import { signInDisabled, signInEnabled } from "../support/sign-in.ts";
 
 const { navMark } = ApplicationHelper;
 const on = (path: string, method = "GET") => ({ request: { path, method } });
 
 describe("ApplicationHelper", () => {
+  it("sign_in_enabled? follows the OIDC settings", () => {
+    expect(ApplicationHelper.isSignInEnabled()).toBe(false);
+    signInEnabled();
+    try {
+      expect(ApplicationHelper.isSignInEnabled()).toBe(true);
+    } finally {
+      signInDisabled();
+    }
+  });
+
   it("nav_mark marks the exact page and the section a page is in", () => {
     expect(navMark("/rfcs", "/rfcs")).toBe("page");
     expect(navMark("/rfcs", "/rfc/0234-no-void-promises")).toBe("section");

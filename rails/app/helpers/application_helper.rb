@@ -21,6 +21,11 @@ module ApplicationHelper
     prefixes.any? { |prefix| here.start_with?(prefix) } ? "section" : nil
   end
 
+  # Whether people can sign in here, which is what puts it in the header.
+  def sign_in_enabled?
+    Oidc.configured?
+  end
+
   # The PR a preview app serves (TRAILMAP_PREVIEW), for the layout's banner;
   # nil in a real deployment. The trails app's `previewPr` (config/preview.ts).
   def preview_pr

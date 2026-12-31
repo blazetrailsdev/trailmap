@@ -1,13 +1,19 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { include } from "@blazetrails/activesupport";
+import type { User } from "../models/user.ts";
 import { ActionLog } from "./concerns/action-log.ts";
+import { Viewer } from "./concerns/viewer.ts";
 
 type RouteHelper = (...args: unknown[]) => string;
 
 export class ApplicationController extends ActionController.Base {
   static {
     include(this, ActionLog);
+    include(this, Viewer);
   }
+
+  /** Devise's, for the `users` scope config/routes.ts draws. */
+  declare currentUser: () => Promise<User | null>;
 
   // The route helpers controllers call, installed when config/routes.ts draws.
   declare rfcsPath: RouteHelper;

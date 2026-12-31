@@ -1,0 +1,8 @@
+<% document_title "Sign in" %>
+<h1>Sign in</h1>
+<% if sign_in_enabled? %>
+  <p class="muted">Signing in shows you the private repositories you own or collaborate on.</p>
+  <%= button_to "Sign in with Authelia", user_authelia_omniauth_authorize_path, class: "btn btn-green", form: { "data-turbo": "false" } %>
+<% else %>
+  <p class="muted">Sign-in is not set up here: the <code>OIDC_*</code> settings are missing.</p>
+<% end %>

@@ -45,7 +45,12 @@ describe("app/controllers", () => {
     for (const controller of all) {
       const actions =
         routed.get(controller.controllerPath()) ?? new Set<string>();
+      // A gem's controller answers for its own methods: `failure` has no route
+      // by design, since OmniAuth calls it from its middleware.
+      const parent = Object.getPrototypeOf(controller) as typeof ActionController.Base;
+      const inherited = new Set(all.includes(parent) ? [] : parent.actionMethods());
       for (const name of controller.actionMethods()) {
+        if (inherited.has(name)) continue;
         if (!actions.has(name)) unrouted.push(`${controller.name}#${name}`);
       }
     }

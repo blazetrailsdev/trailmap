@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <%= await render("shared/head") %>
+</head>
+<body>
+  <main class="sign-in">
+    <a class="sign-in-brand" href="<%= rootPath() %>"><%= imageTag("/mark.svg", { size: 48, alt: "" }) %>trailmap</a>
+    <% const said = await notice, refused = await alert; %>
+    <% if (said) { %><p class="flash flash-notice" role="status"><%= said %></p><% } %>
+    <% if (refused) { %><p class="flash flash-error" role="alert"><%= refused %></p><% } %>
+    <%= yield %>
+  </main>
+</body>
+</html>
