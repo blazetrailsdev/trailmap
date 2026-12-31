@@ -30,7 +30,8 @@ to file: boot awaits prepare callbacks that return a promise.
 `DeviseController`'s `resource`, `setFlashMessage` and the rest are `protected`
 in TypeScript only, so `actionMethods` lists them; in Ruby they are not actions.
 No route here names them. `test/controllers/action-methods.test.ts` skips what a
-gem's controller inherits to its subclass until they are hidden at runtime.
+gem's controller hands its subclass until they are hidden at runtime (story
+`devise-controller-helpers-are-not-actions`).
 
 ### trails: Devise's `devise` macro has no type
 
