@@ -1409,6 +1409,12 @@ body.audit-reading { overflow: hidden; }
 .flash-notice { border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 8px 12px; }
 .flash-error { border: 1px solid var(--red); color: var(--red); border-radius: 6px; padding: 8px 12px; }
 
+/* The sign-in page (layouts/devise): one centred column, no header bar. */
+.sign-in { width: 100%; max-width: 340px; margin: 12vh auto 0; padding: 0 16px; text-align: center; }
+.sign-in-brand { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fg); font-size: 16px; font-weight: 600; }
+.sign-in h1 { margin: 24px 0 8px; }
+.sign-in .btn { width: 100%; justify-content: center; }
+
 /* ringo's `sessionTimelineCSS`: the PR timeline on /sessions/:owner/:repo/:pr. */
 .tl-card { padding: 14px; }
 /* One rail, events hanging off it in order. The rail is what makes a gap

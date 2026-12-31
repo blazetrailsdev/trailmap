@@ -120,6 +120,12 @@ describe.skipIf(!hasHubTestDatabase())("signing in with Authelia", () => {
     expect(await statusOf(PRIVATE, { HTTP_REMOTE_USER: "ada" })).toBe(404);
   });
 
+  it("has a page of its own, without the header bar", async () => {
+    expect(await statusOf("/users/sign-in")).toBe(200);
+    expect(t.response.body).toContain("Sign in with Authelia");
+    expect(t.response.body).not.toContain('class="nav"');
+  });
+
   it("does not start from a link", async () => {
     expect(await statusOf(START)).toBe(404);
   });

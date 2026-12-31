@@ -1,23 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title><%= (await contentFor("title")) ?? "trailmap" %></title>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
-  <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16">
-  <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <link rel="icon" href="/icon.png" type="image/png" sizes="512x512">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1117">
-  <%= csrfMetaTags() %>
-  <%= await viteStylesheetTag("~/stylesheets/application.css") %>
-  <script src="<%= await viteAssetPath("application.js") %>" type="module"></script>
+  <%= await render("shared/head") %>
   <%= yield("head") %>
 </head>
 <body>

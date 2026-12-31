@@ -98,6 +98,12 @@ class SignInTest < ActionDispatch::IntegrationTest
     assert_equal 404, status_of(PRIVATE, "ada")
   end
 
+  test "has a page of its own, without the header bar" do
+    assert_equal 200, status_of("/users/sign-in")
+    assert_includes response.body, "Sign in with Authelia"
+    assert_not_includes response.body, 'class="nav"'
+  end
+
   test "does not start from a link" do
     assert_equal 404, status_of(START)
   end
