@@ -30,8 +30,8 @@ function listed(body: string): string[] {
   return [...body.matchAll(/href="\/rfc\/([^"]+)"/g)].map((m) => m[1]!);
 }
 
-beforeEach(async () => {
-  await (await Rfc.find("0136-trailmap")).update({
+beforeEach(async ({ testCase }) => {
+  await (await testCase.rfcs("trailmap")).update({
     owner: "dean",
     priority: 2,
     created_on: "2026-01-01",

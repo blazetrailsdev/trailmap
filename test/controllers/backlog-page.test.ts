@@ -23,8 +23,8 @@ function listed(body: string): string[] {
   return [...body.matchAll(/class="row-title" href="\/story\/([^"]+)"/g)].map((m) => m[1]!);
 }
 
-beforeEach(async () => {
-  await (await Rfc.find("0136-trailmap")).update({
+beforeEach(async ({ testCase }) => {
+  await (await testCase.rfcs("trailmap")).update({
     priority: 4,
     packages: ["activerecord"],
   });

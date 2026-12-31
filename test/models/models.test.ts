@@ -83,9 +83,9 @@ describe("models", () => {
     expect(rfcDeps[0].isActive()).toBe(false);
   });
 
-  it("walks an RFC back to its stories", async () => {
-    const rfc = await Rfc.findBy({ id: "0136-trailmap" });
-    const stories = await rfc!.stories.toArray();
+  it("walks an RFC back to its stories", async ({ testCase }) => {
+    const rfc = await testCase.rfcs("trailmap");
+    const stories = await rfc.stories.toArray();
     expect(stories.map((s) => s.id).sort()).toEqual(["base", "blocked-one", "dependent", "shipped", "stuck", "working"]);
   });
 

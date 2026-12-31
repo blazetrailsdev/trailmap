@@ -43,8 +43,8 @@ const PAGES: Page[] = [
   ["/story/stuck", StoryPagesController, "show", { id: "stuck" }],
 ];
 
-beforeEach(async () => {
-  await (await Rfc.find("0136-trailmap")).update({ owner: "dean", priority: 2 });
+beforeEach(async ({ testCase }) => {
+  await (await testCase.rfcs("trailmap")).update({ owner: "dean", priority: 2 });
   await Rfc.create({ id: "0002-empty", status: "draft", title: "An idea" });
   await Story.create({ id: "queued", rfc_id: "0136-trailmap", status: "ready", title: "Queued", est_loc: 40 });
   await Story.create({ id: "finished", rfc_id: "0136-trailmap", status: "done" });

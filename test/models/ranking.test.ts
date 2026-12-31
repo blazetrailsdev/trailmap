@@ -52,11 +52,11 @@ describe("Story.claimable", () => {
     expect((await Story.claimable()).map((s) => s.id)).toEqual(["dependent"]);
   });
 
-  it("excludes a story whose RFC dep is still open", async () => {
+  it("excludes a story whose RFC dep is still open", async ({ testCase }) => {
     await seed("waits", "0136-trailmap", "ready");
     await StoryRfcDep.create({ story_id: "waits", rfc_id: "0002-draft" });
     expect(await Story.claimable()).toEqual([]);
-    await Rfc.where({ id: "0002-draft" }).updateAll({ status: "closed" });
+    await (await testCase.rfcs("draft")).updateColumns({ status: "closed" });
     expect((await Story.claimable()).map((s) => s.id)).toEqual(["waits"]);
   });
 
@@ -272,8 +272,8 @@ describe("the pure ranking helpers", () => {
     expect(isDepResolved(null)).toBe(false);
   });
 
-  it("falls back from the story's priority to its RFC's, then to Infinity", async () => {
-    await Rfc.where({ id: "0136-trailmap" }).updateAll({ priority: 5 });
+  it("falls back from the story's priority to its RFC's, then to Infinity", async ({ testCase }) => {
+    await (await testCase.rfcs("trailmap")).updateColumns({ priority: 5 });
     await seed("own", "0136-trailmap", "ready", { priority: 1 });
     await seed("inherited", "0136-trailmap", "ready");
     await seed("neither", "0002-draft", "ready");
@@ -284,9 +284,9 @@ describe("the pure ranking helpers", () => {
     expect(effectivePriority(by("neither"), index.rfcPriority)).toBe(Infinity);
   });
 
-  it("breaks a same-RFC-priority tie by which RFC has less left to do", async () => {
+  it("breaks a same-RFC-priority tie by which RFC has less left to do", async ({ testCase }) => {
     await Rfc.create({ id: "0137-other", status: "active", title: "Other", priority: 3 });
-    await Rfc.where({ id: "0136-trailmap" }).updateAll({ priority: 2 });
+    await (await testCase.rfcs("trailmap")).updateColumns({ priority: 2 });
     await seed("busy", "0136-trailmap", "ready");
     await seed("busy-two", "0136-trailmap", "ready");
     await seed("borrowed", "0137-other", "ready", { priority: 2 });

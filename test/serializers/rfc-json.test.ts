@@ -8,8 +8,8 @@ import { Rfc } from "../../app/models/rfc.ts";
 import { serializeRfc, serializeRfcs } from "../../app/serializers/rfc-json.ts";
 
 describe("serializeRfc", () => {
-  it("carries every field index.json carried, with the date columns at ISO midnight", async () => {
-    const rfc = await Rfc.find("0136-trailmap");
+  it("carries every field index.json carried, with the date columns at ISO midnight", async ({ testCase }) => {
+    const rfc = await testCase.rfcs("trailmap");
 
     await rfc.update({
       priority: 6,
