@@ -22,12 +22,12 @@ async function show(id: string, action = "storyList"): Promise<{ status: number;
   return { status: tc.response.status, body: tc.response.body };
 }
 
-beforeEach(async () => {
+beforeEach(async ({ testCase }) => {
   // The document lives on disk, not in the database: `ingest` stores the path
   // and leaves the body in the checkout. This repo stands in for one.
   setX("tasks", "dir", Dir.pwd());
 
-  await (await Rfc.find("0136-trailmap")).update({
+  await (await testCase.rfcs("trailmap")).update({
     owner: "dean",
     updated_on: "2026-09-05",
     file_path: "README.md",
@@ -52,8 +52,8 @@ beforeEach(async () => {
   await Story.create({ id: "abandoned", rfc_id: "0136-trailmap", status: "closed" });
   // `working`, `stuck` and `shipped` are fixtures. An estimate of 0 is "no
   // estimate", as ringo and `/backlog` read it.
-  await Story.where({ id: "working" }).updateAll({ est_loc: 0 });
-  await Story.where({ id: "shipped" }).updateAll({ est_loc: 40 });
+  await (await testCase.stories("working")).updateColumns({ est_loc: 0 });
+  await (await testCase.stories("shipped")).updateColumns({ est_loc: 40 });
 
   // One status group, three priorities, created in an order none of the three
   // sorts would leave alone.

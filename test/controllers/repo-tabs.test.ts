@@ -9,7 +9,6 @@ import {
   hasHubTestDatabase,
   releaseHubTestDatabase,
 } from "../support/hub-schema.ts";
-import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
 import { Event } from "../../app/models/event.ts";
 import { StoryPath } from "../../app/models/story-path.ts";
@@ -82,8 +81,8 @@ describe.skipIf(!hasHubTestDatabase())("the repo tabs", () => {
   }, HUB_SETUP_TIMEOUT);
 
   // The task-domain rows, inside each test's fixture transaction.
-  beforeEach(async () => {
-    await (await Rfc.find("0136-trailmap")).update({ priority: 1 });
+  beforeEach(async ({ testCase }) => {
+    await (await testCase.rfcs("trailmap")).update({ priority: 1 });
     // Shipped in `trails`, so an issue of `trails`.
     await Story.create({
       id: "shipped-in-trails",

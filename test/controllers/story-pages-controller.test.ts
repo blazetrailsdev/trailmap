@@ -16,10 +16,10 @@ async function show(id: string): Promise<{ status: number; body: string }> {
   return { status: tc.response.status, body: tc.response.body };
 }
 
-beforeEach(async () => {
+beforeEach(async ({ testCase }) => {
   setX("tasks", "dir", Dir.pwd());
 
-  await (await Rfc.find("0136-trailmap")).update({ packages: ["trailties"] });
+  await (await testCase.rfcs("trailmap")).update({ packages: ["trailties"] });
   await Rfc.create({ id: "0061-ci", status: "closed", title: "CI failures" });
 
   await Story.create({

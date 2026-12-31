@@ -6,7 +6,6 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { Event } from "../../app/models/event.ts";
-import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
 import { ReadModelsController } from "../../app/controllers/read-models-controller.ts";
 import { controllerTestCase } from "../support/controller-test-case.ts";
@@ -20,8 +19,8 @@ async function get(
   return { status: tc.response.status, body: JSON.parse(tc.response.body) };
 }
 
-beforeEach(async () => {
-  await (await Rfc.find("0136-trailmap")).update({
+beforeEach(async ({ testCase }) => {
+  await (await testCase.rfcs("trailmap")).update({
     priority: 1,
     created_on: "2026-08-25",
     updated_on: "2026-09-05",

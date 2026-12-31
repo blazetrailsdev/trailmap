@@ -9,7 +9,6 @@ import {
 import { Hub } from "../../app/models/hub.ts";
 import { Owner } from "../../app/models/owner.ts";
 import { Repository } from "../../app/models/repository.ts";
-import { Rfc } from "../../app/models/rfc.ts";
 import { Story } from "../../app/models/story.ts";
 
 /**
@@ -51,7 +50,7 @@ describe.skipIf(!hasHubTestDatabase())("two adapters in one process", () => {
     expect(Hub.connectionPool().dbConfig.adapter).toBe("postgresql");
   });
 
-  it("reads from both, interleaved, without either losing its connection", async () => {
+  it("reads from both, interleaved, without either losing its connection", async ({ testCase }) => {
     // Interleaved on purpose: a shared pool, or a specification name resolved
     // up to `Base`, shows up as the second read finding the first database's
     // tables — "no such table: owners", or a Postgres error about `stories`.
@@ -60,7 +59,7 @@ describe.skipIf(!hasHubTestDatabase())("two adapters in one process", () => {
     // `a-story` and the three fixtures.
     expect(await Story.count()).toBe(4);
     expect(await Repository.count()).toBe(1);
-    expect((await Rfc.findBy({ id: "0136-trailmap" }))?.status).toBe("active");
+    expect((await testCase.rfcs("trailmap")).status).toBe("active");
     expect((await Repository.findByNwo("blazetrailsdev", "trails"))?.name).toBe("trails");
   });
 
