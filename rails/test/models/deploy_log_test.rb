@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # DeployLog reads ringo's pane-log directory, mounted read-only.
 class DeployLogTest < ActiveSupport::TestCase
@@ -40,7 +41,9 @@ class DeployLogTest < ActiveSupport::TestCase
 
   test "screen answers an emulator failure as a problem, not a raise" do
     failing = ->(*) { raise RingoCore::Error, "ringo core pane exited 2: bad capture" }
-    assert_equal({ problem: "log not rendered: ringo core pane exited 2: bad capture" },
-                 DeployLog.screen("a", 100, 100, render: failing))
+    RingoCore.stub(:render_pane_log, failing) do
+      assert_equal({ problem: "log not rendered: ringo core pane exited 2: bad capture" },
+                   DeployLog.screen("a", 100, 100))
+    end
   end
 end

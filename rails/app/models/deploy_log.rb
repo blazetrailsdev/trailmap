@@ -29,10 +29,10 @@ module DeployLog
   # caller passes (the pane view's): the tail of the capture, at most its rows
   # kept. An emulator failure comes back as a `:problem` to answer in plain
   # text, as a relay failure is.
-  def self.screen(bytes, max_bytes, max_lines, render: RingoCore.method(:render_pane_log))
+  def self.screen(bytes, max_bytes, max_lines)
     bytes = bytes.b
     bytes = bytes.byteslice(-max_bytes, max_bytes) if bytes.bytesize > max_bytes
-    { html: render.call(bytes, max_lines)["html"] }
+    { html: RingoCore.render_pane_log(bytes, max_lines)["html"] }
   rescue StandardError => e
     { problem: "log not rendered: #{e.message}" }
   end

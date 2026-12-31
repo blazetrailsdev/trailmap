@@ -74,11 +74,10 @@ export async function deployScreen(
   bytes: Uint8Array,
   maxBytes: number,
   maxLines: number,
-  render: typeof renderPaneLog = renderPaneLog,
 ): Promise<{ html: string } | { problem: string }> {
   const tail = bytes.length > maxBytes ? bytes.subarray(bytes.length - maxBytes) : bytes;
   try {
-    return { html: (await render(tail, maxLines)).html };
+    return { html: (await renderPaneLog(tail, maxLines)).html };
   } catch (error) {
     return { problem: `log not rendered: ${(error as Error).message}` };
   }
