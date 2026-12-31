@@ -72,7 +72,6 @@ async function load(file: string): Promise<Record<string, unknown>> {
 // `LoopbackOnly` is a concern whose members are instance methods for `include`.
 const BUNDLES = [
   "app/controllers/concerns/api-params.ts",
-  "app/controllers/concerns/viewer.ts",
   "app/models/concerns/backlog.ts",
   "app/models/concerns/dep-graph.ts",
   "app/models/concerns/document.ts",
@@ -139,7 +138,7 @@ describe("autoloaded files", () => {
       expect(Object.keys(mod).sort(), file).toEqual(named);
       for (const key of named) expect(mod[key], `${file} ${name}.${key}`).toBe(exports[key]);
     }
-    expect(BUNDLES).toHaveLength(23);
+    expect(BUNDLES).toHaveLength(22);
   });
 });
 

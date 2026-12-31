@@ -3,7 +3,7 @@ require "test_helper"
 # Every page renders, against a small task domain and hub. A smoke test: the
 # detailed rules have their own tests.
 class PagesTest < ActionDispatch::IntegrationTest
-  OWNER = { "Remote-User" => "blazetrailsdev" }.freeze
+  OWNER = { "HTTP_REMOTE_USER" => "blazetrailsdev" }.freeze
 
   setup do
     rfc!("0001-alpha", priority: 1, packages: [ "activerecord" ], created_on: "2026-01-01")
@@ -173,14 +173,14 @@ class PagesTest < ActionDispatch::IntegrationTest
 
     patch "/blazetrailsdev/tasks/settings", params: wiki_off
     assert_response :not_found
-    patch "/blazetrailsdev/tasks/settings", params: wiki_off, headers: { "Remote-User" => "settings-reader" }
+    patch "/blazetrailsdev/tasks/settings", params: wiki_off, headers: { "HTTP_REMOTE_USER" => "settings-reader" }
     assert_response :not_found
     assert tasks.settings.reload.wiki_enabled
 
     get "/blazetrailsdev/tasks/settings"
     assert_not_includes response.body, 'name="_method"'
 
-    patch "/blazetrailsdev/tasks/settings", params: wiki_off, headers: { "Remote-User" => "settings-admin" }
+    patch "/blazetrailsdev/tasks/settings", params: wiki_off, headers: { "HTTP_REMOTE_USER" => "settings-admin" }
     assert_response :see_other
     assert_not tasks.settings.reload.wiki_enabled
   end

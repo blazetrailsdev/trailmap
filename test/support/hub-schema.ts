@@ -70,6 +70,7 @@ const HUB_TABLES = [
   "parity_days",
   "ui_actions",
   "push_subscriptions",
+  "users",
 ] as const;
 
 /**

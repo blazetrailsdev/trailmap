@@ -41,6 +41,15 @@ Trails.application!.routes().draw(function () {
   // The framework's health controller: 200 if the app booted, otherwise 500.
   this.get("up", { to: "trails/health#show", as: "trails_health_check" });
 
+  // Signing in (config/initializers/devise.ts). `User` has no password, so
+  // Devise draws only the OmniAuth callback, and the two session routes are
+  // drawn by hand, as its wiki does for an OmniAuth-only app.
+  this.deviseFor("users", { controllers: { omniauthCallbacks: "users/omniauth_callbacks" } });
+  this.deviseScope("user", () => {
+    this.get("users/sign-in", { to: "devise/sessions#new", as: "new_user_session" });
+    this.delete("users/sign-out", { to: "devise/sessions#destroy", as: "destroy_user_session" });
+  });
+
   // The two probes beside `/up`, which stays the only one a supervisor polls.
   // `ready` opens the database and the tasks checkout; `deep` computes a ready
   // queue. Both are loopback-only (ProbesController).

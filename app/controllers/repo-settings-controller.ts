@@ -69,7 +69,7 @@ export class RepoSettingsController extends RepoController {
         // The form's model: the row, or an unsaved one whose column defaults
         // (all on) are what `ALL_TABS_ENABLED` answers for a missing row.
         form: switches ?? new RepositorySetting({ repository_id: this.repo.id }),
-        canAdminister: await this.repo.isAdministrableBy(await viewerOf(this.request)),
+        canAdminister: await this.repo.isAdministrableBy(await viewerOf(this)),
         switches: OPTIONAL_TABS.map((tab) => ({
           tab,
           enabled: switches === null ? true : switches.enabled(tab),
@@ -92,7 +92,7 @@ export class RepoSettingsController extends RepoController {
    * page change every other's behaviour.
    */
   async update(): Promise<void> {
-    if (!(await this.repo.isAdministrableBy(await viewerOf(this.request)))) {
+    if (!(await this.repo.isAdministrableBy(await viewerOf(this)))) {
       throw new RecordNotFound(`${this.nwo} has no settings this viewer may change`);
     }
     if (this.params.get("repository") !== undefined) {

@@ -22,7 +22,7 @@ class LogsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "records a page's POST, with its filtered params, status and who" do
-    post push_test_path, params: { endpoint: "https://push.example/1", api_token: "s3cret" }, headers: { "Remote-User" => "dean" }
+    post push_test_path, params: { endpoint: "https://push.example/1", api_token: "s3cret" }, headers: { "HTTP_REMOTE_USER" => "dean" }
     assert_response 503
 
     row = UiAction.sole

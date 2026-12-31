@@ -13,6 +13,7 @@ import { RepositorySetting } from "../app/models/repository-setting.ts";
 import { RepositoryCollaborator } from "../app/models/repository-collaborator.ts";
 import { Setting } from "../app/models/setting.ts";
 import { ParityDay } from "../app/models/parity-day.ts";
+import { User } from "../app/models/user.ts";
 import { UiAction } from "../app/models/ui-action.ts";
 import { PushSubscription } from "../app/models/push-subscription.ts";
 import { Hub } from "../app/models/hub.ts";
@@ -64,6 +65,7 @@ const HUB_MODELS = [
   ParityDay,
   UiAction,
   PushSubscription,
+  User,
 ];
 
 /**

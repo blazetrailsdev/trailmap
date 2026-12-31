@@ -109,7 +109,7 @@ async function loadRepository(
   const name = String(base.params.get("repo") ?? "");
   const repo = login === "" || name === "" ? null : await Repository.findByNwo(login, name);
 
-  if (repo === null || !(await repo.isReadableBy(await viewerOf(base.request)))) {
+  if (repo === null || !(await repo.isReadableBy(await viewerOf(base)))) {
     throw new RecordNotFound(`No repository ${login}/${name}`);
   }
   const switches = await switchesOf(repo);

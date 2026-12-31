@@ -28,7 +28,7 @@ export class OwnersController extends ApplicationController {
     if (owner === null) throw new RecordNotFound(`No owner ${login}`);
 
     const all = await Repository.where({ owner_id: owner.id }).order("name").toArray();
-    const viewer = await viewerOf(this.request);
+    const viewer = await viewerOf(this);
     const repos = [];
     for (const repo of all) if (await repo.isReadableBy(viewer)) repos.push(repo);
     const openCounts = await openCountsByRepo(repos.map((repo) => repo.name));

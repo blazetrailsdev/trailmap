@@ -1,0 +1,8 @@
+<% await documentTitle("Sign in"); %>
+<h1>Sign in</h1>
+<% if (isSignInEnabled()) { %>
+  <p class="muted">Signing in shows you the private repositories you own or collaborate on.</p>
+  <%= buttonTo("Sign in with Authelia", userAutheliaOmniauthAuthorizePath(), { class: "btn btn-green", form: { "data-turbo": "false" } }) %>
+<% } else { %>
+  <p class="muted">Sign-in is not set up here: the <code>OIDC_*</code> settings are missing.</p>
+<% } %>

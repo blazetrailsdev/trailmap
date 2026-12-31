@@ -210,7 +210,7 @@ are in [docs/deploy.md](docs/deploy.md).
 ## The loopback API and nginx
 
 The app serves two audiences from one listener (RFC 0136): the dashboard on
-`trailmap.deanoftech.com` behind Authelia, and the JSON API on
+`trailmap.deanoftech.com` behind Authelia ([signing in](docs/deploy.md#signing-in)), and the JSON API on
 `127.0.0.1:8080` with no SSO, for the `tasks` CLI and ringo.
 
 `nginx.conf.sigil` in this repo is how that works. It is dokku's stock template

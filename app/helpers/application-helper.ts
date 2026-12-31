@@ -1,3 +1,4 @@
+import { oidcClient } from "../../config/oidc.ts";
 import { previewPr } from "../../config/preview.ts";
 import { getFs } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
@@ -23,6 +24,11 @@ export const ApplicationHelper = {
   /** The PR a preview app serves, for the layout's banner; null in production. */
   previewPr(): number | null {
     return previewPr();
+  },
+
+  /** Whether people can sign in here, which is what puts it in the header. */
+  isSignInEnabled(): boolean {
+    return oidcClient() !== null;
   },
 
   /**

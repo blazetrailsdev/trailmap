@@ -127,6 +127,7 @@ describe("checkHubDatabase", () => {
           "repository_settings",
           "settings",
           "ui_actions",
+          "users",
         ]);
 
         await expect(checkHubDatabase()).rejects.toThrow(

@@ -25,6 +25,26 @@ connection made there is in place when the block returns.
 `config/initializers/stats-sync-database.ts` starts it without awaiting. Story
 to file: boot awaits prepare callbacks that return a promise.
 
+### trails: Devise's controller helpers are actions
+
+`DeviseController`'s `resource`, `setFlashMessage` and the rest are `protected`
+in TypeScript only, so `actionMethods` lists them; in Ruby they are not actions.
+No route here names them. `test/controllers/action-methods.test.ts` skips what a
+gem's controller inherits to its subclass until they are hidden at runtime.
+
+### trails: Devise's `devise` macro has no type
+
+`app/models/user.ts` declares `static devise` by hand: importing Devise's Active
+Record adapter defines the macro on every model without telling TypeScript.
+
+### trails: a refused sign-in answers 404 before alpha0.20
+
+`@blazetrails/devise` alpha0.19 calls its failure app without the request, so a
+sign-in Authelia refuses renders a 404 page where Rails redirects to
+`/users/sign-in`. Fixed in alpha0.20. The `it.fails` in
+`test/requests/sign-in.test.ts` turns red on the bump that brings it, which is
+when to make it a plain `it` and delete this entry.
+
 ### trails: route helpers have no generated types
 
 `ApplicationController` declares each route helper it calls by hand, as

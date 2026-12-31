@@ -32,7 +32,7 @@ module ActionLog
 
   def record_action(raised)
     UiAction.record(
-      actor: request.headers["Remote-User"].to_s.strip.presence,
+      actor: request.get_header("HTTP_REMOTE_USER").to_s.strip.presence,
       verb: request.method,
       path: request.path,
       controller: controller_path,

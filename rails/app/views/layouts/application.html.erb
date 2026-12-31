@@ -40,6 +40,16 @@
     <form class="nav-search" action="<%= search_path %>" method="get" role="search">
       <input type="search" name="q" placeholder="Search" aria-label="Search stories and RFCs" autocomplete="off"><kbd>/</kbd>
     </form>
+    <% if sign_in_enabled? %>
+      <div class="nav-user">
+        <% if (user = current_user) %>
+          <span class="nav-login" title="Signed in as <%= user.login %>"><%= user.login %></span>
+          <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "btn btn-sm" %>
+        <% else %>
+          <%= button_to "Sign in", user_authelia_omniauth_authorize_path, class: "btn btn-sm", form: { "data-turbo": "false" } %>
+        <% end %>
+      </div>
+    <% end %>
   </nav>
   <dialog id="headerSearch" class="palette header-search" data-action="<%= search_path %>" aria-label="Search">
     <form class="palette-input" action="<%= search_path %>" method="get" role="search">
@@ -56,6 +66,8 @@
 
   <main class="site-main<% if pr %> read-only-preview<% end %>">
     <div class="wrap">
+      <% if notice.present? %><p class="flash flash-notice" role="status"><%= notice %></p><% end %>
+      <% if alert.present? %><p class="flash flash-error" role="alert"><%= alert %></p><% end %>
       <%= yield %>
     </div>
   </main>

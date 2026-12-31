@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_28_000011) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_30_000012) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -106,6 +106,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_28_000011) do
     t.integer "status"
     t.datetime "created_at", null: false
     t.index ["created_at"], name: "index_ui_actions_on_created_at"
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "provider", null: false
+    t.string "uid", null: false
+    t.string "login", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["provider", "uid"], name: "index_users_on_provider_and_uid", unique: true
   end
 
   add_foreign_key "repositories", "owners"

@@ -6802,6 +6802,26 @@
         }
       }
     },
+    "/users/sign-in": {
+      "get": {
+        "operationId": "devise/sessions#new",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
+    "/users/sign-out": {
+      "delete": {
+        "operationId": "devise/sessions#destroy",
+        "responses": {
+          "default": {
+            "description": "default"
+          }
+        }
+      }
+    },
     "/{owner}": {
       "get": {
         "operationId": "owners#show",

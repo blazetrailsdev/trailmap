@@ -11,6 +11,15 @@ Rails.application.routes.draw do
   root "home#index"
   get "up" => "rails/health#show", as: :rails_health_check
 
+  # Signing in (config/initializers/devise.rb). `User` has no password, so
+  # Devise draws only the OmniAuth callback, and the two session routes are
+  # drawn by hand, as its wiki does for an OmniAuth-only app.
+  devise_for :users, controllers: { omniauth_callbacks: "users/omniauth_callbacks" }
+  devise_scope :user do
+    get "users/sign-in", to: "devise/sessions#new", as: :new_user_session
+    delete "users/sign-out", to: "devise/sessions#destroy", as: :destroy_user_session
+  end
+
   get "up/ready", to: "probes#ready", as: :up_ready
   get "up/deep", to: "probes#deep", as: :up_deep
 

@@ -29,13 +29,18 @@ import "@blazetrails/vite-trails";
 // `config.lograge`; config/environments/production.ts turns it on.
 import "@blazetrails/lograge";
 
+// Devise's engine, and the CSRF check on the POST that starts a sign-in,
+// loaded as Bundler.require would. config/initializers/devise.ts sets them up.
+import "@blazetrails/devise";
+import "@blazetrails/omniauth-rails-csrf-protection";
+
 export class Trailmap extends Application {
   static {
     // Initialize configuration defaults for originally generated trails version.
     this.config.loadDefaults("8.0");
 
     // trailmap's own settings, read from the environment ONCE, here. Their
-    // readers (config/fleet.ts, config/tasks-content.ts, config/web-push.ts) take them from
+    // readers (config/fleet.ts, config/tasks-content.ts, config/web-push.ts, config/oidc.ts) take them from
     // `config.x` and never from `env`, so a test or a console sets the
     // setting rather than the process's environment. `TASKS_DATABASE` is NOT
     // here: config/database.ts owns it, and is its only reader.
@@ -45,6 +50,10 @@ export class Trailmap extends Application {
     this.config.x.deploys.logsDir = env.DEPLOY_LOGS_DIR;
     this.config.x.statsSync.repositories = env.STATS_SYNC_REPOS;
     this.config.x.preview.pr = env.TRAILMAP_PREVIEW;
+    this.config.x.oidc.issuer = env.OIDC_ISSUER;
+    this.config.x.oidc.clientId = env.OIDC_CLIENT_ID;
+    this.config.x.oidc.clientSecret = env.OIDC_CLIENT_SECRET;
+    this.config.x.oidc.redirectUri = env.OIDC_REDIRECT_URI;
     this.config.x.webPush.publicKey = env.VAPID_PUBLIC_KEY;
     this.config.x.webPush.privateKey = env.VAPID_PRIVATE_KEY;
     this.config.x.webPush.subject = env.VAPID_SUBJECT;
