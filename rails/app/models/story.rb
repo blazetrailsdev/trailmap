@@ -31,7 +31,7 @@ class Story < ApplicationRecord
 
   # The semantic half of validation, in the `ingest` context only.
   validate on: :ingest do
-    (SemanticValidation.lifecycle_errors(self) + SemanticValidation.est_loc_errors(self)).each do |message|
+    SemanticValidation.lifecycle_errors(self).each do |message|
       errors.add(:base, message)
     end
   end

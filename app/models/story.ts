@@ -34,7 +34,6 @@ import type { AssociationProxy } from "@blazetrails/activerecord";
 import {
   checkDepGraph,
   depGraphMessages,
-  estLocErrors,
   lifecycleErrors,
 } from "./concerns/semantic-validation.ts";
 import type { SerializedStory } from "../serializers/story-json.ts";
@@ -117,7 +116,7 @@ export class Story extends ApplicationRecord {
     // made to re-prove — and get stuck behind — a row they did not author.
     this.validate<Story>(
       (story) => {
-        for (const message of [...lifecycleErrors(story), ...estLocErrors(story)]) {
+        for (const message of lifecycleErrors(story)) {
           story.errors.add("base", message);
         }
       },

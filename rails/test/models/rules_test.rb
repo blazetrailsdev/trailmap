@@ -98,8 +98,6 @@ class RulesTest < ActiveSupport::TestCase
                    "status: in-progress requires a pr" ], SemanticValidation.lifecycle_errors(s.new(status: "in-progress"))
     assert_equal [ %(blocked-by is set but status is "done" — only blocked stories carry blocked-by) ],
                  SemanticValidation.lifecycle_errors(s.new(status: "done", blocked_by: "x"))
-    assert_equal [ "est-loc 701 exceeds the 700 LOC per-PR ceiling" ], SemanticValidation.est_loc_errors(s.new(status: "ready", est_loc: 701))
-    assert_empty SemanticValidation.est_loc_errors(s.new(status: "done", est_loc: 9000))
   end
 
   test "the dep graph reports missing refs and cycles" do

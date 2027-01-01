@@ -14,11 +14,9 @@ import { StoryDep } from "../../app/models/story-dep.ts";
 import { StoryRfcDep } from "../../app/models/story-rfc-dep.ts";
 import { effectiveStoryStatus } from "../../app/models/concerns/effective-status.ts";
 import {
-  MAX_EST_LOC,
   checkDepGraph,
   closedRfcErrors,
   depGraphMessages,
-  estLocErrors,
   isTerminalStatus,
   lifecycleErrors,
 } from "../../app/models/concerns/semantic-validation.ts";
@@ -69,15 +67,6 @@ describe("the pure rule functions", () => {
     expect(lifecycleErrors(story({ status: "blocked", blocked_by: "waiting on #1" }))).toEqual([]);
   });
 
-  it("checks the est-loc ceiling only while the story still has to ship", () => {
-    expect(estLocErrors(story({ status: "ready", est_loc: MAX_EST_LOC }))).toEqual([]);
-    expect(estLocErrors(story({ status: "ready", est_loc: null }))).toEqual([]);
-    expect(estLocErrors(story({ status: "closed", est_loc: 9000 }))).toEqual([]);
-    expect(estLocErrors(story({ status: "ready", est_loc: 9000 }))).toEqual([
-      `est-loc 9000 exceeds the ${MAX_EST_LOC} LOC per-PR ceiling`,
-    ]);
-  });
-
   it("says nothing about an RFC that is not closed", () => {
     const rfc = { id: "0136-trailmap", status: "active" } as unknown as Rfc;
     expect(closedRfcErrors(rfc, [story({ id: "open", status: "ready" })])).toEqual([]);
@@ -101,20 +90,6 @@ describe("story lifecycle validations", () => {
     expect(story.errors.fullMessages).toContain(
       `blocked-by is set but status is "done" — only blocked stories carry blocked-by`,
     );
-  });
-
-  it("rejects an est-loc above the per-PR ceiling", async () => {
-    await seed("s", "0136-trailmap", "ready", { est_loc: MAX_EST_LOC + 1 });
-    const story = (await Story.findBy({ id: "s" }))!;
-    expect(await story.validate("ingest")).toBe(false);
-    expect(story.errors.fullMessages).toContain(
-      `est-loc ${MAX_EST_LOC + 1} exceeds the ${MAX_EST_LOC} LOC per-PR ceiling`,
-    );
-  });
-
-  it("leaves a terminal story's historical estimate alone", async () => {
-    await seed("s", "0136-trailmap", "done", { est_loc: 9000 });
-    expect(await (await Story.findBy({ id: "s" }))!.validate("ingest")).toBe(true);
   });
 
   it("does not run on the mutation path, so a bad row stays fixable", async () => {
