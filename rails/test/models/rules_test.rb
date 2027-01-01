@@ -91,7 +91,7 @@ class RulesTest < ActiveSupport::TestCase
   end
 
   test "lifecycle errors, in validate-lib's exact voice" do
-    s = Struct.new(:status, :claim_at, :assignee, :pr, :blocked_by, :closed_reason, :est_loc, keyword_init: true)
+    s = Struct.new(:status, :claim_at, :assignee, :pr, :blocked_by, :closed_reason, keyword_init: true)
     assert_equal [ %(status: ready must have null assignee (got "a")) ],
                  SemanticValidation.lifecycle_errors(s.new(status: "ready", assignee: "a"))
     assert_equal [ "status: in-progress requires a claim timestamp", "status: in-progress requires an assignee",
