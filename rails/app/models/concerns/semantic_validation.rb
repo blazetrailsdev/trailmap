@@ -2,9 +2,6 @@
 # validate-lib.mjs: everything relational. Runs in the `ingest` context only.
 # MESSAGES ARE PART OF THE CONTRACT, copied verbatim.
 module SemanticValidation
-  # Mirrors btwhooks' PR_MAX_LOC.
-  MAX_EST_LOC = 700
-
   DepViolations = Struct.new(:ref_violations, :cycles)
 
   module_function
@@ -40,12 +37,6 @@ module SemanticValidation
       errors << %(closed-reason is set but status is "#{status}" — only closed stories carry closed-reason)
     end
     errors
-  end
-
-  def est_loc_errors(story)
-    return [] if story.est_loc.nil? || terminal_status?(story.status)
-    return [] if story.est_loc <= MAX_EST_LOC
-    [ "est-loc #{story.est_loc} exceeds the #{MAX_EST_LOC} LOC per-PR ceiling" ]
   end
 
   def closed_rfc_errors(rfc, stories)

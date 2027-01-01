@@ -21,17 +21,9 @@ import type { Rfc } from "../rfc.ts";
 import type { Story } from "../story.ts";
 
 /**
- * Upper bound on a story's `est-loc`, mirroring btwhooks' PR_MAX_LOC — the
- * per-PR ceiling stated to worker agents. It is NOT a rule this application
- * gets to set independently: when PR_MAX_LOC is retuned this follows, and the
- * two drifting apart is the bug this constant exists to make visible.
- */
-export const MAX_EST_LOC = 700;
-
-/**
  * A story counts as terminal-complete when it is `done` (shipped) or `closed`
- * (abandoned/superseded) — both the RFC-closure rule and the est-loc ceiling
- * stop caring about a story once its fate is settled.
+ * (abandoned/superseded): the RFC-closure rule stops caring about a story once
+ * its fate is settled.
  */
 export function isTerminalStatus(status: string | null | undefined): boolean {
   return status === "done" || status === "closed";
@@ -95,18 +87,6 @@ export function lifecycleErrors(story: Story): string[] {
     );
   }
   return errors;
-}
-
-/**
- * The per-PR ceiling, checked only while the story still has to SHIP as that
- * single PR. A terminal story's `est-loc` is a historical estimate, not a claim
- * about tomorrow's PR — one story shipped as a deliberate 9000 LOC sweep, and
- * the ceiling has nothing left to say about it.
- */
-export function estLocErrors(story: Story): string[] {
-  if (story.est_loc == null || isTerminalStatus(story.status)) return [];
-  if (story.est_loc <= MAX_EST_LOC) return [];
-  return [`est-loc ${story.est_loc} exceeds the ${MAX_EST_LOC} LOC per-PR ceiling`];
 }
 
 /**
@@ -187,11 +167,9 @@ export function depGraphMessages(violations: DepViolations): string[] {
  * module of `module_function`s, bundling the named exports above.
  */
 export const SemanticValidation = {
-  MAX_EST_LOC,
   checkDepGraph,
   closedRfcErrors,
   depGraphMessages,
-  estLocErrors,
   isTerminalStatus,
   lifecycleErrors,
 };
