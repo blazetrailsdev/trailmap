@@ -55,9 +55,9 @@ export interface ReleaseRun {
   resumable?: boolean;
 }
 
-/** Whether a row is a day ringo's daily release skipped: it has no pane, log or steps, and `error` says why. */
+/** Whether a row is a day ringo's daily release ran nothing, skipped or refused a start: it has no pane, log or steps, and `error` says why. */
 export function isSkip(run: Pick<ReleaseRun, "status">): boolean {
-  return run.status === "skipped";
+  return run.status === "skipped" || run.status === "start-failed";
 }
 
 /**

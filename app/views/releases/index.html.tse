@@ -39,7 +39,8 @@
     <ul class="release-run-list">
       <% for (const run of recent) { %>
         <% if (releaseSkipped(run)) { %>
-          <li><span class="badge s-deploy-skipped">skipped</span> daily release<% if (run.version !== "") { %> v<%= run.version %><% } %> <span class="muted"><%= releaseTime(run.started) %> · <%= run.error || "no reason given" %></span></li>
+          <% const refused = run.status === "start-failed"; %>
+          <li><span class="badge s-deploy-<%= refused ? "failed" : "skipped" %>"><%= refused ? "start failed" : "skipped" %></span> daily release<% if (run.version !== "") { %> v<%= run.version %><% } %> <span class="muted"><%= releaseTime(run.started) %></span> <span class="<%= refused ? "deploy-err" : "muted" %>">· <%= run.error || "no reason given" %></span></li>
         <% } else { %>
           <% const badge = badges.get(run.id)!; %>
           <li><span class="badge s-deploy-<%= badge.status %>"><%= badge.text %></span> <a href="<%= releaseRunPath(run) %>">v<%= run.version %><% if (run.kind === "tag") { %> tag<% } %></a> <span class="muted">started <%= releaseTime(run.started) %> · <%= deployDuration(run.seconds) %></span><% if (badge.status === "failed" && run.error) { %> <span class="deploy-err"><%= run.error %></span><% } %></li>

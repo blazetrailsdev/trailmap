@@ -5,9 +5,9 @@ import { isSkip } from "../../app/models/release.ts";
 const h = ReleasesHelper;
 
 describe("ReleasesHelper", () => {
-  it("calls a run skipped only when ringo's daily release skipped the day", () => {
+  it("calls a run skipped only when ringo's daily release ran nothing that day", () => {
     for (const skipped of [h.releaseSkipped, isSkip]) {
-      expect(["skipped", "running", "success", "failed", "timeout", "error"].map((status) => skipped({ status }))).toEqual([true, false, false, false, false, false]);
+      expect(["skipped", "start-failed", "running", "success", "failed", "timeout", "error"].map((status) => skipped({ status }))).toEqual([true, true, false, false, false, false, false]);
     }
   });
 

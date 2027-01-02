@@ -1042,8 +1042,17 @@ describe("ReleasesController on a day ringo's daily release skipped", () => {
     at("ringo-one");
     oneRun = [skip({}), skip({ id: "cron-skip-0", version: "", error: "release v0.1.0-alpha0.15 is in flight" }), failed];
     const body = (await get("index")).body;
-    expect(body).toContain('<span class="badge s-deploy-skipped">skipped</span> daily release v0.1.0-alpha0.15 <span class="muted">2026-12-19 23:00 UTC · main CI is failure</span>');
-    expect(body).toContain('daily release <span class="muted">2026-12-19 23:00 UTC · release v0.1.0-alpha0.15 is in flight</span>');
+    expect(body).toContain('<span class="badge s-deploy-skipped">skipped</span> daily release v0.1.0-alpha0.15 <span class="muted">2026-12-19 23:00 UTC</span> <span class="muted">· main CI is failure</span>');
+    expect(body).toContain('daily release <span class="muted">2026-12-19 23:00 UTC</span> <span class="muted">· release v0.1.0-alpha0.15 is in flight</span>');
+    expect(body).not.toContain("run=cron-skip");
+  });
+
+  it("shows a start ringo refused as a failure, with no page of its own", async () => {
+    at("ringo-one");
+    oneRun = [skip({ status: "start-failed", error: "no checkout configured" }), failed];
+    const body = (await get("index")).body;
+    expect(body).toContain('<span class="badge s-deploy-failed">start failed</span> daily release v0.1.0-alpha0.15');
+    expect(body).toContain('<span class="deploy-err">· no checkout configured</span>');
     expect(body).not.toContain("run=cron-skip");
   });
 
