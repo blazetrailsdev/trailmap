@@ -18,6 +18,7 @@ import {
   npmPrompt,
   stepLines,
   npmCatalog,
+  recentRuns,
   releasePullRequests,
   releasesFrom,
   runBadge,
@@ -111,8 +112,7 @@ export class ReleasesController extends ApplicationController {
         problem,
         statsProblem,
         npmNote,
-        // The days ringo's daily release skipped sit among the runs, each with its reason.
-        recent: listed.filter((run) => run !== active).slice(0, 5),
+        recent: recentRuns(listed, active),
         badges,
         runsProblem,
         startProblem,

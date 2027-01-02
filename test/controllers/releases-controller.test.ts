@@ -1040,11 +1040,22 @@ describe("ReleasesController on a day ringo's daily release skipped", () => {
 
   it("lists the skip with its reason and no page of its own", async () => {
     at("ringo-one");
-    oneRun = [skip({}), skip({ id: "cron-skip-0", version: "", error: "release release v0.1.0-alpha0.15 is in flight" }), failed];
+    oneRun = [skip({}), skip({ id: "cron-skip-0", version: "", error: "release v0.1.0-alpha0.15 is in flight" }), failed];
     const body = (await get("index")).body;
     expect(body).toContain('<span class="badge s-deploy-skipped">skipped</span> daily release v0.1.0-alpha0.15 <span class="muted">2026-12-19 23:00 UTC · main CI is failure</span>');
-    expect(body).toContain('daily release <span class="muted">2026-12-19 23:00 UTC · release release v0.1.0-alpha0.15 is in flight</span>');
+    expect(body).toContain('daily release <span class="muted">2026-12-19 23:00 UTC · release v0.1.0-alpha0.15 is in flight</span>');
     expect(body).not.toContain("run=cron-skip");
+  });
+
+  it("hides no run behind a week of skips, and says when a skip has no reason", async () => {
+    at("ringo-one");
+    const week = Array.from({ length: 7 }, (_, i) => skip({ id: `cron-skip-${i}`, error: i === 0 ? "" : `reason ${i}` }));
+    const runs = Array.from({ length: 6 }, (_, i) => ({ ...failed, id: `release-${i}`, version: `0.1.0-alpha0.${20 - i}` }));
+    oneRun = [...week, ...runs];
+    const body = (await get("index")).body;
+    expect(body.match(/s-deploy-skipped/g)).toHaveLength(5);
+    expect(body).toContain("· no reason given</span>");
+    expect(body.match(/\?run=release-\d/g)).toEqual([0, 1, 2, 3, 4].map((i) => `?run=release-${i}`));
   });
 
   it("keeps the version's own run its newest", async () => {
