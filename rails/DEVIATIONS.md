@@ -358,7 +358,9 @@ event still being sent. solid_queue 1.7.2 forks end in `exit!(0)`, which skips
 
 `config/initializers/tasks-database.ts` and `hub-database.ts` stop a production
 server that has no `TASKS_DATABASE` or `HUB_DATABASE_URL`. This app boots, answers
-`/up`, and raises on the first query; `/up/ready` is what reports it.
+`/up`, and raises on the first query. `/up/ready` goes red for a missing
+`TASKS_DATABASE`, but a missing hub shows there only as a green check marked
+`skipped`.
 `scripts/smoke-twin-image.sh` depends on that: it boots the built image with no
 database, to prove the image itself, and checks how `/rfcs` is logged, a 500 there.
 To add the guards here, give that smoke both databases first.
