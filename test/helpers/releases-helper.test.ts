@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { ReleasesHelper } from "../../app/helpers/releases-helper.ts";
+import { isSkip } from "../../app/models/release.ts";
 
 const h = ReleasesHelper;
 
 describe("ReleasesHelper", () => {
+  it("calls a run skipped only when ringo's daily release skipped the day", () => {
+    for (const skipped of [h.releaseSkipped, isSkip]) {
+      expect(["skipped", "running", "success", "failed", "timeout", "error"].map((status) => skipped({ status }))).toEqual([true, false, false, false, false, false]);
+    }
+  });
+
   it("builds the release page, screen and log paths, encoded", () => {
     expect(h.releasePagePath("0.1.0-alpha0.9")).toBe("/releases/0.1.0-alpha0.9");
     expect(h.releaseScreenPath({ id: "a b" })).toBe("/releases/screen?id=a%20b");

@@ -1056,4 +1056,13 @@ describe("ReleasesController on a day ringo's daily release skipped", () => {
     oneRun = [skip({})];
     expect((await get("show", { version: "0.1.0-alpha0.15" })).status).toBe(404);
   });
+
+  it("is no recent failure in the New release dialog, where a failed run is", async () => {
+    at("ringo-one");
+    const started = new Date().toISOString();
+    oneRun = [skip({ version: "0.1.0-alpha0.9", started })];
+    expect((await get("plan")).body).not.toContain("A run of v0.1.0-alpha0.9");
+    oneRun = [{ ...failed, version: "0.1.0-alpha0.9", started }];
+    expect((await get("plan")).body).toContain("A run of v0.1.0-alpha0.9");
+  });
 });
