@@ -55,6 +55,11 @@ export interface ReleaseRun {
   resumable?: boolean;
 }
 
+/** Whether a row is a day ringo's daily release skipped: it has no pane, log or steps, and `error` says why. */
+export function isSkip(run: Pick<ReleaseRun, "status">): boolean {
+  return run.status === "skipped";
+}
+
 export const RELEASE_SCOPE = "@blazetrails";
 /** The package whose versions ARE the releases: `release-tag.yml` reads its version. */
 export const RELEASE_ANCHOR = "@blazetrails/trails";

@@ -1,4 +1,4 @@
-import { utcTime, type ReleaseRun, type StepState } from "../models/release.ts";
+import { isSkip, utcTime, type ReleaseRun, type StepState } from "../models/release.ts";
 import { isPaneId } from "../../config/fleet.ts";
 import { DeploysHelper } from "./deploys-helper.ts";
 
@@ -29,6 +29,8 @@ export const ReleasesHelper = {
   },
 
   releaseTime: utcTime,
+
+  releaseSkipped: isSkip,
 
   /** How long since `since`, as the page's own clock (release-live.js `tickClocks`) goes on to count it. */
   releaseSince(since: number, now: number): string {

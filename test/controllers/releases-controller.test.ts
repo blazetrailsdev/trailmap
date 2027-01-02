@@ -1033,3 +1033,27 @@ describe("ReleasesController#show in a run's first minutes", () => {
     expect(body).toContain("this one approval covers them all");
   });
 });
+
+describe("ReleasesController on a day ringo's daily release skipped", () => {
+  const failed: ReleaseRun = { id: "release-15", version: "0.1.0-alpha0.15", status: "failed", failedStep: "install", started: "2026-12-19T10:00:00Z", seconds: 60 };
+  const skip = (fields: Partial<ReleaseRun>): ReleaseRun => ({ id: "cron-skip-1", version: "0.1.0-alpha0.15", status: "skipped", started: "2026-12-19T23:00:00Z", seconds: 0, error: "main CI is failure", ...fields });
+
+  it("lists the skip with its reason and no page of its own", async () => {
+    at("ringo-one");
+    oneRun = [skip({}), skip({ id: "cron-skip-0", version: "", error: "release release v0.1.0-alpha0.15 is in flight" }), failed];
+    const body = (await get("index")).body;
+    expect(body).toContain('<span class="badge s-deploy-skipped">skipped</span> daily release v0.1.0-alpha0.15 <span class="muted">2026-12-19 23:00 UTC · main CI is failure</span>');
+    expect(body).toContain('daily release <span class="muted">2026-12-19 23:00 UTC · release release v0.1.0-alpha0.15 is in flight</span>');
+    expect(body).not.toContain("run=cron-skip");
+  });
+
+  it("keeps the version's own run its newest", async () => {
+    at("ringo-one");
+    oneRun = [skip({}), failed];
+    oneLog = "::release-step install start\n::release-step install fail\n";
+    const body = (await get("show", { version: "0.1.0-alpha0.15" })).body;
+    expect(body).toContain('<span class="badge s-deploy-failed">failed at Install</span>');
+    oneRun = [skip({})];
+    expect((await get("show", { version: "0.1.0-alpha0.15" })).status).toBe(404);
+  });
+});
