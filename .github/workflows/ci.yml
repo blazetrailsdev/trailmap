@@ -172,7 +172,7 @@ jobs:
     timeout-minutes: 15
     # The same service as `test`, for a different reason:
     # `config/initializers/hub-database.ts` refuses to boot without
-    # `HUB_DATABASE_URL`, exactly as the framework's boot connection refuses
+    # `HUB_DATABASE_URL`, exactly as `tasks-database.ts` beside it refuses
     # without `TASKS_DATABASE`. A boot smoke test that skipped it would be
     # testing a process the deployment never runs.
     services:

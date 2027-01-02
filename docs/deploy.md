@@ -46,8 +46,8 @@ dokku storage:mount trailmap \
 dokku ps:set trailmap restart-policy on-failure:10
 
 # The database and the checkout, at the identical host path the mount uses.
-# NOT optional: config/database.ts names it as production's primary, and the
-# framework's `active_record.initialize_database` connects at boot, so a
+# NOT optional: config/database.ts names it as production's primary, and
+# config/initializers/tasks-database.ts refuses to serve without it, so a
 # container without TASKS_DATABASE will not start (it once came up and 500ed
 # with `ConnectionNotDefined` on every page that reads a row).
 dokku config:set --no-restart trailmap TRAILS_ENV=production NODE_ENV=production \
