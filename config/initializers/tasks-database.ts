@@ -4,8 +4,9 @@ import { primaryDatabaseConfig } from "../database.ts";
 /**
  * Refuse to serve without a task database, as hub-database.ts does without a
  * hub: `GET /up` reads no row, so such a process would look healthy and 500 on
- * every page that does. As in Rails, connecting is lazy and the framework does
- * not refuse by itself.
+ * every page that does. The framework does not refuse by itself: warming the
+ * schema cache at boot only logs a warning for a database that names no file
+ * (trails#12120).
  *
  * Only production can be without one: config/database.ts gives development and
  * test a scratch file.

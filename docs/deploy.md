@@ -1068,9 +1068,7 @@ dokku ps:report trailmap --ps-computed-stop-timeout-seconds
 Set dokku's **before** deploying a longer `shutdownTimeout`, and keep it the larger.
 The other way round dokku kills the worker while it still waits, and the job is
 not released: it stays claimed until a supervisor prunes the dead process, which
-fails it instead of running it again. Until `bin-jobs-exits-after-its-supervisor-shuts-down`
-(RFC 0351) lands in trails, `bin/jobs` stays up after its supervisor has finished,
-so expect a stopped worker to take the whole 150 s; `ps:stop` and `ps:restart` wait for it.
+fails it instead of running it again.
 `StatsSyncJob` runs for minutes, so a deploy still cuts it off, 120 s after the
 stop instead of 5 s, and the next worker runs it again.
 

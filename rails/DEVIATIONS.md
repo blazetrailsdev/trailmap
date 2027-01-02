@@ -353,3 +353,12 @@ sentry-ruby 7.3.0 closes its client, which sends what is pending, from
 on SIGTERM runs it. The trails worker ends in `process.exit`, which drops an
 event still being sent. solid_queue 1.7.2 forks end in `exit!(0)`, which skips
 `at_exit`, so bumping the gem to it brings the hook to Rails too.
+
+## Only trails refuses to serve without its databases
+
+`config/initializers/tasks-database.ts` and `hub-database.ts` stop a production
+server that has no `TASKS_DATABASE` or `HUB_DATABASE_URL`. This app boots, answers
+`/up`, and raises on the first query; `/up/ready` is what reports it.
+`scripts/smoke-twin-image.sh` depends on that: it boots the built image with no
+database, to prove the image itself, and checks how `/rfcs` is logged, a 500 there.
+To add the guards here, give that smoke both databases first.

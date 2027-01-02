@@ -18,5 +18,6 @@ describe("bin/jobs entry point", () => {
       }),
     );
     expect(exit).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledAfter(start);
   });
 });
