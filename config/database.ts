@@ -141,9 +141,9 @@ export function hasHubDatabase(): boolean {
  * `databaseTasks: false` is Rails' `database_tasks: false`
  * (hash_config.rb `database_tasks?`): `trails db:migrate`, `create` and `drop`
  * skip it, because migrating or dropping the CLI's live file is exactly what
- * must not happen. The framework's `active_record.initialize_database`
- * initializer connects to it at boot, and an unset `TASKS_DATABASE` leaves no
- * database file, which fails that boot loudly rather than serving 500s.
+ * must not happen. An unset `TASKS_DATABASE` leaves production no
+ * database file, and config/initializers/tasks-database.ts refuses to serve
+ * without one.
  *
  * development without `TASKS_DATABASE` is rails/config/database.yml's
  * development primary: a scratch `storage/development.sqlite3` that

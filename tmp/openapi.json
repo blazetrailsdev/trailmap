@@ -666,52 +666,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
+                  "properties": {
+                    "error": {
+                      "type": "string"
                     }
-                  ]
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -1394,28 +1357,6 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
                     {
                       "properties": {
                         "error": {
@@ -2416,46 +2357,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "properties": {
-                        "id": {
-                          "type": "number"
-                        },
-                        "outcome": {
-                          "type": "string"
-                        },
-                        "rfc": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "rfc",
-                        "outcome"
-                      ],
-                      "type": "object"
+                  "properties": {
+                    "id": {
+                      "type": "number"
                     },
-                    {
-                      "properties": {
-                        "id": {
-                          "type": "number"
-                        },
-                        "outcome": {
-                          "type": "string"
-                        },
-                        "rfc": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "rfc",
-                        "outcome"
-                      ],
-                      "type": "object"
+                    "outcome": {
+                      "type": "string"
+                    },
+                    "rfc": {
+                      "type": "string"
                     }
-                  ]
+                  },
+                  "required": [
+                    "id",
+                    "rfc",
+                    "outcome"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -2527,52 +2445,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
+                  "properties": {
+                    "error": {
+                      "type": "string"
                     }
-                  ]
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
                 }
               }
             },

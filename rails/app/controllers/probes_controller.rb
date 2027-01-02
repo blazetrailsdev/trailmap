@@ -100,7 +100,8 @@ class ProbesController < ApiController
   end
 
   # The hub's head against db/hub_migrate. Skipped, green, when no hub URL is
-  # configured — only a test process can serve without one.
+  # configured, which this app, unlike trails, also serves without in production
+  # (DEVIATIONS.md, "Only trails refuses to serve without its databases").
   def check_hub_migrations
     return { ok: true, skipped: "HUB_DATABASE_URL is not set" } if Hub.connection_db_config.database.blank?
     head_check(Hub.connection_pool.migration_context, "db/hub-migrate")

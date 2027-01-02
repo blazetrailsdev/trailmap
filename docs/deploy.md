@@ -46,8 +46,8 @@ dokku storage:mount trailmap \
 dokku ps:set trailmap restart-policy on-failure:10
 
 # The database and the checkout, at the identical host path the mount uses.
-# NOT optional: config/database.ts names it as production's primary, and the
-# framework's `active_record.initialize_database` connects at boot, so a
+# NOT optional: config/database.ts names it as production's primary, and
+# config/initializers/tasks-database.ts refuses to serve without it, so a
 # container without TASKS_DATABASE will not start (it once came up and 500ed
 # with `ConnectionNotDefined` on every page that reads a row).
 dokku config:set --no-restart trailmap TRAILS_ENV=production NODE_ENV=production \
@@ -1068,9 +1068,7 @@ dokku ps:report trailmap --ps-computed-stop-timeout-seconds
 Set dokku's **before** deploying a longer `shutdownTimeout`, and keep it the larger.
 The other way round dokku kills the worker while it still waits, and the job is
 not released: it stays claimed until a supervisor prunes the dead process, which
-fails it instead of running it again. Until `bin-jobs-exits-after-its-supervisor-shuts-down`
-(RFC 0351) lands in trails, `bin/jobs` stays up after its supervisor has finished,
-so expect a stopped worker to take the whole 150 s; `ps:stop` and `ps:restart` wait for it.
+fails it instead of running it again.
 `StatsSyncJob` runs for minutes, so a deploy still cuts it off, 120 s after the
 stop instead of 5 s, and the next worker runs it again.
 

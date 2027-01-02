@@ -20,9 +20,6 @@ export interface OmniauthIdentity {
  * No password and no email: Authelia keeps both.
  */
 export class User extends Hub {
-  /** Devise's macro, which its Active Record adapter defines without a type. */
-  declare static devise: (...modules: string[]) => void;
-
   declare provider: string;
   declare uid: string;
   declare login: string;

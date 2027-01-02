@@ -207,9 +207,8 @@ if env -u TASKS_DATABASE -u TASKS_DIR pnpm exec tsx scripts/boot-probe.ts \
   echo "  It would answer /up green and 500 on every page that reads a row." >&2
   exit 1
 fi
-# The framework's `active_record.initialize_database` raises it: the served
-# environments name `env.TASKS_DATABASE`, so there is no file to open.
-if ! grep -qE "TASKS_DATABASE is not set|No database file specified" "$work/no-database-boot.log"; then
+# config/initializers/tasks-database.ts raises it.
+if ! grep -qF "TASKS_DATABASE is not set" "$work/no-database-boot.log"; then
   echo "smoke-boot: the boot failed, but not for the missing database:" >&2
   tail -20 "$work/no-database-boot.log" >&2
   exit 1
