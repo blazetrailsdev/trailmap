@@ -3,7 +3,6 @@ import { User, type OmniauthIdentity } from "../../models/user.ts";
 
 /** Where Authelia sends a person back to: one action, named after the provider (config/initializers/devise.ts). */
 export class OmniauthCallbacksController extends DeviseOmniauthCallbacksController {
-  declare signInAndRedirect: (user: User, options: { event: string }) => Promise<void>;
   declare storeLocationFor: (scope: string, location: string) => Promise<void>;
   declare newUserSessionPath: () => string;
 

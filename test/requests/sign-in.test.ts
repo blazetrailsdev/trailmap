@@ -130,10 +130,7 @@ describe.skipIf(!hasHubTestDatabase())("signing in with Authelia", () => {
     expect(await statusOf(START)).toBe(404);
   });
 
-  // `fails` until the framework is at alpha0.20: before it, Devise hands the
-  // failed request to its controller as `this`, and the answer is a 404 page
-  // instead of the sign-in page. The sign-in is refused either way.
-  it.fails("comes back to the sign-in page from a POST without the page's token", async () => {
+  it("comes back to the sign-in page from a POST without the page's token", async () => {
     OmniAuth.config().testMode = false;
     ActionController.Base.allowForgeryProtection = true;
     await t.post(START);
