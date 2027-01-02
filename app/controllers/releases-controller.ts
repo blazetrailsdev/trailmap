@@ -9,6 +9,7 @@ import { PANE_VIEW_MAX_BYTES, PANE_VIEW_MAX_LINES } from "./sessions-controller.
 import { deployLogsDir, deployScreen, readDeployLogBytes, readsDeployLogLocally } from "../models/deploy-log.ts";
 import {
   failureCause,
+  isSkip,
   isSuperseded,
   mergeBlockers,
   needsAnotherRun,
@@ -17,6 +18,7 @@ import {
   npmPrompt,
   stepLines,
   npmCatalog,
+  recentRuns,
   releasePullRequests,
   releasesFrom,
   runBadge,
@@ -78,7 +80,7 @@ export class ReleasesController extends ApplicationController {
   async index(): Promise<void> {
     this.noStore();
     const { releases, problem, statsProblem, npmNote } = await this._history();
-    const { runs, problem: runsProblem } = await this._runs();
+    const { runs, listed, problem: runsProblem } = await this._runs();
     const active = runs.find((run) => run.status === "running") ?? null;
     // The next release, in a line: what main has gained since the last tag, and its CI.
     const next = problem === null ? await nextRelease(releases[0]?.version ?? null) : null;
@@ -110,7 +112,7 @@ export class ReleasesController extends ApplicationController {
         problem,
         statsProblem,
         npmNote,
-        runs,
+        recent: recentRuns(listed, active),
         badges,
         runsProblem,
         startProblem,
@@ -403,24 +405,28 @@ export class ReleasesController extends ApplicationController {
    * ringo's release runs, or why there are none, with the status a relay of
    * them answers: 503 unconfigured, ringo's own failure statuses
    * (`ringoFailure`) unreachable or slow, 502 for an answer that is not one.
+   *
+   * `listed` is every row; `runs` leaves out the days ringo's daily release
+   * skipped (`isSkip`), which ran nothing: one must not be a version's newest run.
    */
-  private async _runs(): Promise<{ runs: ReleaseRun[]; problem: string | null; status: number }> {
+  private async _runs(): Promise<{ runs: ReleaseRun[]; listed: ReleaseRun[]; problem: string | null; status: number }> {
     const base = await Setting.ringoBase();
-    if (base === null) return { runs: [], problem: "no ringo origin is configured", status: 503 };
+    if (base === null) return { runs: [], listed: [], problem: "no ringo origin is configured", status: 503 };
     let response: Response;
     try {
       response = await fetch(`${base}/api/releases`, { signal: AbortSignal.timeout(RELEASES_TIMEOUT_MS) });
     } catch (error) {
       const failure = ringoFailure(error, RELEASES_TIMEOUT_MS);
-      return { runs: [], problem: failure.plain, status: failure.status };
+      return { runs: [], listed: [], problem: failure.plain, status: failure.status };
     }
     // ringo without the release runner answers its dashboard's 404.
-    if (response.status === 404) return { runs: [], problem: "ringo has no release runner yet", status: 404 };
-    if (!response.ok) return { runs: [], problem: `ringo answered ${response.status}`, status: 502 };
+    if (response.status === 404) return { runs: [], listed: [], problem: "ringo has no release runner yet", status: 404 };
+    if (!response.ok) return { runs: [], listed: [], problem: `ringo answered ${response.status}`, status: 502 };
     try {
-      return { runs: ((await response.json()) as ReleaseRun[]).map(withPrNumber), problem: null, status: 200 };
+      const listed = ((await response.json()) as ReleaseRun[]).map(withPrNumber);
+      return { runs: listed.filter((run) => !isSkip(run)), listed, problem: null, status: 200 };
     } catch {
-      return { runs: [], problem: "ringo answered, but not with its release runs as JSON", status: 502 };
+      return { runs: [], listed: [], problem: "ringo answered, but not with its release runs as JSON", status: 502 };
     }
   }
 

@@ -55,6 +55,22 @@ export interface ReleaseRun {
   resumable?: boolean;
 }
 
+/** Whether a row is a day ringo's daily release ran nothing, skipped or refused a start: it has no pane, log or steps, and `error` says why. */
+export function isSkip(run: Pick<ReleaseRun, "status">): boolean {
+  return run.status === "skipped" || run.status === "start-failed";
+}
+
+/**
+ * The rows `/releases` lists, in ringo's order: the newest `limit` runs but for
+ * `active`, and the newest `limit` skipped days among them. Each is counted
+ * apart, so a week of skips hides no run that needs resuming.
+ */
+export function recentRuns<T extends Pick<ReleaseRun, "status">>(listed: T[], active: T | null, limit = 5): T[] {
+  const rest = listed.filter((run) => run !== active);
+  const shown = new Set([...rest.filter((run) => !isSkip(run)).slice(0, limit), ...rest.filter(isSkip).slice(0, limit)]);
+  return rest.filter((run) => shown.has(run));
+}
+
 export const RELEASE_SCOPE = "@blazetrails";
 /** The package whose versions ARE the releases: `release-tag.yml` reads its version. */
 export const RELEASE_ANCHOR = "@blazetrails/trails";
